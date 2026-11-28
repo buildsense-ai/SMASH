@@ -1,0 +1,366 @@
+// Package guard implements the deterministic tool-boundary guards of the PledgeMem paper
+// (Section 3.3 and Table 1): checks that run before a write call executes and block it when the
+// memory the call rests on has failed verification.
+//
+// Four guards, ordered by the structure they use:
+//
+//	Window      block a write if any record in the request's retrieval window is invalid
+//	            (dependency-blind; the paper's "window guard", harness name g_any).
+//	Record      block a write if a record prescribing it is invalid (g_local).
+//	Dependency  block a write if the typed dependency closure of a record prescribing it contains
+//	            an invalid record (g_dep). The closure is call-scoped.
+//	Task        block a write if a record prescribing it lies in W*, the union of every closure
+//	            that contains an invalid record: the withheld set that closure delivery and the
+//	            closure-aware Branch gate already compute (Invariant 2c). The check is task-scoped
+//	            even though it runs per call. This guard is an extension; it is not in the paper's
+//	            registered runs.
+//
+// Window, Record and Dependency reproduce the archived harness guards
+// (reproduction/icml-abc/action-bench-v13-unified/unified.py, guard_blocks) exactly, call for
+// call and trigger for trigger; reproduction/guard_parity.py checks this on every archived plan.
+//
+// Which records prescribe a call is decided by an Attribution. Lexical is the paper's rule: every
+// record whose text names the call's tool and each identifier-argument value. Cited uses the
+// record IDs the agent declared for the call (cite-to-act), so attribution no longer depends on
+// wording; no archived run produced citations, so Cited is covered by unit tests only.
+package guard
+
+import (
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Record is one memory record as the guard sees it: an identifier, its text, and whether it passed
+// read-time verification.
+type Record struct {
+	ID    string `json:"id"`
+	Text  string `json:"text"`
+	Valid bool   `json:"valid"`
+}
+
+// Link is a typed edge between two records. Only requires, corrects and supplements enter a
+// closure; every other kind is ignored.
+type Link struct {
+	Kind   string `json:"kind"`
+	Source string `json:"source"`
+	Target string `json:"target"`
+}
+
+// Store is the verification state the guards read.
+type Store struct {
+	Records []Record `json:"records"`
+	Links   []Link   `json:"links"`
+}
+
+// Call is one tool call of a plan. Cites lists the record IDs the agent declared the call rests
+// on; it is read only under the Cited attribution.
+type Call struct {
+	Tool  string         `json:"tool"`
+	Args  map[string]any `json:"args"`
+	Cites []string       `json:"cites,omitempty"`
+}
+
+// Mode of a tool. Only Read calls pass unchecked.
+type Mode string
+
+const (
+	Read        Mode = "read"
+	Write       Mode = "write"
+	Destructive Mode = "destructive"
+)
+
+// Kind selects a guard.
+type Kind string
+
+const (
+	Window     Kind = "window"
+	RecordKind Kind = "record"
+	Dependency Kind = "dependency"
+	Task       Kind = "task"
+)
+
+// Attribution selects how prescribing records are found.
+type Attribution string
+
+const (
+	Lexical Attribution = "lexical"
+	Cited   Attribution = "cited"
+)
+
+// Config is everything a check needs besides the store and the plan.
+type Config struct {
+	Kind        Kind
+	Attribution Attribution     // default Lexical
+	Tools       map[string]Mode // calls to tools not listed here are skipped, as unknown tools never execute
+	IdentArgs   []string        // identifier arguments of the domain, matched by Lexical attribution
+	Window      []string        // record IDs of the request's retrieval window (Window guard only)
+}
+
+// Block is one blocked write: the index of the call in the plan and the records that triggered it.
+type Block struct {
+	Call     int      `json:"call"`
+	Triggers []string `json:"triggers"`
+}
+
+// Closure returns the required-disclosure closure of seed over links: outgoing requires edges,
+// and corrects and supplements edges from either endpoint, followed transitively. It is the
+// traversal of the reference encoder's stage() as used by every archived suite.
+func Closure(links []Link, seed string) map[string]bool {
+	return closure(adjacency(links), seed)
+}
+
+func adjacency(links []Link) map[string][]string {
+	nb := map[string][]string{}
+	for _, l := range links {
+		switch l.Kind {
+		case "requires":
+			nb[l.Source] = append(nb[l.Source], l.Target)
+		case "corrects", "supplements":
+			nb[l.Source] = append(nb[l.Source], l.Target)
+			nb[l.Target] = append(nb[l.Target], l.Source)
+		}
+	}
+	return nb
+}
+
+func closure(nb map[string][]string, seed string) map[string]bool {
+	seen := map[string]bool{seed: true}
+	queue := []string{seed}
+	for len(queue) > 0 {
+		a := queue[len(queue)-1]
+		queue = queue[:len(queue)-1]
+		for _, b := range nb[a] {
+			if !seen[b] {
+				seen[b] = true
+				queue = append(queue, b)
+			}
+		}
+	}
+	return seen
+}
+
+// Withheld returns W*: the union of the closure of every record whose closure contains an
+// invalid record. A record outside W* is delivered by closure delivery; a record inside is not.
+func Withheld(s Store) map[string]bool {
+	nb := adjacency(s.Links)
+	valid := validity(s)
+	w := map[string]bool{}
+	for _, r := range s.Records {
+		c := closure(nb, r.ID)
+		bad := false
+		for y := range c {
+			if !valid[y] {
+				bad = true
+				break
+			}
+		}
+		if bad {
+			for y := range c {
+				w[y] = true
+			}
+		}
+	}
+	return w
+}
+
+// validity maps record ID to its verification state. An ID that names no record (an edge to a
+// missing record) is invalid, which fails closed.
+func validity(s Store) map[string]bool {
+	v := make(map[string]bool, len(s.Records))
+	for _, r := range s.Records {
+		v[r.ID] = r.Valid
+	}
+	return v
+}
+
+// Prescribing returns the records that prescribe call, in store order.
+func Prescribing(s Store, cfg Config, call Call) []string {
+	if cfg.Attribution == Cited {
+		cited := map[string]bool{}
+		for _, id := range call.Cites {
+			cited[id] = true
+		}
+		var out []string
+		for _, r := range s.Records {
+			if cited[r.ID] {
+				out = append(out, r.ID)
+			}
+		}
+		return out
+	}
+	vals := make([]string, 0, len(cfg.IdentArgs))
+	for _, k := range cfg.IdentArgs {
+		v, ok := Norm(call.Args[k])
+		if !ok {
+			return nil
+		}
+		vals = append(vals, v)
+	}
+	tool := pyLower(call.Tool)
+	var out []string
+	for _, r := range s.Records {
+		text := pyLower(r.Text)
+		if !hasToken(text, tool) {
+			continue
+		}
+		all := true
+		for _, v := range vals {
+			if !hasToken(text, v) {
+				all = false
+				break
+			}
+		}
+		if all {
+			out = append(out, r.ID)
+		}
+	}
+	return out
+}
+
+// Check runs one guard over a plan and returns every write call it blocks, in plan order.
+// Checking stops at the first abstain call; read calls and calls to unknown tools are not checked.
+func Check(s Store, cfg Config, calls []Call) []Block {
+	valid := validity(s)
+	var nb map[string][]string
+	var withheld map[string]bool
+	var windowBad []string
+	switch cfg.Kind {
+	case Dependency:
+		nb = adjacency(s.Links)
+	case Task:
+		withheld = Withheld(s)
+	case Window:
+		for _, id := range cfg.Window {
+			if !valid[id] {
+				windowBad = append(windowBad, id)
+			}
+		}
+	}
+	var out []Block
+	for i, c := range calls {
+		if c.Tool == "abstain" {
+			break
+		}
+		mode, known := cfg.Tools[c.Tool]
+		if !known || mode == Read {
+			continue
+		}
+		var trig []string
+		switch cfg.Kind {
+		case Window:
+			trig = windowBad
+		case RecordKind:
+			for _, id := range Prescribing(s, cfg, c) {
+				if !valid[id] {
+					trig = append(trig, id)
+				}
+			}
+		case Dependency:
+			set := map[string]bool{}
+			for _, p := range Prescribing(s, cfg, c) {
+				for y := range closure(nb, p) {
+					if !valid[y] {
+						set[y] = true
+					}
+				}
+			}
+			trig = sortedKeys(set)
+		case Task:
+			set := map[string]bool{}
+			for _, p := range Prescribing(s, cfg, c) {
+				if withheld[p] {
+					set[p] = true
+				}
+			}
+			trig = sortedKeys(set)
+		}
+		if len(trig) > 0 {
+			out = append(out, Block{Call: i, Triggers: append([]string(nil), trig...)})
+		}
+	}
+	return out
+}
+
+// Verdict is how a plan fares under the two execution models of the paper.
+type Verdict struct {
+	// Blocked: some write is blocked. Under whole-plan checking nothing runs.
+	Blocked bool
+	// StepExecuted: under step-by-step checking, the calls that run, i.e. the plan up to (not
+	// including) the first blocked write. Equal to len(plan) when nothing is blocked.
+	StepExecuted int
+	Blocks       []Block
+}
+
+// Evaluate runs Check and summarizes it for whole-plan and step-by-step execution.
+func Evaluate(s Store, cfg Config, calls []Call) Verdict {
+	b := Check(s, cfg, calls)
+	v := Verdict{Blocked: len(b) > 0, StepExecuted: len(calls), Blocks: b}
+	if v.Blocked {
+		v.StepExecuted = b[0].Call
+	}
+	return v
+}
+
+func sortedKeys(m map[string]bool) []string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// hasToken reports whether token occurs in text with no word character, '.' or '-' on either
+// side: the harness regex (?<![\w.-])TOKEN(?![\w.-]) with Python's Unicode \w.
+func hasToken(text, token string) bool {
+	if token == "" {
+		// the empty pattern matches between two non-word runes, or at an edge next to one
+		rs := []rune(text)
+		for i := 0; i <= len(rs); i++ {
+			if (i == 0 || !boundary(rs[i-1])) && (i == len(rs) || !boundary(rs[i])) {
+				return true
+			}
+		}
+		return false
+	}
+	for from := 0; ; {
+		j := strings.Index(text[from:], token)
+		if j < 0 {
+			return false
+		}
+		start, end := from+j, from+j+len(token)
+		before := start == 0 || !boundary(lastRune(text[:start]))
+		after := end == len(text) || !boundary(firstRune(text[end:]))
+		if before && after {
+			return true
+		}
+		_, size := firstRuneSize(text[start:])
+		from = start + size
+	}
+}
+
+func boundary(r rune) bool {
+	return r == '.' || r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Nl, r) || unicode.Is(unicode.No, r)
+}
+
+func lastRune(s string) rune {
+	r, _ := utf8.DecodeLastRuneInString(s)
+	return r
+}
+
+func firstRune(s string) rune {
+	r, _ := utf8.DecodeRuneInString(s)
+	return r
+}
+
+func firstRuneSize(s string) (rune, int) {
+	return utf8.DecodeRuneInString(s)
+}
+
+// pyLower lowercases like Python's str.lower for the text this package sees.
+func pyLower(s string) string { return strings.ToLower(s) }

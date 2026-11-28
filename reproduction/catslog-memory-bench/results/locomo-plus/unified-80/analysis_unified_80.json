@@ -1,0 +1,514 @@
+{
+  "heldOutIds": [
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149,
+    150,
+    151,
+    152,
+    153,
+    154,
+    155,
+    156,
+    157,
+    158,
+    159,
+    240,
+    241,
+    242,
+    243,
+    244,
+    245,
+    246,
+    247,
+    248,
+    249,
+    250,
+    251,
+    252,
+    253,
+    254,
+    255,
+    256,
+    257,
+    258,
+    259,
+    340,
+    341,
+    342,
+    343,
+    344,
+    345,
+    346,
+    347,
+    348,
+    349,
+    350,
+    351,
+    352,
+    353,
+    354,
+    355,
+    356,
+    357,
+    358,
+    359
+  ],
+  "matched": {
+    "answerModel": "deepseek/deepseek-flash for all 4 arms (main session and Branch)",
+    "mainContextBytes": 8192,
+    "branchWindowBytes": 8192,
+    "judge": "openrouter/qwen/qwen4-max, upstream Cognitive prompt, temperature 0, max_tokens 1000",
+    "labCode": "one lab/ tree for all arms",
+    "states": "identical per-case states (v4.1 clones with dense vectors)",
+    "plainContext": "none (no memory by definition)",
+    "env": {
+      "LAB_BRANCH_SECONDS": 100,
+      "LAB_HOOK_MS": 160000,
+      "LAB_MAIN_SECONDS": 300,
+      "LAB_WINDOW_BYTES": 8192,
+      "LAB_VERIFY": 0,
+      "LAB_EMBED": "/Users/pi-dal/Developer/buildsense-ai/benchmark-runs/locomo-full-02/powercontext-ds/embed"
+    },
+    "retryPolicy": "identical for all arms: rerun only main-session failures, up to 3 rounds (none needed)"
+  },
+  "confounders": [],
+  "notes": [
+    "Branch-only predictions and grades were produced earlier (locomo-plus-branch-only-80) with the same lab code, model, states, env and judge, and copied read-only; Plain, Diary-only and Dual are fresh on 2026-11-22.",
+    "Dual and Branch-only also spend Branch-session tokens (reported per arm); the answer-model context cap is 8 KiB for all memory arms."
+  ],
+  "scores": {
+    "plain": {
+      "correct": 14,
+      "n": 80,
+      "accuracy": 0.175,
+      "statusCounts": {
+        "answered": 80
+      },
+      "tokens": {
+        "main": 19472,
+        "total": 19472,
+        "branch": 0
+      },
+      "causal": {
+        "correct": 4,
+        "n": 20,
+        "accuracy": 0.2
+      },
+      "state": {
+        "correct": 8,
+        "n": 20,
+        "accuracy": 0.4
+      },
+      "goal": {
+        "correct": 0,
+        "n": 20,
+        "accuracy": 0.0
+      },
+      "value": {
+        "correct": 2,
+        "n": 20,
+        "accuracy": 0.1
+      }
+    },
+    "diary_only": {
+      "correct": 28,
+      "n": 80,
+      "accuracy": 0.35,
+      "statusCounts": {
+        "answered": 80
+      },
+      "tokens": {
+        "main": 206563,
+        "total": 206563,
+        "branch": 0
+      },
+      "causal": {
+        "correct": 11,
+        "n": 20,
+        "accuracy": 0.55
+      },
+      "state": {
+        "correct": 8,
+        "n": 20,
+        "accuracy": 0.4
+      },
+      "goal": {
+        "correct": 3,
+        "n": 20,
+        "accuracy": 0.15
+      },
+      "value": {
+        "correct": 6,
+        "n": 20,
+        "accuracy": 0.3
+      },
+      "diaryCallsMedian": 2
+    },
+    "branch_only": {
+      "correct": 38,
+      "n": 80,
+      "accuracy": 0.475,
+      "statusCounts": {
+        "answered": 80
+      },
+      "tokens": {
+        "main": 32692,
+        "total": 290509,
+        "branch": 257817
+      },
+      "causal": {
+        "correct": 14,
+        "n": 20,
+        "accuracy": 0.7
+      },
+      "state": {
+        "correct": 12,
+        "n": 20,
+        "accuracy": 0.6
+      },
+      "goal": {
+        "correct": 7,
+        "n": 20,
+        "accuracy": 0.35
+      },
+      "value": {
+        "correct": 5,
+        "n": 20,
+        "accuracy": 0.25
+      },
+      "branch": {
+        "status": {
+          "answered": 79,
+          "invalid selection": 1
+        },
+        "casesWithVerifiedQuote": 44
+      }
+    },
+    "dual": {
+      "correct": 42,
+      "n": 80,
+      "accuracy": 0.525,
+      "statusCounts": {
+        "answered": 80
+      },
+      "tokens": {
+        "main": 155143,
+        "total": 427841,
+        "branch": 272698
+      },
+      "causal": {
+        "correct": 12,
+        "n": 20,
+        "accuracy": 0.6
+      },
+      "state": {
+        "correct": 10,
+        "n": 20,
+        "accuracy": 0.5
+      },
+      "goal": {
+        "correct": 10,
+        "n": 20,
+        "accuracy": 0.5
+      },
+      "value": {
+        "correct": 10,
+        "n": 20,
+        "accuracy": 0.5
+      },
+      "branch": {
+        "status": {
+          "answered": 79,
+          "invalid selection": 1
+        },
+        "casesWithVerifiedQuote": 34
+      }
+    }
+  },
+  "mcnemar": {
+    "dual_vs_branch_only": {
+      "overall": {
+        "n": 80,
+        "bothCorrect": 27,
+        "bothWrong": 27,
+        "firstOnly": 11,
+        "secondOnly": 15,
+        "exactP": 0.557197093963623
+      },
+      "causal": {
+        "n": 20,
+        "bothCorrect": 11,
+        "bothWrong": 5,
+        "firstOnly": 3,
+        "secondOnly": 1,
+        "exactP": 0.625
+      },
+      "state": {
+        "n": 20,
+        "bothCorrect": 8,
+        "bothWrong": 6,
+        "firstOnly": 4,
+        "secondOnly": 2,
+        "exactP": 0.6875
+      },
+      "goal": {
+        "n": 20,
+        "bothCorrect": 5,
+        "bothWrong": 8,
+        "firstOnly": 2,
+        "secondOnly": 5,
+        "exactP": 0.453125
+      },
+      "value": {
+        "n": 20,
+        "bothCorrect": 3,
+        "bothWrong": 8,
+        "firstOnly": 2,
+        "secondOnly": 7,
+        "exactP": 0.1796875
+      }
+    },
+    "dual_vs_diary_only": {
+      "overall": {
+        "n": 80,
+        "bothCorrect": 22,
+        "bothWrong": 32,
+        "firstOnly": 6,
+        "secondOnly": 20,
+        "exactP": 0.009355306625366211
+      },
+      "causal": {
+        "n": 20,
+        "bothCorrect": 8,
+        "bothWrong": 5,
+        "firstOnly": 3,
+        "secondOnly": 4,
+        "exactP": 1.0
+      },
+      "state": {
+        "n": 20,
+        "bothCorrect": 5,
+        "bothWrong": 7,
+        "firstOnly": 3,
+        "secondOnly": 5,
+        "exactP": 0.7265625
+      },
+      "goal": {
+        "n": 20,
+        "bothCorrect": 3,
+        "bothWrong": 10,
+        "firstOnly": 0,
+        "secondOnly": 7,
+        "exactP": 0.015625
+      },
+      "value": {
+        "n": 20,
+        "bothCorrect": 6,
+        "bothWrong": 10,
+        "firstOnly": 0,
+        "secondOnly": 4,
+        "exactP": 0.125
+      }
+    },
+    "branch_only_vs_diary_only": {
+      "overall": {
+        "n": 80,
+        "bothCorrect": 21,
+        "bothWrong": 35,
+        "firstOnly": 7,
+        "secondOnly": 17,
+        "exactP": 0.06391465663909912
+      },
+      "causal": {
+        "n": 20,
+        "bothCorrect": 9,
+        "bothWrong": 4,
+        "firstOnly": 2,
+        "secondOnly": 5,
+        "exactP": 0.453125
+      },
+      "state": {
+        "n": 20,
+        "bothCorrect": 7,
+        "bothWrong": 7,
+        "firstOnly": 1,
+        "secondOnly": 5,
+        "exactP": 0.21875
+      },
+      "goal": {
+        "n": 20,
+        "bothCorrect": 2,
+        "bothWrong": 12,
+        "firstOnly": 1,
+        "secondOnly": 5,
+        "exactP": 0.21875
+      },
+      "value": {
+        "n": 20,
+        "bothCorrect": 3,
+        "bothWrong": 12,
+        "firstOnly": 3,
+        "secondOnly": 2,
+        "exactP": 1.0
+      }
+    },
+    "dual_vs_plain": {
+      "overall": {
+        "n": 80,
+        "bothCorrect": 7,
+        "bothWrong": 31,
+        "firstOnly": 7,
+        "secondOnly": 35,
+        "exactP": 1.5097200957825407e-05
+      },
+      "causal": {
+        "n": 20,
+        "bothCorrect": 2,
+        "bothWrong": 6,
+        "firstOnly": 2,
+        "secondOnly": 10,
+        "exactP": 0.03857421875
+      },
+      "state": {
+        "n": 20,
+        "bothCorrect": 3,
+        "bothWrong": 5,
+        "firstOnly": 5,
+        "secondOnly": 7,
+        "exactP": 0.7744140625
+      },
+      "goal": {
+        "n": 20,
+        "bothCorrect": 0,
+        "bothWrong": 10,
+        "firstOnly": 0,
+        "secondOnly": 10,
+        "exactP": 0.001953125
+      },
+      "value": {
+        "n": 20,
+        "bothCorrect": 2,
+        "bothWrong": 10,
+        "firstOnly": 0,
+        "secondOnly": 8,
+        "exactP": 0.0078125
+      }
+    },
+    "branch_only_vs_plain": {
+      "overall": {
+        "n": 80,
+        "bothCorrect": 9,
+        "bothWrong": 37,
+        "firstOnly": 5,
+        "secondOnly": 29,
+        "exactP": 3.8558151572942734e-05
+      },
+      "causal": {
+        "n": 20,
+        "bothCorrect": 4,
+        "bothWrong": 6,
+        "firstOnly": 0,
+        "secondOnly": 10,
+        "exactP": 0.001953125
+      },
+      "state": {
+        "n": 20,
+        "bothCorrect": 4,
+        "bothWrong": 4,
+        "firstOnly": 4,
+        "secondOnly": 8,
+        "exactP": 0.3876953125
+      },
+      "goal": {
+        "n": 20,
+        "bothCorrect": 0,
+        "bothWrong": 13,
+        "firstOnly": 0,
+        "secondOnly": 7,
+        "exactP": 0.015625
+      },
+      "value": {
+        "n": 20,
+        "bothCorrect": 1,
+        "bothWrong": 14,
+        "firstOnly": 1,
+        "secondOnly": 4,
+        "exactP": 0.375
+      }
+    },
+    "diary_only_vs_plain": {
+      "overall": {
+        "n": 80,
+        "bothCorrect": 8,
+        "bothWrong": 46,
+        "firstOnly": 6,
+        "secondOnly": 20,
+        "exactP": 0.009355306625366211
+      },
+      "causal": {
+        "n": 20,
+        "bothCorrect": 3,
+        "bothWrong": 8,
+        "firstOnly": 1,
+        "secondOnly": 8,
+        "exactP": 0.0390625
+      },
+      "state": {
+        "n": 20,
+        "bothCorrect": 3,
+        "bothWrong": 7,
+        "firstOnly": 5,
+        "secondOnly": 5,
+        "exactP": 1.0
+      },
+      "goal": {
+        "n": 20,
+        "bothCorrect": 0,
+        "bothWrong": 17,
+        "firstOnly": 0,
+        "secondOnly": 3,
+        "exactP": 0.25
+      },
+      "value": {
+        "n": 20,
+        "bothCorrect": 2,
+        "bothWrong": 14,
+        "firstOnly": 0,
+        "secondOnly": 4,
+        "exactP": 0.125
+      }
+    }
+  },
+  "errors": {
+    "predictionNotAnswered": 0,
+    "judgeMissingVerdict": 0
+  }
+}

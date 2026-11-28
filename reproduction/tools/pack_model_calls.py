@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Maintainer tool: archive the raw model-call records of the AgentAction-Bench suites.
+
+The suite harnesses cache one JSON record per model call under `<suite>/work*/calls/` and the
+accounting proxy writes one ledger row per HTTP request to `<suite>/work*/ledger.jsonl`. In
+catslog these directories are untracked (they hold run state, not code), so the extraction left
+them out, and without them a suite's `analyze` step cannot run. This tool packs them from a
+catslog checkout into `reproduction/model-calls/<archive>.tar.gz`, one archive per work directory,
+with a manifest of every member's SHA-256.
+
+    python3 -I reproduction/tools/pack_model_calls.py <catslog-checkout>
+
+Only `calls/**`, `ledger.jsonl` and `prepared.json` are packed. Logs, helper binaries and Go
+sources are left out. The archives are deterministic (sorted members, zeroed owners and times,
+gzip mtime 0), so packing the same records again gives the same bytes.
+"""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import io
+import json
+import pathlib
+import subprocess
+import sys
+import tarfile
+
+HERE = pathlib.Path(__file__).resolve().parent
+OUT = HERE.parent / 'model-calls'
+
+# archive name -> (suite directory under acceptance-artifacts/, work directory name)
+SUITES = {
+    'v10-growth': ('icml-abc/action-bench-v10-growth', 'work'),
+    'v10-growth-ds-reasoning': ('icml-abc/action-bench-v10-growth', 'work-ds-reasoning'),
+    'v11-revision-form': ('icml-abc/action-bench-v11-revision-form', 'work'),
+    'v11-revision-form-ds-reasoning': ('icml-abc/action-bench-v11-revision-form', 'work-ds-reasoning'),
+    'v11-revision-form-glm54': ('icml-abc/action-bench-v11-revision-form', 'work-glm54'),
+    'v12-reasoning-arms': ('icml-abc/action-bench-v12-reasoning-arms', 'work'),
+    'v13-unified': ('icml-abc/action-bench-v13-unified', 'work'),
+}
+KEEP_FILES = ('ledger.jsonl', 'prepared.json')
+
+
+def sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def members(work: pathlib.Path) -> list[pathlib.Path]:
+    out = [work / f for f in KEEP_FILES if (work / f).is_file()]
+    out += sorted(p for p in (work / 'calls').rglob('*') if p.is_file())
+    return sorted(out, key=lambda p: p.relative_to(work).as_posix())
+
+
+def pack(work: pathlib.Path, prefix: str) -> tuple[bytes, list[dict]]:
+    raw = io.BytesIO()
+    listing = []
+    with tarfile.open(fileobj=raw, mode='w', format=tarfile.PAX_FORMAT) as tar:
+        for p in members(work):
+            data = p.read_bytes()
+            name = f'{prefix}/{p.relative_to(work).as_posix()}'
+            info = tarfile.TarInfo(name)
+            info.size, info.mtime, info.mode = len(data), 0, 0o644
+            info.uid = info.gid = 0
+            info.uname = info.gname = ''
+            tar.addfile(info, io.BytesIO(data))
+            listing.append({'path': name, 'sha256': sha(data), 'bytes': len(data)})
+    gz = io.BytesIO()
+    with gzip.GzipFile(fileobj=gz, mode='wb', mtime=0, compresslevel=9, filename='') as f:
+        f.write(raw.getvalue())
+    return gz.getvalue(), listing
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print(__doc__)
+        return 2
+    catslog = pathlib.Path(sys.argv[1]).resolve()
+    head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=catslog, capture_output=True, text=True, check=True).stdout.strip()
+    OUT.mkdir(exist_ok=True)
+    manifest = {'contract': 'pledge-mem-model-calls/1', 'source': 'buildsense-ai/catslog, untracked acceptance-artifacts work directories',
+                'source_checkout_head': head, 'archives': {}}
+    for name, (suite, work_name) in SUITES.items():
+        work = catslog / 'acceptance-artifacts' / suite / work_name
+        blob, listing = pack(work, work_name)
+        (OUT / f'{name}.tar.gz').write_bytes(blob)
+        n_calls = sum(m['path'].startswith(f'{work_name}/calls/') for m in listing)
+        manifest['archives'][name] = {'file': f'{name}.tar.gz', 'sha256': sha(blob), 'suite': suite, 'work_dir': work_name,
+                                      'call_records': n_calls, 'members': listing}
+        print(f'{name}: {n_calls} call records, {len(blob) / 1e6:.1f} MB')
+    (OUT / 'MANIFEST.json').write_text(json.dumps(manifest, indent=1, sort_keys=True) + '\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

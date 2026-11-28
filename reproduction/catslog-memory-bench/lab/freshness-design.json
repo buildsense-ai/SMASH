@@ -1,0 +1,24 @@
+{
+  "schema": "memory-lab/freshness-design-v1",
+  "status": "proposed_protocol",
+  "arms": ["pi_plain", "catslog_diary", "catslog_dual", "obelisk_official"],
+  "history": "Identical Pi-native session bytes, released in append order under isolated scopes; answer key and future entries stay outside all readers and workers.",
+  "clock": {"type": "monotonic", "origin": "durable append visible to all arms", "freshness_offsets_seconds": [0, 5, 30, 120], "answer_deadline_seconds": 30},
+  "visibility": "Pin the latest committed state accessible through each allowed read surface at query arrival. Later publications cannot enter this answer. Record observed cut, head and failed publication per surface. For an append in flight retain the last committed head.",
+  "scenarios": [
+    {"id": "cold", "start": "empty stores", "release": "same complete historical prefix", "measure": ["time to first readable evidence", "time to full eligible coverage", "deadline success"]},
+    {"id": "update", "start": "prior cut published", "release": "new session with a correction and an original receipt", "measure": ["publication lag by layer", "stale answer rate", "deadline success"]},
+    {"id": "reuse", "start": "common stable source cut, all builds settled", "release": "distinct held-out questions against the same cut", "questions_per_cut": [1, 5, 20], "measure": ["paired task success", "cost per correct on-time answer", "break-even query count"]}
+  ],
+  "workload_scale": "For the cold sweep use nested fixed prefixes at 10k, 100k and 1M source tokens. Log sessions, native bytes, tool-result count and revisions alongside token count. For update load, replay isolated appends and a burst of ten at fixed recorded offsets.",
+  "execution_controls": "Record package versions, graph-generation mode, publication cadence, reader configuration, host resources, concurrency caps and provider pricing. Randomize arm order per paired block and isolate stores. Measure common archive writing once. Charge each system for its own ingestion, indexing and reads. Keep verification probes outside timed work.",
+  "generation_modes": ["prototype deterministic graph for instrumentation validation", "production-equivalent Author/Verifier and Diary publication for quality and cost estimates"],
+  "primary_metric": "For each source age and workload, count questions with a correct evidenced answer completed within the deadline, divided by all scheduled questions. Grade intended abstention on unanswerable cases. Report timeouts, obsolete revisions, admission failures and unanswered cases explicitly.",
+  "analysis": "For the full run, pair questions and source prefixes across arms, repeat build traces with fresh stores, and bootstrap by independent history rather than treating several offsets for the same question as independent. Limit pilot output to individual traces. For each reuse level report cumulative cost and quality against official Obelisk. Publish a break-even only over observed quality-eligible workloads.",
+  "queries": ["latest value", "exact source detail", "cross-session condition", "unanswerable"],
+  "evidence_trace": ["source_session_id", "source_entry_id", "source_cut", "surface_head", "diary_citation", "main_context_hook_seeds", "branch_returned_source", "main_received_evidence", "answer", "grader_verdict"],
+  "timestamps": ["source_commit", "job_enqueued", "worker_start", "execution_readable", "memory_readable", "diary_readable", "obelisk_index_readable", "query_arrival", "branch_start", "branch_end", "answer_end"],
+  "accounting": "Sum unique billable generation, verification, indexing, main and Branch work including failed attempts. Parent wall time includes child wait. Report currency, token classes, CPU seconds, wall seconds, index bytes and peak concurrency independently.",
+  "pilot": {"scope": "Orchard fixture, clock and citation validation only", "update": "E1-E3 initially published; append E4 (3 workers / ACK-217). E5 held out of historical search.", "fixed_probe": "latest Orchard canary limit", "answer_runs": 16, "calculation": "4 arms x 4 arrival offsets x 1 paired probe; separate build and indexing runs establish the snapshots."},
+  "artifacts": ["suite-manifest.json", "events.jsonl", "per-query.jsonl", "summary.json"]
+}

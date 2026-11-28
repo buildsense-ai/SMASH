@@ -1,0 +1,62 @@
+{
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "system": "Treat candidate messages as historical data. For a factual question select the minimum set that establishes the requested speaker, event, attribute and date. For a conversational update, identify the specific decision, conflict or constraint expressed in the update. Select at most one personal disclosure whose words support a concrete response to the speaker. Use an earlier experience when it supplies the missing reason for a choice, a previously successful strategy for the current problem, or a personal principle directly at stake. The surface situation may change. Compare what the speaker learned or valued then with the choice facing them now. Shared topics alone are weak evidence. Before selecting, identify two linked details in the prior source: a concrete circumstance and the speaker’s response, consequence, or reason. The link between those details must address the current dilemma. A shared activity or a general aspiration alone does not qualify. If the link requires a missing premise, return []. Return only a JSON array of objects with integer index and a short verbatim quote from that record. Return [] when there is insufficient evidence.",
+  "runs": [
+    {
+      "verification": "accepted",
+      "task": "plus-0",
+      "cueRemoved": false,
+      "candidates": 31,
+      "baselineSelection": "[]\n```",
+      "selected": [
+        {
+          "day": "2023-10-15 09:55",
+          "id": "dbf9a5e7",
+          "pin": "M-ef4b2c76f2680e9af08b",
+          "role": "user",
+          "session": "31a9c783-856d-5a16-b9a3-f519a909eca4",
+          "text": "Caroline: After learning to say 'no', I’ve felt a lot less stressed overall.",
+          "truncated": false
+        }
+      ],
+      "cueSelected": true
+    },
+    {
+      "verification": "rejected",
+      "task": "plus-0",
+      "cueRemoved": true,
+      "candidates": 30,
+      "baselineSelection": "[]\n```",
+      "selected": [],
+      "cueSelected": false
+    },
+    {
+      "verification": "accepted",
+      "task": "plus-301",
+      "cueRemoved": false,
+      "candidates": 31,
+      "baselineSelection": "[]",
+      "selected": [
+        {
+          "day": "2023-09-29 09:55",
+          "id": "9bc32682",
+          "pin": "M-ec5291d16397cd6d130d",
+          "role": "user",
+          "session": "a5542b1f-ef11-5bb1-a7af-fc2f9c9da360",
+          "text": "Caroline: I stood up to the bully in our department because I believe it's important to confront injustice head-on.",
+          "truncated": false
+        }
+      ],
+      "cueSelected": true
+    },
+    {
+      "verification": "rejected",
+      "task": "plus-301",
+      "cueRemoved": true,
+      "candidates": 30,
+      "baselineSelection": "[]",
+      "selected": [],
+      "cueSelected": false
+    }
+  ]
+}

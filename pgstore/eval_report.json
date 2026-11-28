@@ -1,0 +1,156 @@
+{
+  "contract": "pgstore-eval/1",
+  "postgres": "16.15 (Homebrew)",
+  "go": "go1.27.3",
+  "platform": "darwin/arm64",
+  "leak_fixture_setup": [
+    {
+      "scenario": "requires-drift",
+      "closure_a": "[drift]",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    },
+    {
+      "scenario": "requires-withdrawn",
+      "closure_a": "[withdrawn]",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    },
+    {
+      "scenario": "requires-missing",
+      "closure_a": "[missing]",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    },
+    {
+      "scenario": "corrects-drift",
+      "closure_a": "[drift]",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    },
+    {
+      "scenario": "corrects-withdrawn",
+      "closure_a": "[withdrawn]",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    },
+    {
+      "scenario": "corrects-missing",
+      "closure_a": "[missing]",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    },
+    {
+      "scenario": "cycle-drift",
+      "closure_a": "[drift]",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    },
+    {
+      "scenario": "control",
+      "closure_a": "readable",
+      "turn_a_row_visible": true,
+      "matches_design": true
+    }
+  ],
+  "leak_ablation": [
+    {
+      "arm": "row_level_only",
+      "cells": 34,
+      "leaks": 14,
+      "false_drops": 0,
+      "leaks_by_fault": {
+        "drift": 6,
+        "missing": 4,
+        "withdrawn": 4
+      },
+      "leaked": [
+        "nA-corrects-drift",
+        "nA-corrects-missing",
+        "nA-corrects-withdrawn",
+        "nA-cycle-drift",
+        "nA-requires-drift",
+        "nA-requires-missing",
+        "nA-requires-withdrawn",
+        "pA-corrects-drift",
+        "pA-corrects-missing",
+        "pA-corrects-withdrawn",
+        "pA-cycle-drift",
+        "pA-requires-drift",
+        "pA-requires-missing",
+        "pA-requires-withdrawn"
+      ]
+    },
+    {
+      "arm": "closure_aware",
+      "cells": 34,
+      "leaks": 0,
+      "false_drops": 0,
+      "leaks_by_fault": {}
+    }
+  ],
+  "gate_overhead": {
+    "candidates": 34,
+    "row_level_only": {
+      "runs": 20,
+      "p50_ms": 1.26,
+      "p95_ms": 1.39,
+      "max_ms": 1.45
+    },
+    "closure_aware": {
+      "runs": 20,
+      "p50_ms": 5.97,
+      "p95_ms": 6.36,
+      "max_ms": 6.38
+    }
+  },
+  "chain_closure": {
+    "nodes": 32,
+    "hops": 31,
+    "read_closure": {
+      "runs": 20,
+      "p50_ms": 4.87,
+      "p95_ms": 5.22,
+      "max_ms": 5.37
+    }
+  },
+  "search": {
+    "rows": 12000,
+    "docs": 400,
+    "faulted_docs": 40,
+    "query": "topic 3",
+    "limit": 20,
+    "visible_matches": 1543,
+    "modes": [
+      {
+        "filter": "before_limit",
+        "first_page": {
+          "runs": 20,
+          "p50_ms": 31.6,
+          "p95_ms": 32.79,
+          "max_ms": 32.98
+        },
+        "pages_walked": 78,
+        "hits_returned": 1543,
+        "short_non_final_pages": 0,
+        "stopped_before_last_visible_match": false,
+        "invisible_rows_served": 0
+      },
+      {
+        "filter": "after_limit",
+        "first_page": {
+          "runs": 20,
+          "p50_ms": 6.27,
+          "p95_ms": 7.92,
+          "max_ms": 9.11
+        },
+        "pages_walked": 1,
+        "hits_returned": 17,
+        "short_non_final_pages": 0,
+        "stopped_before_last_visible_match": true,
+        "invisible_rows_served": 0
+      }
+    ]
+  },
+  "pass": true
+}

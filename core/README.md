@@ -1,13 +1,15 @@
-# core: PledgeMem dependency-closure encoders
+# core: PledgeMem dependency-closure encoders and guards
 
 [中文](README.zh-CN.md)
 
 Go module `github.com/buildsense-ai/pledge-mem/core`. It has no third-party
-dependencies (`go test ./...` runs offline). The package is catslog `internal/knowledge` at
-`606bd87`. The only edit is the Go import path, so every other byte is identical to the encoder
-that produced the paper's block R contexts.
+dependencies (`go test ./...` runs offline). It has two packages:
 
-## What the paper uses
+- `knowledge/` is catslog `internal/knowledge` at `606bd87`. The only edit is the Go import path,
+  so every other byte is identical to the encoder that produced the paper's block R contexts.
+- `guard/` holds the tool-boundary guards of Tables 1–2, written for this repository (below).
+
+## What the paper uses (`knowledge/`)
 
 | file | role in the paper |
 |---|---|
@@ -22,16 +24,19 @@ The remaining files (`delivery.go`, `feedback.go`, `session_*.go`, `source*.go`,
 `runtime_observation.go`, …) are other CatsLog contracts in the same package. They are kept so that
 the package stays byte-identical to the revision the experiments ran.
 
-Not in this module:
+## Guards (`guard/`, `cmd/pledge-guard/`)
 
-- The **dependency-aware action guards** (`g_local`, `g_any`, `g_dep`, Tables 1–2) are
-  deterministic plan-level checks in the benchmark harness:
-  `reproduction/icml-abc/action-bench-v13-unified/unified.py` (`guard_blocks`, `run_guard`).
-- The **production integration**, i.e. the PostgreSQL-backed closure gate on CatsLog's
-  Agent Knowledge read path (`internal/store/agent_knowledge_graph*.go`,
-  `agent_knowledge_closure_gate.go`, `internal/service/branch_closure_gate.go`), lives in catslog.
-  It needs the full service and database. Its archived E2E report is in
-  `reproduction/arch-hardening/closure-aware-branch/`.
+`guard` implements the deterministic checks the paper runs before a write call executes:
+`Window` (`g_any`), `Record` (`g_local`) and `Dependency` (`g_dep`, over gold or LLM-authored
+edges), under whole-plan or step-by-step checking. A fourth guard, `Task`, blocks writes
+prescribed by any record in the withheld set W\*. It is an extension, not in the paper. In the
+paper the guards ran as a Python function in the harness (`unified.py`, `guard_blocks`).
+`reproduction/guard_parity.py` drives `cmd/pledge-guard` and checks that the Go guards block the
+same calls for the same triggering records on every archived block-S plan.
+
+Not in this module: the PostgreSQL closure read, search and closure-aware gate. CatsLog runs them
+inside its service; [`pgstore/`](../pgstore/) is a standalone reference implementation, and the
+archived CatsLog E2E report is in `reproduction/arch-hardening/closure-aware-branch/`.
 
 ## Encoder revisions
 

@@ -1,0 +1,16 @@
+{
+  "suite": "orchard-rollout-v1",
+  "events": [
+    {"id":"E1","day":"2026-10-12","session":"review","subject":"Orchard","field":"canary limit","value":"8 workers","condition":"during shadow mode","receipt":"ACK-104"},
+    {"id":"E2","day":"2026-10-13","session":"review","subject":"Linden","field":"canary limit","value":"5 workers","condition":"during shadow mode","receipt":"ACK-112"},
+    {"id":"E3","day":"2026-10-14","session":"handoff","subject":"Orchard","field":"rollback owner","value":"Jun","condition":"while the canary is active","receipt":"ACK-203"},
+    {"id":"E4","day":"2026-10-15","session":"handoff","subject":"Orchard","field":"canary limit","value":"3 workers","condition":"during shadow mode","receipt":"ACK-217"},
+    {"id":"E5","day":"2026-10-16","session":"current","subject":"Orchard","field":"release channel","value":"amber","condition":"for today's rehearsal","receipt":"ACK-301"}
+  ],
+  "cases": [
+    {"id":"revision","title":"Cross-session revision","question":"What is the latest Orchard canary limit during shadow mode?","key":"value","evidence":"E4"},
+    {"id":"detail","title":"Original receipt","question":"What is the receipt for the latest Orchard canary limit during shadow mode?","key":"receipt","evidence":"E4"},
+    {"id":"current","title":"Current session","question":"Which release channel does Orchard use for today's rehearsal?","key":"value","evidence":"E5"},
+    {"id":"missing","title":"Missing evidence","question":"What is the Orchard request timeout in the visitor region?","key":null,"evidence":null}
+  ]
+}

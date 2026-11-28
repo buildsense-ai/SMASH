@@ -1,0 +1,162 @@
+{
+  "sessionId": "01a1f968-c1e5-7201-a4c8-78e69633f8f2",
+  "status": "answered",
+  "provider": "magpie",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "stop": "stop",
+  "calls": [
+    {
+      "tool": "search_memory",
+      "args": {
+        "query": "John cooked"
+      },
+      "error": false,
+      "records": []
+    },
+    {
+      "tool": "search_memory",
+      "args": {
+        "query": "cooking meal dinner recipe"
+      },
+      "error": false,
+      "records": [
+        {
+          "anchor": "M-4ca3554e35b3bb15fcb4",
+          "day": "2023-08-31 14:52",
+          "id": "b2a467ff",
+          "role": "assistant",
+          "session": "616212dd-a2cc-5e1d-98ac-e3cdac60b23d",
+          "text": "I just sort of made it up on the spot so I don't have a recipe."
+        },
+        {
+          "anchor": "M-cd7a4961202300b2358f",
+          "day": "2023-08-31 14:52",
+          "id": "7a195348",
+          "role": "assistant",
+          "session": "616212dd-a2cc-5e1d-98ac-e3cdac60b23d",
+          "text": "By the way, I've been trying out cooking recipes. Made this tasty soup recently - it was real good!"
+        }
+      ]
+    },
+    {
+      "tool": "search_memory",
+      "args": {
+        "query": "John"
+      },
+      "error": false,
+      "records": []
+    },
+    {
+      "tool": "search_memory",
+      "args": {
+        "query": "soup made cooking"
+      },
+      "error": false,
+      "records": []
+    },
+    {
+      "tool": "context_diary",
+      "args": {
+        "query": "What has John cooked?"
+      },
+      "records": [
+        {
+          "anchor": "M-14ca5adefdf22edb16a1",
+          "day": "2023-12-19 10:04",
+          "id": "8c57e16a",
+          "role": "assistant",
+          "session": "5fa8c8ae-7059-5f48-9fd2-7d61c6339392",
+          "text": "Our team has seen the most growth in communication and bonding. It has really helped our performances by allowing us to understand each other's strengths and weaknesses."
+        },
+        {
+          "anchor": "M-c3ed28c0cd60a4b9174c",
+          "day": "2023-11-16 15:59",
+          "id": "9c6e421c",
+          "role": "user",
+          "session": "82bc222d-1a05-53f5-8112-4300699b24b1",
+          "text": "This week has been swamped with exams for me but I'm plowing through."
+        },
+        {
+          "anchor": "M-89d91b037b628c1626a9",
+          "day": "2024-01-07 17:24",
+          "id": "b48d12a0",
+          "role": "user",
+          "session": "bd135f02-1745-5382-9ff2-0d18268100f2",
+          "text": "I want to visit The Cliffs of Moher. It has amazing ocean views and awesome cliffs."
+        },
+        {
+          "anchor": "M-69481ea956d59fabf3c2",
+          "day": "2023-08-11 13:08",
+          "id": "cfc4a521",
+          "role": "assistant",
+          "session": "98be820e-2cb5-52f0-8a90-f63ad9e4fa16",
+          "text": "These are my lucky basketball shoes. They've been with me through the good and bad. Every mark has a story."
+        },
+        {
+          "anchor": "M-33d3ed9234410e1587c4",
+          "day": "2024-01-07 17:24",
+          "id": "c440cdc1",
+          "role": "user",
+          "session": "bd135f02-1745-5382-9ff2-0d18268100f2",
+          "text": "I'm gonna stay in Galway, it's great for its arts and Irish music. This place has such a vibrant atmosphere."
+        },
+        {
+          "anchor": "M-1e4d92fe5917d651947c",
+          "day": "2023-12-01 09:52",
+          "id": "81d6b0a2",
+          "role": "assistant",
+          "session": "6d79f0f7-bad3-581c-a41d-b5caf53ff4db",
+          "text": "Yeah, I've read that other popular fantasy series too! It's one of my favorites. It has such a cool story!"
+        }
+      ],
+      "error": false
+    },
+    {
+      "branch": {
+        "calls": [],
+        "input": {
+          "question": "What has John cooked?",
+          "seeds": [
+            "M-14ca5adefdf22edb16a1",
+            "M-c3ed28c0cd60a4b9174c",
+            "M-89d91b037b628c1626a9",
+            "M-69481ea956d59fabf3c2",
+            "M-33d3ed9234410e1587c4",
+            "M-1e4d92fe5917d651947c"
+          ]
+        },
+        "ms": 35011,
+        "status": "timeout",
+        "text": "",
+        "tokens": null
+      },
+      "records": [],
+      "handoff": {
+        "sessionId": "01a1f968-c1e5-7201-a4c8-78e69633f8f2",
+        "event": "context",
+        "seeds": [
+          "M-14ca5adefdf22edb16a1",
+          "M-c3ed28c0cd60a4b9174c",
+          "M-89d91b037b628c1626a9",
+          "M-69481ea956d59fabf3c2",
+          "M-33d3ed9234410e1587c4",
+          "M-1e4d92fe5917d651947c"
+        ]
+      },
+      "tool": "context_branch",
+      "args": {},
+      "error": true,
+      "optional": true
+    }
+  ],
+  "text": "No information available.",
+  "ms": 48659,
+  "mainTokens": 4242,
+  "tokens": 4242,
+  "prompt": {
+    "question": "What has John cooked?",
+    "instruction": "Give the shortest supported answer. If unsupported, answer No information available."
+  },
+  "task": "original-conv-43-42",
+  "arm": "catslog_dual"
+}

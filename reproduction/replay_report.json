@@ -1,0 +1,224 @@
+{
+  "contract": "pledge-mem-replay/1",
+  "model_calls": 0,
+  "network": "none",
+  "ok": true,
+  "suites": {
+    "v10": {
+      "archives": [
+        "v10-growth",
+        "v10-growth-ds-reasoning"
+      ],
+      "files_differing_from_committed": [],
+      "files_rewritten_by_steps": [
+        "analysis_growth.json",
+        "analysis_growth_ds_reasoning.json",
+        "offline_growth.json",
+        "per_prompt_growth.jsonl",
+        "per_prompt_growth_ds_reasoning.jsonl",
+        "scenarios_g2_96.json"
+      ],
+      "paper": "App. B.3, Table 5 (growth) and its post hoc reasoning-mode rerun",
+      "pass": true,
+      "prepared_json": [
+        {
+          "file": "work/prepared.json",
+          "reproduced": true
+        },
+        {
+          "file": "work-ds-reasoning/prepared.json",
+          "reproduced": true
+        }
+      ],
+      "restored_files": 1564,
+      "steps": [
+        {
+          "argv": [
+            "growth.py"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "analyze.py"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "reasoning.py",
+            "selfcheck"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "reasoning.py",
+            "analyze"
+          ],
+          "exit": 0
+        }
+      ],
+      "suite": "icml-abc/action-bench-v10-growth"
+    },
+    "v11": {
+      "archives": [
+        "v11-revision-form",
+        "v11-revision-form-ds-reasoning",
+        "v11-revision-form-glm54"
+      ],
+      "files_differing_from_committed": [],
+      "files_rewritten_by_steps": [
+        "analysis_form.json",
+        "analysis_form_ds_reasoning.json",
+        "analysis_form_glm54.json",
+        "offline_form.json",
+        "per_prompt_form.jsonl",
+        "per_prompt_form_ds_reasoning.jsonl",
+        "per_prompt_form_glm54.jsonl",
+        "scenarios_form_144.json"
+      ],
+      "paper": "App. B.3, Table 6 (revision form), GLM-5.4 replication, reasoning-mode test",
+      "pass": true,
+      "prepared_json": [
+        {
+          "file": "work/prepared.json",
+          "reproduced": true
+        },
+        {
+          "file": "work-ds-reasoning/prepared.json",
+          "reproduced": true
+        },
+        {
+          "file": "work-glm54/prepared.json",
+          "reproduced": true
+        }
+      ],
+      "restored_files": 1734,
+      "steps": [
+        {
+          "argv": [
+            "form.py"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "analyze.py"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "reasoning.py",
+            "selfcheck"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "reasoning.py",
+            "analyze"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "replicate.py",
+            "selfcheck"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "replicate.py",
+            "analyze"
+          ],
+          "exit": 0
+        }
+      ],
+      "suite": "icml-abc/action-bench-v11-revision-form"
+    },
+    "v12": {
+      "archives": [
+        "v12-reasoning-arms"
+      ],
+      "files_differing_from_committed": [],
+      "files_rewritten_by_steps": [
+        "analysis_v12_reasoning_arms.json",
+        "per_prompt_v12_reasoning_arms.jsonl",
+        "per_prompt_v12_reauthoring.jsonl",
+        "reauthored_edges.json"
+      ],
+      "paper": "App. B.3, B.4, B.7 (closure arms and edge authoring with reasoning)",
+      "pass": true,
+      "prepared_json": [],
+      "restored_files": 792,
+      "steps": [
+        {
+          "argv": [
+            "arms.py",
+            "selfcheck"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "arms.py",
+            "analyze"
+          ],
+          "exit": 0
+        }
+      ],
+      "suite": "icml-abc/action-bench-v12-reasoning-arms"
+    },
+    "v13": {
+      "archives": [
+        "v13-unified"
+      ],
+      "files_differing_from_committed": [],
+      "files_rewritten_by_steps": [
+        "analysis_v13_unified.json",
+        "authored_edges_form.json",
+        "offline_guards.json",
+        "per_prompt_v13_authoring.jsonl",
+        "per_prompt_v13_unified.jsonl",
+        "step_replay.json"
+      ],
+      "paper": "Tables 1-2, Sections 4.2-4.3 (unified protocol)",
+      "pass": true,
+      "prepared_json": [],
+      "restored_files": 2176,
+      "steps": [
+        {
+          "argv": [
+            "unified.py",
+            "selfcheck"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "unified.py",
+            "offline"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "unified.py",
+            "analyze"
+          ],
+          "exit": 0
+        },
+        {
+          "argv": [
+            "step_replay.py"
+          ],
+          "exit": 0
+        }
+      ],
+      "suite": "icml-abc/action-bench-v13-unified"
+    }
+  }
+}

@@ -1,10 +1,13 @@
-# core：PledgeMem 依赖闭包编码器
+# core：PledgeMem 依赖闭包编码器与守卫
 
 [English](README.md)
 
-Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方库（`go test ./...` 可离线运行）。这个包即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径，因此其余每个字节都与生成论文 block R 上下文的编码器相同。
+Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方库（`go test ./...` 可离线运行）。包含两个包：
 
-## 论文用到的部分
+- `knowledge/` 即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径，因此其余每个字节都与生成论文 block R 上下文的编码器相同。
+- `guard/` 是表 1–2 中的工具边界守卫，为本仓库新写（见下文）。
+
+## 论文用到的部分（`knowledge/`）
 
 | 文件 | 在论文中的作用 |
 |---|---|
@@ -17,10 +20,11 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方�
 
 其余文件（`delivery.go`、`feedback.go`、`session_*.go`、`source*.go`、`skill_source.go`、`runtime_observation.go` 等）是同一个包里 CatsLog 的其他契约。保留它们是为了让这个包与实验实际运行的版本逐字节一致。
 
-不在本模块中的部分：
+## 守卫（`guard/`、`cmd/pledge-guard/`）
 
-- **依赖感知的动作守卫**（`g_local`、`g_any`、`g_dep`，表 1–2）是基准测试脚本中的确定性计划级检查，位于 `reproduction/icml-abc/action-bench-v13-unified/unified.py`（`guard_blocks`、`run_guard`）。
-- **生产环境集成**，即 CatsLog Agent Knowledge 读取路径上基于 PostgreSQL 的闭包门控（`internal/store/agent_knowledge_graph*.go`、`agent_knowledge_closure_gate.go`、`internal/service/branch_closure_gate.go`），保留在 catslog 中，需要完整的服务和数据库才能运行。它的端到端测试报告归档在 `reproduction/arch-hardening/closure-aware-branch/`。
+`guard` 实现论文在写调用执行前运行的确定性检查：`Window`（`g_any`）、`Record`（`g_local`）和 `Dependency`（`g_dep`，基于标准边或 LLM 生成的边），支持整份计划检查和逐步检查两种方式。第四种守卫 `Task` 拦截扣留集合 W\* 中任一记录所规定的写操作；它是扩展，不在论文中。论文实验中，守卫是运行脚本里的一个 Python 函数（`unified.py` 的 `guard_blocks`）。`reproduction/guard_parity.py` 驱动 `cmd/pledge-guard`，检查 Go 守卫在每份归档的 block S 计划上拦截的调用及触发记录与之完全相同。
+
+不在本模块中的部分：PostgreSQL 上的闭包读取、搜索和闭包感知门控。CatsLog 在其服务内部运行它们；[`pgstore/`](../pgstore/) 是一份独立的参考实现，CatsLog 的端到端测试报告归档在 `reproduction/arch-hardening/closure-aware-branch/`。
 
 ## 编码器版本
 

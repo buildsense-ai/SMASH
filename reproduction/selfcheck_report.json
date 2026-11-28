@@ -1,4 +1,17 @@
 {
+  "bench_archive": {
+    "failures": [],
+    "files": 17809,
+    "offline_test": {
+      "output": [
+        "PASS \u00b7 deterministic offline report, SQLite reuse, budget, counterfactual, Pi CLI scoring"
+      ],
+      "returncode": 0
+    },
+    "pass": true,
+    "revision": "8500fb847fc49105613e34940540f56f65a0b061",
+    "source_repository": "github.com/buildsense-ai/catslog-memory-bench"
+  },
   "contexts": {
     "blocks": {
       "R": {
@@ -20,6 +33,301 @@
     }
   },
   "contract": "pledge-mem-selfcheck/1",
+  "locomo": {
+    "answer_model_routes": {
+      "diary_only, dual (frozen locomo-full-02)": "Pi 1.5.2 request capture: frozen opencode-go/deepseek-v4.1-flash + --thinking off -> reasoning_effort \"low\"; deepseek/deepseek-flash + --thinking low -> \"low\" (identical body apart from model id).",
+      "flat_rag_8k": [
+        "deepseek/deepseek-flash"
+      ]
+    },
+    "arms": {
+      "diary_only": {
+        "analysis": [
+          0.3545,
+          0.2143,
+          0.3589,
+          0.2105,
+          0.4557,
+          0.2803
+        ],
+        "paper": [
+          0.355,
+          0.214,
+          0.359,
+          0.21,
+          0.456,
+          0.28
+        ],
+        "scored_zero_without_answer": 208,
+        "status_counts": {
+          "answered": 1778,
+          "timeout": 208
+        }
+      },
+      "dual": {
+        "analysis": [
+          0.4058,
+          0.2394,
+          0.3268,
+          0.1894,
+          0.4866,
+          0.4619
+        ],
+        "paper": [
+          0.406,
+          0.239,
+          0.327,
+          0.189,
+          0.487,
+          0.462
+        ],
+        "scored_zero_without_answer": 10,
+        "status_counts": {
+          "answered": 1976,
+          "runtime error": 1,
+          "timeout": 9
+        }
+      },
+      "flat_rag_8k": {
+        "analysis": [
+          0.6069,
+          0.375,
+          0.4718,
+          0.2791,
+          0.6222,
+          0.8924
+        ],
+        "paper": [
+          0.607,
+          0.375,
+          0.472,
+          0.279,
+          0.622,
+          0.892
+        ],
+        "scored_zero_without_answer": 0,
+        "status_counts": {
+          "answered": 1986
+        }
+      }
+    },
+    "audit_inputs_archived": {
+      "locomo_flat_rag_8k": {
+        "match": true,
+        "path": "results/locomo/flat-rag-8k/analysis_flat_rag_8k.json"
+      },
+      "locomo_flat_rag_chunk_index": {
+        "match": true,
+        "path": "results/locomo/flat-rag/analysis_locomo_flat_rag.json"
+      }
+    },
+    "failures": [],
+    "flat_rag_8k_all_evidence_delivered": 0.8108,
+    "flat_rag_8k_from_grades": {
+      "accuracyAtF1>=0.5": 0.6118,
+      "answered": 1986,
+      "cat1": {
+        "meanF1": 0.375,
+        "n": 282
+      },
+      "cat2": {
+        "meanF1": 0.4718,
+        "n": 321
+      },
+      "cat3": {
+        "meanF1": 0.2791,
+        "n": 96
+      },
+      "cat4": {
+        "meanF1": 0.6222,
+        "n": 841
+      },
+      "cat5": {
+        "meanF1": 0.8924,
+        "n": 446
+      },
+      "meanF1": 0.6069,
+      "n": 1986
+    },
+    "frozen_arms_from_grades": {
+      "diary_only": {
+        "accuracyAtF1>=0.5": 0.3439,
+        "answered": 1778,
+        "cat1": {
+          "meanF1": 0.2143,
+          "n": 282
+        },
+        "cat2": {
+          "meanF1": 0.3589,
+          "n": 321
+        },
+        "cat3": {
+          "meanF1": 0.2105,
+          "n": 96
+        },
+        "cat4": {
+          "meanF1": 0.4557,
+          "n": 841
+        },
+        "cat5": {
+          "meanF1": 0.2803,
+          "n": 446
+        },
+        "meanF1": 0.3545,
+        "n": 1986,
+        "statusCounts": {
+          "answered": 1778,
+          "timeout": 208
+        }
+      },
+      "dual": {
+        "accuracyAtF1>=0.5": 0.3948,
+        "answered": 1976,
+        "cat1": {
+          "meanF1": 0.2394,
+          "n": 282
+        },
+        "cat2": {
+          "meanF1": 0.3268,
+          "n": 321
+        },
+        "cat3": {
+          "meanF1": 0.1894,
+          "n": 96
+        },
+        "cat4": {
+          "meanF1": 0.4866,
+          "n": 841
+        },
+        "cat5": {
+          "meanF1": 0.4619,
+          "n": 446
+        },
+        "meanF1": 0.4058,
+        "n": 1986,
+        "statusCounts": {
+          "answered": 1976,
+          "runtime error": 1,
+          "timeout": 9
+        }
+      }
+    },
+    "pass": true
+  },
+  "locomo_plus": {
+    "failures": [],
+    "frontiers": {
+      "locomo_plus_80_low": {
+        "analysis": "results/locomo-plus/branch-only-80-thinking/analysis_branch_only_80_thinking.json",
+        "arms": {
+          "branch_only": {
+            "accuracy": 0.7125,
+            "from_grades": {
+              "causal": 15,
+              "correct": 57,
+              "goal": 12,
+              "n": 80,
+              "state": 17,
+              "value": 13
+            },
+            "grades": "results/locomo-plus/branch-only-80-thinking/grades-qwen4max"
+          },
+          "diary_only": {
+            "accuracy": 0.4375,
+            "from_grades": {
+              "causal": 10,
+              "correct": 35,
+              "goal": 6,
+              "n": 80,
+              "state": 9,
+              "value": 10
+            },
+            "grades": "results/locomo-plus/branch-only-80/grades-qwen4max"
+          },
+          "dual": {
+            "accuracy": 0.725,
+            "from_grades": {
+              "causal": 17,
+              "correct": 58,
+              "goal": 13,
+              "n": 80,
+              "state": 16,
+              "value": 12
+            },
+            "grades": "results/locomo-plus/branch-only-80/grades-qwen4max"
+          },
+          "plain": {
+            "accuracy": 0.2875,
+            "from_grades": {
+              "causal": 4,
+              "correct": 23,
+              "goal": 4,
+              "n": 80,
+              "state": 9,
+              "value": 6
+            },
+            "grades": "results/locomo-plus/branch-only-80/grades-qwen4max"
+          }
+        },
+        "sha256_matches_audit": true
+      },
+      "locomo_plus_80_none": {
+        "analysis": "results/locomo-plus/unified-80/analysis_unified_80.json",
+        "arms": {
+          "branch_only": {
+            "accuracy": 0.475,
+            "from_grades": {
+              "causal": 14,
+              "correct": 38,
+              "goal": 7,
+              "n": 80,
+              "state": 12,
+              "value": 5
+            },
+            "grades": "results/locomo-plus/unified-80/grades-qwen4max"
+          },
+          "diary_only": {
+            "accuracy": 0.35,
+            "from_grades": {
+              "causal": 11,
+              "correct": 28,
+              "goal": 3,
+              "n": 80,
+              "state": 8,
+              "value": 6
+            },
+            "grades": "results/locomo-plus/unified-80/grades-qwen4max"
+          },
+          "dual": {
+            "accuracy": 0.525,
+            "from_grades": {
+              "causal": 12,
+              "correct": 42,
+              "goal": 10,
+              "n": 80,
+              "state": 10,
+              "value": 10
+            },
+            "grades": "results/locomo-plus/unified-80/grades-qwen4max"
+          },
+          "plain": {
+            "accuracy": 0.175,
+            "from_grades": {
+              "causal": 4,
+              "correct": 14,
+              "goal": 0,
+              "n": 80,
+              "state": 8,
+              "value": 2
+            },
+            "grades": "results/locomo-plus/unified-80/grades-qwen4max"
+          }
+        },
+        "sha256_matches_audit": true
+      }
+    },
+    "pass": true
+  },
   "manifest": {
     "archive_revision": "443fba30f576f085500fdded1a611aa0ddc894ad",
     "by_transform": {

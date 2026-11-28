@@ -1,0 +1,415 @@
+{
+  "disclosure": {
+    "answerModel": "deepseek/deepseek-flash",
+    "frozenArmsAnswerModel": "opencode-go/deepseek-v4.1-flash",
+    "note": "Frozen locomo-full-02 arms (Plain/Obelisk/Diary-only/Dual) were answered by opencode-go/deepseek-v4.1-flash; Flat RAG by deepseek/deepseek-flash. Flat RAG vs frozen-arm differences therefore mix retrieval method and base model.",
+    "primaryMetric": "Primary: upstream LoCoMo category-specific F1 + adversarial abstention (identical scorer to locomo-full-02 Table 2). Secondary: upstream LoCoMo-Plus llm_as_judge per-category prompts."
+  },
+  "config": {
+    "manifestSHA256": "44b9e97103b06b7b5f28b3dc38c4ef1b823d2e21fc0484f17ab87bde939dd67c",
+    "original": "3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376",
+    "plus": "059f4e3d38f7f1f96765e8e2cb7de3097551bffb",
+    "model": "deepseek/deepseek-flash",
+    "provider": "magpie",
+    "judge": "meta-llama/llama-3.1-70b-instruct",
+    "pi": "1.5.2",
+    "obelisk": "0.3.2",
+    "branchMode": "contextual-quoted-selection-v3",
+    "workers": 5,
+    "branchSeconds": 35.0,
+    "arm": "flat_rag",
+    "derivedFrom": "locomo-full-02",
+    "embedModel": "openrouter/qwen/qwen3-embedding-8b",
+    "chunkChars": 2000,
+    "contextBytes": 16384,
+    "retrieval": "cosine top-k, greedy whole-chunk packing into 16384 B, chronological order (LongMemEval flat_rag)",
+    "originalMetric": "Primary: upstream LoCoMo category-specific F1 + adversarial abstention (identical scorer to locomo-full-02 Table 2). Secondary: upstream LoCoMo-Plus llm_as_judge per-category prompts.",
+    "substitution": {
+      "reason": "opencode-go/deepseek-v4.1-flash quota-blocked on 2026-11-22 (HTTP 429); user directed the LongMemEval stack",
+      "frozenModel": "opencode-go/deepseek-v4.1-flash",
+      "model": "deepseek/deepseek-flash",
+      "note": "Frozen locomo-full-02 arms (Plain/Obelisk/Diary-only/Dual) were answered by opencode-go/deepseek-v4.1-flash; Flat RAG by deepseek/deepseek-flash."
+    },
+    "judgeRoute": "Magpie (127.0.0.1:3425) -> OpenRouter; locomo-full-02 called OpenRouter directly (that key is now at its $1 cap)",
+    "judgeWorkers": 16,
+    "answerWorkers": 5,
+    "workersNote": "Answers ran at 5 workers; judge raised to 16 after OpenRouter top-up (user-approved 2026-11-22)"
+  },
+  "scores_F1": {
+    "flat_rag": {
+      "mean": 0.4499,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.4199,
+      "statusCounts": {
+        "answered": 1986
+      },
+      "cat1": {
+        "n": 282,
+        "mean": 0.3801
+      },
+      "cat2": {
+        "n": 321,
+        "mean": 0.248
+      },
+      "cat3": {
+        "n": 96,
+        "mean": 0.2144
+      },
+      "cat4": {
+        "n": 841,
+        "mean": 0.5543
+      },
+      "cat5": {
+        "n": 446,
+        "mean": 0.4933
+      }
+    },
+    "plain": {
+      "mean": 0.2251,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.2261,
+      "statusCounts": {
+        "answered": 1985,
+        "timeout": 1
+      },
+      "cat1": {
+        "n": 282,
+        "mean": 0.0071
+      },
+      "cat2": {
+        "n": 321,
+        "mean": 0.0019
+      },
+      "cat3": {
+        "n": 96,
+        "mean": 0.0454
+      },
+      "cat4": {
+        "n": 841,
+        "mean": 0.0036
+      },
+      "cat5": {
+        "n": 446,
+        "mean": 0.9798
+      }
+    },
+    "obelisk": {
+      "mean": 0.3868,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.3862,
+      "statusCounts": {
+        "answered": 1783,
+        "timeout": 202,
+        "runtime error": 1
+      },
+      "cat1": {
+        "n": 282,
+        "mean": 0.1888
+      },
+      "cat2": {
+        "n": 321,
+        "mean": 0.325
+      },
+      "cat3": {
+        "n": 96,
+        "mean": 0.1673
+      },
+      "cat4": {
+        "n": 841,
+        "mean": 0.3692
+      },
+      "cat5": {
+        "n": 446,
+        "mean": 0.6368
+      }
+    },
+    "diary_only": {
+      "mean": 0.3545,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.3439,
+      "statusCounts": {
+        "answered": 1778,
+        "timeout": 208
+      },
+      "cat1": {
+        "n": 282,
+        "mean": 0.2143
+      },
+      "cat2": {
+        "n": 321,
+        "mean": 0.3589
+      },
+      "cat3": {
+        "n": 96,
+        "mean": 0.2105
+      },
+      "cat4": {
+        "n": 841,
+        "mean": 0.4557
+      },
+      "cat5": {
+        "n": 446,
+        "mean": 0.2803
+      }
+    },
+    "dual": {
+      "mean": 0.4058,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.3948,
+      "statusCounts": {
+        "answered": 1976,
+        "timeout": 9,
+        "runtime error": 1
+      },
+      "cat1": {
+        "n": 282,
+        "mean": 0.2394
+      },
+      "cat2": {
+        "n": 321,
+        "mean": 0.3268
+      },
+      "cat3": {
+        "n": 96,
+        "mean": 0.1894
+      },
+      "cat4": {
+        "n": 841,
+        "mean": 0.4866
+      },
+      "cat5": {
+        "n": 446,
+        "mean": 0.4619
+      }
+    }
+  },
+  "tests_F1": {
+    "flat_rag_vs_plain": {
+      "meanDifference": 0.2248,
+      "bootstrap95CI": [
+        0.2006,
+        0.2489
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 608,
+        "otherOnly": 223,
+        "exactP": 5.4925924615800786e-42
+      },
+      "signTest": {
+        "flatHigher": 1226,
+        "otherHigher": 224,
+        "exactP": 2.4874560695971015e-167
+      },
+      "byCategory": {
+        "cat1": {
+          "flatOnly": 93,
+          "otherOnly": 2,
+          "exactP": 2.3027165367763423e-25
+        },
+        "cat2": {
+          "flatOnly": 50,
+          "otherOnly": 1,
+          "exactP": 4.618527782440651e-14
+        },
+        "cat3": {
+          "flatOnly": 14,
+          "otherOnly": 0,
+          "exactP": 0.0001220703125
+        },
+        "cat4": {
+          "flatOnly": 449,
+          "otherOnly": 1,
+          "exactP": 3.1024764155010632e-133
+        },
+        "cat5": {
+          "flatOnly": 2,
+          "otherOnly": 219,
+          "exactP": 1.4559079246186211e-62
+        }
+      }
+    },
+    "flat_rag_vs_obelisk": {
+      "meanDifference": 0.0631,
+      "bootstrap95CI": [
+        0.0411,
+        0.085
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 388,
+        "otherOnly": 321,
+        "exactP": 0.013131422507624054
+      },
+      "signTest": {
+        "flatHigher": 771,
+        "otherHigher": 542,
+        "exactP": 2.830634941143974e-10
+      },
+      "byCategory": {
+        "cat1": {
+          "flatOnly": 67,
+          "otherOnly": 18,
+          "exactP": 8.412315212060281e-08
+        },
+        "cat2": {
+          "flatOnly": 26,
+          "otherOnly": 77,
+          "exactP": 4.945479817326375e-07
+        },
+        "cat3": {
+          "flatOnly": 10,
+          "otherOnly": 6,
+          "exactP": 0.454498291015625
+        },
+        "cat4": {
+          "flatOnly": 229,
+          "otherOnly": 100,
+          "exactP": 8.724644078623403e-13
+        },
+        "cat5": {
+          "flatOnly": 56,
+          "otherOnly": 120,
+          "exactP": 1.5893268795678758e-06
+        }
+      }
+    },
+    "flat_rag_vs_diary_only": {
+      "meanDifference": 0.0954,
+      "bootstrap95CI": [
+        0.075,
+        0.1152
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 408,
+        "otherOnly": 257,
+        "exactP": 5.184623070708571e-09
+      },
+      "signTest": {
+        "flatHigher": 781,
+        "otherHigher": 526,
+        "exactP": 1.8181156803794896e-12
+      },
+      "byCategory": {
+        "cat1": {
+          "flatOnly": 65,
+          "otherOnly": 21,
+          "exactP": 2.153178892346558e-06
+        },
+        "cat2": {
+          "flatOnly": 27,
+          "otherOnly": 74,
+          "exactP": 3.179887631046166e-06
+        },
+        "cat3": {
+          "flatOnly": 8,
+          "otherOnly": 10,
+          "exactP": 0.8145294189453125
+        },
+        "cat4": {
+          "flatOnly": 172,
+          "otherOnly": 111,
+          "exactP": 0.00034472275481381713
+        },
+        "cat5": {
+          "flatOnly": 136,
+          "otherOnly": 41,
+          "exactP": 4.240491398201389e-13
+        }
+      }
+    },
+    "flat_rag_vs_dual": {
+      "meanDifference": 0.0441,
+      "bootstrap95CI": [
+        0.0248,
+        0.0644
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 339,
+        "otherOnly": 289,
+        "exactP": 0.0504596643377535
+      },
+      "signTest": {
+        "flatHigher": 699,
+        "otherHigher": 576,
+        "exactP": 0.0006283444057845383
+      },
+      "byCategory": {
+        "cat1": {
+          "flatOnly": 57,
+          "otherOnly": 24,
+          "exactP": 0.00031731691802228086
+        },
+        "cat2": {
+          "flatOnly": 30,
+          "otherOnly": 63,
+          "exactP": 0.0008100087738623599
+        },
+        "cat3": {
+          "flatOnly": 8,
+          "otherOnly": 6,
+          "exactP": 0.79052734375
+        },
+        "cat4": {
+          "flatOnly": 159,
+          "otherOnly": 125,
+          "exactP": 0.05001631891918677
+        },
+        "cat5": {
+          "flatOnly": 85,
+          "otherOnly": 71,
+          "exactP": 0.29793364454191906
+        }
+      }
+    }
+  },
+  "judge_secondary": {
+    "model": "meta-llama/llama-3.1-70b-instruct",
+    "route": "Magpie (127.0.0.1:3425) -> OpenRouter; locomo-full-02 called OpenRouter directly (that key is now at its $1 cap)",
+    "n": 1986,
+    "protocol": "LoCoMo-Plus evaluation_framework/task_eval/llm_as_judge.py @059f4e3 per-category prompts, temperature 0, max_tokens 512; correct=1, partial=0.5, wrong=0",
+    "mean": 0.5864,
+    "labels": {
+      "correct": 909,
+      "partial": 511,
+      "wrong": 566
+    },
+    "cat1": 0.5248,
+    "cat2": 0.6386,
+    "cat3": 0.5938,
+    "cat4": 0.6379,
+    "cat5": 0.4888,
+    "agreementWithF1>=0.5": 0.6788,
+    "comparability": "Not comparable to Table 2: locomo-full-02 scored the original suite with the upstream F1 scorer only (its llama judge graded LoCoMo-Plus Cognitive items). Paired tests use F1."
+  },
+  "retrieval": {
+    "contextBytesMax": 16383,
+    "kMedian": 61,
+    "allEvidenceDelivered": 0.8794
+  },
+  "tokens": {
+    "embedding": 361390,
+    "embeddingCostUSD": 0.004295,
+    "answerInput": 11460040,
+    "answerOutput": 41521,
+    "answerCacheRead": 0,
+    "answerTotalAllAttempts": 11501561,
+    "answerTotalFinal": 11501561,
+    "answerAttempts": 1986,
+    "judgeInput": 511644,
+    "judgeOutput": 77787,
+    "judgeCostUSD": 0.42439
+  },
+  "errors": {
+    "finalNonAnswered": 0,
+    "retriedTasks": 0,
+    "ledgerKeysCovered": 1986,
+    "judgeFinalNon200": 0,
+    "judgeKeysCovered": 1986,
+    "judgeTransientRetries": 0,
+    "embedNon200": 0,
+    "finalErrorsAllStages": 0
+  }
+}

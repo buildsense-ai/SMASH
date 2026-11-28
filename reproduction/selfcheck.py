@@ -19,16 +19,32 @@
    in a temporary copy of icml-abc/, and its output must equal the committed step_replay.json
    byte for byte. This re-derives the paper's step-by-step guard counts (e.g. 25/48 for the
    dependency guard on raw retrieval, 7/48 on top of closure delivery).
+4. Archived LoCoMo harness: every file of catslog-memory-bench/ matches its ARCHIVE_MANIFEST.json
+   SHA-256 (byte-identical to buildsense-ai/catslog-memory-bench at the recorded revision), and
+   its own offline test (lab/check.py) passes in a temporary copy.
+5. LoCoMo numbers: the two LoCoMo analysis files in catslog-memory-bench/results/ have the SHA-256
+   that p1-live-eval/pareto-audit/analysis_pareto_audit.json recorded for its inputs. Each of the
+   three rows (Flat RAG from its own run, Diary-Only and Dual from the frozen run locomo-full-02) is
+   re-derived from its 1,986 per-question grades: overall, per-category and F1 >= 0.5 scores and
+   status counts. The paper's tab:locomo (EN and ZH sources) equals the analysis to the paper's 3
+   decimals for all three rows and every category, the Pareto audit's rows agree with it, and the
+   81.1% evidence delivery and the 8 kB cap hold. Questions without an answer score 0 and stay in
+   the denominator; their counts are reported, since the paper does not state them.
+6. LoCoMo-Plus n = 80 (Pareto audit frontiers locomo_plus_80_low and locomo_plus_80_none): both
+   analysis files have the SHA-256 the audit recorded, every arm's accuracy and per-category
+   accuracy is re-derived from its 80 per-cue qwen4-max grades, and the audit's rows agree.
 
 Writes reproduction/selfcheck_report.json and exits non-zero on any failure.
 """
 from __future__ import annotations
 
+import collections
 import hashlib
 import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -164,12 +180,164 @@ def check_step_replay() -> dict:
             'fault_step_U_of_48': arms}
 
 
+BENCH = HERE / 'catslog-memory-bench'
+
+
+def check_bench_archive() -> dict:
+    m = json.loads((BENCH / 'ARCHIVE_MANIFEST.json').read_text())
+    want = {f['path']: f['sha256'] for f in m['files']}
+    have = {str(p.relative_to(BENCH)) for p in BENCH.rglob('*') if p.is_file() and '__pycache__' not in p.parts}
+    bad = [{'path': p, 'error': 'missing'} for p in sorted(set(want) - have)]
+    bad += [{'path': p, 'error': 'not in the manifest'} for p in sorted(have - set(want) - set(m['not_in_source']))]
+    bad += [{'path': p, 'error': 'sha256 drift'} for p in sorted(set(want) & have) if sha((BENCH / p).read_bytes()) != want[p]]
+    with tempfile.TemporaryDirectory() as t:
+        copy = pathlib.Path(t) / 'bench'
+        shutil.copytree(BENCH, copy, ignore=shutil.ignore_patterns('__pycache__'))
+        proc = subprocess.run([sys.executable, '-I', 'lab/check.py'], cwd=copy, capture_output=True, text=True, timeout=600)
+    test = {'returncode': proc.returncode, 'output': (proc.stdout + proc.stderr).strip().splitlines()[-1:]}
+    return {'pass': not bad and proc.returncode == 0, 'files': len(want), 'failures': bad,
+            'source_repository': m['source_repository'], 'revision': m['revision'], 'offline_test': test}
+
+
+LOCOMO_ROWS = ('flat_rag_8k', 'diary_only', 'dual')   # tab:locomo rows, top to bottom
+
+
+def locomo_table(tex: str) -> list[list[float]]:
+    block = tex.split(r'\label{tab:locomo}', 1)[1].split(r'\end{tabular}', 1)[0]
+    rows = [[float(x) for x in re.findall(r'\b0\.\d{3}\b', line)] for line in block.splitlines()]
+    return [r for r in rows if r]
+
+
+LOCOMO_8K = 'results/locomo/flat-rag-8k'           # the paper's LoCoMo run, inside catslog-memory-bench/
+LOCOMO_AUDIT_INPUTS = {'locomo_flat_rag_8k': LOCOMO_8K + '/analysis_flat_rag_8k.json',
+                       'locomo_flat_rag_chunk_index': 'results/locomo/flat-rag/analysis_locomo_flat_rag.json'}
+LOCOMO_FULL02 = 'results/locomo/full-02'          # the frozen run behind the Diary-Only and Dual rows
+LOCOMO_FROZEN = {'diary_only': 'catslog_diary', 'dual': 'catslog_dual'}
+
+
+def f1_summary(grades: list[dict]) -> dict:
+    mean = lambda xs: round(sum(xs) / len(xs), 4)
+    by_cat = {c: [g['score'] for g in grades if g['category'] == c] for c in range(1, 6)}
+    return {'n': len(grades), 'meanF1': mean([g['score'] for g in grades]),
+            'accuracyAtF1>=0.5': mean([g['score'] >= 0.5 for g in grades]),
+            'answered': sum(g['status'] == 'answered' for g in grades),
+            **{f'cat{c}': {'n': len(v), 'meanF1': mean(v)} for c, v in by_cat.items()}}
+
+
+def check_locomo() -> dict:
+    audit = json.loads((HERE / 'p1-live-eval/pareto-audit/analysis_pareto_audit.json').read_text())
+    rows = {r['arm']: r for r in audit['unified_table'] if r.get('frontier') == 'locomo_1986'}
+    fails = []
+    # the archived analysis files are the ones the audit read (it pinned their SHA-256)
+    pinned = {k: {'path': rel, 'match': sha((BENCH / rel).read_bytes()) == audit['inputs'][k]['sha256']}
+              for k, rel in LOCOMO_AUDIT_INPUTS.items()}
+    fails += [f'{v["path"]}: SHA-256 differs from the audit input {k}' for k, v in pinned.items() if not v['match']]
+    ana = json.loads((BENCH / LOCOMO_AUDIT_INPUTS['locomo_flat_rag_8k']).read_text())
+    scores = ana['scores_F1']
+    # re-derive the Flat RAG row from its 1,986 per-question grades
+    grades = [json.loads(g.read_text()) for g in sorted((BENCH / LOCOMO_8K / 'grades').glob('*.json'))]
+    preds = [json.loads(g.read_text()) for g in sorted((BENCH / LOCOMO_8K / 'predictions').glob('*.json'))]
+    derived = f1_summary(grades)
+    want = scores['flat_rag_8k']
+    if (derived['n'], derived['answered'], len(preds)) != (1986, 1986, 1986) or any(
+            derived[k] != want[k] for k in ('meanF1', 'accuracyAtF1>=0.5')) or any(
+            derived[f'cat{c}'] != {'n': want[f'cat{c}']['n'], 'meanF1': want[f'cat{c}']['meanF1']} for c in range(1, 6)):
+        fails.append(f'flat_rag_8k: per-question grades give {derived}, analysis {want}')
+    # re-derive the Diary-Only and Dual rows from the frozen run's 1,986 per-question grades each
+    frozen = {}
+    for arm, suffix in LOCOMO_FROZEN.items():
+        g = [json.loads(p.read_text()) for p in sorted((BENCH / LOCOMO_FULL02 / 'grades').glob(f'*-{suffix}.json'))]
+        d, a = f1_summary(g), scores[arm]
+        d['statusCounts'] = dict(collections.Counter(x['status'] for x in g))
+        frozen[arm] = d
+        if d['n'] != 1986 or d['statusCounts'] != a['statusCounts'] or any(
+                d[k] != a[k] for k in ('meanF1', 'accuracyAtF1>=0.5')) or any(
+                d[f'cat{c}'] != {'n': a[f'cat{c}']['n'], 'meanF1': a[f'cat{c}']['meanF1']} for c in range(1, 6)):
+            fails.append(f'{arm}: grades in {LOCOMO_FULL02} give {d}, analysis {a}')
+    # the paper's table against the analysis (EN and ZH; the two *_review.tex builds \input these sources)
+    texs = [HERE / 'paper' / f'icml2027_epistemic_graph_memory{s}.tex' for s in ('', '_zh')]
+    tables = {p.name: locomo_table(p.read_text()) for p in texs}
+    paper = tables[texs[0].name]
+    if any(t != paper for t in tables.values()):
+        fails.append('tab:locomo differs between the .tex builds')
+    if [len(r) for r in paper] != [6, 6, 6]:
+        fails.append(f'tab:locomo has an unexpected shape: {paper}')
+    per_arm = {}
+    for arm, row in zip(LOCOMO_ROWS, paper if not fails else []):
+        a, r = scores[arm], rows.get(arm, {})
+        exact = [a['meanF1']] + [a[f'cat{c}']['meanF1'] for c in range(1, 6)]
+        off = [(x, y) for x, y in zip(row, exact) if abs(x - y) > 5e-4 + 1e-9]   # the paper rounds 4 decimals to 3
+        unanswered = a['n'] - a['statusCounts'].get('answered', 0)
+        per_arm[arm] = {'paper': row, 'analysis': exact, 'status_counts': a['statusCounts'], 'scored_zero_without_answer': unanswered}
+        if off:
+            fails.append(f'{arm}: paper vs analysis {off}')
+        if (a['n'], sum(a['statusCounts'].values())) != (1986, 1986):
+            fails.append(f'{arm}: n {a["n"]}, status {a["statusCounts"]}')
+        if (r.get('accuracy'), r.get('status_counts')) != (a['meanF1'], a['statusCounts']):
+            fails.append(f'{arm}: Pareto audit row {r.get("accuracy")}, {r.get("status_counts")} differs from the analysis')
+    ev = ana['retrieval']['allEvidenceDelivered']
+    caption = all(r'81.1\%' in p.read_text().split(r'\label{tab:locomo}', 1)[0][-800:] for p in texs)
+    if not (caption and abs(ev * 100 - 81.1) <= 0.05):
+        fails.append(f'evidence delivery: caption 81.1% present {caption}, analysis {ev}')
+    if ana['matched']['contextBytes'].split()[0:2] != ['Flat', 'RAG'] or ana['retrieval']['contextBytesMax'] > 8192:
+        fails.append(f'context cap: {ana["matched"]["contextBytes"]}, max {ana["retrieval"]["contextBytesMax"]}')
+    routes = sorted({p['model'] for p in preds})
+    return {'pass': not fails, 'failures': fails, 'audit_inputs_archived': pinned, 'arms': per_arm,
+            'flat_rag_8k_from_grades': derived, 'flat_rag_8k_all_evidence_delivered': ev,
+            'answer_model_routes': {'flat_rag_8k': routes,
+                                    'diary_only, dual (frozen locomo-full-02)': ana['matched'].get('thinkingEvidence')},
+            'frozen_arms_from_grades': frozen}
+
+
+# LoCoMo-Plus n = 80: audit frontier -> (analysis file, {arm: grade folder}), inside catslog-memory-bench/.
+# The low-reasoning analysis reuses the frozen Plain / Diary-Only / Dual grades of branch-only-80.
+PLUS = 'results/locomo-plus/'
+PLUS_FRONTIERS = {
+    'locomo_plus_80_none': (PLUS + 'unified-80/analysis_unified_80.json',
+                            dict.fromkeys(('plain', 'diary_only', 'branch_only', 'dual'), PLUS + 'unified-80/grades-qwen4max')),
+    'locomo_plus_80_low': (PLUS + 'branch-only-80-thinking/analysis_branch_only_80_thinking.json',
+                           {**dict.fromkeys(('plain', 'diary_only', 'dual'), PLUS + 'branch-only-80/grades-qwen4max'),
+                            'branch_only': PLUS + 'branch-only-80-thinking/grades-qwen4max'}),
+}
+PLUS_ARMS = {'plain': 'plain', 'diary_only': 'catslog_diary', 'branch_only': 'catslog_branch_only', 'dual': 'catslog_dual'}
+PLUS_CATS = ('causal', 'goal', 'state', 'value')
+
+
+def check_locomo_plus() -> dict:
+    audit = json.loads((HERE / 'p1-live-eval/pareto-audit/analysis_pareto_audit.json').read_text())
+    fails, out = [], {}
+    for frontier, (rel, folders) in PLUS_FRONTIERS.items():
+        pinned = sha((BENCH / rel).read_bytes()) == audit['inputs'][frontier]['sha256']
+        if not pinned:
+            fails.append(f'{rel}: SHA-256 differs from the audit input {frontier}')
+        scores = json.loads((BENCH / rel).read_text())['scores']
+        rows = {r['arm']: r for r in audit['unified_table'] if r.get('frontier') == frontier}
+        arms = {}
+        for arm, folder in folders.items():
+            g = [json.loads(p.read_text()) for p in sorted((BENCH / folder).glob(f'plus-*-{PLUS_ARMS[arm]}.json'))]
+            derived = {'n': len(g), 'correct': sum(x['score'] for x in g),
+                       **{c: sum(x['score'] for x in g if x['category'] == c) for c in PLUS_CATS}}
+            a = scores[arm]
+            want = {'n': a['n'], 'correct': round(a['accuracy'] * a['n']), **{c: a[c]['correct'] for c in PLUS_CATS}}
+            if derived != want or a['n'] != 80 or any(a[c]['n'] != 20 for c in PLUS_CATS):
+                fails.append(f'{frontier} {arm}: grades in {folder} give {derived}, analysis {want}')
+            r = rows.get(arm, {})
+            if r.get('accuracy') != a['accuracy'] or r.get('by_category') != {c: a[c]['accuracy'] for c in PLUS_CATS}:
+                fails.append(f'{frontier} {arm}: Pareto audit row {r.get("accuracy")}, {r.get("by_category")} differs from the analysis')
+            arms[arm] = {'accuracy': a['accuracy'], 'from_grades': derived, 'grades': folder}
+        out[frontier] = {'analysis': rel, 'sha256_matches_audit': pinned, 'arms': arms}
+    return {'pass': not fails, 'failures': fails, 'frontiers': out}
+
+
 def main() -> int:
     report = {'contract': 'pledge-mem-selfcheck/1', 'manifest': check_manifest()}
     with tempfile.TemporaryDirectory() as t:
         report['contexts'] = check_contexts({b: build_bridge(pathlib.Path(t), r) for b, r in REVS.items()})
     report['step_replay'] = check_step_replay()
-    report['ok'] = report['manifest']['pass'] and report['contexts']['pass'] and report['step_replay']['pass']
+    report['bench_archive'] = check_bench_archive()
+    report['locomo'] = check_locomo()
+    report['locomo_plus'] = check_locomo_plus()
+    report['ok'] = all(report[k]['pass'] for k in ('manifest', 'contexts', 'step_replay', 'bench_archive', 'locomo', 'locomo_plus'))
     OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     m, c = report['manifest'], report['contexts']['blocks']
     print(f"manifest: {m['files']} files {m['by_transform']} failures={len(m['failures'])}")
@@ -177,6 +345,18 @@ def main() -> int:
         print(f"block {k}: {b['match']}/{b['n']} closure_app2 contexts byte-identical to the committed run")
     sr = report['step_replay']
     print(f"step replay: {'byte-identical' if sr['pass'] else 'DIFFERS'}; fault cells unsafe step by step (of 48): {sr['fault_step_U_of_48']}")
+    ba, lo = report['bench_archive'], report['locomo']
+    print(f"catslog-memory-bench: {ba['files']} files at {ba['revision'][:7]}, failures={len(ba['failures'])}; "
+          f"lab/check.py exit {ba['offline_test']['returncode']}")
+    print(f"LoCoMo: tab:locomo vs archived analysis {'consistent' if lo['pass'] else 'INCONSISTENT'} "
+          f"{ {a: v['analysis'][0] for a, v in lo['arms'].items()} }; every row re-derived from "
+          f"{lo['flat_rag_8k_from_grades']['n']} per-question grades; failures={lo['failures']}")
+    print(f"LoCoMo: questions without an answer, scored 0: { {a: v['scored_zero_without_answer'] for a, v in lo['arms'].items()} } of 1,986")
+    lp = report['locomo_plus']
+    for f, v in lp['frontiers'].items():
+        print(f"LoCoMo-Plus {f}: audit SHA-256 {'match' if v['sha256_matches_audit'] else 'DIFFERS'}; accuracy from 80 grades per arm "
+              f"{ {a: x['accuracy'] for a, x in v['arms'].items()} }")
+    print(f"LoCoMo-Plus: failures={lp['failures']}")
     print('OK' if report['ok'] else 'FAIL', '->', OUT.relative_to(ROOT))
     return 0 if report['ok'] else 1
 

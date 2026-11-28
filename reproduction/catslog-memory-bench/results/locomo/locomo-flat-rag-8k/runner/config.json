@@ -1,0 +1,22 @@
+{
+  "manifestSHA256": "44b9e97103b06b7b5f28b3dc38c4ef1b823d2e21fc0484f17ab87bde939dd67c",
+  "original": "3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376",
+  "plus": "059f4e3d38f7f1f96765e8e2cb7de3097551bffb",
+  "model": "deepseek/deepseek-flash",
+  "provider": "magpie",
+  "pi": "1.5.2",
+  "obelisk": "0.3.2",
+  "branchMode": "contextual-quoted-selection-v3",
+  "workers": 5,
+  "branchSeconds": 35.0,
+  "arm": "flat_rag",
+  "derivedFrom": "locomo-flat-rag (chunk embeddings reused read-only)",
+  "embedModel": "openrouter/qwen/qwen3-embedding-8b",
+  "chunkChars": 2000,
+  "contextBytes": 8192,
+  "retrieval": "cosine top-k over locomo-flat-rag chunk vectors, greedy whole-chunk packing into 8192 B, chronological order",
+  "originalMetric": "upstream LoCoMo category-specific F1 + adversarial abstention (identical scorer to locomo-full-02); no LLM judge",
+  "answerWorkers": 16,
+  "thinking": "low",
+  "thinkingEvidence": "Pi 1.5.2 request capture: frozen opencode-go/deepseek-v4.1-flash + --thinking off -> reasoning_effort \"low\"; deepseek/deepseek-flash + --thinking low -> \"low\" (identical body apart from model id)."
+}

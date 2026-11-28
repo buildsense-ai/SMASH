@@ -1,0 +1,549 @@
+{
+  "matched": {
+    "weights": "DeepSeek-V4.1-Flash (frozen arms via opencode-go/deepseek-v4.1-flash; Flat RAG via deepseek/deepseek-flash)",
+    "reasoningEffort": "low for all arms",
+    "thinkingEvidence": "Pi 1.5.2 request capture: frozen opencode-go/deepseek-v4.1-flash + --thinking off -> reasoning_effort \"low\"; deepseek/deepseek-flash + --thinking low -> \"low\" (identical body apart from model id).",
+    "contextBytes": "Flat RAG context <= 8192 B; frozen Diary-only/Dual main-session budget LAB_BYTES=8192; Plain none",
+    "prompt": "identical question + instruction (asserted against locomo-full-02 plain predictions)",
+    "harness": "Pi 1.5.2, same LME system prompt as the frozen Plain arm",
+    "scorer": "upstream LoCoMo category-specific F1 + adversarial abstention (identical scorer to locomo-full-02); no LLM judge"
+  },
+  "residualDifferences": [
+    "Serving route differs (opencode-go vs deepseek); same model family per models.json, weight identity not verifiable from here.",
+    "Question embeddings were recomputed once (1,986 strings, see tokens.questionEmbedding) because locomo-flat-rag did not persist them; chunk embeddings are reused read-only. Provider float nondeterminism: repacking at 16 KiB with the new vectors reproduces the saved locomo-flat-rag chunk sets with mean Jaccard 0.956, and every new top-10 chunk lies inside the old set.",
+    "Frozen arms had timeouts/runtime errors scored 0 (see statusCounts); Flat RAG had none.",
+    "Retrieval method itself differs by design (dense top-k chunks vs Diary/Branch).",
+    "The frozen Table 2 Dual is the v3 Branch (contextual-quoted-selection-v3: 35 s deadline, 4 KiB Branch window, BM25 only), not the v4.1 Branch used on LoCoMo-Plus."
+  ],
+  "scores_F1": {
+    "flat_rag_8k": {
+      "meanF1": 0.6069,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.6118,
+      "statusCounts": {
+        "answered": 1986
+      },
+      "totalTokens": 6581816,
+      "meanTokensPerQuestion": 3314.1,
+      "cat1": {
+        "n": 282,
+        "meanF1": 0.375
+      },
+      "cat2": {
+        "n": 321,
+        "meanF1": 0.4718
+      },
+      "cat3": {
+        "n": 96,
+        "meanF1": 0.2791
+      },
+      "cat4": {
+        "n": 841,
+        "meanF1": 0.6222
+      },
+      "cat5": {
+        "n": 446,
+        "meanF1": 0.8924
+      }
+    },
+    "plain": {
+      "meanF1": 0.2251,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.2261,
+      "statusCounts": {
+        "answered": 1985,
+        "timeout": 1
+      },
+      "totalTokens": 674403,
+      "meanTokensPerQuestion": 339.6,
+      "cat1": {
+        "n": 282,
+        "meanF1": 0.0071
+      },
+      "cat2": {
+        "n": 321,
+        "meanF1": 0.0019
+      },
+      "cat3": {
+        "n": 96,
+        "meanF1": 0.0454
+      },
+      "cat4": {
+        "n": 841,
+        "meanF1": 0.0036
+      },
+      "cat5": {
+        "n": 446,
+        "meanF1": 0.9798
+      }
+    },
+    "obelisk": {
+      "meanF1": 0.3868,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.3862,
+      "statusCounts": {
+        "answered": 1783,
+        "timeout": 202,
+        "runtime error": 1
+      },
+      "totalTokens": 14733551,
+      "meanTokensPerQuestion": 7418.7,
+      "cat1": {
+        "n": 282,
+        "meanF1": 0.1888
+      },
+      "cat2": {
+        "n": 321,
+        "meanF1": 0.325
+      },
+      "cat3": {
+        "n": 96,
+        "meanF1": 0.1673
+      },
+      "cat4": {
+        "n": 841,
+        "meanF1": 0.3692
+      },
+      "cat5": {
+        "n": 446,
+        "meanF1": 0.6368
+      }
+    },
+    "diary_only": {
+      "meanF1": 0.3545,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.3439,
+      "statusCounts": {
+        "answered": 1778,
+        "timeout": 208
+      },
+      "totalTokens": 16801302,
+      "meanTokensPerQuestion": 8459.9,
+      "cat1": {
+        "n": 282,
+        "meanF1": 0.2143
+      },
+      "cat2": {
+        "n": 321,
+        "meanF1": 0.3589
+      },
+      "cat3": {
+        "n": 96,
+        "meanF1": 0.2105
+      },
+      "cat4": {
+        "n": 841,
+        "meanF1": 0.4557
+      },
+      "cat5": {
+        "n": 446,
+        "meanF1": 0.2803
+      }
+    },
+    "dual": {
+      "meanF1": 0.4058,
+      "n": 1986,
+      "accuracyAtF1>=0.5": 0.3948,
+      "statusCounts": {
+        "answered": 1976,
+        "timeout": 9,
+        "runtime error": 1
+      },
+      "totalTokens": 13414235,
+      "meanTokensPerQuestion": 6754.4,
+      "cat1": {
+        "n": 282,
+        "meanF1": 0.2394
+      },
+      "cat2": {
+        "n": 321,
+        "meanF1": 0.3268
+      },
+      "cat3": {
+        "n": 96,
+        "meanF1": 0.1894
+      },
+      "cat4": {
+        "n": 841,
+        "meanF1": 0.4866
+      },
+      "cat5": {
+        "n": 446,
+        "meanF1": 0.4619
+      }
+    }
+  },
+  "tests_F1": {
+    "flat_rag_8k_vs_plain": {
+      "meanDifference": 0.3818,
+      "bootstrap95CI": [
+        0.3621,
+        0.4014
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 818,
+        "otherOnly": 52,
+        "exactP": 5.085666912412485e-178
+      },
+      "signTest": {
+        "flatHigher": 1248,
+        "otherHigher": 54,
+        "exactP": 5.258101899380664e-296
+      },
+      "byCategory": {
+        "cat1": {
+          "meanDifference": 0.3679,
+          "mcnemar": {
+            "flatOnly": 101,
+            "otherOnly": 3,
+            "exactP": 1.8495336960972385e-26
+          },
+          "signTest": {
+            "flatHigher": 213,
+            "otherHigher": 3,
+            "exactP": 3.1901252425248145e-59
+          }
+        },
+        "cat2": {
+          "meanDifference": 0.4699,
+          "mcnemar": {
+            "flatOnly": 147,
+            "otherOnly": 0,
+            "exactP": 1.1210387714598537e-44
+          },
+          "signTest": {
+            "flatHigher": 250,
+            "otherHigher": 1,
+            "exactP": 1.392841264565632e-73
+          }
+        },
+        "cat3": {
+          "meanDifference": 0.2336,
+          "mcnemar": {
+            "flatOnly": 21,
+            "otherOnly": 0,
+            "exactP": 9.5367431640625e-07
+          },
+          "signTest": {
+            "flatHigher": 38,
+            "otherHigher": 1,
+            "exactP": 1.4551915228366852e-10
+          }
+        },
+        "cat4": {
+          "meanDifference": 0.6185,
+          "mcnemar": {
+            "flatOnly": 540,
+            "otherOnly": 1,
+            "exactP": 1.50591905277614e-160
+          },
+          "signTest": {
+            "flatHigher": 738,
+            "otherHigher": 1,
+            "exactP": 5.1179368131067104e-220
+          }
+        },
+        "cat5": {
+          "meanDifference": -0.0874,
+          "mcnemar": {
+            "flatOnly": 9,
+            "otherOnly": 48,
+            "exactP": 1.520195229143262e-07
+          },
+          "signTest": {
+            "flatHigher": 9,
+            "otherHigher": 48,
+            "exactP": 1.520195229143262e-07
+          }
+        }
+      }
+    },
+    "flat_rag_8k_vs_obelisk": {
+      "meanDifference": 0.2201,
+      "bootstrap95CI": [
+        0.1993,
+        0.2401
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 589,
+        "otherOnly": 141,
+        "exactP": 6.72800775899271e-66
+      },
+      "signTest": {
+        "flatHigher": 935,
+        "otherHigher": 289,
+        "exactP": 9.230644935431921e-80
+      },
+      "byCategory": {
+        "cat1": {
+          "meanDifference": 0.1862,
+          "mcnemar": {
+            "flatOnly": 74,
+            "otherOnly": 18,
+            "exactP": 3.101449556521141e-09
+          },
+          "signTest": {
+            "flatHigher": 166,
+            "otherHigher": 44,
+            "exactP": 7.270579806806571e-18
+          }
+        },
+        "cat2": {
+          "meanDifference": 0.1468,
+          "mcnemar": {
+            "flatOnly": 87,
+            "otherOnly": 40,
+            "exactP": 3.692611090309835e-05
+          },
+          "signTest": {
+            "flatHigher": 161,
+            "otherHigher": 78,
+            "exactP": 8.480599149911679e-08
+          }
+        },
+        "cat3": {
+          "meanDifference": 0.1117,
+          "mcnemar": {
+            "flatOnly": 14,
+            "otherOnly": 3,
+            "exactP": 0.012725830078125
+          },
+          "signTest": {
+            "flatHigher": 24,
+            "otherHigher": 14,
+            "exactP": 0.14330665429588407
+          }
+        },
+        "cat4": {
+          "meanDifference": 0.2529,
+          "mcnemar": {
+            "flatOnly": 277,
+            "otherOnly": 57,
+            "exactP": 7.91718585299319e-36
+          },
+          "signTest": {
+            "flatHigher": 447,
+            "otherHigher": 130,
+            "exactP": 1.1279399338369313e-41
+          }
+        },
+        "cat5": {
+          "meanDifference": 0.2556,
+          "mcnemar": {
+            "flatOnly": 137,
+            "otherOnly": 23,
+            "exactP": 5.962579138116539e-21
+          },
+          "signTest": {
+            "flatHigher": 137,
+            "otherHigher": 23,
+            "exactP": 5.962579138116539e-21
+          }
+        }
+      }
+    },
+    "flat_rag_8k_vs_diary_only": {
+      "meanDifference": 0.2523,
+      "bootstrap95CI": [
+        0.2309,
+        0.2723
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 664,
+        "otherOnly": 132,
+        "exactP": 4.4479373311244185e-86
+      },
+      "signTest": {
+        "flatHigher": 983,
+        "otherHigher": 338,
+        "exactP": 3.033046825495842e-73
+      },
+      "byCategory": {
+        "cat1": {
+          "meanDifference": 0.1608,
+          "mcnemar": {
+            "flatOnly": 68,
+            "otherOnly": 17,
+            "exactP": 2.1750638050848607e-08
+          },
+          "signTest": {
+            "flatHigher": 149,
+            "otherHigher": 53,
+            "exactP": 9.394479917390552e-12
+          }
+        },
+        "cat2": {
+          "meanDifference": 0.1129,
+          "mcnemar": {
+            "flatOnly": 91,
+            "otherOnly": 40,
+            "exactP": 9.795729150815383e-06
+          },
+          "signTest": {
+            "flatHigher": 145,
+            "otherHigher": 94,
+            "exactP": 0.0011742180217893434
+          }
+        },
+        "cat3": {
+          "meanDifference": 0.0686,
+          "mcnemar": {
+            "flatOnly": 10,
+            "otherOnly": 5,
+            "exactP": 0.3017578125
+          },
+          "signTest": {
+            "flatHigher": 23,
+            "otherHigher": 14,
+            "exactP": 0.18774155899882317
+          }
+        },
+        "cat4": {
+          "meanDifference": 0.1664,
+          "mcnemar": {
+            "flatOnly": 215,
+            "otherOnly": 63,
+            "exactP": 1.3525477210517222e-20
+          },
+          "signTest": {
+            "flatHigher": 386,
+            "otherHigher": 170,
+            "exactP": 2.539060085870723e-20
+          }
+        },
+        "cat5": {
+          "meanDifference": 0.6121,
+          "mcnemar": {
+            "flatOnly": 280,
+            "otherOnly": 7,
+            "exactP": 2.4381387695220484e-73
+          },
+          "signTest": {
+            "flatHigher": 280,
+            "otherHigher": 7,
+            "exactP": 2.4381387695220484e-73
+          }
+        }
+      }
+    },
+    "flat_rag_8k_vs_dual": {
+      "meanDifference": 0.2011,
+      "bootstrap95CI": [
+        0.1812,
+        0.2205
+      ],
+      "mcnemar": {
+        "threshold": 0.5,
+        "flatOnly": 577,
+        "otherOnly": 146,
+        "exactP": 2.055173260665444e-61
+      },
+      "signTest": {
+        "flatHigher": 890,
+        "otherHigher": 367,
+        "exactP": 1.6010109081293719e-50
+      },
+      "byCategory": {
+        "cat1": {
+          "meanDifference": 0.1356,
+          "mcnemar": {
+            "flatOnly": 66,
+            "otherOnly": 26,
+            "exactP": 3.670045923799411e-05
+          },
+          "signTest": {
+            "flatHigher": 152,
+            "otherHigher": 64,
+            "exactP": 1.9452216238706703e-09
+          }
+        },
+        "cat2": {
+          "meanDifference": 0.145,
+          "mcnemar": {
+            "flatOnly": 94,
+            "otherOnly": 29,
+            "exactP": 3.3927095067658777e-09
+          },
+          "signTest": {
+            "flatHigher": 162,
+            "otherHigher": 87,
+            "exactP": 2.3169821361246705e-06
+          }
+        },
+        "cat3": {
+          "meanDifference": 0.0897,
+          "mcnemar": {
+            "flatOnly": 10,
+            "otherOnly": 1,
+            "exactP": 0.01171875
+          },
+          "signTest": {
+            "flatHigher": 25,
+            "otherHigher": 12,
+            "exactP": 0.04703102743951604
+          }
+        },
+        "cat4": {
+          "meanDifference": 0.1355,
+          "mcnemar": {
+            "flatOnly": 203,
+            "otherOnly": 78,
+            "exactP": 5.301549416924149e-14
+          },
+          "signTest": {
+            "flatHigher": 347,
+            "otherHigher": 192,
+            "exactP": 2.410657587553895e-11
+          }
+        },
+        "cat5": {
+          "meanDifference": 0.4305,
+          "mcnemar": {
+            "flatOnly": 204,
+            "otherOnly": 12,
+            "exactP": 3.181186751946031e-46
+          },
+          "signTest": {
+            "flatHigher": 204,
+            "otherHigher": 12,
+            "exactP": 3.181186751946031e-46
+          }
+        }
+      }
+    }
+  },
+  "retrieval": {
+    "contextBytesMax": 8191,
+    "kMedian": 31.0,
+    "allEvidenceDelivered": 0.8108
+  },
+  "tokens": {
+    "questionEmbedding": 42785,
+    "questionEmbeddingCostUSD": 0.000428,
+    "answerInput": 6018866,
+    "answerOutput": 562950,
+    "answerReasoning": 538829,
+    "answerCacheRead": 0,
+    "answerTotal": 6581816,
+    "answerAttemptsLogged": 2162,
+    "llmJudgeCalls": 0
+  },
+  "thinkingParity": {
+    "flatRagMeanReasoningTokens": 271.3,
+    "flatRagQuestionsWithReasoning": 1986,
+    "frozenPlainMeanTokensPerQuestion": 339.6,
+    "note": "Frozen records keep totals only; Plain (no context) shows the frozen per-answer token scale."
+  },
+  "errors": {
+    "finalNonAnswered": 0,
+    "retriedTasks": 16,
+    "ledgerKeysCovered": 1986,
+    "embeddingNon200": 0,
+    "transientFailedAttempts": 176,
+    "secondPassTasks": 48,
+    "note": "All failed attempts were stop=error with 0 tokens (provider outage 10:54-10:58 UTC); the 48 tasks still failing after 3 attempts were moved to failed-attempts/ and re-answered at 8 workers."
+  }
+}
