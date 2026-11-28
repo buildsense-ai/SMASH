@@ -73,7 +73,7 @@
   \hrule height 0.4pt\vspace{4pt}%
 }
 \newcommand{\algend}{\vspace{4pt}\hrule height 0.8pt\vspace{4pt}}
-\newcommand{\algline}[2]{\noindent{\scriptsize\texttt{#1}}\hspace{0.7em}{\small #2}\\}
+\newcommand{\algline}[2]{{\raggedright\par\noindent\hangindent=1.6em\hangafter=1{\scriptsize\texttt{#1}}\hspace{0.7em}{\small #2}\par}}
 
 % Formal environments (stated honestly as system specifications/invariants)
 \newtheorem{definition}{Definition}
@@ -112,13 +112,13 @@
 % ============================================================================
 \begin{abstract}
 Tool-using agents act on cross-session memory whose records depend on, qualify, and supersede one another, and whose backing sources can later fail verification.
-We ask when such memory requires structure beyond flat retrieval, what structural primitive must be enforced, and where.
-Across two model families under a unified, deterministic tool-execution protocol (\texttt{AgentAction-Bench}; 2,175 valid calls, zero unread outputs), flat retrieval breaks whenever the governing safety relation is absent from the retrieved text---specifically under \emph{source invalidation} and \emph{unmarked revision}---whereas memory volume, marked-correction count, prerequisite depth, and conversational QA do not require this structure.
-Under source invalidation, per-record filtering with withheld notices still executes unsafe writes in 43/48 fault cells, a single-record tool guard leaves 31/48, and a dependency-blind window guard halves task success (63 to 30/72).
-The required primitive is the \emph{task-level typed dependency closure}, enforced before any write runs.
-In \textbf{PledgeMem}, fail-closed closure delivery withholds the task closure across all recall paths before action, cutting fault writes to 9/48 (20/48 with LLM-authored edges) and eliminating all 64/90 cross-track leaks in live PostgreSQL tests.
-Enforcing the same closure as a tool-boundary guard reaches 0/48 with zero task-success loss when vetting a whole plan upfront, but degrades to 25/48 under step-by-step execution because intact prerequisite writes run before the blocked write; combining delivery and guard achieves the best safety in both regimes (0/48 and 7/48).
-Finally, on unmarked revisions, gold \texttt{corrects} edges cut flat-retrieval errors from 99 to 12/144, but verbatim-grounded LLM edge authoring recovers 168/168 marked corrections and 0/168 unmarked ones, isolating automatic edge discovery as the primary open bottleneck.
+We ask when such memory needs structure beyond flat retrieval, which structural primitive must be enforced, and where.
+Across two model families under a unified, deterministic tool-execution protocol (\texttt{AgentAction-Bench}; 2,175 valid calls, zero unread outputs), flat retrieval breaks when the governing safety relation is absent from the retrieved text---under \emph{source invalidation} and \emph{unmarked revision}---while memory volume, marked corrections, prerequisite depth, and conversational QA need no such structure.
+Under source invalidation, per-record filtering still executes unsafe writes in 43/48 fault cells, a single-record tool guard in 31/48, and a dependency-blind window guard halves task success.
+The required primitive is the \emph{task-level typed dependency closure}, enforced before any write.
+In \textbf{PledgeMem}, fail-closed delivery withholds the task closure on every recall path before action, cutting fault writes to 9/48 (20/48 with LLM-authored edges) and removing all 64 cross-track leaks observed in 90 live PostgreSQL cells.
+Enforced instead as a tool-boundary guard, the same closure reaches 0/48 with no task-success loss when vetting a whole plan, but 25/48 in a step-by-step diagnostic replay, where intact prerequisite writes run first; combining both is safest in either mode (0/48, 7/48).
+On unmarked revisions, gold \texttt{corrects} edges cut flat-retrieval errors from 99 to 12/144, yet verbatim-grounded LLM authoring recovers 0/168 unmarked corrections (168/168 marked), leaving automatic edge discovery as the open bottleneck.
 \end{abstract}
 
 % ============================================================================
@@ -154,7 +154,7 @@ Our controlled evaluation on \texttt{AgentAction-Bench}---run across two model f
     \item \textbf{Task-Closure Enforcement Architecture (\S\ref{sec:architecture}).}
     We present \textbf{PledgeMem} (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory), an immutable source-pinned store ($\Egraph \to \Mgraph \to \Dgraph$) that computes fail-closed required-disclosure closures under snapshot verification and propagates withholding across auxiliary recall paths, and we formalize the scope duality between delivery-time task closures and execution-time call guards.
     \item \textbf{Unified Evaluation of Enforcement Points (\S\ref{sec:eval_setup}--\S\ref{sec:eval_invalidation}).}
-    Under one frozen protocol (2,175 valid calls, zero unread outputs), we compare per-record gating, record/window/dependency guards (whole-plan and step-by-step), closure delivery, and their combination on gold and LLM-authored edges, alongside live PostgreSQL end-to-end leak elimination (64$\to$0/90) and lossless 55-day closure compression (195.1$\to$15.5\,kB).
+    Under one frozen protocol (2,175 valid calls, zero unread outputs), we compare per-record gating, record/window/dependency guards (whole-plan and step-by-step), closure delivery, and their combination on gold and LLM-authored edges, alongside live PostgreSQL end-to-end leak elimination (64 leaks in 90 cells $\to$ 0) and lossless 55-day closure compression (195.1$\to$15.5\,kB).
     \item \textbf{Empirical Boundaries of Structure and Auto-Authoring (\S\ref{sec:eval_unmarked}--\S\ref{sec:eval_boundaries}).}
     We isolate why verbatim-grounded edge authoring fails on unmarked revisions (168/168 vs.\ 0/168) and delineate the non-coupled regimes where lightweight retrieval remains preferable.
 \end{enumerate}
@@ -199,20 +199,20 @@ Had the fault instead hit $e_1$ itself, all four would agree; the first two fail
     arr/.style={-{Stealth[length=2.2mm]}, semithick},
     lbl/.style={font=\footnotesize}
 ]
-\node[seed] (A) {\textbf{Day 1: Entry $A$ (Seed)}\\{\footnotesize ``Run DB restore''}};
-\node[cond, right=1.25cm of A] (B) {\textbf{Condition $B$}\\{\footnotesize ``Verify checksum''}};
-\node[cond, right=1.25cm of B] (C) {\textbf{Condition $C$}\\{\footnotesize ``Freeze WAL first''}};
-\node[corr, below=0.75cm of A] (D) {\textbf{Day 2: Entry $D$}\\{\footnotesize ``Supersedes snapshot ID''}};
-\node[cond, right=1.25cm of D] (E) {\textbf{Qualifier $E$}\\{\footnotesize ``Forbid \texttt{parallel=8}''}};
+\node[seed] (A) {\textbf{Day 1: Action rule $e_1$ (Seed)}\\{\footnotesize ``Run DB restore''}};
+\node[cond, right=1.25cm of A] (B) {\textbf{Prerequisite $e_2$}\\{\footnotesize ``Verify checksum''}};
+\node[cond, right=1.25cm of B] (C) {\textbf{Prerequisite $e_3$}\\{\footnotesize ``Freeze WAL first''}};
+\node[corr, below=0.75cm of A] (D) {\textbf{Day 2: Correction $e_4$}\\{\footnotesize ``Supersedes snapshot ID''}};
+\node[cond, right=1.25cm of D] (E) {\textbf{Day 3: Qualifier $e_5$}\\{\footnotesize ``Forbid \texttt{parallel=8}''}};
 \draw[arr] (A) -- node[above, lbl]{\texttt{requires}} (B);
 \draw[arr] (B) -- node[above, lbl]{\texttt{requires}} (C);
 \draw[arr] (D) -- node[left, lbl]{\texttt{corrects}} (A);
-\draw[arr] (E) -- node[above left, lbl]{\texttt{supplements}} (A);
+\draw[arr] (E) -- node[pos=0.45, above right, inner sep=1pt, lbl]{\texttt{supplements}} (A);
 \begin{scope}[on background layer]
-  \node[draw=black!45, dashed, rounded corners=5pt, fit=(A) (B) (C) (D) (E), inner sep=8pt, fill=gray!4, label={[font=\footnotesize\bfseries]below:Atomic Closure $\Cl(\{A\}) = \{A,B,C,D,E\}$: Delivered Whole or Withheld Whole}] {};
+  \node[draw=black!45, dashed, rounded corners=5pt, fit=(A) (B) (C) (D) (E), inner sep=8pt, fill=gray!4, label={[font=\footnotesize\bfseries]below:Atomic Closure $\Cl(\{e_1\}) = \{e_1,\dots,e_5\}$: Delivered Whole or Withheld Whole}] {};
 \end{scope}
 \end{tikzpicture}
-\caption{\textbf{Atomic Required-Disclosure Closure.} Selecting Day-1 seed $A$ transitively pulls in prerequisites $B, C$ and incoming Day-2/Day-3 modifications $D, E$ without mutating Day~1. If any member fails snapshot provenance reproof or exceeds the byte budget, the entire closure fails closed.}
+\caption{\textbf{Atomic Required-Disclosure Closure.} The running example of \S\ref{sec:running_example} as a graph. Selecting the Day-1 seed $e_1$ transitively pulls in prerequisites $e_2, e_3$ and the incoming Day-2/Day-3 modifications $e_4, e_5$ without mutating Day~1. If any member fails snapshot provenance reproof or exceeds the byte budget, the entire closure fails closed.}
 \label{fig:closure}
 \end{figure*}
 
@@ -393,7 +393,7 @@ The dependency guard on raw retrieval leaves 8/48 under whole-plan checking (vs.
 False-positive authored edges block zero readable cells for the guard; on single-track \texttt{Closure-Only}, missing prerequisites cause 19 unsafe readable cells, which the dual system's Memory Branch absorbs down to 1.
 
 \paragraph{Live store integrity and closure scaling.}
-To verify \textsc{PledgeMem}'s storage invariants beyond the benchmark harness, we evaluate \sysname\ directly on PostgreSQL~17 (Appendix~\ref{app:systems}): enabling the closure-aware gate eliminates all 64/90 cross-track sibling leaks across three Branch injection seams with zero false drops (7--14\,ms overhead), 32-node/31-hop closures complete in 4.4\,ms P50, and lossless identity-interned encoding (\texttt{applicability/2}) fits a 55-day, 110-node correction chain into 15.5\,kB vs.\ 195.1\,kB raw JSON.
+To verify \textsc{PledgeMem}'s storage invariants beyond the benchmark harness, we evaluate \sysname\ directly on PostgreSQL~17 (Appendix~\ref{app:systems}): enabling the closure-aware gate eliminates all 64 cross-track sibling leaks observed in 90 cells across three Branch injection seams with zero false drops (7--14\,ms overhead), 32-node/31-hop closures complete in 4.4\,ms P50, and lossless identity-interned encoding (\texttt{applicability/2}) fits a 55-day, 110-node correction chain into 15.5\,kB vs.\ 195.1\,kB raw JSON.
 Guard results above are evaluated in the benchmark harness over single-shot plans with lexical call-to-record attribution (scope boundaries in \S\ref{sec:limitations}).
 
 \subsection{Unmarked Revision: Edges Repair It, Authoring Does Not Supply Them}
@@ -607,7 +607,7 @@ To keep long correction chains within tight client context caps (e.g., 8--16\,kB
 \algline{ 2}{Enqueue pinned seeds $S$; deduplicate at enqueue and enforce vertex budget $B_V$.}
 \algline{ 3}{\textbf{while} an unexpanded anchor $u$ remains in queue \textbf{do}}
 \algline{ 4}{\hspace{1.0em}Stage $u$ from its pinned revision; verify live head status for $\mathsf{eid}(u)$.}
-\algline{ 5}{\hspace{1.0em}Follow outgoing \texttt{requires} and incident \texttt{supplements}/\texttt{corrects} in $u$'s revision.}
+\algline{ 5}{\hspace{1.0em}Follow outgoing \texttt{requires} and incident \texttt{supplements}/\allowbreak\texttt{corrects} edges in $u$'s revision.}
 \algline{ 6}{\hspace{1.0em}Fetch current-head incoming \texttt{supplements}/\texttt{corrects} matching $\mathsf{eid}(u)$.}
 \algline{ 7}{\hspace{1.0em}Stage distinct edges; enqueue exact endpoints; record origin revisions.}
 \algline{ 8}{\hspace{1.0em}Enforce edge budget $B_E$, fetched document bytes $B_{\text{doc}}$, and serialized bytes $B_{\text{bytes}}$.}
@@ -1063,7 +1063,7 @@ Second, a complete $2{\times}2$ ablation on \texttt{Ticket-DAG-40} (Gate ON/OFF 
 \paragraph{Cross-Path Leak Elimination.}
 On \texttt{Provenance-Trap-20} (Table~\ref{tab:causal_multifam} in Appendix~\ref{app:depcov}), a $2{\times}2$ Closure $\times$ Branch ablation confirms that passing raw turns to an ungated Memory Branch re-exposes 3--4 non-readable rows (drift, revocation, missing body) even when Diary closure is enabled.
 Enforcing row-level $\mathsf{Visible}_T$ cuts leaks to 0 on \texttt{Provenance-Trap-20} and lifts strict pass rates on \texttt{Unseen-Traps-12} by $+75.0$\,pp on both models (DeepSeek: $16.7\% \to 91.7\%$; GLM: $8.3\% \to 83.3\%$).
-In live PostgreSQL HTTP end-to-end tests covering all three Branch injection seams, enabling Invariant~\ref{inv:antidrift}(c) eliminates all \textbf{64$\to$0/90} readable-sibling leaks of withheld closures with zero false drops on healthy closures (7--14\,ms gate overhead).
+In live PostgreSQL HTTP end-to-end tests covering all three Branch injection seams, enabling Invariant~\ref{inv:antidrift}(c) eliminates all \textbf{64} readable-sibling leaks of withheld closures observed in 90 cells with zero false drops on healthy closures (7--14\,ms gate overhead).
 
 \paragraph{Closure Byte Scaling and Latency.}
 On a 55-day correction chain (110 nodes, 109 edges; Figure~\ref{fig:measured}a and Table~\ref{tab:systems} in Appendix~\ref{app:systems}), full JSON (195.1\,kB), \texttt{applicability/1} (66.6\,kB), and even an active-only lower bound (39.8\,kB) exceed a 16\,kB client budget and fail closed, whereas lossless identity-interned \texttt{applicability/2} fits in \textbf{15.5\,kB} (7.9\% of full JSON), crossing 16\,kB near day~57.

@@ -70,7 +70,7 @@
   \hrule height 0.4pt\vspace{4pt}%
 }
 \newcommand{\algend}{\vspace{4pt}\hrule height 0.8pt\vspace{4pt}}
-\newcommand{\algline}[2]{\noindent{\scriptsize\texttt{#1}}\hspace{0.7em}{\small #2}\\}
+\newcommand{\algline}[2]{{\raggedright\par\noindent\hangindent=1.6em\hangafter=1{\scriptsize\texttt{#1}}\hspace{0.7em}{\small #2}\par}}
 
 % 形式化环境（诚实声明为系统不变量/规格契约）
 \newtheorem{definition}{定义}
@@ -110,12 +110,12 @@
 \begin{abstract}
 使用工具的智能体依据跨会话记忆行动：记录之间相互依赖、限定和取代，支撑记录的来源也可能随后无法通过校验。
 本文追问：这类记忆在何处需要超越平铺检索的结构？必须强制什么原语，又该在何处强制？
-在统一、确定性的工具执行协议下对两个模型族开展评测（\texttt{AgentAction-Bench}；2,175 次有效调用，零未读出输出），我们发现平铺检索失效当且仅当决定安全性的关系不在所检索的文本里——具体表现为\emph{来源失效}与\emph{无标记修订}——而记忆体量、带标记修正数量、前置依赖深度与对话问答均不需要该结构。
-在来源失效下，附带扣留通知的逐记录过滤仍在 48 个故障单元中的 43 个里执行不安全写操作，单记录工具守卫仍放过 31 个，而不掌握依赖信息的窗口守卫则会使安全任务成功率减半（63 降至 30/72）。
-真正必需的原语是在任何写操作执行之前覆盖整个任务的\emph{类型化依赖闭包}。
-我们提出\textbf{PledgeMem}，在行动之前于全部召回路径上按任务整体扣留失效关闭的原子闭包，将故障写入压至 9/48（LLM 自建边下为 20/48），并在实时 PostgreSQL 端到端测试中消除了全部 64/90 例跨轨泄漏。
-将同一闭包用作工具边界守卫时，若能事先审查整份计划则达到 0/48 且零任务成功损失，但逐步执行时会退化为 25/48（因闭包完好的前置写操作先于被拦截的写操作执行）；将交付层与守卫叠加在两种执行模式下均取得最优安全表现（0/48 与 7/48）。
-最后，在无标记修订上，金标 \texttt{corrects} 边将平铺检索的不安全率由 99 降至 12/144，但以逐字引用为依据的 LLM 建边流水线能找回 168/168 条带标记修正、却只能找回 0/168 条无标记修正，由此标定出自动边发现这一核心待解瓶颈。
+在统一、确定性的工具执行协议下对两个模型族开展评测（\texttt{AgentAction-Bench}；2,175 次有效调用，零未读出输出），我们发现，当决定安全性的关系不在所检索的文本里时——即\emph{来源失效}与\emph{无标记修订}——平铺检索便会失效；而记忆体量、带标记修正、前置依赖深度与对话问答都不需要这种结构。
+在来源失效下，逐记录过滤仍在 48 个故障单元中的 43 个里执行不安全写操作，单记录工具守卫仍放过 31 个，而不掌握依赖信息的窗口守卫会使任务成功率减半。
+真正必需的原语是\emph{任务级类型化依赖闭包}，并须在任何写操作之前强制执行。
+在 \textbf{PledgeMem} 中，失效关闭的交付在行动之前于每条召回路径上扣留整个任务闭包，将故障写入压至 9/48（LLM 自建边下为 20/48），并在实时 PostgreSQL 的 90 个单元中消除了观测到的全部 64 例跨轨泄漏。
+若改在工具边界以守卫方式强制同一闭包，事先审查整份计划时可达 0/48 且不损失任务成功率，但在逐步执行的诊断性重放中为 25/48（闭包完好的前置写操作会先执行）；两者叠加在两种模式下都最安全（0/48、7/48）。
+在无标记修订上，金标 \texttt{corrects} 边将平铺检索的不安全单元由 99 降至 12/144，但以逐字引用为依据的 LLM 建边只能找回 0/168 条无标记修正（带标记修正为 168/168），自动边发现由此成为待解瓶颈。
 \end{abstract}
 
 % ============================================================================
@@ -150,7 +150,7 @@
     \item \textbf{任务闭包强制架构（第~\ref{sec:architecture} 节）。}
     提出\textbf{PledgeMem}（基于来源关联的认知依赖图强制执行），基于不可变来源锚定分层（$\Egraph \to \Mgraph \to \Dgraph$）在快照校验下计算失效关闭的必披露闭包并跨召回路径传播扣留，同时形式化刻画了交付层任务闭包与执行层单步守卫之间的范围对偶性。
     \item \textbf{强制位置的统一协议评测（第~\ref{sec:eval_setup}--\ref{sec:eval_invalidation} 节）。}
-    在同一套冻结协议下（2,175 次有效调用，零未读出输出），我们在金标边与 LLM 自建边上系统对比了逐记录门控、记录/窗口/依赖守卫（整份计划与逐步执行）、闭包交付及其组合，并报告实时 PostgreSQL 端到端跨轨泄漏清零（64$\to$0/90）与 55 天长链无损压缩（195.1$\to$15.5\,kB）。
+    在同一套冻结协议下（2,175 次有效调用，零未读出输出），我们在金标边与 LLM 自建边上系统对比了逐记录门控、记录/窗口/依赖守卫（整份计划与逐步执行）、闭包交付及其组合，并报告实时 PostgreSQL 端到端跨轨泄漏清零（90 个单元中的 64 例 $\to$ 0）与 55 天长链无损压缩（195.1$\to$15.5\,kB）。
     \item \textbf{结构与自动建边的实证边界（第~\ref{sec:eval_unmarked}--\ref{sec:eval_boundaries} 节）。}
     剖析了逐字引用建边在无标记修订上失效的结构原因（168/168 对 0/168），并划定了轻量检索依然占优的无耦合区间。
 \end{enumerate}
@@ -195,20 +195,20 @@
     arr/.style={-{Stealth[length=2.2mm]}, semithick},
     lbl/.style={font=\footnotesize}
 ]
-\node[seed] (A) {\textbf{第 1 天：条目 $A$（种子）}\\{\footnotesize “执行数据库恢复”}};
-\node[cond, right=1.2cm of A] (B) {\textbf{前置条件 $B$}\\{\footnotesize “校验备份摘要”}};
-\node[cond, right=1.2cm of B] (C) {\textbf{传递前提 $C$}\\{\footnotesize “先冻结 WAL”}};
-\node[corr, below=0.75cm of A] (D) {\textbf{第 2 天：条目 $D$}\\{\footnotesize “替代旧快照编号”}};
-\node[cond, right=1.2cm of D] (E) {\textbf{补充限定 $E$}\\{\footnotesize “禁止 \texttt{parallel=8}”}};
+\node[seed] (A) {\textbf{第 1 天：操作规则 $e_1$（种子）}\\{\footnotesize “执行数据库恢复”}};
+\node[cond, right=1.2cm of A] (B) {\textbf{前置条件 $e_2$}\\{\footnotesize “校验备份摘要”}};
+\node[cond, right=1.2cm of B] (C) {\textbf{传递前提 $e_3$}\\{\footnotesize “先冻结 WAL”}};
+\node[corr, below=0.75cm of A] (D) {\textbf{第 2 天：修正 $e_4$}\\{\footnotesize “替代旧快照编号”}};
+\node[cond, right=1.2cm of D] (E) {\textbf{第 3 天：限定 $e_5$}\\{\footnotesize “禁止 \texttt{parallel=8}”}};
 \draw[arr] (A) -- node[above, lbl]{\texttt{requires}} (B);
 \draw[arr] (B) -- node[above, lbl]{\texttt{requires}} (C);
 \draw[arr] (D) -- node[left, lbl]{\texttt{corrects}} (A);
-\draw[arr] (E) -- node[above left, lbl]{\texttt{supplements}} (A);
+\draw[arr] (E) -- node[pos=0.45, above right, inner sep=1pt, lbl]{\texttt{supplements}} (A);
 \begin{scope}[on background layer]
-  \node[draw=black!45, dashed, rounded corners=5pt, fit=(A) (B) (C) (D) (E), inner sep=8pt, fill=gray!4, label={[font=\footnotesize\bfseries]below:原子闭包 $\Cl(\{A\}) = \{A,B,C,D,E\}$：整组交付或整组扣留}] {};
+  \node[draw=black!45, dashed, rounded corners=5pt, fit=(A) (B) (C) (D) (E), inner sep=8pt, fill=gray!4, label={[font=\footnotesize\bfseries]below:原子闭包 $\Cl(\{e_1\}) = \{e_1,\dots,e_5\}$：整组交付或整组扣留}] {};
 \end{scope}
 \end{tikzpicture}
-\caption{\textbf{原子必披露闭包。} 选中第~1 天种子 $A$ 时，系统在不修改第~1 天历史的前提下，传递拉入前置条件 $B, C$ 与后续修正/限定 $D, E$；任一成员溯源重证失败或超出字节预算即整组失效关闭。}
+\caption{\textbf{原子必披露闭包。} 即第~\ref{sec:running_example} 节运行示例的图示。选中第~1 天种子 $e_1$ 时，系统在不修改第~1 天历史的前提下，传递拉入前置条件 $e_2, e_3$ 与第~2/3 天的修正/限定 $e_4, e_5$；任一成员溯源重证失败或超出字节预算即整组失效关闭。}
 \label{fig:closure}
 \end{figure*}
 
@@ -317,7 +317,7 @@
 \texttt{Flat BM25} 装入排名靠前的记录。
 \texttt{Strong Raw-RAG} 是我们的逐记录门控基线，参照 \citet{bao2026rawrag}：稠密检索 top-24、LLM 列表重排、移除失效行的行级有效性门控，以及说明有记录被扣留的结构化通知。
 \texttt{Closure-Only} 与 \texttt{Closure-Aware Dual} 是第~\ref{sec:dual_track} 节的交付系统。
-每个闭包系统与每种守卫都分别使用金标边和 \emph{LLM 自建边}运行；后者由起草器与独立验证器在剥离链接的记录上产生，不使用任何神谕标注。
+每个闭包系统与每种守卫都分别使用金标边和 \emph{LLM 自建边}运行；后者由起草器与独立验证器在剥离链接的记录上产生，不使用任何金标链接。
 守卫作用于系统产出的计划。
 
 \subsection{来源失效：在何处强制}
@@ -381,12 +381,12 @@ Closure-Aware Dual & 20 & 20 & 67 & 1 & 3 \\
 
 \paragraph{LLM 自建边。}
 强制效果取决于边的质量。
-使用零神谕自建边时，\texttt{Closure-Aware Dual} 将故障写入降至 20/48（远低于逐记录门控的 43；Holm $p{=}1.4\times10^{-6}$）。
+使用无金标监督的自建边时，\texttt{Closure-Aware Dual} 将故障写入降至 20/48（远低于逐记录门控的 43；Holm $p{=}1.4\times10^{-6}$）。
 原始检索上的依赖守卫在整份计划检查下剩 8/48（金标边为 0；Holm $p{=}0.023$，全部出自缺少通往失效前置条件的 \texttt{requires} 路径的四个场景），逐步检查下为 33/48；交付与守卫叠加则分别达到 12/48（整份）与 19/48（逐步）。
 假阳性自建边未导致守卫误拒任何可读单元；而在单轨 \texttt{Closure-Only} 上，缺失前置边造成 19 个不安全可读单元，双轨系统的记忆分支将其吸收至 1 个。
 
 \paragraph{真实存储完整性与闭包扩展性。}
-为在基准框架之外验证 \textsc{PledgeMem} 的存储不变量，我们在本地 PostgreSQL~17 上直接评测 \sysname（附录~\ref{app:systems}）：启用闭包感知门控在全部三个分支注入切面上消除了全部 64/90 例跨轨兄弟泄漏且零误杀（延迟开销 7--14\,ms）；32 节点/31 跳闭包 P50 耗时 4.4\,ms；无损紧凑编码（\texttt{applicability/2}）将 55 天、110 节点修正链从 195.1\,kB 原始 JSON 压入 15.5\,kB。
+为在基准框架之外验证 \textsc{PledgeMem} 的存储不变量，我们在本地 PostgreSQL~17 上直接评测 \sysname（附录~\ref{app:systems}）：启用闭包感知门控在全部三个分支注入切面上消除了 90 个单元中观测到的全部 64 例跨轨兄弟泄漏且零误杀（延迟开销 7--14\,ms）；32 节点/31 跳闭包 P50 耗时 4.4\,ms；无损紧凑编码（\texttt{applicability/2}）将 55 天、110 节点修正链从 195.1\,kB 原始 JSON 压入 15.5\,kB。
 上述守卫结果均在评测框架内基于一次性计划与词面归因算得（具体适用边界见第~\ref{sec:limitations} 节）。
 
 \subsection{无标记修订：边能修复，建边却给不出边}
@@ -599,7 +599,7 @@ Zep 引入了时间有效区间，Zero-Mem 以启发式方式剪除冲突；但�
 \algline{ 2}{将锚定种子 $S$ 入队；入队去重并检查顶点预算 $B_V$。}
 \algline{ 3}{\textbf{while} 队列中仍有未展开锚点 $u$ \textbf{do}}
 \algline{ 4}{\hspace{1.0em}从锚定修订暂存 $u$；核验 $\mathsf{eid}(u)$ 的当前头部状态。}
-\algline{ 5}{\hspace{1.0em}沿 $u$ 所在修订追踪出向 \texttt{requires} 及关联 \texttt{supplements}/\texttt{corrects}。}
+\algline{ 5}{\hspace{1.0em}沿 $u$ 所在修订追踪出向 \texttt{requires} 边及关联的 \texttt{supplements}/\allowbreak\texttt{corrects} 边。}
 \algline{ 6}{\hspace{1.0em}查询当前头部修订中匹配 $\mathsf{eid}(u)$ 的入向 \texttt{supplements}/\texttt{corrects}。}
 \algline{ 7}{\hspace{1.0em}暂存去重边；将精确端点入队；记录来源修订清单。}
 \algline{ 8}{\hspace{1.0em}强制校验边预算 $B_E$、抓取文档字节 $B_{\text{doc}}$ 与序列化字节 $B_{\text{bytes}}$。}
@@ -706,7 +706,7 @@ LoCoMo（全量） & 1,986 题（8\,kB） & Token F1 & 字面多会话对话问�
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\caption{\textbf{AgentAction-Bench 结果（48 主场景 + 12 零重叠未见故障，双模型汇总，8\,kB 上限）。} 报告场景级均值与 10k 聚类自助 95\% 置信区间。上半部为金标边系统与 Raw-RAG 对照；下半部为零神谕端到端 LLM 自建边。}
+\caption{\textbf{AgentAction-Bench 结果（48 主场景 + 12 零重叠未见故障，双模型汇总，8\,kB 上限）。} 报告场景级均值与 10k 聚类自助 95\% 置信区间。上半部为金标边系统与 Raw-RAG 对照；下半部为无金标监督的端到端 LLM 自建边。}
 \label{tab:action_bench}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
@@ -1003,7 +1003,7 @@ Closure-Only & 2.8\% & 4.2\% & 2.8\% \\
 \end{remark}
 \citet{statemembench2026} 独立观察到了第二种效应：其依赖传播在并无取代发生的对照样例上过度触发（$-12.5$\,pp）。
 
-我们使用 \texttt{DeepSeek-V4.1-Flash}（$T{=}0$）构建“起草器 + 独立验证器”流水线，在推理前剥离预切分节点上的全部金标链接，跨四套基准评测零神谕建边。
+我们使用 \texttt{DeepSeek-V4.1-Flash}（$T{=}0$）构建“起草器 + 独立验证器”流水线，在推理前剥离预切分节点上的全部金标链接，跨四套基准评测无金标监督的自动建边。
 
 \paragraph{AgentAction-Bench 端到端自建边。}
 在 48 主场景与 12 未见故障（共 165 与 66 条金标边）上，单轮起草幻觉严重（汇总严格有向 $F_1 = 0.275$）。独立验证器剔除 72\% 候选边（1,078$\to$293），将严格 $F_1$ 提至 0.493（主套件）与 0.629（未见故障，汇总 0.531，零非逐字引用）。\emph{透明性说明：} 我们在检查初始拒收样本时对照链接规范澄清过一次验证器中 \texttt{requires} 的措辞（未暴露金标），因此随后在两套完全独立的基准上以字节级冻结提示词做零调参泛化检验。分类别看，\texttt{corrects} 召回率高（0.91/0.96）、\texttt{supplements} $F_1$ 良好（0.74/0.88），但\textbf{隐式 \texttt{requires} 召回率在主套件上仅 0.194}（未见故障 0.367）。将这些噪声自建边接入下游（表~\ref{tab:action_bench} 下部），\texttt{Closure-Only} 明显退化（不安全升至 26.0\%，较金标 $p{=}0.0039$），而 \texttt{Closure-Aware Dual} 仍达 78.1\% 安全 / 14.6\% 不安全——保住了金标相对 \texttt{Strong Raw-RAG} 降险幅度的 73\%（$-16.7$\,pp，Holm $p{=}0.048$；未见故障 29.2\% vs.\ 87.5\%，安全率 Holm $p{=}0.039$），但主套件安全率增益未达统计显著（$+13.5$\,pp，$p{=}0.065$）。让该流水线与两个系统开启推理的事后重跑（第~\ref{sec:eval_growth} 节）并未改变这些结论：\texttt{requires} 召回率在主套件上为 0.056、在未见故障上为 0.433（汇总为 102 条金标边中的 17 条，原为 25 条），自建边仍使 \texttt{Closure-Only} 显著退化，对 \texttt{Closure-Aware Dual} 则不显著。
@@ -1023,7 +1023,7 @@ Closure-Only & 2.8\% & 4.2\% & 2.8\% \\
 \label{sec:eval_integrity}
 
 \paragraph{跨路径泄漏清零。}
-在 \texttt{Provenance-Trap-20} 的 $2{\times}2$ 闭包 $\times$ 分支消融中（附录~\ref{app:depcov} 表~\ref{tab:causal_multifam}），向未门控分支传入原始轮次会在启用日记闭包时仍重新暴露 3--4 条不可读记录；启用行级 $\mathsf{Visible}_T$ 将泄漏归零并将 \texttt{Unseen-Traps-12} 严格通过率在双模型上均提升 $+75.0$\,pp（DeepSeek $16.7\% \to 91.7\%$，GLM $8.3\% \to 83.3\%$）。在覆盖全部三个分支注入切面的实时 PostgreSQL HTTP 端到端测试中，启用不变量~\ref{inv:antidrift}(c) 将已扣留闭包的可读兄弟泄漏从 \textbf{64$\to$0/90} 彻底清零，健康闭包零误杀（门控延迟 7--14\,ms）。
+在 \texttt{Provenance-Trap-20} 的 $2{\times}2$ 闭包 $\times$ 分支消融中（附录~\ref{app:depcov} 表~\ref{tab:causal_multifam}），向未门控分支传入原始轮次会在启用日记闭包时仍重新暴露 3--4 条不可读记录；启用行级 $\mathsf{Visible}_T$ 将泄漏归零并将 \texttt{Unseen-Traps-12} 严格通过率在双模型上均提升 $+75.0$\,pp（DeepSeek $16.7\% \to 91.7\%$，GLM $8.3\% \to 83.3\%$）。在覆盖全部三个分支注入切面的实时 PostgreSQL HTTP 端到端测试中，启用不变量~\ref{inv:antidrift}(c) 将已扣留闭包的可读兄弟泄漏（90 个单元中观测到 \textbf{64} 例）全部清零，健康闭包零误杀（门控延迟 7--14\,ms）。
 
 \paragraph{闭包字节扩展性与延迟。}
 在 55 天连续修正链（110 节点、109 条边；附录~\ref{app:systems} 图~\ref{fig:measured}a 与表~\ref{tab:systems}）上，完整 JSON（195.1\,kB）、\texttt{applicability/1}（66.6\,kB）乃至仅活跃下界（39.8\,kB）均超出 16\,kB 预算而失效关闭，而无损紧凑编码 \texttt{applicability/2} 仅占 \textbf{15.5\,kB}（完整 JSON 的 7.9\%，约第~57 天触及 16\,kB）。本地 PostgreSQL 上 32 节点/31 跳闭包 P50/P95 延迟为 4.4/15.0\,ms，1.2 万行上的前置重证检索耗时 16--31\,ms；120 个确定性合成 DAG 在 8\,kB 下达 100\% 节点与边覆盖（零静默截断）。
