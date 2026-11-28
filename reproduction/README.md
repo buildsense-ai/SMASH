@@ -16,7 +16,7 @@ call's graded record, the analysis files, and checks that tie them together.
 | `arch-hardening/closure-aware-branch/` | Archived report of the production PostgreSQL closure-gate E2E (64 → 0 leaks over 90 cells). |
 | `encoders/` | Patch from `core/knowledge` (catslog `606bd87`) to the `d8613e7` encoder behind block S, with per-file SHA-256. |
 | `selfcheck.py` | Repository self-check (below). |
-| `EXTRACTION_MANIFEST.json` | Source path, source revision, and SHA-256 before and after extraction for each of the 476 extracted files. |
+| `EXTRACTION_MANIFEST.json` | Source path, source revision, and SHA-256 before and after extraction for each of the 478 extracted files. |
 
 Every suite directory has a `README.md` (results and how to reproduce them) and a
 `FAILURE-MODES.md` (protocol, hypotheses, tests, and reading rules written before any model call,
@@ -28,8 +28,8 @@ one graded record per model call.
 | level | command | needs | checks |
 |---|---|---|---|
 | 1. Numbers | `python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py` | Python | 52 checks: 24 primary artifacts exist with recorded SHA-256, and every headline number in Tables 1–14 and Figure 3 reconciles. |
-| 2. Mechanism | `python3 -I reproduction/selfcheck.py` | Python, Go ≥ 1.25, git | The manifest holds (476 files). The archived bridge, compiled against `core/` at both registered encoder revisions, regenerates all 204 `closure_app2` contexts of the v13 protocol byte-for-byte. |
-| 3. Paper | `xelatex` + `bibtex` on `paper/*.tex` | TeX Live | The EN source uses the standard `article` class. The ZH source needs `xeCJK`. PDFs are committed. |
+| 2. Mechanism | `python3 -I reproduction/selfcheck.py` | Python, Go ≥ 1.25, git | The manifest holds (478 files). The archived bridge, compiled against `core/` at both registered encoder revisions, regenerates all 204 `closure_app2` contexts of the v13 protocol byte-for-byte. The archived `step_replay.py` replays every block-S plan through the unchanged guard code and reproduces `step_replay.json` byte-for-byte, which re-derives the step-by-step guard counts (25/48, 7/48). |
+| 3. Paper | `pdflatex` (EN) or `xelatex` (ZH), plus `bibtex`, on `paper/*.tex` | TeX Live | The EN source uses the standard `article` class. The ZH source needs `xeCJK` and `ctex`. PDFs are committed. |
 
 Both reports (`paper/reproducibility/verification_report.json`, `selfcheck_report.json`) are
 deterministic, so a re-run reproduces them byte-for-byte.
@@ -49,7 +49,8 @@ SHA-256 before doing anything, so any edit would trip those guards. As a result 
   recorded spend.
 
 To re-run a suite offline (fixture regeneration, self-checks, regrading cached outputs) or live,
-use a checkout of `buildsense-ai/catslog` at `a584a48`. Then follow that suite's README from
+use a checkout of `buildsense-ai/catslog` at `443fba3`. The exception is
+`icml-abc/action-bench-v13-unified/step_replay.py`, which runs from this repository (level 2). Then follow that suite's README from
 `acceptance-artifacts/<suite>/`. `arch-hardening/closure-aware-branch/run.sh` also needs a local
 PostgreSQL 17, because it drives the full CatsLog service.
 

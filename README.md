@@ -13,9 +13,15 @@ Code and reproduction archive for the paper
 
 Tool-using agents act on memory written in earlier sessions. When a record a task depends on fails
 verification, retrieval that filters the invalid record still executes an unsafe write in 43 of 48
-fault cells. Enforcing the **typed dependency closure** removes these writes. Delivering memory as
-fail-closed atomic closures (Epistemic-Graph Memory, EGM) leaves 9, and a deterministic guard that
-checks the same closure before each write leaves 0, with no loss of task success.
+fault cells. What must be enforced is the **typed dependency closure of the task**, and where it is
+enforced matters:
+
+- **At delivery:** PledgeMem withholds the whole closure before the agent acts, which leaves 9,
+  whatever order the calls run in.
+- **At the tool boundary:** a deterministic guard that checks the same closure leaves 0 when it can
+  vet the whole plan up front, with no loss of task success. When writes are checked one at a time
+  it leaves 25, because an intact prerequisite write runs before the blocked one.
+- **Both together** are strongest under either execution model (0 and 7).
 
 ## Layout
 
@@ -35,8 +41,9 @@ Requires Go ≥ 1.25 and Python ≥ 3.10 (standard library only). No API keys an
 # 2. Every headline number in the paper reconciles with the archived artifacts (52 checks)
 python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py
 
-# 3. core/ regenerates the paper's closure contexts byte-for-byte (204 contexts),
-#    and every archived file matches its recorded provenance (476 files)
+# 3. Every archived file matches its recorded provenance (478 files), core/ regenerates the
+#    paper's closure contexts byte-for-byte (204 contexts), and the step-by-step guard replay
+#    reproduces its committed output
 python3 -I reproduction/selfcheck.py
 ```
 
@@ -50,8 +57,8 @@ The contents were extracted from the CatsLog service repository (`buildsense-ai/
 
 - `core/knowledge` is `internal/knowledge` at catslog `606bd87`. The only edit is the Go import path.
 - `reproduction/` is `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}`
-  at catslog `a584a48`, and `docs/paper` at catslog `b0498b7` (the commit that renamed the method
-  from EGM to PledgeMem). Every file is byte-identical except the verifier's path prefixes. The
+  at catslog `443fba3` (main, 2026-11-28), and `docs/paper` at catslog `9a53bc4` (that commit plus
+  the rename of the method from EGM to PledgeMem). Every file is byte-identical except the verifier's path prefixes. The
   archived suite documents keep the name they were written with (EGM).
 
 [`reproduction/EXTRACTION_MANIFEST.json`](reproduction/EXTRACTION_MANIFEST.json) records the source

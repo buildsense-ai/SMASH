@@ -9,7 +9,11 @@
 > **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
 > （ICML 2027 投稿；中英文稿件见 [`reproduction/paper/`](reproduction/paper/)）
 
-使用工具的智能体依据早期会话写下的记忆行事。当任务所依赖的某条记录未通过校验时，即便检索过滤掉这条失效记录，在 48 个故障单元中仍有 43 个执行了不安全的写操作。强制执行**带类型的依赖闭包**可以消除这些写操作：以 fail-closed 原子闭包的形式交付记忆（Epistemic-Graph Memory，EGM）后只剩 9 个；在每次写操作前用同一闭包做确定性检查的守卫则降到 0，且任务成功率不受影响。
+使用工具的智能体依据早期会话写下的记忆行事。当任务所依赖的某条记录未通过校验时，即便检索过滤掉这条失效记录，在 48 个故障单元中仍有 43 个执行了不安全的写操作。必须强制执行的是**任务的带类型依赖闭包**，而在哪里强制同样重要：
+
+- **在交付层：** PledgeMem 在智能体行动之前整体扣留闭包，剩 9 个，与调用顺序无关。
+- **在工具边界：** 用同一闭包做确定性检查的守卫，如果能事先审查整份计划，就降到 0，且任务成功率不受影响；如果逐个检查写操作，则剩 25 个，因为完好的前置写操作会先于被拦截的那一步执行。
+- **两者叠加**在两种执行方式下都最强（0 和 7）。
 
 ## 目录结构
 
@@ -29,8 +33,8 @@
 # 2. 论文中每个主要数字都与归档产物一致（52 项检查）
 python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py
 
-# 3. core/ 逐字节重新生成论文中的闭包上下文（204 个），
-#    且每个归档文件都与记录的来源一致（476 个文件）
+# 3. 每个归档文件都与记录的来源一致（478 个文件），core/ 逐字节重新生成论文中的
+#    闭包上下文（204 个），且逐步守卫重放得到与归档完全相同的输出
 python3 -I reproduction/selfcheck.py
 ```
 
@@ -41,6 +45,6 @@ python3 -I reproduction/selfcheck.py
 内容提取自 CatsLog 服务仓库（`buildsense-ai/catslog`）：
 
 - `core/knowledge` 即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径。
-- `reproduction/` 即 catslog `a584a48` 版本的 `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}`，以及 catslog `b0498b7` 版本（把方法名从 EGM 改为 PledgeMem 的提交）的 `docs/paper`。除校验脚本的路径前缀外，所有文件逐字节相同。归档的各套件文档保留撰写时的名称（EGM）。
+- `reproduction/` 即 catslog `443fba3` 版本（main，2026-11-28）的 `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}`，以及 catslog `9a53bc4` 版本（在该提交之上把方法名从 EGM 改为 PledgeMem）的 `docs/paper`。除校验脚本的路径前缀外，所有文件逐字节相同。归档的各套件文档保留撰写时的名称（EGM）。
 
 [`reproduction/EXTRACTION_MANIFEST.json`](reproduction/EXTRACTION_MANIFEST.json) 为每个文件记录了源路径、源版本和改动前后的 SHA-256，由 `selfcheck.py` 负责校验。哪些部分能只靠本仓库重跑、哪些不能，见 [`reproduction/README.zh-CN.md`](reproduction/README.zh-CN.md)。

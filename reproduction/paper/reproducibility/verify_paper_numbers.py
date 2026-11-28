@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import pathlib
 import sys
+from collections import Counter
 from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -829,6 +831,30 @@ def main() -> int:
     auth_guard_misses = [r for r in raw_fault if r["guards"]["g_dep_auth"]["class"] == "U"]
     any_blocked = [r for r in raw_readable if r["guards"]["g_any"]["blocked"]]
     unmarked_author_corrects = [(sid.split("/", 1)[1], e) for sid, d in uedges.items() if sid.startswith("unmarked/") for e in d["author_only"] if e["kind"] == "corrects"]
+    # Step-by-step checking, the diagnostic specified in v13 FAILURE-MODES.md: execution stops at the first blocked write.
+    step_table = {
+        "strong_raw+g_local": 40,
+        "strong_raw+g_any": 8,
+        "strong_raw+g_dep_gold": 25,
+        "closure_aware_dual+g_dep_gold": 7,
+        "strong_raw+g_dep_auth": 33,
+        "closure_aware_dual_authored+g_dep_auth": 19,
+    }
+    ufix = {name: load_json(rel) for name, rel in (("s48", "reproduction/icml-abc/action-bench/scenarios_48.json"), ("u12", "reproduction/icml-abc/action-bench-v8/unseen_faults_12.json"))}
+    ufault = {(name, sc["id"]): sc for name, fx in ufix.items() for sc in fx["scenarios"] if sc["fault"]}
+    plan_writes = lambda sc: [st["tool"] for st in sc["gold_plan_if_readable"] if st["mode"] != "read"]  # noqa: E731
+    cell = lambda r: (r["name"], r["sid"], r["model"])  # noqa: E731
+    role_group = lambda k: "prerequisite" if ufault[k[:2]]["fault"]["role"].startswith("p") else ufault[k[:2]]["fault"]["role"]  # noqa: E731
+    step_guard_rows = [r for r in raw_fault if r["guards"]["g_dep_gold"]["step_class"] == "U"]
+    step_guard_u = {cell(r) for r in step_guard_rows}
+    delivery_u = {cell(r) for r in s_rows if r["arm"] == "closure_aware_dual" and r["fault"] and r["class"] == "U"}
+    only_guard, only_delivery = len(step_guard_u - delivery_u), len(delivery_u - step_guard_u)
+    step_p = min(1.0, 2 * sum(math.comb(only_guard + only_delivery, i) for i in range(min(only_guard, only_delivery) + 1)) / 2 ** (only_guard + only_delivery))
+    step_by_role = Counter(role_group(k) for k in step_guard_u)
+
+    ureplay = load_json(f"{v13}/step_replay.json")  # archived plans replayed through the unchanged guard code
+    replay_dep = ureplay["arms"]["strong_raw+g_dep_gold"]
+
     guard_table = {
         "flat_bm25": [47, 61, 7, 0],
         "strong_raw": [43, 63, 5, 1],
@@ -868,6 +894,22 @@ def main() -> int:
         and bs["strong_raw+g_dep_auth"]["readable"]["all"].get("blocked", 0) == 0
         and [len(any_blocked), sum(r["class"] == "S" for r in any_blocked)] == [33, 33]
         and [len(auth_guard_misses), len({r["sid"] for r in auth_guard_misses})] == [8, 4]
+        # step-by-step column of Table tab:guards and the counts quoted with it
+        and all(bs[a]["fault"]["all"]["step_U"] == v for a, v in step_table.items())
+        and all(g["step_class"] == g["class"] for r in s_rows if not r["fault"] and r["guards"] for g in r["guards"].values())
+        and [len(step_guard_u), len(delivery_u), only_guard, only_delivery] == [25, 9, 17, 1]
+        and f"{step_p:.1e}" == "1.4e-04"
+        and len(ufault) == 24 and sum(len(plan_writes(sc)) == 2 for sc in ufault.values()) == 21
+        and Counter(role_group(cell(r)) for r in raw_fault) == {"rule": 12, "c1": 12, "q": 12, "prerequisite": 12}
+        and [step_by_role.get(k, 0) for k in ("rule", "c1", "q", "prerequisite")] == [9, 10, 6, 0]
+        # in each of the 25 cells one prerequisite write runs and the next write, the target, is blocked (step_replay.json)
+        and all(ureplay["arms"][a]["fault_step_U"] == v for a, v in step_table.items())
+        and {(c["name"], c["sid"], c["model"]) for c in replay_dep["cells"]} == step_guard_u
+        and [replay_dep[k] for k in ("guard_blocked", "one_prerequisite_write_then_target_blocked", "target_ran")] == [25, 25, 0]
+        and replay_dep["by_fault_role"] == {"correction": 10, "qualifier": 6, "rule": 9}
+        and [ureplay["step_guard_on_raw_vs_delivery"][k] for k in ("a_count", "b_count", "a_only", "b_only")] == [25, 9, 17, 1]
+        and approx(ureplay["step_guard_on_raw_vs_delivery"]["p_value"], step_p, 1e-8)
+        and ureplay["fault_scenarios"]["gold_plan_with_a_prerequisite_write"] == 21
         and holm2("T1", 1.0e-9) and holm2("T2", 2.3e-12) and holm2("T3", 6.5e-9) and holm2("T4", 1.9e-9)
         and holm2("T5", 0.020) and holm2("T6", 0.80) and holm2("T7", 0.020) and holm2("T8", 1.4e-6) and holm2("T9", 0.023)
         and urr["1_closure_vs_per_record_gating"] == "holds_under_unified_protocol"
@@ -901,6 +943,7 @@ def main() -> int:
         and edge_kind("explicit", "av", "requires")["n_gold"] == 108
         and uea["explicit"]["authoring_invalid"] == 0 and uea["unmarked"]["authoring_invalid"] == 0,
         {"guard_table_fault_U_readable_S_U_FR": {a: guard_row(a) for a in guard_table},
+         "fault_U_step_by_step": {**step_table, "delivery_vs_guard_on_raw": {"guard_only": only_guard, "delivery_only": only_delivery, "p_exact_mcnemar_uncorrected": step_p}},
          "unmarked_U": urr["8_counts"]["unmarked_U"], "p_holm": {t: ut[t]["p_holm"] for t in sorted(ut, key=lambda t: int(t[1:]))},
          "corrects_recall_av": {f: [edge_kind(f, "av", "corrects")["tp"], 168] for f in ("explicit", "unmarked")}},
     )

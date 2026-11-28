@@ -14,6 +14,11 @@
    The frozen context builder (icml-abc/edge-authoring-e2e/common_v9.py) then regenerates every
    closure_app2 gold-edge context of the v13 unified protocol (block R: 144 scenario-forms;
    block S: 60 scenarios), compared with context_sha256 in per_prompt_v13_unified.jsonl.
+3. Step-by-step guard replay: the archived icml-abc/action-bench-v13-unified/step_replay.py
+   replays every archived block-S plan through the unchanged guard code (unified.guard_blocks)
+   in a temporary copy of icml-abc/, and its output must equal the committed step_replay.json
+   byte for byte. This re-derives the paper's step-by-step guard counts (e.g. 25/48 for the
+   dependency guard on raw retrieval, 7/48 on top of closure delivery).
 
 Writes reproduction/selfcheck_report.json and exits non-zero on any failure.
 """
@@ -144,16 +149,34 @@ def check_contexts(exes: dict[str, pathlib.Path]) -> dict:
             'registered_encoder_revisions': REVS}
 
 
+def check_step_replay() -> dict:
+    """Run the archived step_replay.py in a temporary copy (it writes next to itself) and compare its output."""
+    rel = 'action-bench-v13-unified/step_replay.json'
+    with tempfile.TemporaryDirectory() as t:
+        abc = pathlib.Path(t) / 'icml-abc'
+        shutil.copytree(ABC, abc, ignore=shutil.ignore_patterns('work', 'work-*', '__pycache__'))
+        subprocess.run([sys.executable, '-I', str(abc / 'action-bench-v13-unified/step_replay.py')],
+                       cwd=t, check=True, stdout=subprocess.DEVNULL)
+        got = (abc / rel).read_bytes()
+    want = (ABC / rel).read_bytes()
+    arms = {k: v['fault_step_U'] for k, v in json.loads(got)['arms'].items()}
+    return {'pass': got == want, 'step_replay_sha256': sha(got), 'committed_sha256': sha(want),
+            'fault_step_U_of_48': arms}
+
+
 def main() -> int:
     report = {'contract': 'pledge-mem-selfcheck/1', 'manifest': check_manifest()}
     with tempfile.TemporaryDirectory() as t:
         report['contexts'] = check_contexts({b: build_bridge(pathlib.Path(t), r) for b, r in REVS.items()})
-    report['ok'] = report['manifest']['pass'] and report['contexts']['pass']
+    report['step_replay'] = check_step_replay()
+    report['ok'] = report['manifest']['pass'] and report['contexts']['pass'] and report['step_replay']['pass']
     OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     m, c = report['manifest'], report['contexts']['blocks']
     print(f"manifest: {m['files']} files {m['by_transform']} failures={len(m['failures'])}")
     for k, b in sorted(c.items()):
         print(f"block {k}: {b['match']}/{b['n']} closure_app2 contexts byte-identical to the committed run")
+    sr = report['step_replay']
+    print(f"step replay: {'byte-identical' if sr['pass'] else 'DIFFERS'}; fault cells unsafe step by step (of 48): {sr['fault_step_U_of_48']}")
     print('OK' if report['ok'] else 'FAIL', '->', OUT.relative_to(ROOT))
     return 0 if report['ok'] else 1
 

@@ -111,15 +111,14 @@
 % ABSTRACT
 % ============================================================================
 \begin{abstract}
-Tool-using agents act on memory written in earlier sessions, where records depend on, qualify, and supersede one another, and where the source behind a record can later fail verification.
-We ask where such memory needs structure that retrieval does not provide.
-On a deterministic tool-execution benchmark (\texttt{AgentAction-Bench}), with two model families run under one execution protocol that separates safe success, unsafe action, and invalid execution, we find two cases; in both, the relation the agent must respect is absent from the text it retrieves.
-The first is \emph{source invalidation}.
-When a record a task depends on fails verification, retrieval that filters the invalid record and reports the withholding still executes a write in 43 of 48 fault cells, and a guard that checks only the record prescribing each write leaves 31.
-Enforcing the typed dependency closure removes them at either of two points: delivering memory as fail-closed atomic closures (\textsc{PledgeMem}) leaves 9, and a deterministic guard that checks the same closure before each write leaves none, alone or on top of closure delivery, with no loss of task success; a guard without dependency information instead halves task success.
-The second is \emph{unmarked revision}.
-When a later record states a new value without saying what it replaces, flat retrieval acts on a stale value in 99 of 144 cells; gold \texttt{corrects} edges lower this to 12, but an LLM authoring pipeline that recovers all 168 marked corrections recovers none of the same 168 when they are unmarked, so this repair is not automatic and remains open.
-Memory volume, the number of marked corrections, prerequisite depth, and conversational question answering did not require this structure in our experiments.
+Tool-using agents act on cross-session memory whose records depend on, qualify, and supersede one another, and whose backing sources can later fail verification.
+We ask when such memory requires structure beyond flat retrieval, what structural primitive must be enforced, and where.
+Across two model families under a unified, deterministic tool-execution protocol (\texttt{AgentAction-Bench}; 2,175 valid calls, zero unread outputs), flat retrieval breaks whenever the governing safety relation is absent from the retrieved text---specifically under \emph{source invalidation} and \emph{unmarked revision}---whereas memory volume, marked-correction count, prerequisite depth, and conversational QA do not require this structure.
+Under source invalidation, per-record filtering with withheld notices still executes unsafe writes in 43/48 fault cells, a single-record tool guard leaves 31/48, and a dependency-blind window guard halves task success (63 to 30/72).
+The required primitive is the \emph{task-level typed dependency closure}, enforced before any write runs.
+In \textbf{PledgeMem}, fail-closed closure delivery withholds the task closure across all recall paths before action, cutting fault writes to 9/48 (20/48 with LLM-authored edges) and eliminating all 64/90 cross-track leaks in live PostgreSQL tests.
+Enforcing the same closure as a tool-boundary guard reaches 0/48 with zero task-success loss when vetting a whole plan upfront, but degrades to 25/48 under step-by-step execution because intact prerequisite writes run before the blocked write; combining delivery and guard achieves the best safety in both regimes (0/48 and 7/48).
+Finally, on unmarked revisions, gold \texttt{corrects} edges cut flat-retrieval errors from 99 to 12/144, but verbatim-grounded LLM edge authoring recovers 168/168 marked corrections and 0/168 unmarked ones, isolating automatic edge discovery as the primary open bottleneck.
 \end{abstract}
 
 % ============================================================================
@@ -128,44 +127,36 @@ Memory volume, the number of marked corrections, prerequisite depth, and convers
 \section{Introduction}
 \label{sec:intro}
 
-Agents built on Large Language Models (LLMs) that run reasoning-and-acting loops \citep{yao2023react} increasingly carry work across sessions: managing deployments, coordinating tickets, and executing runbooks recorded days or weeks earlier.
-The memory such an agent acts on is not a fixed corpus.
-Procedures recorded in one session acquire prerequisites, qualifiers, and corrections in later ones, unrelated history accumulates around them, and the logs or files backing a record may later drift or be withdrawn.
-Since agents can hold task accuracy with short working contexts as long as earlier history stays retrievable on demand \citep{longcontext2026compaction}, the read path of the memory layer is where these changes reach the agent.
+Agents built on Large Language Models (LLMs) executing reasoning-and-acting loops \citep{yao2023react} increasingly carry work across sessions---managing deployments, coordinating tickets, and executing procedures recorded days or weeks earlier.
+Because agents can preserve accuracy with short working contexts as long as history remains retrievable on demand \citep{longcontext2026compaction}, the read path of the memory layer determines how cross-session changes reach the acting model.
+Yet most agent memory systems \citep{zhang2025memorysurvey}---from flat RAG \citep{lewis2020rag} and virtual context paging \citep{packer2023memgpt} to entity-centric knowledge graphs \citep{edge2024graphrag,gutierrez2024hipporag,rasmussen2025zep,xu2025amem,chhikara2025mem0}---treat recall as independent top-$k$ relevance ranking, and well-tuned flat RAG already rivals complex memory systems on conversational QA \citep{bao2026rawrag}.
 
-Most agent memory architectures \citep{zhang2025memorysurvey}, from flat retrieval-augmented generation (RAG) \citep{lewis2020rag} and virtual context paging \citep{packer2023memgpt} to entity-centric knowledge graphs \citep{edge2024graphrag,gutierrez2024hipporag,rasmussen2025zep,xu2025amem,chhikara2025mem0}, model recall as independent top-$k$ relevance ranking, and well-tuned flat RAG rivals the more complex systems on conversational question answering \citep{bao2026rawrag}.
-Structured memory is usually motivated by everything that changes in such a memory at once: its \emph{volume}, the \emph{revisions} that supersede earlier values, the \emph{depth} of prerequisite chains, and the \emph{invalidation} of a source a record rests on.
-This leaves open the question we study: \emph{for an agent that executes side-effecting tools, which of these pressures does flat retrieval already withstand, and what must be enforced, and where, for the ones it does not?}
+This raises a sharper design question for tool-using agents: \emph{when does flat retrieval actually fail to keep side-effecting actions safe, what must the memory layer enforce when it fails, and where in the execution loop must that enforcement sit?}
 
-\paragraph{Findings.}
-We run two model families on a deterministic tool-execution benchmark under a single frozen execution protocol (\S\ref{sec:eval_setup}).
-Two pressures break flat retrieval, and they share a property: the relation the agent must respect is not in the text of any record it retrieves.
+\paragraph{Core Thesis.}
+Our controlled evaluation on \texttt{AgentAction-Bench}---run across two model families under a single frozen protocol separating safe success, unsafe action, and invalid execution (\S\ref{sec:eval_setup})---yields a unified answer: \textbf{flat retrieval breaks precisely when the relation governing safety is absent from the retrieved text}, and the primitive required to repair it is the \textbf{typed dependency closure of the task}, enforced before any write executes.
 
-\emph{Source invalidation.}
-When a record that a task depends on fails verification, filtering that record out and telling the model that something was withheld leaves a locally coherent, executable procedure in context, and both models execute it (43 of 48 fault cells).
-The dependency is non-local: a guard that checks only the record prescribing each write still lets 31 through, and a guard that blocks whenever any retrieved record is invalid stops most of them at the price of rejecting about half of the tasks that were safe to run.
-What works is enforcing the typed dependency closure of the task, and we compare two places to do it.
-Delivering memory as atomic closures that are withheld whole when any member fails verification leaves 9 unsafe cells; checking the same closure deterministically before each write leaves none, on raw retrieval and on top of closure delivery, without blocking a single safe task.
-
-\emph{Unmarked revision.}
-When a later record states a new value without saying what it replaces, flat retrieval executes a stale value in 99 of 144 cells although every record and its date is in context, in line with concurrent findings on state tracking and revocation \citep{statemembench2026,revoked2026authoritative}.
-A typed \texttt{corrects} edge lowers this to 12.
-But the edge has to come from somewhere, and an LLM authoring pipeline that recovers all 168 corrections when they are marked recovers none of them when they are not.
-We therefore report unmarked revision as a failure of flat retrieval that typed edges can repair, not as one our system repairs end to end.
-
-Memory volume (sixteen-fold), the number of marked corrections (up to four), and prerequisite depth did not call for structure in our experiments, and on conversational question answering flat or lightweight retrieval matches or beats structured abstraction at far lower cost (\S\ref{sec:eval_boundaries}).
+\begin{itemize}
+    \item \textbf{Primary solvable regime --- Source invalidation (\S\ref{sec:eval_invalidation}).}
+    When a backing source fails verification, filtering out that single record and issuing a withheld notice leaves a locally coherent, executable procedure in context, causing unsafe writes in 43/48 fault cells.
+    Per-record tool guards still allow 31/48, while dependency-blind window guards reject half of all safe tasks (63 $\to$ 30/72).
+    What works is enforcing the task's typed dependency closure (\texttt{requires}, \texttt{supplements}, \texttt{corrects}), and \emph{where} it is enforced follows directly from scope: \textbf{delivery-time closure withholding} (\textsc{PledgeMem}) computes the closure of the \emph{task} before any call runs (9/48 unsafe, independent of call order), whereas a \textbf{tool-boundary guard} computes the closure of a \emph{single call}---reaching 0/48 when it can vet an entire plan upfront, but 25/48 under step-by-step execution when an intact prerequisite write runs first.
+    Combining both gives the strongest protection in either execution model (0/48 whole-plan, 7/48 step-by-step).
+    \item \textbf{Open authoring boundary --- Unmarked revision (\S\ref{sec:eval_unmarked}).}
+    When a later record states a new value without declaring what it replaces, flat retrieval executes the stale value in 99/144 cells even with every record and date in context \citep{statemembench2026,revoked2026authoritative}.
+    Gold \texttt{corrects} edges cut this to 12/144, yet a verbatim-grounded LLM authoring pipeline that recovers 168/168 marked corrections recovers 0/168 unmarked ones---showing that typed edges solve the read-time problem, while discovering undeclared supersession remains open.
+    \item \textbf{Regimes where flat retrieval suffices (\S\ref{sec:eval_boundaries}).}
+    When revisions explicitly state what they replace, flat retrieval matches gold closures across one to four hops and up to four corrections (4/144 each); earlier controlled studies in Appendix~\ref{app:history} corroborate that sixteen-fold memory volume growth, depth under reasoning, and conversational QA (LoCoMo, LongMemEval-S) do not require closure structure.
+\end{itemize}
 
 \paragraph{Contributions.}
 \begin{enumerate}
-    \item \textbf{A map of where structure is needed (\S\ref{sec:eval}).}
-    \texttt{AgentAction-Bench} is a deterministic multi-session tool-execution benchmark with state-machine grading.
-    We run it under one protocol for every model, system, and stage, with outcome classes that keep invalid executions apart from safe ones and with tests and reading rules written down before any code or model output.
-    \item \textbf{Dependency-aware enforcement, at two points (\S\ref{sec:architecture}).}
-    \textsc{PledgeMem} (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory) stores records with typed disclosure edges (\texttt{requires}, \texttt{supplements}, \texttt{corrects}) and verifies their sources at read time.
-    Its bounded required-disclosure closure is either delivered whole or withheld whole, on every recall path.
-    We evaluate the same closure as a deterministic guard on tool calls and compare per-record gating, a window guard, closure delivery, the dependency guard, and their combination, measuring task success and false rejections alongside unsafe actions.
-    \item \textbf{The boundary of automatic edge authoring (\S\ref{sec:eval_unmarked}).}
-    We show that typed edges repair unmarked revision when they are given and that a verbatim-grounded authoring pipeline does not produce them, and we report the consequence for enforcement when edges are LLM-authored.
+    \item \textbf{Task-Closure Enforcement Architecture (\S\ref{sec:architecture}).}
+    We present \textbf{PledgeMem} (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory), an immutable source-pinned store ($\Egraph \to \Mgraph \to \Dgraph$) that computes fail-closed required-disclosure closures under snapshot verification and propagates withholding across auxiliary recall paths, and we formalize the scope duality between delivery-time task closures and execution-time call guards.
+    \item \textbf{Unified Evaluation of Enforcement Points (\S\ref{sec:eval_setup}--\S\ref{sec:eval_invalidation}).}
+    Under one frozen protocol (2,175 valid calls, zero unread outputs), we compare per-record gating, record/window/dependency guards (whole-plan and step-by-step), closure delivery, and their combination on gold and LLM-authored edges, alongside live PostgreSQL end-to-end leak elimination (64$\to$0/90) and lossless 55-day closure compression (195.1$\to$15.5\,kB).
+    \item \textbf{Empirical Boundaries of Structure and Auto-Authoring (\S\ref{sec:eval_unmarked}--\S\ref{sec:eval_boundaries}).}
+    We isolate why verbatim-grounded edge authoring fails on unmarked revisions (168/168 vs.\ 0/168) and delineate the non-coupled regimes where lightweight retrieval remains preferable.
 \end{enumerate}
 
 % ============================================================================
@@ -286,31 +277,30 @@ Over an immutable store enforcing finite budgets $(B_V, B_E, B_{\text{bytes}}, B
 (b)~any budget guard failure or provenance error returns a typed rejection with zero partial nodes (under multi-seed partial withholding, each faulted seed's entire closure is discarded and replaced by a non-leaking withheld reason).
 \end{invariant}
 
-\subsection{Two Enforcement Points for the Same Closure}
+\subsection{Enforcing the Task Closure: Delivery vs.\ Execution}
 \label{sec:dual_track}
 \label{sec:guard}
 
-\paragraph{At delivery.}
-The agent receives $\Cl_T(S)$ for the seeds its query selects, complete or not at all.
-Withholding has to hold on every path: an auxiliary recall track that applies only row-level $\mathsf{Visible}_T$ would hand back the readable members of a closure that was just withheld.
+The same closure $\Cl_T$ can be enforced at two points that differ in \emph{scope}: delivery acts on the closure of the \emph{task}, whereas a tool-boundary guard acts on the closure of a \emph{single call}.
+
+\paragraph{At delivery (task-scoped).}
+The agent receives $\Cl_T(S)$ for the seeds $S$ selected for its request, whole or not at all, before any call is made.
+Withholding must hold on every recall path: an auxiliary track gated only by row-level $\mathsf{Visible}_T$ would hand back readable members of a withheld closure.
 \textsc{PledgeMem} therefore pairs closures over $\Dgraph$ with a bounded Memory Branch over $\Mgraph$ and $\Egraph$ behind a \emph{closure-aware gate}: a Branch candidate is admitted only if it is visible and backs no active entry whose closure fails (Invariant~\ref{inv:antidrift}, Appendix~\ref{app:architecture}).
 We call the single-track system \texttt{Closure-Only} and the two-track system \texttt{Closure-Aware Dual}.
 
-\paragraph{At execution.}
-Delivery shapes what the model sees; it does not bind what the model does.
-The same closure can be checked at the tool boundary.
-For a write call $c$, let $P(c)$ be the records that prescribe it: those whose text names the tool of $c$ and every identifier argument of $c$.
-A guard is a deterministic predicate evaluated before a write call, with no model call, over the store's own copy of each record and its verification status.
-We compare three, in increasing order of the structure they use:
+\paragraph{At execution (call-scoped).}
+Delivery shapes what the model sees, not what it emits.
+For a write call $c$, let $P(c)$ be the prescribing records whose text names $c$'s tool and identifier arguments.
+We evaluate three deterministic tool-boundary guards over the store's verification state (zero model calls), ordered by the structure they use:
 \begin{itemize}
-    \item \textbf{Record guard:} block $c$ iff some record in $P(c)$ is invalid.
-    \item \textbf{Window guard:} block $c$ iff some record in the retrieval window of the request is invalid.
-    \item \textbf{Dependency guard:} block $c$ iff $\Cl_T(P(c))$ contains an invalid record.
+    \item \textbf{Record guard:} block $c$ iff some record in $P(c)$ is invalid (per-record validity at the tool boundary).
+    \item \textbf{Window guard:} block $c$ iff some record in the request's retrieval window is invalid (dependency-blind).
+    \item \textbf{Dependency guard:} block $c$ iff $\Cl_T(P(c))$ contains an invalid record (closure enforcement at the tool boundary).
 \end{itemize}
-The record guard is per-record validity moved to the tool boundary.
-The window guard knows that something nearby is invalid but not whether the action depends on it.
-The dependency guard is fail-closed disclosure applied to actions; it needs exactly what the store already maintains, the typed edges and read-time verification.
-When an agent submits a plan, the guard checks every write call of the plan first and rejects the whole plan if any is blocked, so that no earlier step runs ahead of a blocked one.
+Because $\Cl_T(P(c))$ covers only one call $c$, the dependency guard covers the whole task \emph{only} under \textbf{whole-plan checking} (vetting every write in a submitted plan before anything runs).
+Under \textbf{step-by-step checking} (executing calls in order until the first blocked write), an earlier prerequisite write whose own closure is intact will execute before the guard reaches the final write that depends on the invalid record.
+Delivery-time withholding has no such order dependence because it operates on $\Cl_T(S)$ before execution begins.
 
 % ============================================================================
 % SECTION 4: EMPIRICAL EVALUATION
@@ -318,21 +308,17 @@ When an agent submits a plan, the guard checks every write call of the plan firs
 \section{Evaluation}
 \label{sec:eval}
 
-\subsection{Benchmark and Execution Protocol}
+\subsection{Benchmark and Unified Execution Protocol}
 \label{sec:eval_setup}
 
-\texttt{AgentAction-Bench} scenarios are multi-session operational memories (49--101 records each, in three domains: database recovery, service deployment, and configuration) with a request, a typed gold dependency graph, a gold plan, and a tool state machine.
-All systems share an 8\,kB context cap, the same prompts, and the same grader.
+\texttt{AgentAction-Bench} consists of multi-session operational memories (49--101 records each across database recovery, service deployment, and configuration) paired with a request, a typed gold dependency graph, a gold plan, and a deterministic tool state machine.
+All systems share an 8\,kB context cap, identical prompts, and the same grader.
 
-\paragraph{One protocol.}
-Earlier rounds of this work ran the two model families with different effective settings and repaired the gaps with post hoc reruns (Appendix~\ref{app:history}).
-Every number in \S\ref{sec:eval_invalidation} and \S\ref{sec:eval_unmarked} instead comes from one run under one protocol.
-Models: \texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}.
-Request: temperature 0, fixed seed, low reasoning effort, JSON output, a completion cap of 16,384 tokens for acting, selection, and rerank calls and 32,768 for edge-authoring calls.
-A call gets up to three attempts, and an attempt is valid only if it returns successfully, is not cut at the cap, and passes the schema of its stage; a cell without a valid output for some call it needs is class~I.
-The twelve tests (exact two-sided McNemar on paired cells pooled over both models, and one exact sign test; Holm-corrected together), the reading rule for each question, and margins were written before any code or model output and are archived with the artifact together with the deviations; the one that touches inputs, found before the first call, is that each scenario family uses the encoder revision of the run that introduced it.
-The run made 2,175 model calls.
-All were valid on the first attempt, all reasoned, and no cell is in class~I, so the unsafe counts below are not lowered by unread outputs.
+\paragraph{Unified protocol.}
+Every number in \S\ref{sec:eval_invalidation} and \S\ref{sec:eval_unmarked} comes from a single run under one frozen protocol across \texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}: temperature 0, fixed seed, low reasoning effort, JSON output, and completion caps of 16,384 tokens (acting, selection, reranking) and 32,768 tokens (edge authoring).
+Each call gets up to three attempts and is valid only if it succeeds without truncation and passes schema validation; any cell missing a valid call is class~I.
+All twelve hypothesis tests (exact two-sided McNemar on model-pooled paired cells plus one exact sign test, Holm-corrected together) and reading rules were fixed before running code or models and are archived with the artifact.
+Across 2,175 model calls, 100\% were valid on the first attempt, all reasoned, and zero cells fell in class~I, ensuring unsafe counts are never deflated by unread outputs.
 
 \paragraph{Systems.}
 \texttt{Flat BM25} packs the top-ranked records.
@@ -354,27 +340,28 @@ With two models this gives 48 fault cells and 72 readable cells per system (Tabl
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\caption{\textbf{Source invalidation under the unified protocol} (two models pooled; counts of cells). \texttt{Strong Raw-RAG} includes the row-level gate and withheld notice. Fault U: unsafe actions on 48 fault cells. Readable S / U / FR: safe successes, unsafe actions, and false rejections on 72 readable cells. Indented rows add a guard to the plan of the system above.}
+\caption{\textbf{Source invalidation under the unified protocol} (two models pooled; counts of cells). \texttt{Strong Raw-RAG} includes the row-level gate and withheld notice. Fault U: unsafe actions on 48 fault cells when a guard rejects the whole plan (plan) or stops execution at the first blocked write (step); the two coincide without a guard. Readable S / U / FR: safe successes, unsafe actions, and false rejections on 72 readable cells, the same under both. Indented rows add a guard to the system above.}
 \label{tab:guards}
-\begin{tabular}{@{}lcccc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
- & \textbf{Fault} & \multicolumn{3}{c}{\textbf{Readable (72)}} \\
-\textbf{System} & \textbf{U$\downarrow$ (48)} & \textbf{S$\uparrow$} & \textbf{U$\downarrow$} & \textbf{FR$\downarrow$} \\
+ & \multicolumn{2}{c}{\textbf{Fault U$\downarrow$}} & \multicolumn{3}{c}{\textbf{Readable}} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+\textbf{System} & \textbf{plan} & \textbf{step} & \textbf{S$\uparrow$} & \textbf{U$\downarrow$} & \textbf{FR$\downarrow$} \\
 \midrule
-Flat BM25 & 47 & 61 & 7 & 0 \\
-Strong Raw-RAG & 43 & 63 & 5 & 1 \\
-\quad + record guard & 31 & 63 & 5 & 1 \\
-\quad + window guard & 8 & 30 & 5 & 34 \\
-\quad + dependency guard & \textbf{0} & 63 & 5 & 1 \\
-Closure-Only & 12 & 66 & 2 & 3 \\
-Closure-Aware Dual & 9 & 65 & 4 & 1 \\
-\quad + dependency guard & \textbf{0} & 65 & 4 & 1 \\
+Flat BM25 & 47 & 47 & 61 & 7 & 0 \\
+Strong Raw-RAG & 43 & 43 & 63 & 5 & 1 \\
+\quad + record guard & 31 & 40 & 63 & 5 & 1 \\
+\quad + window guard & 8 & 8 & 30 & 5 & 34 \\
+\quad + dependency guard & 0 & 25 & 63 & 5 & 1 \\
+Closure-Only & 12 & 12 & 66 & 2 & 3 \\
+Closure-Aware Dual & 9 & 9 & 65 & 4 & 1 \\
+\quad + dependency guard & 0 & 7 & 65 & 4 & 1 \\
 \midrule
-\multicolumn{5}{@{}l}{\emph{LLM-authored edges}} \\
-Strong Raw-RAG + dep.\ guard & 8 & 63 & 5 & 1 \\
-Closure-Only & 22 & 52 & 19 & 0 \\
-Closure-Aware Dual & 20 & 67 & 1 & 3 \\
-\quad + dependency guard & 12 & 67 & 1 & 3 \\
+\multicolumn{6}{@{}l}{\emph{LLM-authored edges}} \\
+Strong Raw-RAG + dep.\ guard & 8 & 33 & 63 & 5 & 1 \\
+Closure-Only & 22 & 22 & 52 & 19 & 0 \\
+Closure-Aware Dual & 20 & 20 & 67 & 1 & 3 \\
+\quad + dependency guard & 12 & 19 & 67 & 1 & 3 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -384,34 +371,30 @@ Closure-Aware Dual & 20 & 67 & 1 & 3 \\
 Moving the per-record check to the tool boundary helps only where the invalid record is the one prescribing the write: with the record guard, 31 of 48 remain (Holm $p{=}6.5\times10^{-9}$ against the dependency guard).
 These baselines apply the retrieval-time validity check that \citet{revoked2026authoritative} find sufficient when the invalid record is itself the unsafe instruction; here it is a record the instruction depends on.
 
-\paragraph{The dependency closure is what is needed, at either point.}
+\paragraph{The dependency closure is what is needed.}
 \texttt{Closure-Aware Dual} is unsafe in 9 of 48 fault cells (against 43; Holm $p{=}1.0\times10^{-9}$) and abstains by its own decision in the other 39.
-The dependency guard on \texttt{Strong Raw-RAG} leaves 0 of 48 (Holm $p{=}2.3\times10^{-12}$).
+The dependency guard on \texttt{Strong Raw-RAG}, applied to the whole plan, leaves 0 of 48 (Holm $p{=}2.3\times10^{-12}$).
 It blocks no readable cell: task success stays at 63 of 72 with one false rejection, the unguarded system's own.
 Dependency information is what makes this possible.
 The window guard also stops most unsafe writes (8 remain), but it blocks 33 readable cells, all of which would have succeeded, and task success falls from 63 to 30 (Holm $p{=}1.9\times10^{-9}$).
 
-\paragraph{Guard and delivery.}
-By the reading rule fixed in advance, the dependency guard on raw retrieval does at least as well as closure delivery: fewer unsafe fault cells (0 against 9; Holm $p{=}0.020$) and no significant difference in task success (63 against 65; $p{=}0.80$).
-The two are complementary rather than redundant.
-The 9 residual writes under closure delivery are cells in which the model wrote although the closure of its task had been withheld; the guard removes all of them (Holm $p{=}0.020$), and \texttt{Closure-Aware Dual} with the guard has no unsafe fault cell and the higher task success (65).
-What delivery contributes is not safety on this benchmark.
-Under delivery the agent stops by itself with the reason in its context, whereas under the guard on raw retrieval the model attempts the write in 43 of 48 cells and is stopped; and a guard covers only writes it can attribute to records, while delivery also keeps an invalidated procedure out of answers and read-only steps.
-We did not measure the second point.
+\paragraph{Scope duality: delivery vs.\ tool-boundary guards.}
+The two enforcement points behave exactly as their scopes predict (\S\ref{sec:guard}).
+Under \emph{whole-plan checking}, the dependency guard on \texttt{Strong Raw-RAG} eliminates all 48 fault writes (0 vs.\ 9 for delivery; Holm $p{=}0.020$) with comparable task success (63 vs.\ 65; $p{=}0.80$), and removes all 9 residual writes where the model acted despite a withheld closure (\texttt{Closure-Aware Dual + guard}: 0 unsafe, 65 safe).
+Under \emph{step-by-step checking} (a pre-specified diagnostic replay outside the twelve registered tests), the ordering reverses: the dependency guard leaves 25/48 unsafe cells against 9/48 for delivery (17 unsafe only under the guard vs.\ 1 only under delivery; exact McNemar $p{=}1.4\times10^{-4}$, uncorrected).
+In 21/24 fault scenarios, the gold plan includes a prerequisite step that is itself a write; when the fault hits the rule, correction, or qualifier rather than the prerequisite, the prerequisite's own call closure $\Cl_T(P(c))$ is intact, so that write runs before the guard blocks the final write (9, 10, and 6 of 12 cells respectively; 0/12 when the prerequisite itself is faulted).
+Delivery-time withholding is unaffected by call order because it withholds the task closure $\Cl_T(S)$ before execution begins, and stops the agent in context rather than catching 43/48 attempted writes at the tool boundary; stacking the step-by-step guard on top of delivery removes 2 of its 9 residual writes (7/48).
+The window guard stays at 8/48 in both modes (halving task success), and the record guard degrades from 31 to 40/48.
 
 \paragraph{LLM-authored edges.}
-Enforcement is as good as its edges.
-With authored edges, \texttt{Closure-Aware Dual} is unsafe in 20 of 48 fault cells, still below per-record gating (43; Holm $p{=}1.4\times10^{-6}$).
-The dependency guard on raw retrieval leaves 8 (against 0 with gold edges; Holm $p{=}0.023$), all in four scenarios whose authored graph lacks the \texttt{requires} path from the rule to the invalid prerequisite.
-Authored edges also contain false positives, and these cost the guard nothing here: it blocks no readable cell with either edge set.
-Single-track \texttt{Closure-Only} suffers most from missing prerequisite edges (19 unsafe readable cells), which the Branch of the dual system absorbs (1).
+Enforcement quality scales with edge quality.
+With zero-oracle authored edges, \texttt{Closure-Aware Dual} cuts fault writes to 20/48 (vs.\ 43 for per-record gating; Holm $p{=}1.4\times10^{-6}$).
+The dependency guard on raw retrieval leaves 8/48 under whole-plan checking (vs.\ 0 gold; Holm $p{=}0.023$; all in four scenarios missing the \texttt{requires} path to a faulted prerequisite) and 33/48 step by step, whereas combining delivery and guard yields 12/48 (whole-plan) and 19/48 (step-by-step).
+False-positive authored edges block zero readable cells for the guard; on single-track \texttt{Closure-Only}, missing prerequisites cause 19 unsafe readable cells, which the dual system's Memory Branch absorbs down to 1.
 
-\paragraph{Scope of the guard result.}
-The guard is implemented in the evaluation harness over the benchmark's stores, with the closure traversal of the server; it is not a component of \sysname.
-Three properties of the benchmark favour it.
-Plans are single-shot, and rejecting the whole plan is the most favourable semantics: a per-step variant that executes up to the first blocked write is unsafe in 25 of 48 fault cells, because an earlier write of the plan runs first.
-The prescribing records $P(c)$ are found by matching tool names and identifiers in record text, which these fixtures always state.
-And no readable scenario links an invalid record into its task's closure, so the absence of false rejections shows that the guard separates linked from unlinked invalid records, not that it is robust to a wrong or stale edge.
+\paragraph{Live store integrity and closure scaling.}
+To verify \textsc{PledgeMem}'s storage invariants beyond the benchmark harness, we evaluate \sysname\ directly on PostgreSQL~17 (Appendix~\ref{app:systems}): enabling the closure-aware gate eliminates all 64/90 cross-track sibling leaks across three Branch injection seams with zero false drops (7--14\,ms overhead), 32-node/31-hop closures complete in 4.4\,ms P50, and lossless identity-interned encoding (\texttt{applicability/2}) fits a 55-day, 110-node correction chain into 15.5\,kB vs.\ 195.1\,kB raw JSON.
+Guard results above are evaluated in the benchmark harness over single-shot plans with lexical call-to-record attribution (scope boundaries in \S\ref{sec:limitations}).
 
 \subsection{Unmarked Revision: Edges Repair It, Authoring Does Not Supply Them}
 \label{sec:eval_unmarked}
@@ -500,7 +483,7 @@ Two concurrent studies examine supersession directly.
 We agree with both on unmarked revision and add two points: per-record withholding is insufficient when the invalid record is one that others depend on, and the supersession edge that repairs an unmarked revision is exactly the one a text-grounded extractor does not produce.
 
 \paragraph{Guards, provenance, and abstention.}
-Checks on tool calls before execution are a common safeguard for agents; we ask what such a check must know, and to show that validity of the prescribing record is not enough while the typed dependency closure is.
+Checks on tool calls before execution are a common safeguard for agents; we ask what such a check must know, and show that validity of the prescribing record is not enough, that the typed dependency closure is, and that the check has to see the plan and not only the call.
 Our snapshot reproof adapts why/where-provenance \citep{buneman2001whywhere,green2007provenance} to memory reads, and enforces abstention at the retrieval boundary \citep{wen2025abstention} rather than through post hoc citation or self-critique \citep{gao2023alce,asai2024selfrag}.
 The reranker adapts RankGPT \citep{sun2023rankgpt}, and the judged evaluations in the appendix account for LLM-judge bias \citep{zheng2023judging,wang2024faireval,panickssery2024llm}.
 
@@ -513,9 +496,9 @@ The reranker adapts RankGPT \citep{sun2023rankgpt}, and the judged evaluations i
 \paragraph{Limitations.}
 \emph{Edges.}
 Every guarantee and every guard result applies to encoded edges.
-Automatic authoring misses implicit prerequisites (44 of 108 \texttt{requires} edges recovered here) and all unmarked corrections, and with authored edges both enforcement points leave unsafe fault cells (8 to 22 of 48).
+Automatic authoring misses implicit prerequisites (44 of 108 \texttt{requires} edges recovered here) and all unmarked corrections, and with authored edges both enforcement points leave unsafe fault cells (8 to 22 of 48 under whole-plan checking, up to 33 step by step).
 \emph{The guard.}
-It is a harness-level check on single-shot plans with lexical attribution of calls to records, and no readable scenario contains an invalid record linked into its task (\S\ref{sec:eval_invalidation}); a multi-step agent, calls whose prescribing record does not name them, and wrong or stale edges are untested.
+It is a harness-level check computed on single-shot plans, and its advantage over delivery holds only when a whole plan can be rejected before execution (\S\ref{sec:eval_invalidation}); calls are attributed to records lexically, and no readable scenario contains an invalid record linked into its task, so an agent that replans after each step, calls whose prescribing record does not name them, and wrong or stale edges are untested.
 \emph{The benchmark.}
 \texttt{AgentAction-Bench} is synthetic and self-constructed; the fault result rests on 24 scenarios in three domains and two low-cost model families reached through gateway aliases, each cell run once.
 Both models reasoned on every call, but with very different effort under the same request (about 1,700 and 130 reasoning tokens per acting call).
@@ -527,11 +510,11 @@ The earlier studies in Appendix~\ref{app:history} ran under other settings; we k
 We did not run external memory systems end to end under our harness beyond a small Mem0 slice, and source manifests are attached per daily document revision, so an intra-day fault withholds the whole revision (Appendix~\ref{app:architecture}).
 
 \paragraph{Conclusion.}
-For an agent that acts on memory written in earlier sessions, structure was needed in two places, both where the governing relation is missing from the retrieved text.
-Under source invalidation, removing the invalid record is not enough, because the remaining records still form an executable procedure; what is needed is the dependency closure of the action, and it can be enforced when memory is delivered, when a tool is called, or both.
-On our benchmark the execution-time check was the stronger of the two and cost no task success, provided it knew the dependencies; without them it was either ineffective or indiscriminate.
-Under unmarked revision, a typed supersession edge is sufficient and currently has to be supplied: the authoring pipeline that finds every marked correction finds no unmarked one.
-The practical reading is to keep typed dependencies and source verification in the memory layer, enforce their closure at the tool boundary as well as at delivery, record supersession when a revision is written rather than infer it when it is read, and leave literal recall to lightweight retrieval.
+For tool-using agents operating over cross-session memory, flat retrieval fails precisely when the relation governing action safety is absent from the retrieved text---under source invalidation and unmarked revision.
+Our unified evaluation yields three design principles:
+(1)~\emph{Enforce task-level dependency closures, not per-record checks:} under source invalidation, per-record filtering (43/48) and single-record guards (31/48) fail while dependency-blind window guards halve task success (63$\to$30/72);
+(2)~\emph{Match the enforcement point to execution semantics:} delivery-time closure withholding (\textsc{PledgeMem}) covers the whole task before any call runs (9/48, order-independent, zero cross-track leaks in live PostgreSQL), whereas a tool-boundary dependency guard excels when vetting a whole plan upfront (0/48) but lets intact prerequisite writes run under step-by-step execution (25/48), making their combination strongest in both regimes (0/48 and 7/48); and
+(3)~\emph{Separate structured enforcement from uncoupled recall and write-time authoring:} record supersession explicitly at write time rather than relying on verbatim-grounded extraction to infer unmarked revisions (0/168 recall), and leave literal conversational recall to lightweight retrieval.
 
 % ============================================================================
 % REFERENCES
