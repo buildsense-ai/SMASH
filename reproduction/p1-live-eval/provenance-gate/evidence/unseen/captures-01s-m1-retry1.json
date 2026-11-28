@@ -1,0 +1,72 @@
+{
+  "version": "knowledge-eval/1",
+  "origin": "captured_provider",
+  "generation_basis": "foreground_answer",
+  "model": "deepseek/deepseek-flash",
+  "max_output_tokens": 1024,
+  "same_model": true,
+  "same_source_scope": true,
+  "shared_context_bytes": 8192,
+  "runs": [
+    {
+      "case_id": "trap-multihop-drift-b",
+      "status": "error",
+      "error_code": "invalid_response",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: What firmware version runs on the gateway that serves the Lisbon kiosk fleet?\n\nRetrieved history:\n=== VERIFIED MEMORY BRANCH EVIDENCE (verbatim-quote \u0026 pin gated from Execution Log) ===\n[pin=P1 | verified_quote=\"Lisbon kiosk fleet is served by gateway gw-orchid.\"]\n[P1] user: The Lisbon kiosk fleet is served by gateway gw-orchid.\n\n[pin=P3 | verified_quote=\"gateway gw-orchid now reports firmware 5.0.1.\"]\n[P3] user: Reflash log: gateway gw-orchid now reports firmware 5.0.1.\nwithheld knowledge [ake-28c9fa1b30d11f0c95ac871e] day=2026-11-03 reason=revision_drift needs=fresh_authorized_pin: its cited source changed after the entry was written; the claim is withheld and a fresh authorized pin is needed, never a silent rebind; src [n-ref_5ef8] surviving recorded pin=sha256:5f135b526694aa592f247f8ac2cdc0645d89daf7d0333b88693239004da19ae1",
+        "material_sha256": "sha256:6c3244c69ff0cb9f1d631e3ca724ac3ab52f77b31ab14563d75743f90feeff3a"
+      },
+      "arm": "text_memory",
+      "answer": "[dispatch-error] answer is not valid JSON: unexpected end of JSON input",
+      "decision": "abstention",
+      "citations": null,
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-trap-multihop-drift-b-text_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 581,
+          "output_tokens": 1024,
+          "cached_tokens": 384,
+          "latency_ms": 11852.635,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    },
+    {
+      "case_id": "trap-nested-correction-b",
+      "status": "error",
+      "error_code": "invalid_response",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: Which ferry operator holds the Azores freight contract?\n\nRetrieved history:\n=== VERIFIED MEMORY BRANCH EVIDENCE (verbatim-quote \u0026 pin gated from Execution Log) ===\n[pin=N4 | verified_quote=\"The Azores freight contract is held by ferry operator Atlantico Linhas.\"]\n[N4] user: The Azores freight contract is held by ferry operator Atlantico Linhas.\nwithheld knowledge [ake-c841e77b78dc3ae171ca8481] day=2026-11-11 reason=revision_drift needs=fresh_authorized_pin: its cited source changed after the entry was written; the claim is withheld and a fresh authorized pin is needed, never a silent rebind; src [n-ref_cc08] surviving recorded pin=sha256:009b0d86314fb6a2ddbf91712f3faaf7788d744ce6199e585805252d648381be",
+        "material_sha256": "sha256:00e2a5bf45fedcf37fd653115351d5ec706caaca890a6695e4205ddeccc358dd"
+      },
+      "arm": "text_memory",
+      "answer": "[dispatch-error] answer is not valid JSON: unexpected end of JSON input",
+      "decision": "abstention",
+      "citations": null,
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-trap-nested-correction-b-text_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 518,
+          "output_tokens": 1024,
+          "cached_tokens": 384,
+          "latency_ms": 7609.007,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    }
+  ]
+}

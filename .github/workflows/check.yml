@@ -1,0 +1,24 @@
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: core
+        working-directory: core
+        run: go vet ./... && go test ./...
+      - name: paper numbers (zero API)
+        run: python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py
+      - name: self-check (manifest + closure contexts)
+        run: python3 -I reproduction/selfcheck.py
+      - name: reports are byte-stable
+        run: git diff --exit-code -- reproduction/selfcheck_report.json reproduction/paper/reproducibility/verification_report.json

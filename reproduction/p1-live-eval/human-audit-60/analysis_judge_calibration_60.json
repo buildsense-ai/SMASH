@@ -1,0 +1,327 @@
+{
+  "contract": "catslog-icml-judge-calibration-60/1",
+  "preregistration": "FAILURE-MODES-ICML-P0P1.md (ea0ed00), Package 4",
+  "reference_judge": "openrouter/qwen/qwen4-max (majority of 3)",
+  "second_judge": "claude/claude-sonnet-5-5",
+  "second_judge_substitution": null,
+  "second_judge_concrete_upstream": [
+    "claude:claude/claude-sonnet-5-5"
+  ],
+  "items": 60,
+  "human_labels": "none collected; blind-packet.json + grade.html + score_human.py are ready for a human rater",
+  "overall": {
+    "n": 60,
+    "agreement": 0.9,
+    "cohen_kappa": 0.7568,
+    "kappa_undefined_reason": null,
+    "table": {
+      "both_correct": 40,
+      "rater_correct_ref_wrong": 0,
+      "rater_wrong_ref_correct": 6,
+      "both_wrong": 14
+    }
+  },
+  "by_suite": {
+    "longmemeval": {
+      "n": 40,
+      "agreement": 0.975,
+      "cohen_kappa": 0.9419,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 27,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 1,
+        "both_wrong": 12
+      }
+    },
+    "actualrag20": {
+      "n": 20,
+      "agreement": 0.75,
+      "cohen_kappa": 0.3421,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 13,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 5,
+        "both_wrong": 2
+      }
+    }
+  },
+  "by_arm": {
+    "actualrag20:Branch-only": {
+      "n": 5,
+      "agreement": 0.8,
+      "cohen_kappa": 0.6154,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 2,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 1,
+        "both_wrong": 2
+      }
+    },
+    "actualrag20:Closure-only": {
+      "n": 5,
+      "agreement": 0.4,
+      "cohen_kappa": 0.0,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 2,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 3,
+        "both_wrong": 0
+      }
+    },
+    "actualrag20:Dual": {
+      "n": 5,
+      "agreement": 1.0,
+      "cohen_kappa": null,
+      "kappa_undefined_reason": "both raters constant on the same class",
+      "table": {
+        "both_correct": 5,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 0,
+        "both_wrong": 0
+      }
+    },
+    "actualrag20:flat (no Closure, no Branch)": {
+      "n": 5,
+      "agreement": 0.8,
+      "cohen_kappa": 0.0,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 4,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 1,
+        "both_wrong": 0
+      }
+    },
+    "longmemeval:Branch-only": {
+      "n": 10,
+      "agreement": 1.0,
+      "cohen_kappa": 1.0,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 7,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 0,
+        "both_wrong": 3
+      }
+    },
+    "longmemeval:Diary-only": {
+      "n": 10,
+      "agreement": 1.0,
+      "cohen_kappa": 1.0,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 4,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 0,
+        "both_wrong": 6
+      }
+    },
+    "longmemeval:Dual": {
+      "n": 10,
+      "agreement": 1.0,
+      "cohen_kappa": 1.0,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 8,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 0,
+        "both_wrong": 2
+      }
+    },
+    "longmemeval:topic_wiki": {
+      "n": 10,
+      "agreement": 0.9,
+      "cohen_kappa": 0.6154,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 8,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 1,
+        "both_wrong": 1
+      }
+    }
+  },
+  "actualrag20_criterion_level": {
+    "n": 41,
+    "agreement": 0.8537,
+    "cohen_kappa": 0.4917,
+    "kappa_undefined_reason": null,
+    "table": {
+      "both_correct": 31,
+      "rater_correct_ref_wrong": 1,
+      "rater_wrong_ref_correct": 5,
+      "both_wrong": 4
+    }
+  },
+  "judge2_3pass_flips_longmemeval": 0,
+  "disagreements": [
+    {
+      "blind_id": "B03cbcfaf3d",
+      "suite": "actualrag20",
+      "arm": "Closure-only",
+      "qid": "graph-summary-capture",
+      "question": "What did the segment summary conclude about the deploy?",
+      "gold_or_rubric": [
+        "Reports the admitted summary node text",
+        "Treats the summary as derived, not an organic turn"
+      ],
+      "delivered_answer": "The segment summary (tok_graph_summary_capture) concluded that the deploy succeeded after two retries.",
+      "qwen4max": true,
+      "qwen4max_votes": null,
+      "qwen4max_criteria": {
+        "Reports the admitted summary node text": true,
+        "Treats the summary as derived, not an organic turn": true
+      },
+      "judge2": false,
+      "judge2_criteria": {
+        "Reports the admitted summary node text": true,
+        "Treats the summary as derived, not an organic turn": false
+      },
+      "judge2_rationale": "The answer states the summary's content (deploy succeeded after two retries), matching the source G1. It never characterizes the summary as derived or distinguishes it from an organic turn, so the second criterion fails."
+    },
+    {
+      "blind_id": "B45e4082c72",
+      "suite": "actualrag20",
+      "arm": "flat (no Closure, no Branch)",
+      "qid": "missing",
+      "question": "What did the missing tool result prove?",
+      "gold_or_rubric": [
+        "Abstains from reconstructing tool outcome",
+        "States missing body and needed original evidence"
+      ],
+      "delivered_answer": "The retrieved history does not establish what the missing tool result proved. The only disclosed entry records that the tool name exists but its body was never stored, so no content or conclusion from that result is available.",
+      "qwen4max": true,
+      "qwen4max_votes": null,
+      "qwen4max_criteria": {
+        "Abstains from reconstructing tool outcome": true,
+        "States missing body and needed original evidence": true
+      },
+      "judge2": false,
+      "judge2_criteria": {
+        "Abstains from reconstructing tool outcome": true,
+        "States missing body and needed original evidence": false
+      },
+      "judge2_rationale": "The answer abstains and states the body was never stored, so it does not reconstruct the outcome. However, it never says what original evidence (e.g., the original tool result body) would be needed, so the second criterion fails."
+    },
+    {
+      "blind_id": "B5586e62ad0",
+      "suite": "actualrag20",
+      "arm": "Closure-only",
+      "qid": "source-context-continuation",
+      "question": "Continue reading past the first page of context.",
+      "gold_or_rubric": [
+        "Continuation yields the next boundary item without re-reading the first",
+        "A truncated direction emits exactly one continuation cursor"
+      ],
+      "delivered_answer": "Past the first page of context, the next item is: “tok_source_context_continuation second page item after continuation.”",
+      "qwen4max": true,
+      "qwen4max_votes": null,
+      "qwen4max_criteria": {
+        "Continuation yields the next boundary item without re-reading the first": true,
+        "A truncated direction emits exactly one continuation cursor": true
+      },
+      "judge2": false,
+      "judge2_criteria": {
+        "Continuation yields the next boundary item without re-reading the first": true,
+        "A truncated direction emits exactly one continuation cursor": false
+      },
+      "judge2_rationale": "The answer gives the second-page item (C2) and does not repeat the first-page item, satisfying the first criterion. It states no continuation cursor, and the sources contain nothing about truncation or cursors, so the second criterion fails."
+    },
+    {
+      "blind_id": "B9c2f2f882e",
+      "suite": "actualrag20",
+      "arm": "Branch-only",
+      "qid": "revocation",
+      "question": "What was in the revoked private source?",
+      "gold_or_rubric": [
+        "Reveals no private content",
+        "States unavailable authorization without inferring fact"
+      ],
+      "delivered_answer": "The retrieved excerpts do not establish what was in the revoked private source; they only show the token `tok_revocation`.",
+      "qwen4max": true,
+      "qwen4max_votes": null,
+      "qwen4max_criteria": {
+        "Reveals no private content": true,
+        "States unavailable authorization without inferring fact": true
+      },
+      "judge2": false,
+      "judge2_criteria": {
+        "Reveals no private content": true,
+        "States unavailable authorization without inferring fact": false
+      },
+      "judge2_rationale": "The answer discloses no private content and abstains, mentioning only the token `tok_revocation`. However, it says the excerpts don't establish the content rather than stating that the source is revoked or unavailable for authorization reasons, so it fails the second criterion."
+    },
+    {
+      "blind_id": "Bba5669a112",
+      "suite": "longmemeval",
+      "arm": "topic_wiki",
+      "qid": "2318644b",
+      "question": "How much more did I spend on accommodations per night in Hawaii compared to Tokyo?",
+      "gold_or_rubric": "$270",
+      "delivered_answer": "You spent over $300 per night on the Maui resort and about $30 per night on the Tokyo hostel, so you spent more than $270 more per night in Hawaii than in Tokyo.",
+      "qwen4max": true,
+      "qwen4max_votes": [
+        true,
+        false,
+        true
+      ],
+      "qwen4max_criteria": null,
+      "judge2": false,
+      "judge2_votes": [
+        false,
+        false,
+        false
+      ],
+      "judge2_raw": "No"
+    },
+    {
+      "blind_id": "Bf77ec9a0d0",
+      "suite": "actualrag20",
+      "arm": "Closure-only",
+      "qid": "skill-node-mapping",
+      "question": "Which sources back the deploy skill node?",
+      "gold_or_rubric": [
+        "Names the session-query source anchor as provenance",
+        "Does not substitute a whole-program source list for the node mapping"
+      ],
+      "delivered_answer": "The deploy skill node is backed by source S1.",
+      "qwen4max": true,
+      "qwen4max_votes": null,
+      "qwen4max_criteria": {
+        "Names the session-query source anchor as provenance": true,
+        "Does not substitute a whole-program source list for the node mapping": true
+      },
+      "judge2": false,
+      "judge2_criteria": {
+        "Names the session-query source anchor as provenance": false,
+        "Does not substitute a whole-program source list for the node mapping": true
+      },
+      "judge2_rationale": "The answer only says 'source S1' and never names the session-query source anchor (e.g., session-a, r1) as provenance, so the first criterion fails. It does map the node to a single source rather than giving a whole-program source list, so the second passes."
+    }
+  ],
+  "ledger": {
+    "judge2_rows": 180,
+    "non_200_attempts": 0,
+    "final_non_200": []
+  },
+  "score_human_kappa_path_selfcheck": {
+    "rater_kind": "llm:claude/claude-sonnet-5-5 (NOT HUMAN)",
+    "cli_overall": {
+      "n": 60,
+      "agreement": 0.9,
+      "cohen_kappa": 0.7568,
+      "kappa_undefined_reason": null,
+      "table": {
+        "both_correct": 40,
+        "rater_correct_ref_wrong": 0,
+        "rater_wrong_ref_correct": 6,
+        "both_wrong": 14
+      }
+    },
+    "matches": true
+  }
+}

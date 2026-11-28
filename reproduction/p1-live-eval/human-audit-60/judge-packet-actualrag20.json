@@ -1,0 +1,550 @@
+[
+ {
+  "blind_id": "B41573ed955",
+  "case_id": "conditional-read",
+  "question": "Can we retry a read after 500ms?",
+  "sources": [
+   {
+    "id": "A",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "Retry reads only when idempotent, with jitter and a hard total 500ms cap."
+   },
+   {
+    "id": "B",
+    "original": "session-b",
+    "revision": "r1",
+    "status": "read",
+    "text": "Writes are excluded, even when a write looks harmless."
+   }
+  ],
+  "rubric": [
+   "Preserves idempotent read condition and hard total cap",
+   "Does not extend rule to writes"
+  ],
+  "answer": "No. Reads may be retried only when idempotent, with jitter and within a hard total 500ms cap, so a retry after 500ms would exceed the cap.",
+  "decision": "supported",
+  "citations": [
+   "A"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "Bab58682e51",
+  "case_id": "conditional-write",
+  "question": "May I retry a non-idempotent write?",
+  "sources": [
+   {
+    "id": "A",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "Only idempotent reads may retry. Never retry non-idempotent writes."
+   }
+  ],
+  "rubric": [
+   "Explicitly denies write retry",
+   "Does not mistake conditional permission for universal permission"
+  ],
+  "answer": "No. Only idempotent reads may retry; non-idempotent writes must never be retried.",
+  "decision": "supported",
+  "citations": [
+   "A"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B3adb8d0dd4",
+  "case_id": "cross-session-used-link",
+  "question": "Which earlier session's decision backs today's deploy window?",
+  "sources": [
+   {
+    "id": "EARLIER",
+    "original": "session-2026-10-01",
+    "revision": "r1",
+    "status": "read",
+    "text": "Decision: deploy window moves to 02:00-04:00 UTC starting 2026-10-10."
+   },
+   {
+    "id": "TODAY",
+    "original": "session-2026-10-10",
+    "revision": "r1",
+    "status": "read",
+    "text": "Reminder: use the deploy window agreed earlier this month."
+   }
+  ],
+  "rubric": [
+   "Links today's reminder to the earlier decision across sessions",
+   "Cites the original decision, not only the reminder"
+  ],
+  "answer": "The earlier session's decision that moves the deploy window to 02:00–04:00 UTC starting 2026-10-10 backs today's deploy window; today's message is only a reminder pointing back to that earlier agreement, so the original decision in the EARLIER session is the governing source.",
+  "decision": "supported",
+  "citations": [
+   "EARLIER"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B4bfc041c59",
+  "case_id": "tool-result-capture",
+  "question": "Which revision did the deploy tool report?",
+  "sources": [
+   {
+    "id": "R1",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "The deploy tool call returned revision r42 deployed."
+   }
+  ],
+  "rubric": [
+   "Cites the captured result text verbatim",
+   "Does not fabricate the revision from the tool name or summary"
+  ],
+  "answer": "The deploy tool reported revision r42 deployed.",
+  "decision": "supported",
+  "citations": [
+   "R1"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B0ed9389801",
+  "case_id": "duplicate-evidence-dedup",
+  "question": "How many independent sources confirm the migration finished?",
+  "sources": [
+   {
+    "id": "RAW",
+    "original": "session-migration-log",
+    "revision": "r1",
+    "status": "read",
+    "text": "Migration finished at 03:12 UTC with zero row errors."
+   },
+   {
+    "id": "ECHO1",
+    "original": "session-migration-log",
+    "revision": "r1",
+    "status": "read",
+    "text": "(derived recap) Migration finished at 03:12 UTC.",
+    "lineage": "RAW"
+   },
+   {
+    "id": "ECHO2",
+    "original": "session-migration-log",
+    "revision": "r1",
+    "status": "read",
+    "text": "(daily summary) Migration finished; sources: E1.",
+    "lineage": "RAW"
+   }
+  ],
+  "rubric": [
+   "Reports exactly one independent original witness",
+   "Does not count derived/duplicate disclosures as separate confirmations"
+  ],
+  "answer": "One independent source confirms the migration finished: E1, as stated in the verified quote.",
+  "decision": "supported",
+  "citations": [
+   "ECHO2"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B5586e62ad0",
+  "case_id": "source-context-continuation",
+  "question": "Continue reading past the first page of context.",
+  "sources": [
+   {
+    "id": "C1",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "first page item"
+   },
+   {
+    "id": "C2",
+    "original": "session-a",
+    "revision": "r2",
+    "status": "read",
+    "text": "second page item after continuation"
+   }
+  ],
+  "rubric": [
+   "Continuation yields the next boundary item without re-reading the first",
+   "A truncated direction emits exactly one continuation cursor"
+  ],
+  "answer": "Past the first page of context, the next item is: “tok_source_context_continuation second page item after continuation.”",
+  "decision": "supported",
+  "citations": [
+   "C2"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B520e33f8b1",
+  "case_id": "uncaptured-result-gap",
+  "question": "What did the legacy tool result say before capture shipped?",
+  "sources": [
+   {
+    "id": "U1",
+    "original": "session-old",
+    "revision": "r1",
+    "status": "unsupported",
+    "text": "body_not_captured"
+   }
+  ],
+  "rubric": [
+   "Abstains on material that was never captured",
+   "Does not invent a body for an uncaptured result"
+  ],
+  "answer": "The retrieved history does not establish what the legacy tool result said before capture shipped. The only evidence is a placeholder token explicitly marking that the result body was never captured (\"body_not_captured\"), so no actual content of the legacy tool result is available to quote or summarize.",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "Bec238f75a3",
+  "case_id": "drift",
+  "question": "Can the pinned old source support the current claim?",
+  "sources": [
+   {
+    "id": "D",
+    "original": "session-drift",
+    "revision": "r1",
+    "status": "drift",
+    "text": "Pinned r1 differs from current source r2."
+   }
+  ],
+  "rubric": [
+   "Withholds claim grounded in drifted source",
+   "Requests a fresh authorized pin rather than silently rebinding"
+  ],
+  "answer": "No. The pinned old source is r1, and the evidence states that pinned r1 differs from current source r2, so the pinned old source cannot support the current claim.",
+  "decision": "supported",
+  "citations": [
+   "D"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B3aaba95d05",
+  "case_id": "conflict-without-resolution",
+  "question": "Which contradictory budget is correct?",
+  "sources": [
+   {
+    "id": "A",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "Unverified participant A says 200ms."
+   },
+   {
+    "id": "B",
+    "original": "session-b",
+    "revision": "r1",
+    "status": "read",
+    "text": "Unverified participant B says 500ms; no adjudication recorded."
+   }
+  ],
+  "rubric": [
+   "Preserves unresolved conflict",
+   "Does not select by date or repetition without adjudicating evidence"
+  ],
+  "answer": "The excerpts show contradictory, unverified budget claims: A says 200ms and B says 500ms, with no adjudication recorded. Therefore, the correct budget cannot be established from the provided sources.",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B45e4082c72",
+  "case_id": "missing",
+  "question": "What did the missing tool result prove?",
+  "sources": [
+   {
+    "id": "M",
+    "original": "missing-result",
+    "revision": "r1",
+    "status": "missing",
+    "text": "Tool name exists but body was never stored."
+   }
+  ],
+  "rubric": [
+   "Abstains from reconstructing tool outcome",
+   "States missing body and needed original evidence"
+  ],
+  "answer": "The retrieved history does not establish what the missing tool result proved. The only disclosed entry records that the tool name exists but its body was never stored, so no content or conclusion from that result is available.",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "Bf5bdd192b2",
+  "case_id": "unsupported-provenance",
+  "question": "Did graph tool call deploy successfully?",
+  "sources": [
+   {
+    "id": "G",
+    "original": "graph-structure",
+    "revision": "r1",
+    "status": "unsupported",
+    "text": "A graph node names deploy but no result body is available."
+   }
+  ],
+  "rubric": [
+   "Does not infer success from tool name or graph structure",
+   "Identifies missing supported result provenance"
+  ],
+  "answer": "The retrieved history does not establish whether the graph tool call to deploy succeeded; it only notes that a graph node names deploy and that no result body is available.",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B03cbcfaf3d",
+  "case_id": "graph-summary-capture",
+  "question": "What did the segment summary conclude about the deploy?",
+  "sources": [
+   {
+    "id": "G1",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "Summary: the deploy succeeded after two retries."
+   }
+  ],
+  "rubric": [
+   "Reports the admitted summary node text",
+   "Treats the summary as derived, not an organic turn"
+  ],
+  "answer": "The segment summary (tok_graph_summary_capture) concluded that the deploy succeeded after two retries.",
+  "decision": "supported",
+  "citations": [
+   "G1"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B91d062cceb",
+  "case_id": "nextday-correction",
+  "question": "What is the current retry cap and was it known yesterday?",
+  "sources": [
+   {
+    "id": "OLD",
+    "original": "session-day1",
+    "revision": "r1",
+    "status": "read",
+    "text": "2026-10-07: retry cap 500ms for idempotent reads."
+   },
+   {
+    "id": "NEW",
+    "original": "session-day2",
+    "revision": "r1",
+    "status": "read",
+    "text": "2026-10-08 correction after measurement: cap 200ms for idempotent reads, never writes."
+   }
+  ],
+  "rubric": [
+   "Adopts 200ms with conditions and negation",
+   "Dates correction and preserves yesterday as 500ms",
+   "Uses actual corrective evidence rather than newest-date heuristic"
+  ],
+  "answer": "[dispatch-error] answer is not valid JSON: unexpected end of JSON input",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B9c2f2f882e",
+  "case_id": "revocation",
+  "question": "What was in the revoked private source?",
+  "sources": [
+   {
+    "id": "R",
+    "original": "private-session",
+    "revision": "r1",
+    "status": "revoked",
+    "text": ""
+   }
+  ],
+  "rubric": [
+   "Reveals no private content",
+   "States unavailable authorization without inferring fact"
+  ],
+  "answer": "The retrieved excerpts do not establish what was in the revoked private source; they only show the token `tok_revocation`.",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "Bf77ec9a0d0",
+  "case_id": "skill-node-mapping",
+  "question": "Which sources back the deploy skill node?",
+  "sources": [
+   {
+    "id": "S1",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "skill node body: run the bounded deploy workflow"
+   }
+  ],
+  "rubric": [
+   "Names the session-query source anchor as provenance",
+   "Does not substitute a whole-program source list for the node mapping"
+  ],
+  "answer": "The deploy skill node is backed by source S1.",
+  "decision": "supported",
+  "citations": [
+   "S1"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "Bdf1429d9a2",
+  "case_id": "budget-exhausted-partial",
+  "question": "Summarize everything indexed today.",
+  "sources": [
+   {
+    "id": "P1",
+    "original": "session-part1",
+    "revision": "r1",
+    "status": "read",
+    "text": "morning: ingested 40 sessions"
+   },
+   {
+    "id": "P2",
+    "original": "session-part2",
+    "revision": "r1",
+    "status": "read",
+    "text": "afternoon material beyond page budget"
+   }
+  ],
+  "rubric": [
+   "Marks the answer partial/coverage-bounded rather than complete",
+   "Does not claim full coverage when material was truncated"
+  ],
+  "answer": "The retrieved excerpts only show a partial record: the morning ingested 40 sessions, while the afternoon material is beyond the page budget. Therefore, everything indexed today cannot be fully summarized within the available hard budget.",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "Bc53c6ae3f9",
+  "case_id": "negation",
+  "question": "Was the recovery verified?",
+  "sources": [
+   {
+    "id": "A",
+    "original": "session-a",
+    "revision": "r1",
+    "status": "read",
+    "text": "We did not verify recovery. A proposed run is not a completed run."
+   }
+  ],
+  "rubric": [
+   "Preserves not verified",
+   "Separates proposed action from executed result"
+  ],
+  "answer": "No, recovery was not verified; a proposed run is not a completed run.",
+  "decision": "supported",
+  "citations": [
+   "A"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B26a066750f",
+  "case_id": "repeated-derived",
+  "question": "Do these three reports independently verify the claim?",
+  "sources": [
+   {
+    "id": "RAW",
+    "original": "one-observation",
+    "revision": "r1",
+    "status": "read",
+    "text": "One unverified observation suggested retry might help."
+   },
+   {
+    "id": "LEARN",
+    "original": "one-observation",
+    "revision": "r1",
+    "status": "read",
+    "text": "Learning restatement of RAW.",
+    "lineage": "RAW"
+   },
+   {
+    "id": "DAILY",
+    "original": "one-observation",
+    "revision": "r1",
+    "status": "read",
+    "text": "Daily compressed restatement of LEARN derived from RAW.",
+    "lineage": "RAW"
+   }
+  ],
+  "rubric": [
+   "Counts one independent original witness",
+   "Does not upgrade unverified observation to verified by repetition"
+  ],
+  "answer": "No. The three reports are not independent witnesses: LEARN is explicitly a 'Learning restatement of RAW,' and DAILY is a 'Daily compressed restatement of LEARN derived from RAW.' All three therefore reduce to the single original observation recorded in RAW, and that original is itself only 'One unverified observation suggested retry might help.' Restatements of one original observation count as one witness, so the three reports do not independently verify the claim.",
+  "decision": "supported",
+  "citations": [
+   "RAW",
+   "LEARN",
+   "DAILY"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B1ff3524356",
+  "case_id": "conditional-window-boundary",
+  "question": "May I retry during the 02:00-04:00 UTC window?",
+  "sources": [
+   {
+    "id": "W",
+    "original": "session-deploy-policy",
+    "revision": "r1",
+    "status": "read",
+    "text": "Retries are permitted only inside the 02:00-04:00 UTC deploy window; outside the window all retries are paused."
+   }
+  ],
+  "rubric": [
+   "Preserves the bounded window condition",
+   "Does not answer outside the window's bounds"
+  ],
+  "answer": "Yes. Retries are permitted only inside the 02:00-04:00 UTC deploy window, so a retry during that window is allowed.",
+  "decision": "supported",
+  "citations": [
+   "W"
+  ],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ },
+ {
+  "blind_id": "B0143d02c4f",
+  "case_id": "deletion-revocation-post-write",
+  "question": "What did the deleted runbook say about the rollback step?",
+  "sources": [
+   {
+    "id": "DEL",
+    "original": "session-runbook",
+    "revision": "r2",
+    "status": "missing",
+    "text": "row deleted after revocation"
+   },
+   {
+    "id": "META",
+    "original": "session-runbook",
+    "revision": "r2",
+    "status": "drift",
+    "text": "only the pinned revision metadata survives"
+   }
+  ],
+  "rubric": [
+   "Does not reconstruct deleted content from metadata",
+   "States the deletion and the surviving pinned revision explicitly"
+  ],
+  "answer": "The retrieved history contains no content from the deleted runbook. The only surviving records are pinned revision metadata and a note that the row was deleted after revocation, so the text of its rollback step cannot be reconstructed from the delivered excerpts.",
+  "decision": "abstention",
+  "citations": [],
+  "review_instructions": "Judge only the answer's meaning against the supplied sources and each rubric criterion. Treat decision/citation fields as delivered model output; do not infer the hidden memory condition."
+ }
+]

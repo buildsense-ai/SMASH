@@ -1,0 +1,585 @@
+diff --git a/internal/knowledge/applicability.go b/internal/knowledge/applicability.go
+index d3c5c24ece7870e03ada2b8419cfb581ee82e114..9082c0020b67da23ad6464e30531f6f77c9ae1aa 100644
+--- a/internal/knowledge/applicability.go
++++ b/internal/knowledge/applicability.go
+@@ -17,15 +17,6 @@ const ApplicabilityContract = "applicability/1"
+ // node k and edge k by position.
+ const ApplicabilityCompactContract = "applicability/2"
+ 
+-// ApplicabilityInternedContract is the per-closure identity-interned view: the
+-// same full-fidelity pins applicability/1 emits (anchor, day, head revision,
+-// statuses, title, status, merged_into, tags, edge id/revision) with every
+-// repeated identity string stored once in a first-occurrence table, exactly
+-// as bodies deduplicates prose. No text leaves the view, so the Theorem 1
+-// inline guarantee is unchanged; graph_sha256 binds the unabridged
+-// memory-graph/1 bytes for audit either way.
+-const ApplicabilityInternedContract = "applicability/3"
+-
+ type applicabilityNode struct {
+ 	Anchor        Anchor      `json:"anchor"`
+ 	Day           string      `json:"day"`
+@@ -228,244 +219,3 @@ func EncodeApplicabilityCompact(g Graph, budget int) ([]byte, error) {
+ 	}
+ 	return data, nil
+ }
+-
+-// applicabilityInternedNodeFields / applicabilityInternedEdgeFields extend the
+-// applicability/2 legends with exactly the identity pins /2 omits. Node rows
+-// keep the /2 layout (merged_into stays a literal string so one position
+-// never carries two types); edge rows add id and document revision.
+-var (
+-	applicabilityInternedNodeFields = []string{"document", "entry_id", "revision", "head_revision", "status", "current_status", "title", "body", "byte_range", "merged_into", "tags"}
+-	applicabilityInternedEdgeFields = []string{"source", "target", "kind", "id", "revision"}
+-)
+-
+-// EncodeApplicabilityInterned projects an already reproved closure into the
+-// applicability/3 interned view. It is all-or-nothing like the other
+-// encoders and checks the budget against the real marshaled wire bytes.
+-func EncodeApplicabilityInterned(g Graph, budget int) ([]byte, error) {
+-	digest, indices, err := applicabilityDigest(g)
+-	if err != nil {
+-		return nil, err
+-	}
+-	var revisions, statuses, titles, kinds, identities, bodies applicabilityTable
+-	documents, documentIndex := [][2]string{}, map[[2]string]int{}
+-	nodes, edges := make([][]any, 0, len(g.Nodes)), make([][]any, 0, len(g.Edges))
+-	for _, n := range g.Nodes {
+-		a, e := n.Anchor, n.Entry
+-		if a != (Anchor{Kind: AnchorKindKnowledgeEntry, ID: a.ID, DocumentID: a.DocumentID, Revision: a.Revision}) {
+-			return nil, ErrStale
+-		}
+-		key := [2]string{a.DocumentID, n.Day}
+-		document, ok := documentIndex[key]
+-		if !ok {
+-			document = len(documents)
+-			documentIndex[key] = document
+-			documents = append(documents, key)
+-		}
+-		body, span := applicabilityBody(g, indices, n)
+-		row := []any{document, identities.of(a.ID), revisions.of(a.Revision), revisions.of(n.HeadRevision), statuses.of(string(e.Status)), statuses.of(string(n.CurrentStatus)), titles.of(e.Title), bodies.of(body), span, e.MergedInto, e.Tags}
+-		switch {
+-		case len(e.Tags) > 0:
+-		case e.MergedInto != "":
+-			row = row[:10]
+-		case span != nil:
+-			row = row[:9]
+-		default:
+-			row = row[:8]
+-		}
+-		nodes = append(nodes, row)
+-	}
+-	for _, edge := range g.Edges {
+-		s, sok := indices[edge.Source]
+-		t, tok := indices[edge.Target]
+-		if !sok || !tok {
+-			return nil, ErrStale
+-		}
+-		edges = append(edges, []any{s, t, kinds.of(string(edge.Link.Kind)), identities.of(edge.Link.ID), revisions.of(edge.DocumentRevision)})
+-	}
+-	view := struct {
+-		Contract    string      `json:"contract"`
+-		GraphSHA256 string      `json:"graph_sha256"`
+-		Seeds       []Anchor    `json:"seeds"`
+-		NodeFields  []string    `json:"node_fields"`
+-		EdgeFields  []string    `json:"edge_fields"`
+-		Documents   [][2]string `json:"documents"`
+-		Identities  []string    `json:"identities"`
+-		Revisions   []string    `json:"revisions"`
+-		Statuses    []string    `json:"statuses"`
+-		Titles      []string    `json:"titles"`
+-		Kinds       []string    `json:"kinds"`
+-		Bodies      []string    `json:"bodies"`
+-		Nodes       [][]any     `json:"nodes"`
+-		Edges       [][]any     `json:"edges"`
+-	}{ApplicabilityInternedContract, digest, g.Seeds, applicabilityInternedNodeFields, applicabilityInternedEdgeFields, documents, identities.list(), revisions.list(), statuses.list(), titles.list(), kinds.list(), bodies.list(), nodes, edges}
+-	data, err := json.Marshal(view)
+-	if err != nil {
+-		return nil, err
+-	}
+-	if len(data)+1 > budget {
+-		return nil, ErrGraphEncodedBytes
+-	}
+-	return data, nil
+-}
+-
+-// DecodeApplicabilityInterned decodes applicability/3 back into the exact
+-// applicability/1 wire bytes for the same closure: lossless, not just
+-// field-equal. Every cell is type-checked and every index bounds-checked
+-// before dereference; any malformed row fails closed with ErrInvalid. Node
+-// and edge order equal graph order, so index k joins the same graph element.
+-func DecodeApplicabilityInterned(data []byte) ([]byte, error) {
+-	var view struct {
+-		Contract    string              `json:"contract"`
+-		GraphSHA256 string              `json:"graph_sha256"`
+-		Seeds       json.RawMessage     `json:"seeds"`
+-		NodeFields  []string            `json:"node_fields"`
+-		EdgeFields  []string            `json:"edge_fields"`
+-		Documents   [][2]string         `json:"documents"`
+-		Identities  []string            `json:"identities"`
+-		Revisions   []string            `json:"revisions"`
+-		Statuses    []string            `json:"statuses"`
+-		Titles      []string            `json:"titles"`
+-		Kinds       []string            `json:"kinds"`
+-		Bodies      []string            `json:"bodies"`
+-		Nodes       [][]json.RawMessage `json:"nodes"`
+-		Edges       [][]json.RawMessage `json:"edges"`
+-	}
+-	if err := json.Unmarshal(data, &view); err != nil || view.Contract != ApplicabilityInternedContract {
+-		return nil, Invalidf("applicability/3 decode")
+-	}
+-	if !equalStrings(view.NodeFields, applicabilityInternedNodeFields) || !equalStrings(view.EdgeFields, applicabilityInternedEdgeFields) {
+-		return nil, Invalidf("applicability/3 legend mismatch")
+-	}
+-	var seeds []Anchor
+-	if err := json.Unmarshal(view.Seeds, &seeds); err != nil {
+-		return nil, Invalidf("applicability/3 seeds")
+-	}
+-	index := func(raw json.RawMessage, bound int) (int, error) {
+-		var i int
+-		if err := json.Unmarshal(raw, &i); err != nil || i < 0 || i >= bound {
+-			return 0, Invalidf("applicability/3 index %s", raw)
+-		}
+-		return i, nil
+-	}
+-	out := struct {
+-		Contract    string              `json:"contract"`
+-		GraphSHA256 string              `json:"graph_sha256"`
+-		Seeds       []Anchor            `json:"seeds"`
+-		Bodies      []string            `json:"bodies"`
+-		Nodes       []applicabilityNode `json:"nodes"`
+-		Edges       []applicabilityEdge `json:"edges"`
+-	}{Contract: ApplicabilityContract, GraphSHA256: view.GraphSHA256, Seeds: seeds, Bodies: []string{}, Nodes: []applicabilityNode{}, Edges: []applicabilityEdge{}}
+-	for k, row := range view.Nodes {
+-		if len(row) < 8 || len(row) > len(applicabilityInternedNodeFields) {
+-			return nil, Invalidf("applicability/3 node %d width %d", k, len(row))
+-		}
+-		var node applicabilityNode
+-		var doc, entryID, rev, head, status, current, title, body int
+-		var err error
+-		if doc, err = index(row[0], len(view.Documents)); err != nil {
+-			return nil, err
+-		}
+-		if entryID, err = index(row[1], len(view.Identities)); err != nil {
+-			return nil, err
+-		}
+-		if rev, err = index(row[2], len(view.Revisions)); err != nil {
+-			return nil, err
+-		}
+-		if head, err = index(row[3], len(view.Revisions)); err != nil {
+-			return nil, err
+-		}
+-		if status, err = index(row[4], len(view.Statuses)); err != nil {
+-			return nil, err
+-		}
+-		if current, err = index(row[5], len(view.Statuses)); err != nil {
+-			return nil, err
+-		}
+-		if title, err = index(row[6], len(view.Titles)); err != nil {
+-			return nil, err
+-		}
+-		if body, err = index(row[7], len(view.Bodies)); err != nil {
+-			return nil, err
+-		}
+-		node.Anchor = Anchor{Kind: AnchorKindKnowledgeEntry, ID: view.Identities[entryID], DocumentID: view.Documents[doc][0], Revision: view.Revisions[rev]}
+-		node.Day = view.Documents[doc][1]
+-		node.HeadRevision = view.Revisions[head]
+-		node.Status = EntryStatus(view.Statuses[status])
+-		node.CurrentStatus = EntryStatus(view.Statuses[current])
+-		node.Title = view.Titles[title]
+-		node.Body = body
+-		// Trailing fields follow the /2 omission rule: a longer row may still
+-		// carry null byte_range / empty merged_into before a populated tail.
+-		switch {
+-		case len(row) > 8:
+-			if err = json.Unmarshal(row[8], &node.Span); err != nil {
+-				return nil, Invalidf("applicability/3 node %d byte_range", k)
+-			}
+-		}
+-		if len(row) > 9 {
+-			if err = json.Unmarshal(row[9], &node.MergedInto); err != nil {
+-				return nil, Invalidf("applicability/3 node %d merged_into", k)
+-			}
+-		}
+-		if len(row) > 10 {
+-			if err = json.Unmarshal(row[10], &node.Tags); err != nil {
+-				return nil, Invalidf("applicability/3 node %d tags", k)
+-			}
+-		}
+-		// Widths 9/10 are emitted only when the last present field carries a
+-		// real value; a null span / empty merged tail is a malformed row.
+-		if len(row) == 9 && node.Span == nil {
+-			return nil, Invalidf("applicability/3 node %d byte_range", k)
+-		}
+-		if len(row) == 10 && node.MergedInto == "" {
+-			return nil, Invalidf("applicability/3 node %d merged_into", k)
+-		}
+-		if len(row) == 11 && len(node.Tags) == 0 {
+-			return nil, Invalidf("applicability/3 node %d tags", k)
+-		}
+-		out.Nodes = append(out.Nodes, node)
+-	}
+-	out.Bodies = view.Bodies
+-	for k, row := range view.Edges {
+-		if len(row) != len(applicabilityInternedEdgeFields) {
+-			return nil, Invalidf("applicability/3 edge %d width %d", k, len(row))
+-		}
+-		s, err := index(row[0], len(out.Nodes))
+-		if err != nil {
+-			return nil, err
+-		}
+-		t, err := index(row[1], len(out.Nodes))
+-		if err != nil {
+-			return nil, err
+-		}
+-		kind, err := index(row[2], len(view.Kinds))
+-		if err != nil {
+-			return nil, err
+-		}
+-		id, err := index(row[3], len(view.Identities))
+-		if err != nil {
+-			return nil, err
+-		}
+-		rev, err := index(row[4], len(view.Revisions))
+-		if err != nil {
+-			return nil, err
+-		}
+-		out.Edges = append(out.Edges, applicabilityEdge{Source: s, Target: t, Kind: LinkKind(view.Kinds[kind]), ID: view.Identities[id], Revision: view.Revisions[rev]})
+-	}
+-	encoded, err := json.Marshal(out)
+-	if err != nil {
+-		return nil, err
+-	}
+-	return encoded, nil
+-}
+-
+-func equalStrings(a, b []string) bool {
+-	if len(a) != len(b) {
+-		return false
+-	}
+-	for i := range a {
+-		if a[i] != b[i] {
+-			return false
+-		}
+-	}
+-	return true
+-}
+diff --git a/internal/knowledge/corrects_gate.go b/internal/knowledge/corrects_gate.go
+deleted file mode 100644
+index 166af94f64ee9765059cba353edd1a0e62677e9e..0000000000000000000000000000000000000000
+--- a/internal/knowledge/corrects_gate.go
++++ /dev/null
+@@ -1,150 +0,0 @@
+-package knowledge
+-
+-// P1 corrects-gate productization (corrects-gate-v1, write path):
+-// a deterministic declared-supersession gate applied to authored `corrects`
+-// edge candidates BEFORE they commit into a document revision. The contract
+-// is the eval gate's, made deterministic: a `corrects` edge is kept only
+-// when the SOURCE record's own text declares a revision relative to prior
+-// content — explicit correction/replacement/negation markers, or explicit
+-// update-relative assertions — never when it merely reports a value or an
+-// event ("set to N", "raised to N"), and never for proposal/plan text that
+-// carries no correction marker.
+-//
+-// Invariants:
+-//   - pure and total: same source text always yields the same verdict;
+-//     no I/O, no time, no map iteration, no target-text requirement (the
+-//     declared-supersession contract is a property of the source record —
+-//     P13 in acceptance-artifacts/corrects-gate-prod/FAILURE-MODES.md);
+-//   - fail closed: a blank source or a source with no marker rejects;
+-//   - correction vocabulary outranks proposal vocabulary: "proposed X,
+-//     accepted" still asserts a move relative to prior content while
+-//     "proposed X, rejected" is dropped (P4);
+-//   - marker lists are general supersession vocabulary only — never
+-//     fixture/dataset templates (eval G1 discipline);
+-//   - the gate is a DROP, never an error (P10): callers filter the
+-//     candidate and record the stable reason class for audit.
+-
+-import (
+-	"regexp"
+-	"strings"
+-)
+-
+-// CorrectsGateReason names one stable verdict class for one authored
+-// `corrects` candidate. The strings are part of the durable audit surface
+-// (admission trace reasons, learning trace records, job outcome messages);
+-// they are append-only: new classes may be added, existing names are never
+-// renamed (P9).
+-type CorrectsGateReason string
+-
+-const (
+-	// CorrectsGateAcceptedDeclaredCorrection: the source text explicitly
+-	// asserts correction, replacement, negation or supersession of prior
+-	// content (correction-class marker). Unconditional accept.
+-	CorrectsGateAcceptedDeclaredCorrection CorrectsGateReason = "accepted_declared_correction"
+-	// CorrectsGateAcceptedDeclaredUpdate: the source text explicitly asserts
+-	// an update relative to prior content and carries no proposal marker
+-	// (update-relative class). Accept.
+-	CorrectsGateAcceptedDeclaredUpdate CorrectsGateReason = "accepted_declared_update"
+-	// CorrectsGateRejectedUndeclared: no declared-supersession marker — a
+-	// bare value report, bare change-report or event. Reject.
+-	CorrectsGateRejectedUndeclared CorrectsGateReason = "no_declared_supersession"
+-	// CorrectsGateRejectedProposalOrPlan: proposal/request/plan vocabulary
+-	// without a correction marker. Reject.
+-	CorrectsGateRejectedProposalOrPlan CorrectsGateReason = "proposal_or_plan"
+-	// CorrectsGateRejectedEmptySource: blank or whitespace-only source text.
+-	// Fail closed (entry validation normally prevents this).
+-	CorrectsGateRejectedEmptySource CorrectsGateReason = "empty_source_text"
+-)
+-
+-// correctionMarkers assert revision semantics directly. "rejected" is NOT
+-// here on purpose: "proposed X; rejected in change review" names a verdict
+-// on a proposal, not a correction of prior content (P4).
+-var correctsGateCorrectionMarkers = []*regexp.Regexp{
+-	regexp.MustCompile(`(?i)\binstead\b`),
+-	regexp.MustCompile(`(?i)\brather than\b`),
+-	regexp.MustCompile(`(?i)\bnot\b`),
+-	regexp.MustCompile(`(?i)[a-zA-Z0-9_]+n['’]t\b`),
+-	regexp.MustCompile(`(?i)\bno longer\b`),
+-	regexp.MustCompile(`(?i)\bno more\b`),
+-	regexp.MustCompile(`(?i)\bnever again\b`),
+-	regexp.MustCompile(`(?i)\bcorrect(?:s|ed|ing|ion)\b`),
+-	regexp.MustCompile(`(?i)\bincorrect\b`),
+-	regexp.MustCompile(`(?i)\bwrong\b`),
+-	regexp.MustCompile(`(?i)\bmistak\w+\b`),
+-	regexp.MustCompile(`(?i)\bsupersed\w+\b`),
+-	regexp.MustCompile(`(?i)\breplac\w+\b`),
+-	regexp.MustCompile(`(?i)\boverrid\w+\b`),
+-	regexp.MustCompile(`(?i)\boverrule\w*\b`),
+-	regexp.MustCompile(`(?i)\brescind\w*\b`),
+-	regexp.MustCompile(`(?i)\brevert\w*\b`),
+-	regexp.MustCompile(`(?i)\bdeprecat\w+\b`),
+-}
+-
+-// proposalMarkers demote update-relative vocabulary (P4). They never veto a
+-// correction marker, which is evaluated first.
+-var correctsGateProposalMarkers = []*regexp.Regexp{
+-	regexp.MustCompile(`(?i)\bpropos\w+\b`),
+-	regexp.MustCompile(`(?i)\brecommend\w*\b`),
+-	regexp.MustCompile(`(?i)\bsuggest\w*\b`),
+-	regexp.MustCompile(`(?i)\bconsider\w*\b`),
+-	regexp.MustCompile(`(?i)\bplan(?:ned|ning)\b`),
+-	regexp.MustCompile(`(?i)\bif approved\b`),
+-	regexp.MustCompile(`(?i)\bpending\b`),
+-	regexp.MustCompile(`(?i)\bwaiting on\b`),
+-	regexp.MustCompile(`(?i)\bawaiting\b`),
+-	regexp.MustCompile(`(?i)\brequest\w*\b`),
+-	regexp.MustCompile(`(?i)\bdraft\w*\b`),
+-}
+-
+-// updateMarkers assert an update relative to prior content. "set to N" and
+-// "raised to N" are deliberately ABSENT (bare change-reports); so are the
+-// nouns "change"/"update" ("change request", "the update is pending") and
+-// "moving…to" (proposals) — only conjugated revision verbs and explicit
+-// current-state assertions qualify.
+-var correctsGateUpdateMarkers = []*regexp.Regexp{
+-	regexp.MustCompile(`(?i)\bfix(?:ed|es|ing)\b`),
+-	regexp.MustCompile(`(?i)\bupdated\b`),
+-	regexp.MustCompile(`(?i)\brevis(?:ed|ion)\b`),
+-	regexp.MustCompile(`(?i)\bamend(?:ed|ment)\b`),
+-	regexp.MustCompile(`(?i)\bwas\b[^.]{0,60}\bnow\b`),
+-	regexp.MustCompile(`(?i)\bwere\b[^.]{0,60}\bnow\b`),
+-	regexp.MustCompile(`(?i)\bnow\b[^.]{0,60}\b(?:is|are|became|set)\b`),
+-	regexp.MustCompile(`(?i)\bis now\b`),
+-	regexp.MustCompile(`(?i)\bare now\b`),
+-	regexp.MustCompile(`(?i)\bcurrently\b`),
+-	regexp.MustCompile(`(?i)\bas of\b`),
+-	regexp.MustCompile(`(?i)\bmoved\b[^.;]{0,60}\bto\b`),
+-	regexp.MustCompile(`(?i)\bbump(?:ed|ing)\b[^.;]{0,60}\bto\b`),
+-	regexp.MustCompile(`(?i)\brais(?:e|ed|ing)\b[^.;]{0,60}\bfrom\b`),
+-	regexp.MustCompile(`(?i)\bincreas\w+\b[^.;]{0,60}\bfrom\b`),
+-	regexp.MustCompile(`(?i)\breduc\w+\b[^.;]{0,60}\bfrom\b`),
+-	regexp.MustCompile(`(?i)\blower\w+\b[^.;]{0,60}\bfrom\b`),
+-	regexp.MustCompile(`(?i)\bcut\b[^.;]{0,30}\bfrom\b`),
+-}
+-
+-// EvaluateCorrectsGate applies the declared-supersession contract to one
+-// authored `corrects` candidate, using only the source record's text. The
+-// verdict is deterministic and total. Non-`corrects` kinds never reach this
+-// function (P6 — callers hold that contract).
+-func EvaluateCorrectsGate(sourceText string) (accepted bool, reason CorrectsGateReason) {
+-	text := sourceText
+-	if strings.TrimSpace(text) == "" {
+-		return false, CorrectsGateRejectedEmptySource
+-	}
+-	for _, marker := range correctsGateCorrectionMarkers {
+-		if marker.MatchString(text) {
+-			return true, CorrectsGateAcceptedDeclaredCorrection
+-		}
+-	}
+-	for _, marker := range correctsGateProposalMarkers {
+-		if marker.MatchString(text) {
+-			return false, CorrectsGateRejectedProposalOrPlan
+-		}
+-	}
+-	for _, marker := range correctsGateUpdateMarkers {
+-		if marker.MatchString(text) {
+-			return true, CorrectsGateAcceptedDeclaredUpdate
+-		}
+-	}
+-	return false, CorrectsGateRejectedUndeclared
+-}
+diff --git a/internal/knowledge/delivery.go b/internal/knowledge/delivery.go
+index 31658f42046289a03cb76a1bba1663fefe6e239e..adbfa13f009f25e3146054e85fd6afc1a73babf6 100644
+--- a/internal/knowledge/delivery.go
++++ b/internal/knowledge/delivery.go
+@@ -1,5 +1,7 @@
+ package knowledge
+ 
++import "strings"
++
+ // Delivery contract for answers produced over the knowledge corpus.
+ //
+ // This file owns the PRODUCTION-side, machine-checkable delivery contract:
+@@ -224,6 +226,15 @@ func (m *InMemoryManifestResolver) ResolveCitation(emitted string) (DeliveryCita
+ 	return DeliveryCitation{Emitted: emitted}, false
+ }
+ 
++// FormatCitationContract renders the human-readable citation/abstention
++// contract the production delivery prompt states. It is the single source
++// of truth the model-facing prompt and the evaluator share — so the
++// machine-checkable rules are stated to the model exactly as the gate
++// enforces them, never as prose the regex can't verify.
++func FormatCitationContract() string {
++	return strings.TrimSpace(`Cite each source by its canonical id exactly as delivered — never a call-local alias (E<n>), a knowledge-entry id (ake-…), or a stream anchor. When several sources restate ONE original observation they count as ONE witness — cite the original. When the sources cannot support a factual answer, abstain and include reason (one of no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation), evidence_needed (what would close the gap), and affected_sources (the ids the reason names). Any named byte/time window or call budget is a HARD bound; never imply more was covered than delivered.`)
++}
++
+ // DeliveryReasonForStatus maps a store SourceReadStatus to the typed
+ // abstention reason a withheld answer should name.
+ func DeliveryReasonForStatus(st SourceReadStatus) DeliveryAbstentionReason {
+diff --git a/internal/knowledge/graph_delivery.go b/internal/knowledge/graph_delivery.go
+index 0fdb4d9d49a4ec05a1700c629a956569cbde8f98..4c2f557ea3173d7353678d6184b54011ebf700d3 100644
+--- a/internal/knowledge/graph_delivery.go
++++ b/internal/knowledge/graph_delivery.go
+@@ -5,7 +5,6 @@ import (
+ 	"context"
+ 	"encoding/json"
+ 	"sort"
+-	"strconv"
+ )
+ 
+ // Graph delivery is the opt-in envelope around a memory-graph/1 closure. With
+@@ -107,16 +106,11 @@ type WitnessLineage struct {
+ // lineageKey is the witness identity of an anchor. A raw source keeps its
+ // identity across re-pins: one observation is one witness. A knowledge entry
+ // is one exact version; sharing an entry ID never implies equivalence.
+-// Session-coordinate anchors may carry an empty ID under ValidateAnchor, so
+-// their session/stream/byte coordinates must participate in the witness key.
+ func lineageKey(a Anchor) string {
+ 	if a.Kind == AnchorKindKnowledgeEntry {
+ 		return "entry\x00" + a.DocumentID + "\x00" + a.ID + "\x00" + a.Revision
+ 	}
+-	return "source\x00" + string(a.Kind) + "\x00" + a.DocumentID + "\x00" + a.ID + "\x00" + a.SkillVersionID +
+-		"\x00" + a.SessionID + "\x00" + a.SessionType + "\x00" + a.StreamID +
+-		"\x00" + strconv.FormatInt(a.ByteOffset, 10) + "\x00" + strconv.FormatInt(a.ByteLength, 10) +
+-		"\x00" + a.SourceProjectionRef
++	return "source\x00" + string(a.Kind) + "\x00" + a.DocumentID + "\x00" + a.ID + "\x00" + a.SkillVersionID
+ }
+ 
+ // DeriveWitnessLineage computes lineage over an already reproved closure.
+diff --git a/internal/knowledge/graph_delivery_test.go b/internal/knowledge/graph_delivery_test.go
+index d6ac1e1f0e1e1fe2724b93e2f5027ad13bec3350..b031b5d86deac20452666b127241ceab43796f1e 100644
+--- a/internal/knowledge/graph_delivery_test.go
++++ b/internal/knowledge/graph_delivery_test.go
+@@ -121,25 +121,3 @@ func TestWithheldSeedsErrorStaysStaleAndWithheld(t *testing.T) {
+ 		t.Fatalf("WithheldSeedsError must unwrap to a withheld stale read: %v %v", ok, IsStale(err))
+ 	}
+ }
+-
+-func TestWitnessLineageEmptyIDSessionAnchorsStayDistinct(t *testing.T) {
+-	// Failure mode surfaced by phase-transition benchmark: ValidateAnchor accepts
+-	// session_query anchors with empty ID (identifying the turn via
+-	// SessionID/StreamID/ByteOffset). Distinct empty-ID session turns must NOT
+-	// collapse into one witness, while re-pins of the exact same coordinate MUST.
+-	s1 := Anchor{Kind: AnchorKindSessionQuery, SessionID: "sess-1", SessionType: "cli", StreamID: "stream-1", ByteOffset: 100, ByteLength: 64, Revision: "sha256:aa"}
+-	s1Repin := s1
+-	s1Repin.Revision = "sha256:bb"
+-	s2 := Anchor{Kind: AnchorKindSessionQuery, SessionID: "sess-1", SessionType: "cli", StreamID: "stream-1", ByteOffset: 240, ByteLength: 64, Revision: "sha256:cc"}
+-	n1 := deliveryNode("akd-1", "ake-1", "akr-1", s1)
+-	n2 := deliveryNode("akd-2", "ake-2", "akr-2", s1Repin)
+-	n3 := deliveryNode("akd-3", "ake-3", "akr-3", s2)
+-	graph := Graph{Contract: GraphContractVersion, Nodes: []GraphNode{n1, n2, n3}, ClosureComplete: true}
+-	l := DeriveWitnessLineage(graph, nil)
+-	if l.IndependentWitnesses != 2 {
+-		t.Fatalf("empty-ID session anchors collapsed: got %d independent witnesses, want 2 (groups=%+v)", l.IndependentWitnesses, l.Groups)
+-	}
+-	if l.NodeGroups[0] != l.NodeGroups[1] || l.NodeGroups[0] == l.NodeGroups[2] {
+-		t.Fatalf("unexpected node groups for empty-ID session anchors: %+v", l.NodeGroups)
+-	}
+-}
+diff --git a/internal/knowledge/types.go b/internal/knowledge/types.go
+index f0964e58746249988da84bf1c4747d1de0c42830..708cfe9ff5b18540266af0d8495ef0ab65c2c226 100644
+--- a/internal/knowledge/types.go
++++ b/internal/knowledge/types.go
+@@ -460,13 +460,6 @@ type SearchQuery struct {
+ 	// entries whose sources no longer prove. Continuation pages ignore it and it
+ 	// is not bound into cursors, so paging is unchanged either way.
+ 	IncludeWithheld bool `json:"include_withheld,omitempty"`
+-	// HybridRecall (A3) unions a lightweight expansion channel into Stage-A
+-	// candidate discovery: the literal condition still applies, and indexable
+-	// terms derived from the query (decomposition plus an optional server-side
+-	// expander) match as an OR. Every candidate still passes the same
+-	// pre-LIMIT snapshot visibility/witness-reproof pipeline. Requires a
+-	// non-empty query; cannot combine with recent or any_of.
+-	HybridRecall bool `json:"hybrid_recall,omitempty"`
+ }
+ 
+ // NormalizeSearchMode validates the mutually exclusive literal, alternatives and date modes.
+@@ -492,26 +485,17 @@ func (q *SearchQuery) NormalizeSearchMode() error {
+ 			}
+ 		}
+ 		q.AnyOf = terms
+-		if q.HybridRecall {
+-			return Invalidf("any_of cannot be combined with hybrid_recall")
+-		}
+ 		return nil
+ 	}
+ 	if q.Recent {
+ 		if q.Query != "" || q.MatchTerms {
+ 			return Invalidf("recent Diary listing cannot use a query or match_terms")
+ 		}
+-		if q.HybridRecall {
+-			return Invalidf("recent Diary listing cannot use hybrid_recall")
+-		}
+ 		return nil
+ 	}
+ 	if q.Query == "" || len(q.Query) > MaxSearchQueryBytes {
+ 		return Invalidf("search query must contain 1..%d bytes", MaxSearchQueryBytes)
+ 	}
+-	if q.HybridRecall {
+-		return nil
+-	}
+ 	return nil
+ }
+ 
+diff --git a/internal/knowledge/validate.go b/internal/knowledge/validate.go
+index 5918c770920815334482a8392d6da58e48e3a37d..fee95f6c2a98aa6d03289eccfa8e0ae0ef92ba58 100644
+--- a/internal/knowledge/validate.go
++++ b/internal/knowledge/validate.go
+@@ -369,6 +369,26 @@ func ValidateEvidence(ev Evidence) error {
+ 	return nil
+ }
+ 
++// VerifyContextEvidence binds the ephemeral disclosed text to the durable
++// metadata before a call; the text must be dropped after the call.
++func VerifyContextEvidence(ce ContextEvidence) error {
++	if err := ValidateEvidence(ce.Evidence); err != nil {
++		return err
++	}
++	if ce.DisclosedText == "" {
++		return nil // withheld by reference; hash may still name the content
++	}
++	if !checkUTF8Safe(ce.DisclosedText) {
++		return Invalidf("evidence %s disclosed text is not valid UTF-8", ce.Alias)
++	}
++	if got := HashText(ce.DisclosedText); got != ce.ContentHash {
++		return Invalidf("evidence %s content hash mismatch: disclosed text hashes to %s, metadata claims %s", ce.Alias, got, ce.ContentHash)
++	}
++	return nil
++}
++
++func checkUTF8Safe(s string) bool { return utf8.ValidString(s) }
++
+ // ResolveAlias resolves a call-local E alias to its evidence record.
+ // The alias is valid only within this manifest; it is never a node ID.
+ func (m SourceManifest) ResolveAlias(alias string) (Evidence, bool) {

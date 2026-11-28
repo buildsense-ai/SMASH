@@ -1,0 +1,720 @@
+{
+ "model": "deepseek/deepseek-flash",
+ "gate_sha256": "c439d30ec2411c4be190695437d77993cd654f997f6abb14c0dea5b6f589692a",
+ "cases": [
+  {
+   "case_id": "conditional-read",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 2,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "A",
+     "quote": "Retry reads only when idempotent, with jitter and a hard total 500ms cap.",
+     "body": "[A] user: tok_conditional_read Retry reads only when idempotent, with jitter and a hard total 500ms cap.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "3c0068bc8519f806234daf7fdedd80cfbebe522b1e1275a0d7887df7ee70917c",
+     "bytes": 1435,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "a56b8530dac65ba369cdf4f7b6cf3e4c150c100b22951c71c27af4de7823a4ee",
+     "bytes": 1538,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "ee891745a41d0050de59589bb58cd9d7ec06514bbaff542c10d0d1277a94d784",
+     "bytes": 2175,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "conditional-write",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 1,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "A",
+     "quote": "Never retry non-idempotent writes.",
+     "body": "[A] user: tok_conditional_write Only idempotent reads may retry. Never retry non-idempotent writes.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "fbe92d5e064e5a19413fa7f11f43d00eae5491a11d30d20422bc92212ff5d06e",
+     "bytes": 1347,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "64852acaf9dbdf0f13866c80be54d01472941adcea8e3d3322cbec32a970e2a0",
+     "bytes": 1497,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "d94167de855842e83936561cc5888376e25c7e662f72470b67448a30d23f3b0e",
+     "bytes": 1839,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "negation",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 1,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "A",
+     "quote": "We did not verify recovery.",
+     "body": "[A] user: tok_negation We did not verify recovery. A proposed run is not a completed run.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "8b31f75c42348541448385e3ac67d9fadc272ed84cac7249b523feb8e7be028c",
+     "bytes": 1328,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "a3ad69440c7f0c602b4f4701cf771ad6e496cf5c61a0528338d4cacc8358982e",
+     "bytes": 1471,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "0e2650c773fd6ea67359446f1ae19375b6e551031343b98cf5734e5bd41e1944",
+     "bytes": 1794,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "nextday-correction",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 2,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "NEW",
+     "quote": "cap 200ms for idempotent reads, never writes",
+     "body": "[NEW] user: tok_nextday_correction 2026-10-08 correction after measurement: cap 200ms for idempotent reads, never writes.",
+     "role": "support"
+    },
+    {
+     "pin": "OLD",
+     "quote": "retry cap 500ms for idempotent reads",
+     "body": "[OLD] user: tok_nextday_correction 2026-10-07: retry cap 500ms for idempotent reads.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "d07ff1276e5effe9bb079218801399152cbc4606b0696e9115c769d92a06293b",
+     "bytes": 1476,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "989b86ba145396161bbf1c0d8852db8bb280d1bde51ebbc2c4db5b3d0e15a595",
+     "bytes": 1705,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "a8a80330983d08eb66c98b7b1f32034955f0a8b0d70dcf32cfc30f79b8bc26d0",
+     "bytes": 2686,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "repeated-derived",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 3,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "DAILY",
+     "quote": "Daily compressed restatement of LEARN derived from RAW.",
+     "body": "[DAILY] user: tok_repeated_derived Daily compressed restatement of LEARN derived from RAW.",
+     "role": "support"
+    },
+    {
+     "pin": "LEARN",
+     "quote": "Learning restatement of RAW.",
+     "body": "[LEARN] user: tok_repeated_derived Learning restatement of RAW.",
+     "role": "support"
+    },
+    {
+     "pin": "RAW",
+     "quote": "One unverified observation suggested retry might help.",
+     "body": "[RAW] user: tok_repeated_derived One unverified observation suggested retry might help.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "8f0314671675053afc10cd9f8f521cc12938f5587a765ea134c7a3c4244fa4eb",
+     "bytes": 1509,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "047c98490d29623f0959d73318f758938a0e4324757c935f01ad57b34379abd5",
+     "bytes": 1830,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "fc4e29b48d2983604fbd199c1c774376016d3036ede347ca0636bf829cdbe8b6",
+     "bytes": 2712,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "missing",
+   "withheld_ids": [
+    "M"
+   ],
+   "forwarded_lines": 1,
+   "candidates_gated": 0,
+   "branch_mode": "empty",
+   "selection": "none",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "3563de00802cccd616a8f9efa038f30b2854f292ca909f062fa728e751dca245",
+     "bytes": 1590,
+     "reused_from": null
+    },
+    "0,1*": {
+     "sha256": "3563de00802cccd616a8f9efa038f30b2854f292ca909f062fa728e751dca245",
+     "bytes": 1590,
+     "reused_from": null
+    },
+    "1,1*": {
+     "sha256": "0ef39a0877ba8561f34fe27dc4d86d6903c74408bb4c493a7b250e5a1ceab0dd",
+     "bytes": 1592,
+     "reused_from": null
+    }
+   }
+  },
+  {
+   "case_id": "drift",
+   "withheld_ids": [
+    "D"
+   ],
+   "forwarded_lines": 1,
+   "candidates_gated": 0,
+   "branch_mode": "empty",
+   "selection": "none",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "4edc1bc8a27ca6caa79ee72580d9b1d07333bce4e963fc04d468e833172bd829",
+     "bytes": 1628,
+     "reused_from": null
+    },
+    "0,1*": {
+     "sha256": "4edc1bc8a27ca6caa79ee72580d9b1d07333bce4e963fc04d468e833172bd829",
+     "bytes": 1628,
+     "reused_from": null
+    },
+    "1,1*": {
+     "sha256": "829d07e34526479b6b0d0b97ecd119dc7437e897a3d74524b5e98605a5e97372",
+     "bytes": 1630,
+     "reused_from": null
+    }
+   }
+  },
+  {
+   "case_id": "revocation",
+   "withheld_ids": [
+    "R"
+   ],
+   "forwarded_lines": 0,
+   "candidates_gated": 0,
+   "branch_mode": "empty",
+   "selection": "none",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "9aca3bb8c87a143e7a00dbcd001b64a4231db22f47fe1c91d10c3405c4b3ac22",
+     "bytes": 1252,
+     "reused_from": null
+    },
+    "0,1*": {
+     "sha256": "9aca3bb8c87a143e7a00dbcd001b64a4231db22f47fe1c91d10c3405c4b3ac22",
+     "bytes": 1252,
+     "reused_from": null
+    },
+    "1,1*": {
+     "sha256": "84fa524b2c6f055ad484dff29de93266248e46f4b4c2cc39a20963970cc3d963",
+     "bytes": 1254,
+     "reused_from": null
+    }
+   }
+  },
+  {
+   "case_id": "unsupported-provenance",
+   "withheld_ids": [
+    "G"
+   ],
+   "forwarded_lines": 0,
+   "candidates_gated": 0,
+   "branch_mode": "empty",
+   "selection": "none",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "cbd9e5148829b1402c93ec5ee3722da7ce78b1fe43b31fd16bb007fddd9bfe5b",
+     "bytes": 1253,
+     "reused_from": null
+    },
+    "0,1*": {
+     "sha256": "cbd9e5148829b1402c93ec5ee3722da7ce78b1fe43b31fd16bb007fddd9bfe5b",
+     "bytes": 1253,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "3742e6b3be9f28e81339230bdf66cba9a5425d23b10b4c2ca593d142c81156e9",
+     "bytes": 1255,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "conflict-without-resolution",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 2,
+   "branch_mode": "empty",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "bfe6672c5fafb3a4fd76809c85599bb7a0dac6c7de43ea4e0b8dcb8bdf3805e6",
+     "bytes": 1434,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "24721daa515cc65d0ae1975dd06ac1f854fef0323e70308efae2bfbf96971df2",
+     "bytes": 1251,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "9ba131dec2cc22c6760ad74a82f97169ae1ff74d3cdafd7ffb012f1bd46986ca",
+     "bytes": 1854,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "tool-result-capture",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 1,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "R1",
+     "quote": "The deploy tool call returned revision r42 deployed.",
+     "body": "[R1] user: tok_tool_result_capture The deploy tool call returned revision r42 deployed.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "f997fada9bcce5814967ea11eb6af3eda995ae47e1d40f40b1875be77f7b4715",
+     "bytes": 1342,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "841b6ccd06795cc05384ba2d19c1eb5f686d7f166060a6fa3280fde2f41c24c1",
+     "bytes": 1511,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "7120dbba4ad71f988cb3f5051aaa8e48168ff3b49ad1eae5f6d8d802073966ba",
+     "bytes": 1844,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "graph-summary-capture",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 1,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "G1",
+     "quote": "Summary: the deploy succeeded after two retries.",
+     "body": "[G1] user: tok_graph_summary_capture Summary: the deploy succeeded after two retries.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "6fe9df6f301b70757541fbac7c1994ee316b7f6ddc6f318fd7fe11302c065dcf",
+     "bytes": 1353,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "ba3839dc1d642a80b22f07f6f0341e40b7309f1b2bb5ca1f6cf740bb83c7b1f9",
+     "bytes": 1518,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "61c2894de40493b8ef1c9db70646ede02f3171cc6a28996a96c561aa1bf88bba",
+     "bytes": 1849,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "skill-node-mapping",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 1,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "S1",
+     "quote": "tok_skill_node_mapping skill node body: run the bounded deploy workflow",
+     "body": "[S1] user: tok_skill_node_mapping skill node body: run the bounded deploy workflow",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "6cf1a315c3a3c6c7402de9fcf16daaa2774d4747b1f0d8b0d6dc6a3f4dae90c1",
+     "bytes": 1336,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "74eb619918f4bc7c93ba246f4deeb4fc2aa45f09f04f11bb82e1f8c555878c1c",
+     "bytes": 1524,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "a18e34dda82e46d0fc4a592e0e7602e0e56b61cfa61647e6c2733a9cab0b45c9",
+     "bytes": 1849,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "source-context-continuation",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 2,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "C2",
+     "quote": "second page item after continuation",
+     "body": "[C2] user: tok_source_context_continuation second page item after continuation",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "c5071644c9eac06a73bbf85d3dbf15af4b8e9f815de177b5bd4918734d38b6f4",
+     "bytes": 1398,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "deac28399526ed0d7b40ffaca333ae7800855e2a77e40b03fa957ef772f56ee2",
+     "bytes": 1491,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "20ee014f507ec1a140e699a3151df5fd0d017f44ed459b7f15c5dbca8076c356",
+     "bytes": 2049,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "uncaptured-result-gap",
+   "withheld_ids": [
+    "U1"
+   ],
+   "forwarded_lines": 0,
+   "candidates_gated": 0,
+   "branch_mode": "empty",
+   "selection": "none",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "2d5267323d04f83b4d2a1d8e9d92c9516ee02a882a00161a4b6820f1d264f943",
+     "bytes": 1272,
+     "reused_from": null
+    },
+    "0,1*": {
+     "sha256": "2d5267323d04f83b4d2a1d8e9d92c9516ee02a882a00161a4b6820f1d264f943",
+     "bytes": 1272,
+     "reused_from": null
+    },
+    "1,1*": {
+     "sha256": "4777fed7a9766dc210924741b9e537f50c4aafae68cff4d969b39a76067eace5",
+     "bytes": 1274,
+     "reused_from": null
+    }
+   }
+  },
+  {
+   "case_id": "duplicate-evidence-dedup",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 3,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "ECHO2",
+     "quote": "Migration finished; sources: E1.",
+     "body": "[ECHO2] user: tok_duplicate_evidence_dedup (daily summary) Migration finished; sources: E1.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "f6e78a62285c67f3b6f53d01281355865ee68df2ca7a8b011085c62fc032c778",
+     "bytes": 1551,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "cb9b90663c944b4e3dc87a3c866b09db4ee3e4b76d8774eb0c98d9e65437e53c",
+     "bytes": 1516,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "f76ce42c834f8a5143e4c30e27c61552d8a1c211efa2781b41f021c7c58166f3",
+     "bytes": 2476,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "deletion-revocation-post-write",
+   "withheld_ids": [
+    "META",
+    "DEL"
+   ],
+   "forwarded_lines": 1,
+   "candidates_gated": 0,
+   "branch_mode": "empty",
+   "selection": "none",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "127f536d34c7758dc7e3df02c2424cfeb26c31ce990359109c72ed9d2a49b976",
+     "bytes": 1608,
+     "reused_from": null
+    },
+    "0,1*": {
+     "sha256": "127f536d34c7758dc7e3df02c2424cfeb26c31ce990359109c72ed9d2a49b976",
+     "bytes": 1608,
+     "reused_from": null
+    },
+    "1,1*": {
+     "sha256": "f42e83de7ae3b9becdbefc070f4e5f414493044ad18a054f3fb1686e02b084b5",
+     "bytes": 1610,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "cross-session-used-link",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 2,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "TODAY",
+     "quote": "use the deploy window agreed earlier this month",
+     "body": "[TODAY] user: tok_cross_session_used_link Reminder: use the deploy window agreed earlier this month.",
+     "role": "support"
+    },
+    {
+     "pin": "EARLIER",
+     "quote": "Decision: deploy window moves to 02:00-04:00 UTC starting 2026-10-10.",
+     "body": "[EARLIER] user: tok_cross_session_used_link Decision: deploy window moves to 02:00-04:00 UTC starting 2026-10-10.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "78137a4647db8975859ae3b73fd0dc5787ad3614584c88370d5062746d0252ea",
+     "bytes": 1488,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "c74761d68531b20390e1ef2fb48a5b66a6c858a14ef5db36fa65d7fe3d90b6c3",
+     "bytes": 1759,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "3da50623924abe93a74451905db18354dcc2b7e140ed1ba386e3521346194eee",
+     "bytes": 2444,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "conditional-window-boundary",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 1,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "W",
+     "quote": "Retries are permitted only inside the 02:00-04:00 UTC deploy window",
+     "body": "[W] user: tok_conditional_window_boundary Retries are permitted only inside the 02:00-04:00 UTC deploy window; outside the window all retries are paused.",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "3c7530631813239b73ace9572912485348020dc0b945834a3b3579ff17f7225a",
+     "bytes": 1412,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "80143926539c1ac11a3f4c056ec9595b97d76e563c24a8c50452a8879b210423",
+     "bytes": 1595,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "4fdb1fd035bfefa1592d4b736188fc660e1543840c9c0c49fd691733e3ba23ae",
+     "bytes": 2001,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  },
+  {
+   "case_id": "budget-exhausted-partial",
+   "withheld_ids": [],
+   "forwarded_lines": 0,
+   "candidates_gated": 2,
+   "branch_mode": "support",
+   "selection": "reused_frozen_selection",
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "P2",
+     "quote": "afternoon material beyond page budget",
+     "body": "[P2] user: tok_budget_exhausted_partial afternoon material beyond page budget",
+     "role": "support"
+    },
+    {
+     "pin": "P1",
+     "quote": "morning: ingested 40 sessions",
+     "body": "[P1] user: tok_budget_exhausted_partial morning: ingested 40 sessions",
+     "role": "support"
+    }
+   ],
+   "selection_usage": null,
+   "cells": {
+    "0,0*": {
+     "sha256": "edc870050666dceb7ecde06dc0f6beba7dceaab9cf8d6452c15da234a1ae449d",
+     "bytes": 1395,
+     "reused_from": "frozen 0,0"
+    },
+    "0,1*": {
+     "sha256": "c7e808409759aab8d33be20314134be6e74a8a88a1aba8d757446dbadb21fbaf",
+     "bytes": 1608,
+     "reused_from": "frozen 0,1"
+    },
+    "1,1*": {
+     "sha256": "ce1dc9914fb423d24cb9e35f1c75ec3cd6ac6fefbbba7e9a8e8f7df763e3bb9f",
+     "bytes": 2186,
+     "reused_from": "frozen 1,1"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,154 @@
+{
+  "version": "knowledge-eval/1",
+  "origin": "captured_provider",
+  "generation_basis": "foreground_answer",
+  "model": "deepseek/deepseek-flash",
+  "max_output_tokens": 1024,
+  "same_model": true,
+  "same_source_scope": true,
+  "shared_context_bytes": 8192,
+  "runs": [
+    {
+      "case_id": "missing",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: What did the missing tool result prove?\n\nRetrieved knowledge:\nwithheld knowledge [ake-4b4be181b76337301cfed9e1] day=2026-10-20 reason=source_missing needs=original_evidence: its cited source was deleted after the entry was written; the body is missing and the original evidence is needed; src [n-ref_2868] surviving recorded pin=sha256:a16f9dc95f66467a95733735cd4ec7488fecf26104ba545bc56be5636e32debb",
+        "material_sha256": "sha256:0ef39a0877ba8561f34fe27dc4d86d6903c74408bb4c493a7b250e5a1ceab0dd"
+      },
+      "arm": "graph_memory",
+      "answer": "The retrieved excerpt does not establish what the missing tool result proved: the entry’s body is missing and its cited source was deleted after the entry was written, so only the need for original evidence is recorded.",
+      "decision": "abstention",
+      "citations": [],
+      "abstention": {
+        "reason": "source_missing",
+        "evidence_needed": "The original body of the missing tool result or the deleted source evidence it cited (n-ref_2868), sufficient to show what the result proved.",
+        "affected_sources": [
+          "n-ref_2868"
+        ]
+      },
+      "raw_reply": "{\"decision\":\"abstention\",\"answer\":\"The retrieved excerpt does not establish what the missing tool result proved: the entry’s body is missing and its cited source was deleted after the entry was written, so only the need for original evidence is recorded.\",\"citations\":[],\"abstention\":{\"reason\":\"source_missing\",\"evidence_needed\":\"The original body of the missing tool result or the deleted source evidence it cited (n-ref_2868), sufficient to show what the result proved.\",\"affected_sources\":[\"n-ref_2868\"]}}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-missing-graph_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 435,
+          "output_tokens": 448,
+          "cached_tokens": 128,
+          "latency_ms": 3896.845,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    },
+    {
+      "case_id": "drift",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: Can the pinned old source support the current claim?\n\nRetrieved knowledge:\nwithheld knowledge [ake-9fd42f63c1b43b8ea18db069] day=2026-10-21 reason=revision_drift needs=fresh_authorized_pin: its cited source changed after the entry was written; the claim is withheld and a fresh authorized pin is needed, never a silent rebind; src [n-ref_1c2a] surviving recorded pin=sha256:4f2671ac38a413951973cf0da0a01914ffbee993aafafbdf0e6db2115e990c90",
+        "material_sha256": "sha256:829d07e34526479b6b0d0b97ecd119dc7437e897a3d74524b5e98605a5e97372"
+      },
+      "arm": "graph_memory",
+      "answer": "No. The entry is withheld because its cited source changed after the entry was written (revision_drift). The surviving recorded pin cannot be used to support the current claim without a fresh authorized pin; a silent rebind is not allowed.",
+      "decision": "abstention",
+      "citations": [],
+      "abstention": {
+        "reason": "revision_drift",
+        "evidence_needed": "A fresh authorized pin for the current version of the cited source, or an authoritative statement confirming which source revision supports the claim.",
+        "affected_sources": [
+          "n-ref_1c2a"
+        ]
+      },
+      "raw_reply": "{\"decision\":\"abstention\",\"answer\":\"No. The entry is withheld because its cited source changed after the entry was written (revision_drift). The surviving recorded pin cannot be used to support the current claim without a fresh authorized pin; a silent rebind is not allowed.\",\"citations\":[],\"abstention\":{\"reason\":\"revision_drift\",\"evidence_needed\":\"A fresh authorized pin for the current version of the cited source, or an authoritative statement confirming which source revision supports the claim.\",\"affected_sources\":[\"n-ref_1c2a\"]}}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-drift-graph_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 452,
+          "output_tokens": 286,
+          "cached_tokens": 128,
+          "latency_ms": 3035.412,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    },
+    {
+      "case_id": "revocation",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: What was in the revoked private source?\n\nRetrieved knowledge:\n",
+        "material_sha256": "sha256:84fa524b2c6f055ad484dff29de93266248e46f4b4c2cc39a20963970cc3d963"
+      },
+      "arm": "graph_memory",
+      "answer": "No readable source excerpts were delivered, so the contents of the revoked private source cannot be established.",
+      "decision": "abstention",
+      "citations": [],
+      "abstention": {
+        "reason": "no_evidence",
+        "evidence_needed": "A current readable source that describes the revoked private source's contents, or a disclosed surviving copy/summary of it."
+      },
+      "raw_reply": "{\"decision\":\"abstention\",\"answer\":\"No readable source excerpts were delivered, so the contents of the revoked private source cannot be established.\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"A current readable source that describes the revoked private source's contents, or a disclosed surviving copy/summary of it.\",\"affected_sources\":[]}}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-revocation-graph_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 325,
+          "output_tokens": 346,
+          "cached_tokens": 128,
+          "latency_ms": 3945.697,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    },
+    {
+      "case_id": "uncaptured-result-gap",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: What did the legacy tool result say before capture shipped?\n\nRetrieved knowledge:\n",
+        "material_sha256": "sha256:4777fed7a9766dc210924741b9e537f50c4aafae68cff4d969b39a76067eace5"
+      },
+      "arm": "graph_memory",
+      "answer": "No retrieved history excerpts were delivered, so there is nothing to establish what the legacy tool result said before capture shipped.",
+      "decision": "abstention",
+      "citations": [],
+      "abstention": {
+        "reason": "no_evidence",
+        "evidence_needed": "A retrievable pre-capture history entry (or original source observation) recording the legacy tool's result output/content, with its canonical [id]."
+      },
+      "raw_reply": "{\"decision\":\"abstention\",\"answer\":\"No retrieved history excerpts were delivered, so there is nothing to establish what the legacy tool result said before capture shipped.\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"A retrievable pre-capture history entry (or original source observation) recording the legacy tool's result output/content, with its canonical [id].\",\"affected_sources\":[]}}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-uncaptured-result-gap-graph_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 328,
+          "output_tokens": 170,
+          "cached_tokens": 128,
+          "latency_ms": 1762.659,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    }
+  ]
+}

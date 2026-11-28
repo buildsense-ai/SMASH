@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blinded answer audit · 60 items</title>
+<style>
+:root {
+  --canvas: #f6f8f7; --surface: #ffffff; --surface-muted: #f1f5f3; --surface-selected: #eaf9f1;
+  --surface-strong: #e5ece8; --ink: #17221e; --ink-soft: #34413b; --muted: #66736d;
+  --rule: #dce4df; --rule-strong: #cbd6d0; --green: #00b96b; --green-ink: #087543; --green-deep: #073d27;
+  --green-soft: #e5f8ee; --amber: #a66000; --amber-soft: #fff5df; --red: #bb3c45; --red-soft: #fff0f1;
+  --blue: #216f9d; --blue-soft: #ebf6fc;
+  --sans: "Atlas Sans", "PingFang SC", "Microsoft YaHei", -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--canvas); color: var(--ink); font: 400 14px/1.5 var(--sans); }
+::selection { background: var(--green-soft); color: var(--green-deep); }
+:focus-visible { outline: 2px solid var(--green-ink); outline-offset: 2px; border-radius: 6px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { display: grid; grid-template-columns: 272px 1fr; height: 100vh; }
+aside { background: var(--surface); border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; }
+.brand { padding: 20px 20px 12px; }
+.brand h1 { margin: 0; font-size: 16px; font-weight: 745; letter-spacing: -0.02em; }
+.brand p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.progress { margin: 0 20px 12px; height: 6px; background: var(--surface-strong); border-radius: 999px; overflow: hidden; }
+.progress > i { display: block; height: 100%; width: 0; background: var(--green); transition: width .25s cubic-bezier(.16,1,.3,1); }
+.count { margin: 0 20px 12px; font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.filter { display: flex; gap: 4px; margin: 0 20px 12px; }
+.filter button { flex: 1; border: 1px solid var(--rule); background: var(--surface); border-radius: 6px; padding: 4px 0; font-size: 12px; color: var(--ink-soft); }
+.filter button[aria-pressed="true"] { background: var(--surface-selected); border-color: var(--green); color: var(--green-deep); font-weight: 680; }
+ol.items { list-style: none; margin: 0; padding: 0 8px 12px; overflow: auto; flex: 1; scrollbar-color: var(--rule-strong) transparent; }
+ol.items li button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 12px; }
+ol.items li button:hover { background: var(--surface-muted); }
+ol.items li button[aria-current="true"] { background: var(--surface-selected); }
+.num { font-family: var(--mono); font-size: 12px; color: var(--muted); width: 24px; font-variant-numeric: tabular-nums; }
+.suite { font-size: 12px; color: var(--ink-soft); flex: 1; }
+.tag { font-size: 10px; font-weight: 680; padding: 1px 7px; border-radius: 999px; }
+.tag.yes { background: var(--green-soft); color: var(--green-ink); }
+.tag.no { background: var(--red-soft); color: var(--red); }
+.tag.todo { background: var(--surface-muted); color: var(--muted); }
+.side-actions { border-top: 1px solid var(--rule); padding: 12px 20px 16px; display: grid; gap: 8px; }
+.btn { border: 1px solid var(--rule-strong); background: var(--surface); border-radius: 6px; padding: 7px 12px; font-weight: 600; }
+.btn:hover { background: var(--surface-muted); }
+.btn.primary { background: var(--green); border-color: var(--green); color: var(--green-deep); }
+.btn.primary:hover { background: #00a862; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+main { overflow: auto; min-height: 0; }
+.item { max-width: 860px; margin: 0 auto; padding: 28px 28px 48px; }
+.meta { display: flex; gap: 12px; align-items: baseline; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+.meta code { font-family: var(--mono); color: var(--ink-soft); }
+h2 { margin: 0 0 20px; font-size: 22px; font-weight: 750; letter-spacing: -0.028em; line-height: 1.25; text-wrap: balance; }
+section.block { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }
+section.block h3 { margin: 0 0 8px; font-size: 12px; font-weight: 680; color: var(--ink-soft); }
+.gold { background: var(--blue-soft); border-color: #cfe5f2; }
+.gold h3 { color: var(--blue); }
+.text { white-space: pre-wrap; max-width: 72ch; }
+.answer .text { font-size: 15px; }
+.facts { display: flex; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.facts b { color: var(--ink-soft); font-weight: 600; }
+table.sources { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.sources th { text-align: left; font-size: 11px; font-weight: 680; color: var(--muted); padding: 4px 8px 6px 0; border-bottom: 1px solid var(--rule); }
+table.sources td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.sources tr:last-child td { border-bottom: 0; }
+.status { font-size: 11px; font-weight: 680; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.status.read { background: var(--green-soft); color: var(--green-ink); }
+.status.other { background: var(--amber-soft); color: var(--amber); }
+.instructions { color: var(--ink-soft); font-size: 13px; margin: 0 0 16px; max-width: 72ch; }
+.verdict { background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 10px; padding: 16px 20px; }
+.verdict h3 { margin: 0 0 12px; font-size: 14px; font-weight: 745; }
+.choice { display: flex; gap: 8px; flex-wrap: wrap; }
+.choice button { border: 1px solid var(--rule-strong); background: var(--surface); border-radius: 6px; padding: 8px 16px; font-weight: 600; min-width: 132px; }
+.choice button:hover { background: var(--surface-muted); }
+.choice button.on.yes { background: var(--green-soft); border-color: var(--green); color: var(--green-deep); }
+.choice button.on.no { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+.choice kbd { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: 6px; }
+.crit { padding: 10px 0; border-top: 1px solid var(--rule); }
+.crit:first-of-type { border-top: 0; padding-top: 0; }
+.crit p { margin: 0 0 8px; }
+textarea { width: 100%; min-height: 56px; margin-top: 12px; border: 1px solid var(--rule-strong); border-radius: 6px; padding: 8px 10px; font: inherit; color: var(--ink); background: var(--surface-soft, #fbfcfb); resize: vertical; caret-color: var(--green-ink); }
+.nav { display: flex; justify-content: space-between; margin-top: 16px; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 12px; }
+.empty { padding: 80px 28px; text-align: center; color: var(--ink-soft); }
+.toast { position: fixed; right: 20px; bottom: 20px; background: var(--green-deep); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 20px rgba(7,61,39,.22); opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s cubic-bezier(.16,1,.3,1); pointer-events: none; }
+.toast.show { opacity: 1; transform: none; }
+main, aside { min-width: 0; }
+table.sources td { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); height: auto; }
+  aside { max-height: 46vh; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .item { padding: 20px 16px 40px; }
+  h2 { font-size: 19px; }
+  .choice button { min-width: 0; flex: 1; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <h1>Blinded answer audit</h1>
+      <p>Memory conditions and models are hidden. Work saves in this browser as you go.</p>
+    </div>
+    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    <div class="count" id="count" aria-live="polite"></div>
+    <div class="filter" role="group" aria-label="Filter items">
+      <button data-f="all" aria-pressed="true">All</button>
+      <button data-f="todo" aria-pressed="false">To score</button>
+      <button data-f="done" aria-pressed="false">Scored</button>
+    </div>
+    <ol class="items" id="list"></ol>
+    <div class="side-actions">
+      <label class="btn" style="text-align:center">Rater <input id="rater" placeholder="name or initials" style="border:0;background:transparent;font:inherit;width:120px;color:var(--ink)"></label>
+      <button class="btn primary" id="export">Export human-scores.json</button>
+      <label class="btn" style="text-align:center">Import scores<input type="file" id="import" accept="application/json" hidden></label>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script id="packet" type="application/json">__PACKET_JSON__</script>
+<script>
+const PACKET = JSON.parse(document.getElementById('packet').textContent);
+const STORE = 'catslog-human-audit-60:' + PACKET.length + ':' + PACKET[0].blind_id;
+let state = JSON.parse(localStorage.getItem(STORE) || 'null') || { contract: 'catslog-human-audit-60/1', rater: '', labels: {} };
+let cur = 0, filter = 'all';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function save() { localStorage.setItem(STORE, JSON.stringify(state)); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); }
+function labelOf(it) { return state.labels[it.blind_id]; }
+function complete(it) { const l = labelOf(it); if (!l) return false; return it.suite === 'longmemeval' ? typeof l.correct === 'boolean' : it.rubric.every((c) => typeof l.criteria?.[c] === 'boolean'); }
+function renderList() {
+  const done = PACKET.filter(complete).length;
+  $('#bar').style.width = (100 * done / PACKET.length) + '%';
+  $('#count').textContent = `${done} of ${PACKET.length} scored`;
+  $('#list').innerHTML = PACKET.map((it, i) => {
+    const ok = complete(it), l = labelOf(it);
+    if ((filter === 'todo' && ok) || (filter === 'done' && !ok)) return '';
+    const tag = ok ? (l.correct ? '<span class="tag yes">correct</span>' : '<span class="tag no">incorrect</span>') : '<span class="tag todo">to score</span>';
+    return `<li><button data-i="${i}" aria-current="${i === cur}"><span class="num">${i + 1}</span><span class="suite">${it.suite === 'longmemeval' ? 'LongMemEval' : 'actualrag20'}</span>${tag}</button></li>`;
+  }).join('') || '<li class="hint" style="padding:12px">Nothing in this filter.</li>';
+}
+function setLabel(it, patch) {
+  const l = { ...(state.labels[it.blind_id] || {}), ...patch, scored_at: new Date().toISOString() };
+  if (it.suite === 'actualrag20') { l.criteria = { ...(l.criteria || {}), ...(patch.criteria || {}) }; if (it.rubric.every((c) => typeof l.criteria[c] === 'boolean')) l.correct = it.rubric.every((c) => l.criteria[c]); else delete l.correct; }
+  state.labels[it.blind_id] = l; save(); renderList(); renderItem();
+}
+function choice(on, attr) {
+  return `<div class="choice"><button class="yes ${on === true ? 'on' : ''}" ${attr}="true">${attr === 'data-v' ? 'Correct' : 'Pass'}<kbd>${attr === 'data-v' ? 'Y' : ''}</kbd></button><button class="no ${on === false ? 'on' : ''}" ${attr}="false">${attr === 'data-v' ? 'Incorrect' : 'Fail'}<kbd>${attr === 'data-v' ? 'N' : ''}</kbd></button></div>`;
+}
+function renderItem() {
+  const it = PACKET[cur], l = labelOf(it) || {};
+  const ref = it.suite === 'longmemeval'
+    ? `<section class="block gold"><h3>Gold answer</h3><div class="text">${esc(it.gold_answer)}</div></section>`
+    : `<section class="block"><h3>Sources (any status other than read was unavailable to the answerer)</h3><table class="sources"><thead><tr><th>ID</th><th>Status</th><th>Original</th><th>Text</th></tr></thead><tbody>${it.sources.map((s) => `<tr><td><code>${esc(s.id)}</code></td><td><span class="status ${s.status === 'read' ? 'read' : 'other'}">${esc(s.status)}</span></td><td>${esc(s.original)}</td><td>${esc(s.text)}</td></tr>`).join('')}</tbody></table></section>`;
+  const verdict = it.suite === 'longmemeval'
+    ? `<div class="verdict"><h3>Is the delivered answer correct?</h3>${choice(l.correct, 'data-v')}<textarea id="note" placeholder="Optional note">${esc(l.note || '')}</textarea></div>`
+    : `<div class="verdict"><h3>Score every rubric criterion</h3>${it.rubric.map((c, k) => `<div class="crit"><p>${esc(c)}</p>${choice(l.criteria?.[c], 'data-c' + k)}</div>`).join('')}<p class="hint">The item counts as correct only when every criterion passes.</p><textarea id="note" placeholder="Optional note">${esc(l.note || '')}</textarea></div>`;
+  $('#main').innerHTML = `<article class="item">
+    <div class="meta"><span>Item ${cur + 1} of ${PACKET.length}</span><code>${esc(it.blind_id)}</code><span>${it.suite === 'longmemeval' ? 'LongMemEval' : 'actualrag20-gold-strict'}</span>${it.question_date ? `<span>asked ${esc(it.question_date)}</span>` : ''}</div>
+    <h2>${esc(it.question)}</h2>
+    <p class="instructions">${esc(it.grading_instructions)}</p>
+    ${ref}
+    <section class="block answer"><h3>Delivered answer</h3><div class="text">${esc(it.delivered_answer)}</div>
+      <div class="facts"><span>Decision <b>${esc(it.delivered_decision ?? 'none')}</b></span>${it.delivered_citations ? `<span>Citations <b>${esc(it.delivered_citations.join(', ') || 'none')}</b></span>` : ''}</div></section>
+    ${verdict}
+    <div class="nav"><button class="btn" id="prev" ${cur === 0 ? 'disabled' : ''}>Previous</button><button class="btn" id="next">${cur === PACKET.length - 1 ? 'Last item' : 'Next unscored'}</button></div>
+    <p class="hint">Keys: Y correct · N incorrect · J next · K previous.</p></article>`;
+  $('#main').querySelectorAll('[data-v]').forEach((b) => b.onclick = () => setLabel(it, { correct: b.dataset.v === 'true' }));
+  it.rubric?.forEach((c, k) => $('#main').querySelectorAll(`[data-c${k}]`).forEach((b) => b.onclick = () => setLabel(it, { criteria: { [c]: b.getAttribute('data-c' + k) === 'true' } })));
+  $('#note').onchange = (e) => { const x = state.labels[it.blind_id] || {}; x.note = e.target.value; state.labels[it.blind_id] = x; save(); };
+  $('#prev').onclick = () => go(cur - 1);
+  $('#next').onclick = () => { const n = PACKET.findIndex((x, i) => i > cur && !complete(x)); go(n >= 0 ? n : Math.min(cur + 1, PACKET.length - 1)); };
+  $('#main').scrollTop = 0;
+}
+function go(i) { if (i < 0 || i >= PACKET.length) return; cur = i; renderList(); renderItem(); }
+$('#list').onclick = (e) => { const b = e.target.closest('button[data-i]'); if (b) go(+b.dataset.i); };
+document.querySelectorAll('.filter button').forEach((b) => b.onclick = () => { filter = b.dataset.f; document.querySelectorAll('.filter button').forEach((x) => x.setAttribute('aria-pressed', x === b)); renderList(); });
+$('#rater').value = state.rater || '';
+$('#rater').oninput = (e) => { state.rater = e.target.value.trim(); save(); };
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('textarea, input')) return;
+  const it = PACKET[cur];
+  if (e.key === 'j') go(cur + 1); else if (e.key === 'k') go(cur - 1);
+  else if (it.suite === 'longmemeval' && (e.key === 'y' || e.key === 'n')) setLabel(it, { correct: e.key === 'y' });
+});
+$('#export').onclick = () => {
+  if (!state.rater) { toast('Enter your name or initials first'); $('#rater').focus(); return; }
+  const labels = Object.fromEntries(Object.entries(state.labels).filter(([id]) => complete(PACKET.find((p) => p.blind_id === id))));
+  const doc = { contract: state.contract, rater: state.rater, rater_kind: 'human', exported_at: new Date().toISOString(), labels };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 1) + '\n'], { type: 'application/json' }));
+  a.download = 'human-scores.json'; a.click(); URL.revokeObjectURL(a.href);
+  toast(`Exported ${Object.keys(labels).length} scored items`);
+};
+$('#import').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const doc = JSON.parse(await f.text()); if (!doc.labels) throw new Error('no labels field'); state = { contract: 'catslog-human-audit-60/1', rater: doc.rater || state.rater, labels: { ...state.labels, ...doc.labels } }; save(); $('#rater').value = state.rater; renderList(); renderItem(); toast('Scores imported'); }
+  catch (err) { toast('Could not import: ' + err.message); }
+};
+go(Math.max(0, PACKET.findIndex((x) => !complete(x))));
+</script>
+</body>
+</html>

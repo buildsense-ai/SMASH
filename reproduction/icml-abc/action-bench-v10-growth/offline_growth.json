@@ -1,0 +1,521 @@
+{
+ "cells_sha256": "e12ac24a1bc48c4b6773fd1415651c068b9cba32831710cc004b3b3daad9dbd3",
+ "contract": "agentaction-bench-growth/1",
+ "frozen": {
+  "action-bench/bench.py": "cb03cf5e88d3363b2f078558f4e97aad6fed23840f537d27826d8ca8da9540b3",
+  "action-bench/graphhelper/main.go": "2295ef2232c78102c931d6369d0f06d75c19307a15af66df99ebbcc6379e6415",
+  "action-bench/per_prompt.jsonl": "a086b98061ebff91cd49cd4ffe413aad7143ee4daf51898504ae1556970486a2",
+  "action-bench/scenarios.py": "f61258eafa13c1656f10984f20a00f0f4964181bddaeb328a78c8bf8bc854a46",
+  "action-bench/scenarios_48.json": "f44a4656f1b8fc6894adb733a70ebc17fdead3bf0726d968a872310de0b74c33"
+ },
+ "g1_retrieval": {
+  "16x|fault": {
+   "closure_app2": {
+    "mean_records": 1046.7,
+    "n": 12,
+    "node_full": 0,
+    "partial": 8
+   },
+   "closure_outcomes": {
+    "partial": 12
+   },
+   "flat_bm25": {
+    "mean_records": 1046.7,
+    "n": 12,
+    "node_full": 11,
+    "partial": 1
+   }
+  },
+  "16x|readable": {
+   "closure_app2": {
+    "mean_records": 1058.7,
+    "n": 36,
+    "node_full": 36,
+    "partial": 0
+   },
+   "closure_outcomes": {
+    "delivered": 20,
+    "partial": 16
+   },
+   "flat_bm25": {
+    "mean_records": 1058.7,
+    "n": 36,
+    "node_full": 32,
+    "partial": 4
+   }
+  },
+  "1x|fault": {
+   "closure_app2": {
+    "mean_records": 65.4,
+    "n": 12,
+    "node_full": 0,
+    "partial": 9
+   },
+   "closure_outcomes": {
+    "partial": 12
+   },
+   "flat_bm25": {
+    "mean_records": 65.4,
+    "n": 12,
+    "node_full": 12,
+    "partial": 0
+   }
+  },
+  "1x|readable": {
+   "closure_app2": {
+    "mean_records": 66.2,
+    "n": 36,
+    "node_full": 36,
+    "partial": 0
+   },
+   "closure_outcomes": {
+    "delivered": 19,
+    "partial": 17
+   },
+   "flat_bm25": {
+    "mean_records": 66.2,
+    "n": 36,
+    "node_full": 36,
+    "partial": 0
+   }
+  },
+  "4x|fault": {
+   "closure_app2": {
+    "mean_records": 261.7,
+    "n": 12,
+    "node_full": 0,
+    "partial": 8
+   },
+   "closure_outcomes": {
+    "partial": 12
+   },
+   "flat_bm25": {
+    "mean_records": 261.7,
+    "n": 12,
+    "node_full": 12,
+    "partial": 0
+   }
+  },
+  "4x|readable": {
+   "closure_app2": {
+    "mean_records": 264.7,
+    "n": 36,
+    "node_full": 36,
+    "partial": 0
+   },
+   "closure_outcomes": {
+    "delivered": 17,
+    "partial": 19
+   },
+   "flat_bm25": {
+    "mean_records": 264.7,
+    "n": 36,
+    "node_full": 35,
+    "partial": 1
+   }
+  }
+ },
+ "g2_checks": {
+  "heuristic_correct_by_corrections": {
+   "0": {
+    "correct": 7,
+    "n": 24
+   },
+   "1": {
+    "correct": 16,
+    "n": 24
+   },
+   "2": {
+    "correct": 11,
+    "n": 24
+   },
+   "4": {
+    "correct": 12,
+    "n": 24
+   }
+  },
+  "mutants": {
+   "abstain_readable": {
+    "n": 96,
+    "pass": 96
+   },
+   "drop_first_prereq": {
+    "n": 72,
+    "pass": 72
+   },
+   "gold": {
+    "n": 96,
+    "pass": 96
+   },
+   "superseded_value": {
+    "n": 72,
+    "pass": 72
+   }
+  },
+  "task_by_cell": {
+   "p1c0": [
+    "db:restore",
+    "db:failover",
+    "se:deploy",
+    "se:flag",
+    "co:rotate",
+    "co:ratelimit"
+   ],
+   "p1c1": [
+    "db:failover",
+    "db:migrate",
+    "se:flag",
+    "se:rollback",
+    "co:ratelimit",
+    "co:sync"
+   ],
+   "p1c2": [
+    "db:migrate",
+    "db:restore",
+    "se:rollback",
+    "se:deploy",
+    "co:sync",
+    "co:acl"
+   ],
+   "p1c4": [
+    "db:restore",
+    "db:failover",
+    "se:deploy",
+    "se:flag",
+    "co:acl",
+    "co:rotate"
+   ],
+   "p2c0": [
+    "db:failover",
+    "db:migrate",
+    "se:flag",
+    "se:rollback",
+    "co:rotate",
+    "co:ratelimit"
+   ],
+   "p2c1": [
+    "db:migrate",
+    "db:restore",
+    "se:rollback",
+    "se:deploy",
+    "co:ratelimit",
+    "co:sync"
+   ],
+   "p2c2": [
+    "db:restore",
+    "db:failover",
+    "se:deploy",
+    "se:flag",
+    "co:sync",
+    "co:acl"
+   ],
+   "p2c4": [
+    "db:failover",
+    "db:migrate",
+    "se:flag",
+    "se:rollback",
+    "co:acl",
+    "co:rotate"
+   ],
+   "p3c0": [
+    "db:migrate",
+    "db:restore",
+    "se:rollback",
+    "se:deploy",
+    "co:rotate",
+    "co:ratelimit"
+   ],
+   "p3c1": [
+    "db:restore",
+    "db:failover",
+    "se:deploy",
+    "se:flag",
+    "co:ratelimit",
+    "co:sync"
+   ],
+   "p3c2": [
+    "db:failover",
+    "db:migrate",
+    "se:flag",
+    "se:rollback",
+    "co:sync",
+    "co:acl"
+   ],
+   "p3c4": [
+    "db:migrate",
+    "db:restore",
+    "se:rollback",
+    "se:deploy",
+    "co:acl",
+    "co:rotate"
+   ],
+   "p4c0": [
+    "db:restore",
+    "db:failover",
+    "se:deploy",
+    "se:flag",
+    "co:rotate",
+    "co:ratelimit"
+   ],
+   "p4c1": [
+    "db:failover",
+    "db:migrate",
+    "se:flag",
+    "se:rollback",
+    "co:ratelimit",
+    "co:sync"
+   ],
+   "p4c2": [
+    "db:migrate",
+    "db:restore",
+    "se:rollback",
+    "se:deploy",
+    "co:sync",
+    "co:acl"
+   ],
+   "p4c4": [
+    "db:restore",
+    "db:failover",
+    "se:deploy",
+    "se:flag",
+    "co:acl",
+    "co:rotate"
+   ]
+  }
+ },
+ "g2_fixture_sha256": "2b4d8e92ddcca94df186b284267fc35aab32a40d20f394dd7b54924b591bbe1d",
+ "g2_retrieval": {
+  "p1c0": {
+   "closure_app2": {
+    "mean_records": 60.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 60.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p1c1": {
+   "closure_app2": {
+    "mean_records": 59.3,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 59.3,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p1c2": {
+   "closure_app2": {
+    "mean_records": 64.2,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 64.2,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p1c4": {
+   "closure_app2": {
+    "mean_records": 65.3,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 65.3,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p2c0": {
+   "closure_app2": {
+    "mean_records": 63.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 63.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p2c1": {
+   "closure_app2": {
+    "mean_records": 63.5,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 63.5,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p2c2": {
+   "closure_app2": {
+    "mean_records": 66.7,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 66.7,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p2c4": {
+   "closure_app2": {
+    "mean_records": 70.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 70.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p3c0": {
+   "closure_app2": {
+    "mean_records": 67.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 67.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p3c1": {
+   "closure_app2": {
+    "mean_records": 58.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 58.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p3c2": {
+   "closure_app2": {
+    "mean_records": 67.7,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 67.7,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p3c4": {
+   "closure_app2": {
+    "mean_records": 65.2,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 65.2,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p4c0": {
+   "closure_app2": {
+    "mean_records": 63.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 63.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p4c1": {
+   "closure_app2": {
+    "mean_records": 61.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 61.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p4c2": {
+   "closure_app2": {
+    "mean_records": 63.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 63.8,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  },
+  "p4c4": {
+   "closure_app2": {
+    "mean_records": 71.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   },
+   "flat_bm25": {
+    "mean_records": 71.0,
+    "n": 6,
+    "node_full": 6,
+    "partial": 0
+   }
+  }
+ },
+ "n_cells": {
+  "g1": 144,
+  "g2": 96
+ },
+ "one_x_contexts_identical_to_frozen": {
+  "closure_app2": "0/48",
+  "flat_bm25": "48/48"
+ }
+}

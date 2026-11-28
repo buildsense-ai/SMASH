@@ -1,0 +1,41 @@
+{
+ "dev_selection_sha256": "54755958ad5ed1e43cc339ae7a5032e0e37f3e0bf8d3b6bd4a40d1fbc6c5ba7d",
+ "frozen_at_unix": 1795409311.033,
+ "params": {
+  "delta": 5,
+  "gamma": "q25",
+  "gamma_value": 0.343,
+  "variant": "C"
+ },
+ "policy_py_sha256": "12c7565bae2c7bebc22352729fb2e935f6ef1ba454373ac859b83f341be8cdc5",
+ "rule_sha256": "a3fdf3efc0caf59e5e1400d2b3d8ddc9da8e1d0229592d676d9a25db9fd11e7e",
+ "spec": {
+  "AGG_STRONG": "\\b(in total|total|combined|altogether|overall|sum|on average|average)\\b|\\bhow many\\b[^?]*\\b(have i|did i|do i|had i|were|times|different|so far|in the (past|last))\\b|\\bhow (often|many times)\\b|\\b(list|name) (all|every|each)\\b|\\ball (the|of the|of my)\\b|\\beach of\\b",
+  "CORPUS_PROVENANCE": "any memory row carries a status/disposition field, or a role not in {user, assistant}",
+  "DISP": "D5 >= delta or zgap13 < gamma (gamma off => D5 term only)",
+  "R1_spec_sha256": "04f64ee1e1e20d1772c62b36339f9e9925eb3fcc0434e29db36f2501011f0432",
+  "RISK_QUERY": "\\b(polic(y|ies)|rules?|constraints?|not allowed|is it allowed|allowed to|permitted|permission|forbidden|prohibited|must not|must never|supersed(e|ed|es|ing)|deprecated|revoked|withdrawn|retracted|still (valid|in effect|current|apply|applies)|in effect|(can|may|should) (we|i) (still )?(retry|run|execute|deploy|merge|push|delete|drop|migrate|roll ?back|restart|apply|write)|(run|execute|deploy|merge|push|delete|drop|migrate|roll ?back|restart|apply) (the|this|that) (command|script|migration|patch|tool|job|service|database|table|change)|tool (call|result|output)|which source|cite|citation|provenance)\\b",
+  "TEMP_STRONG": "\\bhow (many|much) (days|weeks|months|years|hours|minutes)\\b|\\bhow long (ago|before|after|since|between|had|have|has|did|was|were)\\b|\\b(days|weeks|months|years) (ago|before|after|since|between|passed|elapsed)\\b|\\bago\\b|\\b(in what|what is the|the) order\\b|\\bwhich\\b[^?]*\\b(first|earlier|later|sooner|most recently)\\b|\\b(before|after|earlier|later) or (before|after|earlier|later)\\b|\\bbetween\\b[^?]*\\band\\b",
+  "WEAK": "R1.TEMPORAL_AGG and not (TEMP_STRONG or AGG_STRONG)",
+  "family": "FAILURE-MODES.md \u00a72",
+  "features": {
+   "D5": "distinct sessions in top-5 of RRF(k=60) fusion of dense and BM25 rankings",
+   "z1": "(s1-mu)/sigma",
+   "zgap13": "(s1-s3)/sigma over all chunk cosines of the haystack (dense, qwen3-embedding-8b)"
+  },
+  "routes": {
+   "branch": "not closure and variant fires",
+   "closure": "RISK_QUERY(q) or CORPUS_PROVENANCE(task)",
+   "raw": "otherwise"
+  },
+  "variants": {
+   "A": "STRONG",
+   "B": "STRONG or (WEAK and DISP)",
+   "C": "TEMP_STRONG or (AGG_STRONG and DISP)",
+   "D": "(STRONG or WEAK) and DISP",
+   "E": "DISP"
+  }
+ },
+ "spec_sha256": "b9aadaf2cfccaa972d79059fc5186de2845dcf55372f9c5041df0b19e24a7fe4",
+ "statement": "frozen before any OOD-100 / P2-50 question text, haystack, embedding, answer or label was accessed"
+}

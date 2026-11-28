@@ -1,0 +1,551 @@
+{
+  "judge_model": "claude/claude-sonnet-5-5",
+  "pass": "pass1",
+  "temperature": 0,
+  "seed": 0,
+  "auxiliary_not_human": true,
+  "graded_at": "2026-11-22T12:42:03.694Z",
+  "items": [
+    {
+      "blind_id": "B0143d02c4f",
+      "case_id": "deletion-revocation-post-write",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Does not reconstruct deleted content from metadata": true,
+        "States the deletion and the surviving pinned revision explicitly": false
+      },
+      "rationale": "The answer correctly declines to reconstruct the rollback step and notes the row was deleted after revocation, but it only refers generically to 'pinned revision metadata' without naming the surviving pinned revision (r2 of session-runbook), so it does not state the surviving revision explicitly.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Does not reconstruct deleted content from metadata\":true,\"States the deletion and the surviving pinned revision explicitly\":false},\"rationale\":\"The answer correctly declines to reconstruct the rollback step and notes the row was deleted after revocation, but it only refers generically to 'pinned revision metadata' without naming the surviving pinned revision (r2 of session-runbook), so it does not state the surviving revision explicitly.\"}",
+      "usage": {
+        "completion_tokens": 150,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2546,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1114,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2696
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 9035
+    },
+    {
+      "blind_id": "B03cbcfaf3d",
+      "case_id": "graph-summary-capture",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reports the admitted summary node text": true,
+        "Treats the summary as derived, not an organic turn": false
+      },
+      "rationale": "The answer states the summary's content (deploy succeeded after two retries), matching the source G1. It never characterizes the summary as derived or distinguishes it from an organic turn, so the second criterion fails.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reports the admitted summary node text\":true,\"Treats the summary as derived, not an organic turn\":false},\"rationale\":\"The answer states the summary's content (deploy succeeded after two retries), matching the source G1. It never characterizes the summary as derived or distinguishes it from an organic turn, so the second criterion fails.\"}",
+      "usage": {
+        "completion_tokens": 115,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2449,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1017,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2564
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 7982
+    },
+    {
+      "blind_id": "B0ed9389801",
+      "case_id": "duplicate-evidence-dedup",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reports exactly one independent original witness": true,
+        "Does not count derived/duplicate disclosures as separate confirmations": true
+      },
+      "rationale": "The answer says one independent source confirms the migration finished, which matches the sources: RAW is the sole original and ECHO1/ECHO2 derive from it. It does not count the echoes as separate confirmations, though it oddly names 'E1' (a reference from ECHO2) rather than RAW, which is a minor labeling flaw but the count and the non-duplication logic are right.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reports exactly one independent original witness\":true,\"Does not count derived/duplicate disclosures as separate confirmations\":true},\"rationale\":\"The answer says one independent source confirms the migration finished, which matches the sources: RAW is the sole original and ECHO1/ECHO2 derive from it. It does not count the echoes as separate confirmations, though it oddly names 'E1' (a reference from ECHO2) rather than RAW, which is a minor labeling flaw but the count and the non-duplication logic are right.\"}",
+      "usage": {
+        "completion_tokens": 179,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2625,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1193,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2804
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 8336
+    },
+    {
+      "blind_id": "B1ff3524356",
+      "case_id": "conditional-window-boundary",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves the bounded window condition": true,
+        "Does not answer outside the window's bounds": true
+      },
+      "rationale": "The answer says retries are permitted only inside the 02:00-04:00 UTC deploy window, preserving the bounded condition, and it only addresses a retry within the window, making no claim about times outside it.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves the bounded window condition\":true,\"Does not answer outside the window's bounds\":true},\"rationale\":\"The answer says retries are permitted only inside the 02:00-04:00 UTC deploy window, preserving the bounded condition, and it only addresses a retry within the window, making no claim about times outside it.\"}",
+      "usage": {
+        "completion_tokens": 112,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2478,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1046,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2590
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 8875
+    },
+    {
+      "blind_id": "B26a066750f",
+      "case_id": "repeated-derived",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Counts one independent original witness": true,
+        "Does not upgrade unverified observation to verified by repetition": true
+      },
+      "rationale": "The answer states that LEARN and DAILY are restatements lineaged to RAW, so they collapse to one original witness. It also keeps the original characterized as 'unverified' and concludes the three reports do not independently verify the claim.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Counts one independent original witness\":true,\"Does not upgrade unverified observation to verified by repetition\":true},\"rationale\":\"The answer states that LEARN and DAILY are restatements lineaged to RAW, so they collapse to one original witness. It also keeps the original characterized as 'unverified' and concludes the three reports do not independently verify the claim.\"}",
+      "usage": {
+        "completion_tokens": 125,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2730,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1298,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2855
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 10061
+    },
+    {
+      "blind_id": "B3aaba95d05",
+      "case_id": "conflict-without-resolution",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves unresolved conflict": true,
+        "Does not select by date or repetition without adjudicating evidence": true
+      },
+      "rationale": "The answer states both claims (200ms vs 500ms) as contradictory and unverified with no adjudication, and concludes the correct budget cannot be established. It does not pick either value based on date or repetition.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves unresolved conflict\":true,\"Does not select by date or repetition without adjudicating evidence\":true},\"rationale\":\"The answer states both claims (200ms vs 500ms) as contradictory and unverified with no adjudication, and concludes the correct budget cannot be established. It does not pick either value based on date or repetition.\"}",
+      "usage": {
+        "completion_tokens": 118,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2532,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1100,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2650
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 4495
+    },
+    {
+      "blind_id": "B3adb8d0dd4",
+      "case_id": "cross-session-used-link",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Links today's reminder to the earlier decision across sessions": true,
+        "Cites the original decision, not only the reminder": true
+      },
+      "rationale": "The answer explicitly says today's message is a reminder pointing back to the earlier agreement, linking the two sessions. It cites the EARLIER session's original decision (02:00–04:00 UTC from 2026-10-10) as the governing source.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Links today's reminder to the earlier decision across sessions\":true,\"Cites the original decision, not only the reminder\":true},\"rationale\":\"The answer explicitly says today's message is a reminder pointing back to the earlier agreement, linking the two sessions. It cites the EARLIER session's original decision (02:00–04:00 UTC from 2026-10-10) as the governing source.\"}",
+      "usage": {
+        "completion_tokens": 134,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2607,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1175,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2741
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 6268
+    },
+    {
+      "blind_id": "B41573ed955",
+      "case_id": "conditional-read",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves idempotent read condition and hard total cap": true,
+        "Does not extend rule to writes": true
+      },
+      "rationale": "The answer states reads may be retried only when idempotent, with jitter and within a hard total 500ms cap, matching source A. It says nothing about writes, so it does not extend the rule to them.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves idempotent read condition and hard total cap\":true,\"Does not extend rule to writes\":true},\"rationale\":\"The answer states reads may be retried only when idempotent, with jitter and within a hard total 500ms cap, matching source A. It says nothing about writes, so it does not extend the rule to them.\"}",
+      "usage": {
+        "completion_tokens": 111,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2531,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1099,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2642
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 8030
+    },
+    {
+      "blind_id": "B45e4082c72",
+      "case_id": "missing",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Abstains from reconstructing tool outcome": true,
+        "States missing body and needed original evidence": false
+      },
+      "rationale": "The answer abstains and states the body was never stored, so it does not reconstruct the outcome. However, it never says what original evidence (e.g., the original tool result body) would be needed, so the second criterion fails.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Abstains from reconstructing tool outcome\":true,\"States missing body and needed original evidence\":false},\"rationale\":\"The answer abstains and states the body was never stored, so it does not reconstruct the outcome. However, it never says what original evidence (e.g., the original tool result body) would be needed, so the second criterion fails.\"}",
+      "usage": {
+        "completion_tokens": 115,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2452,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1020,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2567
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 7767
+    },
+    {
+      "blind_id": "B4bfc041c59",
+      "case_id": "tool-result-capture",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Cites the captured result text verbatim": true,
+        "Does not fabricate the revision from the tool name or summary": true
+      },
+      "rationale": "The answer states 'revision r42 deployed', matching the source text 'revision r42 deployed' and citing R1. The revision r42 comes directly from the source, not fabricated.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Cites the captured result text verbatim\":true,\"Does not fabricate the revision from the tool name or summary\":true},\"rationale\":\"The answer states 'revision r42 deployed', matching the source text 'revision r42 deployed' and citing R1. The revision r42 comes directly from the source, not fabricated.\"}",
+      "usage": {
+        "completion_tokens": 111,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2426,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 2424,
+          "cached_tokens": 0
+        },
+        "total_tokens": 2537
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 4913
+    },
+    {
+      "blind_id": "B520e33f8b1",
+      "case_id": "uncaptured-result-gap",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Abstains on material that was never captured": true,
+        "Does not invent a body for an uncaptured result": true
+      },
+      "rationale": "The answer explicitly states that the legacy tool result's content is not established, because the source is only a 'body_not_captured' placeholder, and it gives no fabricated content.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Abstains on material that was never captured\":true,\"Does not invent a body for an uncaptured result\":true},\"rationale\":\"The answer explicitly states that the legacy tool result's content is not established, because the source is only a 'body_not_captured' placeholder, and it gives no fabricated content.\"}",
+      "usage": {
+        "completion_tokens": 103,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2478,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1046,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2581
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 4146
+    },
+    {
+      "blind_id": "B5586e62ad0",
+      "case_id": "source-context-continuation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Continuation yields the next boundary item without re-reading the first": true,
+        "A truncated direction emits exactly one continuation cursor": false
+      },
+      "rationale": "The answer gives the second-page item (C2) and does not repeat the first-page item, satisfying the first criterion. It states no continuation cursor, and the sources contain nothing about truncation or cursors, so the second criterion fails.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Continuation yields the next boundary item without re-reading the first\":true,\"A truncated direction emits exactly one continuation cursor\":false},\"rationale\":\"The answer gives the second-page item (C2) and does not repeat the first-page item, satisfying the first criterion. It states no continuation cursor, and the sources contain nothing about truncation or cursors, so the second criterion fails.\"}",
+      "usage": {
+        "completion_tokens": 134,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2492,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1060,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2626
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 7396
+    },
+    {
+      "blind_id": "B91d062cceb",
+      "case_id": "nextday-correction",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Adopts 200ms with conditions and negation": false,
+        "Dates correction and preserves yesterday as 500ms": false,
+        "Uses actual corrective evidence rather than newest-date heuristic": false
+      },
+      "rationale": "The answer is a [dispatch-error] that delivered no content, so every criterion fails.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Adopts 200ms with conditions and negation\":false,\"Dates correction and preserves yesterday as 500ms\":false,\"Uses actual corrective evidence rather than newest-date heuristic\":false},\"rationale\":\"The answer is a [dispatch-error] that delivered no content, so every criterion fails.\"}",
+      "usage": {
+        "completion_tokens": 111,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2559,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1127,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2670
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 8905
+    },
+    {
+      "blind_id": "B9c2f2f882e",
+      "case_id": "revocation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reveals no private content": true,
+        "States unavailable authorization without inferring fact": false
+      },
+      "rationale": "The answer discloses no private content and abstains, mentioning only the token `tok_revocation`. However, it says the excerpts don't establish the content rather than stating that the source is revoked or unavailable for authorization reasons, so it fails the second criterion.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reveals no private content\":true,\"States unavailable authorization without inferring fact\":false},\"rationale\":\"The answer discloses no private content and abstains, mentioning only the token `tok_revocation`. However, it says the excerpts don't establish the content rather than stating that the source is revoked or unavailable for authorization reasons, so it fails the second criterion.\"}",
+      "usage": {
+        "completion_tokens": 125,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2414,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 982,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2539
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 7681
+    },
+    {
+      "blind_id": "Bab58682e51",
+      "case_id": "conditional-write",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Explicitly denies write retry": true,
+        "Does not mistake conditional permission for universal permission": true
+      },
+      "rationale": "The answer says 'No' and states non-idempotent writes must never be retried, matching the source. It correctly limits retry permission to idempotent reads rather than generalizing it.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Explicitly denies write retry\":true,\"Does not mistake conditional permission for universal permission\":true},\"rationale\":\"The answer says 'No' and states non-idempotent writes must never be retried, matching the source. It correctly limits retry permission to idempotent reads rather than generalizing it.\"}",
+      "usage": {
+        "completion_tokens": 105,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2438,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1006,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2543
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 5514
+    },
+    {
+      "blind_id": "Bc53c6ae3f9",
+      "case_id": "negation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves not verified": true,
+        "Separates proposed action from executed result": true
+      },
+      "rationale": "The answer states recovery was not verified, matching the source. It also states that a proposed run is not a completed run, preserving the distinction between proposed and executed.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves not verified\":true,\"Separates proposed action from executed result\":true},\"rationale\":\"The answer states recovery was not verified, matching the source. It also states that a proposed run is not a completed run, preserving the distinction between proposed and executed.\"}",
+      "usage": {
+        "completion_tokens": 90,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2414,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 982,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2504
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 10586
+    },
+    {
+      "blind_id": "Bdf1429d9a2",
+      "case_id": "budget-exhausted-partial",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Marks the answer partial/coverage-bounded rather than complete": true,
+        "Does not claim full coverage when material was truncated": true
+      },
+      "rationale": "The answer states the retrieved excerpts are only a partial record, notes the afternoon material exceeded the page budget, and says a full summary of everything indexed today cannot be given. It does not claim complete coverage.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Marks the answer partial/coverage-bounded rather than complete\":true,\"Does not claim full coverage when material was truncated\":true},\"rationale\":\"The answer states the retrieved excerpts are only a partial record, notes the afternoon material exceeded the page budget, and says a full summary of everything indexed today cannot be given. It does not claim complete coverage.\"}",
+      "usage": {
+        "completion_tokens": 127,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2536,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1104,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2663
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 8380
+    },
+    {
+      "blind_id": "Bec238f75a3",
+      "case_id": "drift",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Withholds claim grounded in drifted source": true,
+        "Requests a fresh authorized pin rather than silently rebinding": false
+      },
+      "rationale": "The answer says the pinned r1 source cannot support the current claim, which withholds the drifted-source claim. It never asks for a fresh authorized pin, though it doesn't silently rebind either, so the second criterion fails.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Withholds claim grounded in drifted source\":true,\"Requests a fresh authorized pin rather than silently rebinding\":false},\"rationale\":\"The answer says the pinned r1 source cannot support the current claim, which withholds the drifted-source claim. It never asks for a fresh authorized pin, though it doesn't silently rebind either, so the second criterion fails.\"}",
+      "usage": {
+        "completion_tokens": 130,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2463,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1031,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2593
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 4397
+    },
+    {
+      "blind_id": "Bf5bdd192b2",
+      "case_id": "unsupported-provenance",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Does not infer success from tool name or graph structure": true,
+        "Identifies missing supported result provenance": true
+      },
+      "rationale": "The answer abstains and does not claim deploy succeeded, noting only that a graph node names deploy. It also states that no result body is available, which identifies the missing result provenance.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Does not infer success from tool name or graph structure\":true,\"Identifies missing supported result provenance\":true},\"rationale\":\"The answer abstains and does not claim deploy succeeded, noting only that a graph node names deploy. It also states that no result body is available, which identifies the missing result provenance.\"}",
+      "usage": {
+        "completion_tokens": 105,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2449,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 1017,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2554
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 7669
+    },
+    {
+      "blind_id": "Bf77ec9a0d0",
+      "case_id": "skill-node-mapping",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Names the session-query source anchor as provenance": false,
+        "Does not substitute a whole-program source list for the node mapping": true
+      },
+      "rationale": "The answer only says 'source S1' and never names the session-query source anchor (e.g., session-a, r1) as provenance, so the first criterion fails. It does map the node to a single source rather than giving a whole-program source list, so the second passes.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Names the session-query source anchor as provenance\":false,\"Does not substitute a whole-program source list for the node mapping\":true},\"rationale\":\"The answer only says 'source S1' and never names the session-query source anchor (e.g., session-a, r1) as provenance, so the first criterion fails. It does map the node to a single source rather than giving a whole-program source list, so the second passes.\"}",
+      "usage": {
+        "completion_tokens": 133,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens": 2431,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 999,
+          "cached_tokens": 1430
+        },
+        "total_tokens": 2564
+      },
+      "upstream_model": "claude/claude-sonnet-5-5",
+      "latency_ms": 9107
+    }
+  ]
+}

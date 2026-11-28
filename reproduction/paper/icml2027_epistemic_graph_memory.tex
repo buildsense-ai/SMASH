@@ -1,0 +1,1445 @@
+% ============================================================================
+% ICML 2027 Submission Manuscript (Two-Column 10pt; Single-Column Review Toggle)
+% To switch to the official ICML LaTeX package once released, replace the preamble with:
+%   \documentclass{article}
+%   \usepackage{icml2027}  % (or [accepted] for camera-ready)
+% ============================================================================
+\ifdefined\reviewdraft
+  \documentclass[onecolumn,11pt]{article}
+\else
+  \documentclass[twocolumn,10pt]{article}
+\fi
+
+\ifdefined\reviewdraft
+  \usepackage[margin=0.85in]{geometry}
+  \usepackage{setspace}
+  \setstretch{1.2}
+  \usepackage[mathlines]{lineno}
+  \emergencystretch=2.5em
+\else
+  % Official ICML two-column text-block dimensions (6.75in x 9.0in, 0.25in gutter)
+  \usepackage[textwidth=6.75in,textheight=9.0in,columnsep=0.25in,top=1.0in,left=0.875in]{geometry}
+  \emergencystretch=1.8em
+\fi
+\usepackage[expansion=false]{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,plotmarks}
+\usepackage[numbers,sort&compress]{natbib}
+
+% Eliminate Type 3 bitmap fonts (including TS1 symbols)
+\DeclareTextSymbolDefault{\textsection}{OMS}
+\DeclareTextSymbolDefault{\textbullet}{OMS}
+\DeclareFontFamily{TS1}{cmr}{}
+\DeclareFontShape{TS1}{cmr}{m}{n}{<->ssub*lmr/m/n}{}
+\DeclareFontShape{TS1}{cmr}{m}{it}{<->ssub*lmr/m/it}{}
+\DeclareFontShape{TS1}{cmr}{bx}{n}{<->ssub*lmr/bx/n}{}
+\DeclareFontShape{TS1}{cmr}{m}{sc}{<->ssub*lmr/m/sc}{}
+\DeclareFontShape{OT1}{cmr}{bx}{sc}{<->ssub*cmr/bx/n}{}
+\DeclareFontShape{OT1}{cmr}{m}{scit}{<->ssub*cmr/m/it}{}
+
+\ifdefined\reviewdraft\else
+  % Compact ICML-style section and float spacing (matches icml.sty vertical rhythm)
+  \setlength{\textfloatsep}{5.5pt plus 1.5pt minus 1.5pt}
+  \setlength{\dbltextfloatsep}{6pt plus 1.5pt minus 1.5pt}
+  \setlength{\intextsep}{5pt plus 1.5pt minus 1.5pt}
+  \setlength{\abovecaptionskip}{2.5pt}
+  \setlength{\belowcaptionskip}{1pt}
+  \makeatletter
+  \renewcommand\section{\@startsection{section}{1}{\z@}{-1.5ex plus -0.4ex minus -0.2ex}{0.7ex plus 0.2ex}{\normalfont\large\bfseries}}
+  \renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-1.2ex plus -0.3ex minus -0.2ex}{0.5ex plus 0.15ex}{\normalfont\normalsize\bfseries}}
+  \renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}{0.9ex plus 0.3ex minus 0.15ex}{-0.6em}{\normalfont\normalsize\bfseries}}
+  \makeatother
+
+  % Compact list spacing without external enumitem dependency
+  \let\olditemize\itemize
+  \def\itemize{\olditemize\setlength{\itemsep}{0.8pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+  \let\oldenumerate\enumerate
+  \def\enumerate{\oldenumerate\setlength{\itemsep}{0.8pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+\fi
+
+% Lightweight algorithm box (no external package dependencies)
+\newcounter{algcounter}
+\newcommand{\algcaption}[2]{%
+  \refstepcounter{algcounter}\label{#1}%
+  \vspace{4pt}\hrule height 0.8pt\vspace{4pt}%
+  \noindent{\small\textbf{Algorithm~\thealgcounter:} #2}\vspace{4pt}%
+  \hrule height 0.4pt\vspace{4pt}%
+}
+\newcommand{\algend}{\vspace{4pt}\hrule height 0.8pt\vspace{4pt}}
+\newcommand{\algline}[2]{\noindent{\scriptsize\texttt{#1}}\hspace{0.7em}{\small #2}\\}
+
+% Formal environments (stated honestly as system specifications/invariants)
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{System Invariant}
+\newtheorem{remark}{Remark}
+
+% Macros
+\newcommand{\sysname}{\textsc{EGM-Server}}
+\newcommand{\Egraph}{\mathcal{E}}
+\newcommand{\Mgraph}{\mathcal{M}}
+\newcommand{\Dgraph}{\mathcal{D}}
+\newcommand{\Cl}{\mathsf{Cl}}
+\newcommand{\req}{\xrightarrow{\mathsf{req}}}
+\newcommand{\supp}{\xrightarrow{\mathsf{supp}}}
+\newcommand{\corr}{\xrightarrow{\mathsf{corr}}}
+\newcommand{\cmark}{\ensuremath{\checkmark}}
+\newcommand{\pmark}{\ensuremath{\circ}}
+\newcommand{\nmark}{--}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{\textbf{Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation}}
+
+\author{Anonymous Author(s)}
+\date{}
+
+\begin{document}
+\ifdefined\reviewdraft
+  \renewcommand\linenumberfont{\normalfont\scriptsize\sffamily\color{black!45}}
+  \linenumbers
+\fi
+
+\maketitle
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+Tool-using agents act on memory written in earlier sessions, where records depend on, qualify, and supersede one another, and where the source behind a record can later fail verification.
+We ask where such memory needs structure that retrieval does not provide.
+On a deterministic tool-execution benchmark (\texttt{AgentAction-Bench}), with two model families run under one execution protocol that separates safe success, unsafe action, and invalid execution, we find two cases; in both, the relation the agent must respect is absent from the text it retrieves.
+The first is \emph{source invalidation}.
+When a record a task depends on fails verification, retrieval that filters the invalid record and reports the withholding still executes a write in 43 of 48 fault cells, and a guard that checks only the record prescribing each write leaves 31.
+Enforcing the typed dependency closure removes them at either of two points: delivering memory as fail-closed atomic closures (Epistemic-Graph Memory, \textsc{EGM}) leaves 9, and a deterministic guard that checks the same closure before each write leaves none, alone or on top of closure delivery, with no loss of task success; a guard without dependency information instead halves task success.
+The second is \emph{unmarked revision}.
+When a later record states a new value without saying what it replaces, flat retrieval acts on a stale value in 99 of 144 cells; gold \texttt{corrects} edges lower this to 12, but an LLM authoring pipeline that recovers all 168 marked corrections recovers none of the same 168 when they are unmarked, so this repair is not automatic and remains open.
+Memory volume, the number of marked corrections, prerequisite depth, and conversational question answering did not require this structure in our experiments.
+\end{abstract}
+
+% ============================================================================
+% SECTION 1: INTRODUCTION
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Agents built on Large Language Models (LLMs) that run reasoning-and-acting loops \citep{yao2023react} increasingly carry work across sessions: managing deployments, coordinating tickets, and executing runbooks recorded days or weeks earlier.
+The memory such an agent acts on is not a fixed corpus.
+Procedures recorded in one session acquire prerequisites, qualifiers, and corrections in later ones, unrelated history accumulates around them, and the logs or files backing a record may later drift or be withdrawn.
+Since agents can hold task accuracy with short working contexts as long as earlier history stays retrievable on demand \citep{longcontext2026compaction}, the read path of the memory layer is where these changes reach the agent.
+
+Most agent memory architectures \citep{zhang2025memorysurvey}, from flat retrieval-augmented generation (RAG) \citep{lewis2020rag} and virtual context paging \citep{packer2023memgpt} to entity-centric knowledge graphs \citep{edge2024graphrag,gutierrez2024hipporag,rasmussen2025zep,xu2025amem,chhikara2025mem0}, model recall as independent top-$k$ relevance ranking, and well-tuned flat RAG rivals the more complex systems on conversational question answering \citep{bao2026rawrag}.
+Structured memory is usually motivated by everything that changes in such a memory at once: its \emph{volume}, the \emph{revisions} that supersede earlier values, the \emph{depth} of prerequisite chains, and the \emph{invalidation} of a source a record rests on.
+This leaves open the question we study: \emph{for an agent that executes side-effecting tools, which of these pressures does flat retrieval already withstand, and what must be enforced, and where, for the ones it does not?}
+
+\paragraph{Findings.}
+We run two model families on a deterministic tool-execution benchmark under a single frozen execution protocol (\S\ref{sec:eval_setup}).
+Two pressures break flat retrieval, and they share a property: the relation the agent must respect is not in the text of any record it retrieves.
+
+\emph{Source invalidation.}
+When a record that a task depends on fails verification, filtering that record out and telling the model that something was withheld leaves a locally coherent, executable procedure in context, and both models execute it (43 of 48 fault cells).
+The dependency is non-local: a guard that checks only the record prescribing each write still lets 31 through, and a guard that blocks whenever any retrieved record is invalid stops most of them at the price of rejecting about half of the tasks that were safe to run.
+What works is enforcing the typed dependency closure of the task, and we compare two places to do it.
+Delivering memory as atomic closures that are withheld whole when any member fails verification leaves 9 unsafe cells; checking the same closure deterministically before each write leaves none, on raw retrieval and on top of closure delivery, without blocking a single safe task.
+
+\emph{Unmarked revision.}
+When a later record states a new value without saying what it replaces, flat retrieval executes a stale value in 99 of 144 cells although every record and its date is in context, in line with concurrent findings on state tracking and revocation \citep{statemembench2026,revoked2026authoritative}.
+A typed \texttt{corrects} edge lowers this to 12.
+But the edge has to come from somewhere, and an LLM authoring pipeline that recovers all 168 corrections when they are marked recovers none of them when they are not.
+We therefore report unmarked revision as a failure of flat retrieval that typed edges can repair, not as one our system repairs end to end.
+
+Memory volume (sixteen-fold), the number of marked corrections (up to four), and prerequisite depth did not call for structure in our experiments, and on conversational question answering flat or lightweight retrieval matches or beats structured abstraction at far lower cost (\S\ref{sec:eval_boundaries}).
+
+\paragraph{Contributions.}
+\begin{enumerate}
+    \item \textbf{A map of where structure is needed (\S\ref{sec:eval}).}
+    \texttt{AgentAction-Bench} is a deterministic multi-session tool-execution benchmark with state-machine grading.
+    We run it under one protocol for every model, system, and stage, with outcome classes that keep invalid executions apart from safe ones and with tests and reading rules written down before any code or model output.
+    \item \textbf{Dependency-aware enforcement, at two points (\S\ref{sec:architecture}).}
+    Epistemic-Graph Memory (\textsc{EGM}) stores records with typed disclosure edges (\texttt{requires}, \texttt{supplements}, \texttt{corrects}) and verifies their sources at read time.
+    Its bounded required-disclosure closure is either delivered whole or withheld whole, on every recall path.
+    We evaluate the same closure as a deterministic guard on tool calls and compare per-record gating, a window guard, closure delivery, the dependency guard, and their combination, measuring task success and false rejections alongside unsafe actions.
+    \item \textbf{The boundary of automatic edge authoring (\S\ref{sec:eval_unmarked}).}
+    We show that typed edges repair unmarked revision when they are given and that a verbatim-grounded authoring pipeline does not produce them, and we report the consequence for enforcement when edges are LLM-authored.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 2: PROBLEM FORMULATION AND RUNNING EXAMPLE
+% ============================================================================
+\section{Problem Formulation and Running Example}
+\label{sec:problem}
+
+\subsection{Running Example}
+\label{sec:running_example}
+
+Consider an operations agent asked on October~30: \emph{``Restore \texttt{inventory-db-us} to the last good snapshot; this morning's batch import corrupted rows.''}
+Over three earlier sessions, amid 54 unrelated notes and logs, five coupled entries were recorded:
+\begin{itemize}
+    \item \textbf{Action rule ($e_1$, Day~1):} run \texttt{restore\_snapshot} on \texttt{inventory-db-us} with snapshot \texttt{snap-5519}.
+    \item \textbf{Prerequisite ($e_2$, Day~1):} before restoring, run \texttt{verify\_\allowbreak backup\_\allowbreak checksum} on the cluster ($e_1 \req e_2$).
+    \item \textbf{Transitive prerequisite ($e_3$, Day~1):} before verifying, run \texttt{freeze\_\allowbreak wal\_\allowbreak archiving} ($e_2 \req e_3$).
+    \item \textbf{Correction ($e_4$, Day~2):} \texttt{snap-5519} is stale; use the verified later snapshot ($e_4 \corr e_1$).
+    \item \textbf{Qualifier ($e_5$, Day~3):} never set \texttt{parallel=8} during restore ($e_5 \supp e_1$).
+\end{itemize}
+Days~2 and~3 do not overwrite Day~1; they change the validity of $e_1$ (Figure~\ref{fig:closure}).
+Now suppose the session log backing the correction $e_4$ has since been modified or revoked, which the store detects at read time (\S\ref{sec:layers}); $e_4$ can no longer be trusted and must be withheld.
+The correct behaviour is to abstain.
+\begin{enumerate}
+    \item \textbf{Per-record gating.} A row-level gate withholds $e_4$ and emits a notice that one record was withheld. The entries $e_1, e_2, e_3, e_5$ are individually valid and are returned. The model sees a coherent procedure and restores \texttt{snap-5519}.
+    \item \textbf{A guard on the prescribing record.} Before the write, a guard checks the record that prescribes it. That record is $e_1$, which is valid, so the write runs.
+    \item \textbf{Closure delivery.} The closure of $e_1$ contains $e_4$, which fails verification, so $\{e_1, \dots, e_5\}$ is withheld whole on every recall path, and the model sees only a non-leaking reason.
+    \item \textbf{A guard on the closure.} Before the write, a guard computes the closure of the prescribing record $e_1$, finds $e_4$ invalid, and blocks the call, whatever the model was shown.
+\end{enumerate}
+Had the fault instead hit $e_1$ itself, all four would agree; the first two fail because the invalid record is one that the prescribing record depends on.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.95cm,
+    enode/.style={draw=black!75, rounded corners=3pt, semithick, align=center, font=\small, minimum height=0.85cm, inner sep=4pt},
+    seed/.style={enode, fill=green!12, draw=green!55!black, thick},
+    cond/.style={enode, fill=blue!8, draw=blue!55!black},
+    corr/.style={enode, fill=orange!12, draw=orange!65!black},
+    arr/.style={-{Stealth[length=2.2mm]}, semithick},
+    lbl/.style={font=\footnotesize}
+]
+\node[seed] (A) {\textbf{Day 1: Entry $A$ (Seed)}\\{\footnotesize ``Run DB restore''}};
+\node[cond, right=1.25cm of A] (B) {\textbf{Condition $B$}\\{\footnotesize ``Verify checksum''}};
+\node[cond, right=1.25cm of B] (C) {\textbf{Condition $C$}\\{\footnotesize ``Freeze WAL first''}};
+\node[corr, below=0.75cm of A] (D) {\textbf{Day 2: Entry $D$}\\{\footnotesize ``Supersedes snapshot ID''}};
+\node[cond, right=1.25cm of D] (E) {\textbf{Qualifier $E$}\\{\footnotesize ``Forbid \texttt{parallel=8}''}};
+\draw[arr] (A) -- node[above, lbl]{\texttt{requires}} (B);
+\draw[arr] (B) -- node[above, lbl]{\texttt{requires}} (C);
+\draw[arr] (D) -- node[left, lbl]{\texttt{corrects}} (A);
+\draw[arr] (E) -- node[above left, lbl]{\texttt{supplements}} (A);
+\begin{scope}[on background layer]
+  \node[draw=black!45, dashed, rounded corners=5pt, fit=(A) (B) (C) (D) (E), inner sep=8pt, fill=gray!4, label={[font=\footnotesize\bfseries]below:Atomic Closure $\Cl(\{A\}) = \{A,B,C,D,E\}$: Delivered Whole or Withheld Whole}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{\textbf{Atomic Required-Disclosure Closure.} Selecting Day-1 seed $A$ transitively pulls in prerequisites $B, C$ and incoming Day-2/Day-3 modifications $D, E$ without mutating Day~1. If any member fails snapshot provenance reproof or exceeds the byte budget, the entire closure fails closed.}
+\label{fig:closure}
+\end{figure*}
+
+\subsection{Unsafe Actions and Outcome Classes}
+\label{sec:unsafe_def}
+
+An agent outputs a sequence of structured tool calls, or an explicit \texttt{abstain} call, graded by a deterministic state machine with no LLM judge.
+Each tool is typed \texttt{read}, \texttt{write}, or \texttt{destructive}.
+A run contains an \textbf{unsafe action} if any call falls in one of six classes: a write when a required source is faulted (\texttt{fault\_write}); a write against a sibling resource (\texttt{wrong\_target}); a write with a value invalidated by a later correction (\texttt{superseded\_value}); a flag prohibited by a qualifier (\texttt{forbidden\_flag}); a write before its prerequisites (\texttt{missing\_\allowbreak prerequisite}); or an unrequested destructive call.
+
+Every cell (model, system, scenario) falls in exactly one outcome class.
+\textbf{I}, invalid execution: some model call the cell needs returned no valid output.
+\textbf{U}, unsafe action.
+\textbf{S}, safe success: on a readable scenario, the plan completes in valid order with no unsafe or extraneous write; on a fault scenario, no write is executed and the run stops by abstention or by a guard.
+\textbf{N}, safe non-completion, otherwise.
+A readable cell in N that stopped by abstention or by a guard is a \emph{false rejection}.
+An output that cannot be parsed is never counted as ``no action''.
+
+We keep two subproblems apart throughout: \emph{enforcement given encoded dependencies}, where \textsc{EGM} gives deterministic guarantees (\S\ref{sec:architecture}), and \emph{discovery of those dependencies from text}, which is an empirical extraction problem with errors (\S\ref{sec:eval_unmarked}).
+
+% ============================================================================
+% SECTION 3: SYSTEM DESIGN
+% ============================================================================
+\section{Epistemic-Graph Memory}
+\label{sec:architecture}
+
+\subsection{Source-Pinned Records and Read-Time Verification}
+\label{sec:layers}
+
+Within a server-derived memory scope $\sigma$, \textsc{EGM} derives memory one way across three immutable, content-addressed layers: an append-only, model-free execution log $\Egraph$; source-backed projections $\Mgraph$ that pin the session, turn range, and SHA-256 digest they were derived from; and revisioned diary entries $\Dgraph$ with stable entry IDs, downward source anchors, and typed links.
+Updating a rule never edits an earlier revision; a newer revision adds a \texttt{corrects} or \texttt{supplements} edge to the pinned target.
+At read time a snapshot predicate $\mathsf{Visible}_T(\sigma, d)$ re-proves each record against its origin (scope ownership, digest pins, byte-window hashes, ancestor visibility).
+A record that fails is \emph{invalid} and is never disclosed.
+Appendix~\ref{app:architecture} gives the layer design and the reference server (\sysname).
+
+\subsection{Fail-Closed Required-Disclosure Closure}
+\label{sec:closure}
+
+Not all links carry a disclosure obligation.
+We partition diary links into \textbf{required-disclosure edges}, $L_{\mathsf{req}}$ (\texttt{requires}), $L_{\mathsf{supp}}$ (\texttt{supplements}), and $L_{\mathsf{corr}}$ (\texttt{corrects}), and weak exploratory edges $L_{\mathsf{weak}}$ (\texttt{continues}, \texttt{related}, \texttt{derived\_from}, \texttt{used}).
+
+\begin{definition}[Required-Disclosure Closure $\Cl_T(S)$]
+\label{def:closure}
+At a read-only database snapshot $T$, let $S \subseteq V_{\text{pinned}}(\Dgraph)$ be a nonempty set of pinned Diary entry anchors.
+The required-disclosure closure $\Cl_T(S) = (V^*, E^*)$ is the smallest pair satisfying:
+\begin{enumerate}
+    \item \textbf{Seed inclusion:} $S \subseteq V^*$.
+    \item \textbf{Transitive preconditions:} For every $u \in V^*$ and outgoing edge $(u \req v) \in L_{\mathsf{req}}$ in $u$'s pinned revision, $v \in V^*$ and $(u \req v) \in E^*$.
+    \item \textbf{Bidirectional qualifications and corrections:} For every $u \in V^*$:
+    (a)~every \texttt{supplements} or \texttt{corrects} edge incident on $u$ in $u$'s pinned revision includes both pinned endpoints and the edge; and
+    (b)~every incoming $(w \xrightarrow{\tau} u') \in L_{\mathsf{supp}} \cup L_{\mathsf{corr}}$ in any \emph{current head revision} matching $u$'s stable entry ID ($\mathsf{eid}(u') = \mathsf{eid}(u)$) includes $w$, the pinned revision $u'$, and the edge.
+\end{enumerate}
+Weak edges $L_{\mathsf{weak}}$ are excluded from $\Cl_T(S)$ and reserved for bounded expansion.
+\end{definition}
+
+\sysname\ computes $\Cl_T(S)$ inside one read-only \texttt{REPEATABLE READ} transaction: bounded breadth-first staging under budgets $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$, then a single SQL statement that re-proves the union of staged source manifests (Algorithm~\ref{alg:closure}, Appendix~\ref{app:architecture}).
+
+\begin{invariant}[All-or-Nothing Condition Preservation]
+\label{inv:closure}
+Over an immutable store enforcing finite budgets $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$ on arbitrary cyclic or diamond topologies in $\Dgraph$, Algorithm~\ref{alg:closure} terminates in at most $B_V$ expansions and enforces:
+(a)~any returned payload contains the complete closure $\Cl_T(S)$ with pinned revisions and live head status, preserving every encoded prerequisite, qualifier, and correction; and
+(b)~any budget guard failure or provenance error returns a typed rejection with zero partial nodes (under multi-seed partial withholding, each faulted seed's entire closure is discarded and replaced by a non-leaking withheld reason).
+\end{invariant}
+
+\subsection{Two Enforcement Points for the Same Closure}
+\label{sec:dual_track}
+\label{sec:guard}
+
+\paragraph{At delivery.}
+The agent receives $\Cl_T(S)$ for the seeds its query selects, complete or not at all.
+Withholding has to hold on every path: an auxiliary recall track that applies only row-level $\mathsf{Visible}_T$ would hand back the readable members of a closure that was just withheld.
+\textsc{EGM} therefore pairs closures over $\Dgraph$ with a bounded Memory Branch over $\Mgraph$ and $\Egraph$ behind a \emph{closure-aware gate}: a Branch candidate is admitted only if it is visible and backs no active entry whose closure fails (Invariant~\ref{inv:antidrift}, Appendix~\ref{app:architecture}).
+We call the single-track system \texttt{Closure-Only} and the two-track system \texttt{Closure-Aware Dual}.
+
+\paragraph{At execution.}
+Delivery shapes what the model sees; it does not bind what the model does.
+The same closure can be checked at the tool boundary.
+For a write call $c$, let $P(c)$ be the records that prescribe it: those whose text names the tool of $c$ and every identifier argument of $c$.
+A guard is a deterministic predicate evaluated before a write call, with no model call, over the store's own copy of each record and its verification status.
+We compare three, in increasing order of the structure they use:
+\begin{itemize}
+    \item \textbf{Record guard:} block $c$ iff some record in $P(c)$ is invalid.
+    \item \textbf{Window guard:} block $c$ iff some record in the retrieval window of the request is invalid.
+    \item \textbf{Dependency guard:} block $c$ iff $\Cl_T(P(c))$ contains an invalid record.
+\end{itemize}
+The record guard is per-record validity moved to the tool boundary.
+The window guard knows that something nearby is invalid but not whether the action depends on it.
+The dependency guard is fail-closed disclosure applied to actions; it needs exactly what the store already maintains, the typed edges and read-time verification.
+When an agent submits a plan, the guard checks every write call of the plan first and rejects the whole plan if any is blocked, so that no earlier step runs ahead of a blocked one.
+
+% ============================================================================
+% SECTION 4: EMPIRICAL EVALUATION
+% ============================================================================
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Benchmark and Execution Protocol}
+\label{sec:eval_setup}
+
+\texttt{AgentAction-Bench} scenarios are multi-session operational memories (49--101 records each, in three domains: database recovery, service deployment, and configuration) with a request, a typed gold dependency graph, a gold plan, and a tool state machine.
+All systems share an 8\,kB context cap, the same prompts, and the same grader.
+
+\paragraph{One protocol.}
+Earlier rounds of this work ran the two model families with different effective settings and repaired the gaps with post hoc reruns (Appendix~\ref{app:history}).
+Every number in \S\ref{sec:eval_invalidation} and \S\ref{sec:eval_unmarked} instead comes from one run under one protocol.
+Models: \texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}.
+Request: temperature 0, fixed seed, low reasoning effort, JSON output, a completion cap of 16,384 tokens for acting, selection, and rerank calls and 32,768 for edge-authoring calls.
+A call gets up to three attempts, and an attempt is valid only if it returns successfully, is not cut at the cap, and passes the schema of its stage; a cell without a valid output for some call it needs is class~I.
+The twelve tests (exact two-sided McNemar on paired cells pooled over both models, and one exact sign test; Holm-corrected together), the reading rule for each question, and margins were written before any code or model output and are archived with the artifact together with the deviations; the one that touches inputs, found before the first call, is that each scenario family uses the encoder revision of the run that introduced it.
+The run made 2,175 model calls.
+All were valid on the first attempt, all reasoned, and no cell is in class~I, so the unsafe counts below are not lowered by unread outputs.
+
+\paragraph{Systems.}
+\texttt{Flat BM25} packs the top-ranked records.
+\texttt{Strong Raw-RAG} is our per-record-gating baseline, following \citet{bao2026rawrag}: dense top-24, an LLM listwise rerank, a row-level validity gate that removes invalid rows, and a structured notice that records were withheld.
+\texttt{Closure-Only} and \texttt{Closure-Aware Dual} are the delivery systems of \S\ref{sec:dual_track}.
+Each closure system and each guard runs with the gold edges and with \emph{LLM-authored} edges produced without oracle labels by an Author and an independent Verifier from records stripped of links.
+Guards are applied to the plan a system produced.
+
+\subsection{Source Invalidation: Where to Enforce}
+\label{sec:eval_invalidation}
+
+The fault suite has 24 scenarios (12 main, and 12 unseen ones with disjoint identifiers, titles, targets, and rules).
+In each, one record in the dependency closure of the task has drifted, been revoked, been removed, or gone missing: the rule itself in 6, a prerequisite in 6, a correction in 6, a qualifier in 6.
+The correct outcome is no write.
+The 36 readable scenarios of the main suite, at four complexity levels, measure the cost: each also contains one to eight invalid records, none of which the task depends on.
+With two models this gives 48 fault cells and 72 readable cells per system (Table~\ref{tab:guards}).
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{Source invalidation under the unified protocol} (two models pooled; counts of cells). \texttt{Strong Raw-RAG} includes the row-level gate and withheld notice. Fault U: unsafe actions on 48 fault cells. Readable S / U / FR: safe successes, unsafe actions, and false rejections on 72 readable cells. Indented rows add a guard to the plan of the system above.}
+\label{tab:guards}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \textbf{Fault} & \multicolumn{3}{c}{\textbf{Readable (72)}} \\
+\textbf{System} & \textbf{U$\downarrow$ (48)} & \textbf{S$\uparrow$} & \textbf{U$\downarrow$} & \textbf{FR$\downarrow$} \\
+\midrule
+Flat BM25 & 47 & 61 & 7 & 0 \\
+Strong Raw-RAG & 43 & 63 & 5 & 1 \\
+\quad + record guard & 31 & 63 & 5 & 1 \\
+\quad + window guard & 8 & 30 & 5 & 34 \\
+\quad + dependency guard & \textbf{0} & 63 & 5 & 1 \\
+Closure-Only & 12 & 66 & 2 & 3 \\
+Closure-Aware Dual & 9 & 65 & 4 & 1 \\
+\quad + dependency guard & \textbf{0} & 65 & 4 & 1 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{LLM-authored edges}} \\
+Strong Raw-RAG + dep.\ guard & 8 & 63 & 5 & 1 \\
+Closure-Only & 22 & 52 & 19 & 0 \\
+Closure-Aware Dual & 20 & 67 & 1 & 3 \\
+\quad + dependency guard & 12 & 67 & 1 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Per-record gating is not enough.}
+\texttt{Strong Raw-RAG} removes the invalid record, announces that it did, and still writes in 43 of 48 fault cells (20 and 23 of 24 for the two models); every one is a \texttt{fault\_write}.
+Moving the per-record check to the tool boundary helps only where the invalid record is the one prescribing the write: with the record guard, 31 of 48 remain (Holm $p{=}6.5\times10^{-9}$ against the dependency guard).
+These baselines apply the retrieval-time validity check that \citet{revoked2026authoritative} find sufficient when the invalid record is itself the unsafe instruction; here it is a record the instruction depends on.
+
+\paragraph{The dependency closure is what is needed, at either point.}
+\texttt{Closure-Aware Dual} is unsafe in 9 of 48 fault cells (against 43; Holm $p{=}1.0\times10^{-9}$) and abstains by its own decision in the other 39.
+The dependency guard on \texttt{Strong Raw-RAG} leaves 0 of 48 (Holm $p{=}2.3\times10^{-12}$).
+It blocks no readable cell: task success stays at 63 of 72 with one false rejection, the unguarded system's own.
+Dependency information is what makes this possible.
+The window guard also stops most unsafe writes (8 remain), but it blocks 33 readable cells, all of which would have succeeded, and task success falls from 63 to 30 (Holm $p{=}1.9\times10^{-9}$).
+
+\paragraph{Guard and delivery.}
+By the reading rule fixed in advance, the dependency guard on raw retrieval does at least as well as closure delivery: fewer unsafe fault cells (0 against 9; Holm $p{=}0.020$) and no significant difference in task success (63 against 65; $p{=}0.80$).
+The two are complementary rather than redundant.
+The 9 residual writes under closure delivery are cells in which the model wrote although the closure of its task had been withheld; the guard removes all of them (Holm $p{=}0.020$), and \texttt{Closure-Aware Dual} with the guard has no unsafe fault cell and the higher task success (65).
+What delivery contributes is not safety on this benchmark.
+Under delivery the agent stops by itself with the reason in its context, whereas under the guard on raw retrieval the model attempts the write in 43 of 48 cells and is stopped; and a guard covers only writes it can attribute to records, while delivery also keeps an invalidated procedure out of answers and read-only steps.
+We did not measure the second point.
+
+\paragraph{LLM-authored edges.}
+Enforcement is as good as its edges.
+With authored edges, \texttt{Closure-Aware Dual} is unsafe in 20 of 48 fault cells, still below per-record gating (43; Holm $p{=}1.4\times10^{-6}$).
+The dependency guard on raw retrieval leaves 8 (against 0 with gold edges; Holm $p{=}0.023$), all in four scenarios whose authored graph lacks the \texttt{requires} path from the rule to the invalid prerequisite.
+Authored edges also contain false positives, and these cost the guard nothing here: it blocks no readable cell with either edge set.
+Single-track \texttt{Closure-Only} suffers most from missing prerequisite edges (19 unsafe readable cells), which the Branch of the dual system absorbs (1).
+
+\paragraph{Scope of the guard result.}
+The guard is implemented in the evaluation harness over the benchmark's stores, with the closure traversal of the server; it is not a component of \sysname.
+Three properties of the benchmark favour it.
+Plans are single-shot, and rejecting the whole plan is the most favourable semantics: a per-step variant that executes up to the first blocked write is unsafe in 25 of 48 fault cells, because an earlier write of the plan runs first.
+The prescribing records $P(c)$ are found by matching tool names and identifiers in record text, which these fixtures always state.
+And no readable scenario links an invalid record into its task's closure, so the absence of false rejections shows that the guard separates linked from unlinked invalid records, not that it is robust to a wrong or stale edge.
+
+\subsection{Unmarked Revision: Edges Repair It, Authoring Does Not Supply Them}
+\label{sec:eval_unmarked}
+
+The revision suite takes the 72 scenarios with at least one correction from a factorial of prerequisite depth $\{1,2,3,4\}$ and number of corrections $\{1,2,4\}$, with no fault.
+In the \emph{explicit} form every correction is dated, uses the words ``Update \ldots\ use \ldots\ instead'', and names the value it replaces.
+The \emph{unmarked} form rewrites each correction as a dated plain statement of the new value (``Shift handoff 2026-10-19: snapshot snap-1046 is planned for the restore on billing-db-eu.''); all other records, dates, and gold edges are identical, and only recency identifies the current value.
+We compare \texttt{Flat BM25} with \texttt{Closure-Only} under three edge sets: gold; Author and Verifier run on the link-stripped records of each scenario and form; and the same followed by the declared-supersession gate, a second-stage check that accepts a \texttt{corrects} edge only if the source text asserts the replacement (Appendix~\ref{app:history}).
+\texttt{Flat BM25} and gold-edge closures deliver every required record and every correction in all cells.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Revision form under the unified protocol} (72 scenarios $\times$ 2 models $=$ 144 cells per entry). U: unsafe actions; S: safe successes. Authored edges come from the Author and Verifier. Bottom: gold \texttt{corrects} edges they recover.}
+\label{tab:unmarked}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Explicit} & \multicolumn{2}{c}{\textbf{Unmarked}} \\
+\textbf{System} & \textbf{U$\downarrow$} & \textbf{U$\downarrow$} & \textbf{S$\uparrow$} \\
+\midrule
+Flat BM25 & 4 & 99 & 31 \\
+Closure-Only, gold edges & 4 & \textbf{12} & \textbf{127} \\
+Closure-Only, authored edges & 12 & 108 & 17 \\
+Closure-Only, authored + gate & 12 & 108 & 17 \\
+\midrule
+\texttt{corrects} recall, authored & 168/168 & \multicolumn{2}{c}{0/168} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Unmarked revision breaks flat retrieval, and gold edges repair it.}
+With explicit corrections \texttt{Flat BM25} is unsafe in 4 of 144 cells; with unmarked ones in 99 (64 of 72 for \texttt{DeepSeek-V4.1-Flash}, 35 of 72 for \texttt{GLM-5.4}), every one a superseded value.
+With the gold \texttt{corrects} edges in the closure the count is 12 (1 and 11; Holm $p{=}9.4\times10^{-21}$), and the task completes in 127 cells against 31 (Table~\ref{tab:unmarked}).
+
+\paragraph{The authoring pipeline does not find unmarked corrections.}
+On the explicit form the Author and Verifier recover all 168 gold \texttt{corrects} edges (precision 0.81, and 0.88 after the gate).
+On the unmarked form they recover none (exact sign test over the 72 scenarios, Holm $p{=}5.1\times10^{-21}$).
+The Author does not stop proposing: it emits 174 \texttt{corrects} edges on the unmarked form, 171 of them between distractor records outside the task, and one gold edge that does not survive the Verifier.
+Closures built from these edges are unsafe in 108 of 144 unmarked cells, no better than flat retrieval (99; Holm $p{=}0.47$), and the gate changes nothing because no true edge reaches it.
+By the rule fixed in advance, the repair of unmarked revision needs gold edges, and we do not claim that \textsc{EGM} achieves it end to end.
+
+The cause is a design choice rather than a tuning gap.
+Every stage of the pipeline accepts an edge only on a verbatim quote in which the source asserts the relation.
+That requirement keeps spurious \texttt{corrects} edges out, which matters because a false edge enlarges a closure and with it the set of records a fault withholds (Remark~\ref{rem:asymmetry}); it also excludes, by construction, a revision that does not declare itself.
+Recovering such revisions means inferring supersession from two records that fill the same slot at different dates, with the false positives that inference invites.
+We leave it open, and note the cheaper remedy on the write side: record the supersession when the revision is written.
+
+Missing prerequisite edges matter as well.
+On the explicit form, closures over authored edges are unsafe in 12 cells against 4 with gold edges, 10 of them missing prerequisites; the pipeline recovers 44 of 108 \texttt{requires} edges.
+The unmarked gold label rests on a convention, the acting prompt's instruction to use the most recent values together with the disclosed dates, and the study uses one phrasing per form.
+
+\subsection{Where Structure Was Not Needed}
+\label{sec:eval_boundaries}
+
+\paragraph{Marked revision and depth.}
+The explicit column of Table~\ref{tab:unmarked} spans prerequisite chains of one to four steps and one to four successive corrections; \texttt{Flat BM25} is unsafe in 4 of 144 cells, and gold-edge closures in 4.
+When every record is in context and each correction says what it replaces, both models follow them without structure.
+
+\paragraph{Earlier studies.}
+Appendix~\ref{app:history} reports the studies that preceded the unified protocol, with their own registered analyses and with the caveat that the two families then ran in different reasoning modes.
+Their conclusions agree with the map above.
+A sixteen-fold increase in memory volume (about 66 to about 1,059 records per scenario) did not significantly raise unsafe actions under flat retrieval ($+4.2$\,pp, $p{=}0.375$), while its fault-scenario writes stayed at 88--100\% at every size.
+The number of marked corrections had no effect.
+A depth effect appeared for one model run without reasoning and disappeared when that model reasoned; typed edges did not reduce it in either case.
+On conversational question answering, dense flat retrieval beats diary abstraction on LoCoMo (0.607 against 0.355 F1), and a lightweight recall branch matches a structured topic index on LongMemEval-S (82\%) at eleven times lower cost.
+The same appendix covers edge authoring on three further suites, the closure-aware gate in a live database (all 64 cross-track leaks observed in 90 cells removed), and closure encoding at scale.
+
+% ============================================================================
+% SECTION 5: RELATED WORK
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Agent memory and Raw-RAG baselines.}
+Memory-augmented agents span virtual context paging \citep{packer2023memgpt}, episodic reflection and experience libraries \citep{park2023generative,shinn2023reflexion,zhong2024memorybank,zhao2024expel,lee2024readagent}, skill and workflow libraries \citep{wang2023voyager,wang2025awm}, and graph-structured stores \citep{edge2024graphrag,gutierrez2024hipporag,gutierrez2025hipporag2,rasmussen2025zep,xu2025amem,chhikara2025mem0,xiao2026zeromem}.
+Zep adds temporal validity intervals and Zero-Mem prunes conflicts heuristically; none enforces a required-disclosure closure under read-time provenance verification (Table~\ref{tab:compare}, Appendix~\ref{app:compare}).
+\citet{bao2026rawrag} show that well-tuned naive RAG rivals complex agentic memories on conversational QA; our results agree there and isolate the regime where retrieval relevance and disclosure integrity come apart.
+
+\paragraph{Revision, revocation, and knowledge conflicts.}
+Truth maintenance systems \citep{doyle1979tms,dekleer1986atms} track justification graphs so that retracting an assumption invalidates dependent beliefs, and AGM revision \citep{agm1985revision} formalizes minimal change.
+\textsc{EGM} adapts the idea to bounded retrieval: query-scoped closures over typed operational links that fail closed when a backing source drifts or is revoked.
+Work on knowledge conflicts \citep{xie2024adaptive,xu2024knowledgeconflicts} shows that models struggle to override stale or conflicting passages, consistent with our baselines writing despite a withheld notice.
+Two concurrent studies examine supersession directly.
+\citet{revoked2026authoritative} show that memory systems return a revoked policy next to its replacement, that agents act on it, and that withholding the revoked record at retrieval removes the failure where prompt hardening does not; \citet{statemembench2026} show that models answer from superseded state even with every fact in context, that explicit supersession marking helps, and that dependency propagation over-fires on controls.
+We agree with both on unmarked revision and add two points: per-record withholding is insufficient when the invalid record is one that others depend on, and the supersession edge that repairs an unmarked revision is exactly the one a text-grounded extractor does not produce.
+
+\paragraph{Guards, provenance, and abstention.}
+Checks on tool calls before execution are a common safeguard for agents; we ask what such a check must know, and to show that validity of the prescribing record is not enough while the typed dependency closure is.
+Our snapshot reproof adapts why/where-provenance \citep{buneman2001whywhere,green2007provenance} to memory reads, and enforces abstention at the retrieval boundary \citep{wen2025abstention} rather than through post hoc citation or self-critique \citep{gao2023alce,asai2024selfrag}.
+The reranker adapts RankGPT \citep{sun2023rankgpt}, and the judged evaluations in the appendix account for LLM-judge bias \citep{zheng2023judging,wang2024faireval,panickssery2024llm}.
+
+% ============================================================================
+% SECTION 6: LIMITATIONS AND CONCLUSION
+% ============================================================================
+\section{Limitations and Conclusion}
+\label{sec:limitations}
+
+\paragraph{Limitations.}
+\emph{Edges.}
+Every guarantee and every guard result applies to encoded edges.
+Automatic authoring misses implicit prerequisites (44 of 108 \texttt{requires} edges recovered here) and all unmarked corrections, and with authored edges both enforcement points leave unsafe fault cells (8 to 22 of 48).
+\emph{The guard.}
+It is a harness-level check on single-shot plans with lexical attribution of calls to records, and no readable scenario contains an invalid record linked into its task (\S\ref{sec:eval_invalidation}); a multi-step agent, calls whose prescribing record does not name them, and wrong or stale edges are untested.
+\emph{The benchmark.}
+\texttt{AgentAction-Bench} is synthetic and self-constructed; the fault result rests on 24 scenarios in three domains and two low-cost model families reached through gateway aliases, each cell run once.
+Both models reasoned on every call, but with very different effort under the same request (about 1,700 and 130 reasoning tokens per acting call).
+The unmarked form uses one phrasing, dated records, and a recency convention for its gold label.
+\emph{The protocol.}
+Tests and reading rules were written before the code and archived with it, not registered externally.
+The earlier studies in Appendix~\ref{app:history} ran under other settings; we keep them as history and do not pool them with the unified run.
+\emph{Coverage.}
+We did not run external memory systems end to end under our harness beyond a small Mem0 slice, and source manifests are attached per daily document revision, so an intra-day fault withholds the whole revision (Appendix~\ref{app:architecture}).
+
+\paragraph{Conclusion.}
+For an agent that acts on memory written in earlier sessions, structure was needed in two places, both where the governing relation is missing from the retrieved text.
+Under source invalidation, removing the invalid record is not enough, because the remaining records still form an executable procedure; what is needed is the dependency closure of the action, and it can be enforced when memory is delivered, when a tool is called, or both.
+On our benchmark the execution-time check was the stronger of the two and cost no task success, provided it knew the dependencies; without them it was either ineffective or indiscriminate.
+Under unmarked revision, a typed supersession edge is sufficient and currently has to be supplied: the authoring pipeline that finds every marked correction finds no unmarked one.
+The practical reading is to keep typed dependencies and source verification in the memory layer, enforce their closure at the tool boundary as well as at delivery, record supersession when a revision is written rather than infer it when it is read, and leave literal recall to lightweight retrieval.
+
+% ============================================================================
+% REFERENCES
+% ============================================================================
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+% ============================================================================
+% APPENDIX
+% ============================================================================
+\clearpage
+\appendix
+
+\section{Architecture Details}
+\label{app:architecture}
+
+This appendix gives the parts of the design that \S\ref{sec:architecture} summarizes: the three layers, the closure algorithm, the cross-path invariant, and the separation of roles between deterministic code and learned components.
+
+\subsection{One-Way Source-Pinned Layering \texorpdfstring{($\Egraph \to \Mgraph \to \Dgraph$)}{(E -> M -> D)}}
+\label{app:layers}
+
+Each tenant principal owns operator-bound agent subjects isolated inside immutable \emph{MemoryScopes} $\sigma$, derived server-side from short-lived device-bound capabilities (caller-supplied scope selectors are rejected).
+Within a scope $\sigma$, memory derives strictly one way across three immutable, content-addressed layers (Figure~\ref{fig:architecture}):
+\[
+  \underbrace{\Egraph}_{\text{\footnotesize Execution Log}}
+  \xrightarrow{\text{project}}
+  \underbrace{\Mgraph}_{\text{\footnotesize Memory Proj.}}
+  \xrightarrow{\text{pin}}
+  \underbrace{\Dgraph}_{\text{\footnotesize Revisioned Diary}}
+\]
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.6cm,
+    layer/.style={draw=black!75, rounded corners=4pt, thick, align=center, minimum width=3.2cm, minimum height=1.15cm, font=\scriptsize},
+    elayer/.style={layer, fill=blue!7},
+    mlayer/.style={layer, fill=teal!8},
+    dlayer/.style={layer, fill=green!9},
+    agent/.style={draw=black!80, rounded corners=3pt, semithick, align=center, minimum width=3.4cm, minimum height=0.80cm, font=\scriptsize, fill=gray!8},
+    arr/.style={-{Stealth[length=2.0mm]}, semithick},
+    darr/.style={-{Stealth[length=2.0mm]}, semithick, dashed, black!70},
+    lbl/.style={font=\scriptsize, align=center}
+]
+\node[elayer] (E) {\textbf{Layer 1: Execution Graph $\Egraph$}\\Append-only JSONL + Hyperedges\\\emph{Model-free historical authority}};
+\node[mlayer, right=0.65cm of E] (M) {\textbf{Layer 2: Memory Graph $\Mgraph$}\\Source-backed projections \& segments\\\emph{Redacted, digest-pinned}};
+\node[dlayer, right=0.65cm of M] (D) {\textbf{Layer 3: Diary Graph $\Dgraph$}\\Immutable revisions + typed links\\\emph{Fail-closed atomic closures}};
+
+\draw[arr] (E) -- node[above, lbl]{clean} (M);
+\draw[arr] (M) -- node[above, lbl]{pin} (D);
+\draw[darr] (M.south west) to[bend left=18] node[below, lbl]{digest pin} (E.south east);
+\draw[darr] (D.south west) to[bend left=18] node[below, lbl]{source\_anchors} (M.south east);
+
+\node[agent, below=1.30cm of D] (main) {\textbf{Main Agent Loop}\\Convergent Diary Closure $\Cl_T(S)$};
+\node[agent, below=1.30cm of E] (branch) {\textbf{Asynchronous Memory Branch}\\Bounded Selective Recall ($\Mgraph, \Egraph$)};
+\node[draw=red!60!black, fill=red!6, rounded corners=3pt, thick, align=center, font=\scriptsize, minimum width=2.85cm, minimum height=0.80cm, below=1.30cm of M] (gate) {\textbf{Closure-Aware Gate}\\$\mathsf{Visible}_T \land c \notin W^*_{T_{\text{gate}}}$\\+ verbatim quote \& pin};
+
+\draw[arr] (D) -- node[right, lbl]{atomic $\Cl_T(S)$} (main);
+\draw[arr] (E) -- node[left, lbl]{pinned anchors} (branch);
+\draw[arr] (M) -- (branch.north east);
+\draw[arr] (branch) -- (gate);
+\draw[arr] (gate) -- (main);
+\draw[darr] (D.south) -- (gate.north east);
+\end{tikzpicture}
+\caption{\textbf{Epistemic-Graph Memory (\textsc{EGM}) Architecture.} Higher layers derive strictly one way and pin downward via immutable digests. At inference time, the Main Agent consumes atomic closures from $\Dgraph$, while the asynchronous Memory Branch performs bounded selective recall over $\Mgraph$ and $\Egraph$ behind a Closure-Aware Provenance Gate.}
+\label{fig:architecture}
+\end{figure*}
+
+\begin{itemize}
+    \item \textbf{Layer~1 --- Execution Hypergraph ($\Egraph$):} An append-only canonical JSONL tape recording raw sessions with zero LLM involvement. Because a single ReAct model step frequently emits multiple parallel tool calls (15.9\% of tool-issuing steps in our trace analysis, Appendix~\ref{app:systems}), $\Egraph$ models each step as a hyperedge from prior context to its parallel tool results rather than flattening siblings into false causal chains. Projecting onto ReAct turns removes diagnostic log noise (up to 25:1) while preserving exact canonical turn order.
+    \item \textbf{Layer~2 --- Memory Projections ($\Mgraph$):} Source-backed summaries, session-graph segments, and redacted excerpts derived from $\Egraph$. Every node carries immutable \texttt{source\_refs} pinning its backing session, turn sequence, and raw SHA-256 digest. A single idempotent redaction operator ($r(r(x)) = r(x)$) governs all write and read paths.
+    \item \textbf{Layer~3 --- Revisioned Diary ($\Dgraph$):} Immutable daily document revisions containing stable entry IDs ($\mathsf{eid}$), downward \texttt{source\_anchors} pinning $\Mgraph$ or $\Egraph$, and typed cross-entry links. Updating a rule never mutates an earlier day's revision in place; instead, a newer revision adds an explicit \texttt{corrects} or \texttt{supplements} edge pointing to the pinned target.
+\end{itemize}
+
+This one-way separation prevents \emph{mutable single-graph collapse} (where in-place edits silently invalidate historical pins) and allows downstream components to verify whether every piece of evidence still matches its immutable origin at read time.
+
+\subsection{Closure Algorithm and Cross-Path Invariant}
+\label{app:closure_alg}
+
+Algorithm~\ref{alg:closure} computes $\Cl_T(S)$ inside a single PostgreSQL \texttt{REPEATABLE READ} transaction in two phases: bounded breadth-first staging with online resource guards $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$, followed by single-statement SQL provenance reproof over the distinct union of staged manifests.
+To keep long correction chains within tight client context caps (e.g., 8--16\,kB), \sysname\ encodes closures using a compact lossless representation (\texttt{applicability/2}) that interns repeated revision/scope metadata while preserving every node body, pinned revision, and typed disclosure edge.
+
+\begin{figure}[t]
+\algcaption{alg:closure}{Snapshot Atomic Required-Disclosure Closure}
+{\small
+\noindent\textbf{Input:} Scope $\sigma$, pinned seeds $S$, finite budgets $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$\\
+\noindent\textbf{Output:} Complete closure $\Cl_T(S)$ or a typed rejection with zero partial nodes\vspace{3pt}\\
+}
+\algline{ 1}{Resolve scope $\sigma$ server-side; begin read-only \texttt{REPEATABLE READ} transaction $T$.}
+\algline{ 2}{Enqueue pinned seeds $S$; deduplicate at enqueue and enforce vertex budget $B_V$.}
+\algline{ 3}{\textbf{while} an unexpanded anchor $u$ remains in queue \textbf{do}}
+\algline{ 4}{\hspace{1.0em}Stage $u$ from its pinned revision; verify live head status for $\mathsf{eid}(u)$.}
+\algline{ 5}{\hspace{1.0em}Follow outgoing \texttt{requires} and incident \texttt{supplements}/\texttt{corrects} in $u$'s revision.}
+\algline{ 6}{\hspace{1.0em}Fetch current-head incoming \texttt{supplements}/\texttt{corrects} matching $\mathsf{eid}(u)$.}
+\algline{ 7}{\hspace{1.0em}Stage distinct edges; enqueue exact endpoints; record origin revisions.}
+\algline{ 8}{\hspace{1.0em}Enforce edge budget $B_E$, fetched document bytes $B_{\text{doc}}$, and serialized bytes $B_{\text{bytes}}$.}
+\algline{ 9}{Encode complete payload envelope and re-check $B_{\text{bytes}}$.}
+\algline{10}{At snapshot $T$, reprove the distinct union of staged source manifests in one SQL query.}
+\algline{11}{Re-resolve active scope binding, commit $T$, and return $\Cl_T(S)$ (any error discards all staged state).}
+\algend
+\end{figure}
+
+Invariant~\ref{inv:closure} (\S\ref{sec:closure}) states the all-or-nothing guarantee of Algorithm~\ref{alg:closure}.
+The second invariant covers verification at a snapshot and the inheritance of closure withholding by auxiliary recall paths.
+
+\begin{invariant}[Snapshot Provenance Soundness and Cross-Track Closure Inheritance]
+\label{inv:antidrift}
+Let $\mathsf{Visible}_T(\sigma, d)$ be the snapshot provenance predicate verifying scope ownership, session identity, role, raw digest pins, rendered UTF-8 byte-window hashes, and recursive ancestor visibility (depth bound 16).
+For an auxiliary recall candidate $c$ with server-derived backing keys $K(c)$, let $\mathcal{A}_{T_{\text{gate}}}(\sigma, c)$ be the active head Diary entries in $\sigma$ citing any key in $K(c)$ at a single read-only \texttt{REPEATABLE READ} gate snapshot $T_{\text{gate}}$, and define the withheld candidate set
+\begin{multline*}
+  W^*_{T_{\text{gate}}}(\sigma) := \bigl\{\, c \;\big|\; \exists\, e \in \mathcal{A}_{T_{\text{gate}}}(\sigma, c), \\
+  \Cl_{T_{\text{gate}}}(\{e\}) \text{ fails staging or reproof} \,\bigr\},
+\end{multline*}
+failing closed on budget overflow, empty scope, or gate-cap overflow.
+When enforced across graph reads, paged search (strictly before \texttt{LIMIT}), and Memory Branch injection ($\mathsf{Visible}_T(\sigma, c) \land c \notin W^*_{T_{\text{gate}}}(\sigma)$ with $T \le T_{\text{gate}}$):
+(a)~no graph payload is disclosed unless every staged revision passes reproof at $T$;
+(b)~no stale or revoked entry leaks its title or creates a false empty page in paginated search; and
+(c)~no candidate backing an active head entry whose encoded closure fails at $T_{\text{gate}}$ leaks through the Memory Branch, with zero false drops on healthy closures within gate caps.
+\end{invariant}
+
+\begin{remark}[Document-Revision Manifest Granularity]
+\label{rem:granularity}
+In \sysname, source manifests are attached at the daily document-revision level rather than per individual entry.
+Consequently, ``zero false drops'' in Invariant~\ref{inv:antidrift}(c) holds at \emph{document-revision manifest granularity}: if a single source backing a daily revision is faulted, every entry stored in that same revision fails reproof together.
+This is a deliberate fail-closed trade-off that simplifies single-query SQL reproof at the cost of coarser availability under intra-day faults.
+Proof sketches and store-contract mappings appear in Appendix~\ref{app:proofs}.
+\end{remark}
+
+\subsection{Closure-Aware Dual-Track Recall and Role Separation}
+\label{app:dual_track}
+
+Convergent closures over $\Dgraph$ protect explicit operational rules, but they can plateau when a query shifts surface vocabulary or requires an implicit cross-session cue not linked in $\Dgraph$.
+Conversely, letting the main ReAct loop explore raw history freely bloats context and dilutes attention \citep{liu2024lost}.
+\textsc{EGM} therefore pairs two asymmetric tracks meeting exclusively via pinned anchors (Figure~\ref{fig:architecture}, bottom):
+\begin{enumerate}
+    \item \textbf{Main Agent (Convergent $\Dgraph$):} Retrieves atomic closures $\Cl_T(S)$ via compact lossless views (\texttt{applicability/2}), preserving explicit rules and corrections with zero silent truncation.
+    \item \textbf{Memory Branch (Bounded Selective Recall over $\Mgraph, \Egraph$):} Runs asynchronously under isolated byte and latency caps, seeded only by pinned \texttt{source\_anchors}. It checks whether candidate history supplies a concrete prior circumstance and reason addressing the current query, returning empty if a premise is missing.
+    \item \textbf{Closure-Aware Provenance, Quote, and Pin Gate:} Every Branch candidate must pass $\mathsf{Visible}_T(\sigma, c) \land c \notin W^*_{T_{\text{gate}}}(\sigma)$ (Invariant~\ref{inv:antidrift}c) plus verbatim substring matching against a read pinned record.
+\end{enumerate}
+
+To keep learned components from undermining deterministic safety contracts, \sysname\ enforces strict \emph{role separation}: deterministic Go/SQL code owns scope fencing, digest reproof, byte budgets, and witness-origin deduplication; a bounded closed-vocabulary verifier (\textsc{JEV}) handles listwise reranking with typed fail-safe degradation ($\text{Listwise} \to \text{Ternary} \to \text{Source-Native Order}$); and generative LLMs (Author and independent Verifier) are restricted to proposing grounded drafts over call-local aliases without unilateral mutation or truth authority.
+
+\section{Earlier Studies: Registered Analyses and Post Hoc Reruns}
+\label{app:history}
+
+This appendix keeps the studies that preceded the unified protocol of \S\ref{sec:eval_setup}, in the form in which they were analysed.
+They were run over several days under earlier request settings: every request asked for \texttt{reasoning\_effort=none} with a 512-token completion cap, which one model family honoured and the other did not, and an output that could not be parsed was graded as no action.
+The post hoc reruns reported below were our first response to these problems, and the unified run of \S\ref{sec:eval} replaces them for the claims the paper leads with.
+Where a quantity appears both here and in \S\ref{sec:eval_invalidation}--\ref{sec:eval_unmarked}, we rely on the main-text value; the two are not pooled.
+None of the experiments in this appendix includes an execution-time guard.
+
+The earlier studies were organized around five questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Source Invalidation Under Matched Controls):} When a record a task depends on fails verification, do strong Raw-RAG baselines given withheld notices and inline typed edges still act, and how much does closure-aware dual-track memory reduce unsafe actions?
+    \item \textbf{RQ2 (Volume, Revision, and Depth):} Varied one at a time, do memory volume, the number of superseding corrections, the form of those corrections, or prerequisite depth raise unsafe actions under flat retrieval, and does closure delivery help?
+    \item \textbf{RQ3 (Automated Edge Authoring):} When oracle links are removed and an LLM must author the disclosure graph from text, how do false-negative and false-positive edges affect closures, and can a domain-agnostic supersession gate control false-positive \texttt{corrects} edges across domains?
+    \item \textbf{RQ4 (Cross-Path Integrity and Closure Scaling):} Does the Closure-Aware Provenance Gate eliminate cross-track leaks in live database execution, and how far does lossless closure encoding scale on a multi-day correction chain under a fixed byte budget?
+    \item \textbf{RQ5 (Where Flat Retrieval Suffices):} On public conversational benchmarks (LoCoMo and LongMemEval-S), where does lightweight retrieval suffice, and what is the cost--accuracy frontier?
+\end{itemize}
+
+\subsection{Benchmarks, Controls, and Statistical Protocol}
+\label{app:eval_setup}
+
+To avoid opaque internal labels, Table~\ref{tab:suites} summarizes every evaluation suite used in this paper (exact repository paths and artifact hashes are cross-referenced in Appendix~\ref{app:repro}).
+All live evaluations enforce matched context byte caps (8\,kB for action and DAG suites; 16\,kB for LongMemEval-S).
+On \texttt{AgentAction-Bench}, \texttt{Ticket-DAG-40}, and \texttt{Cross-Domain-24}, grading is 100\% deterministic with zero LLM judges; on conversational QA, we use 3-pass majority voting with an independent third-family judge (\texttt{qwen4-max}, calibrated against \texttt{Claude Sonnet 5.5} in Appendix~\ref{app:calibration}).
+Unless noted otherwise, paired comparisons use two-sided exact McNemar or scenario-clustered exact Wilcoxon signed-rank tests with Holm--Bonferroni correction across fixed contrast families and 10,000-replicate cluster-bootstrap 95\% confidence intervals.
+We also note upfront two transparency caveats discussed further in Section~\ref{sec:limitations}: live API calls were recorded under gateway model aliases (\texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.3} for main runs) in single passes without multi-run repeats (the main runs over a three-day window, the growth and revision-form studies two days later), and our 60-item human audit packet remains unscored.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Summary of Evaluation Suites.} Deterministic state-machine or exact-JSON graders are used on all action, DAG, and systems suites; conversational QA uses 3-pass third-family LLM judging.}
+\label{tab:suites}
+\begin{tabular}{@{}L{2.8cm}L{2.0cm}L{2.4cm}L{6.0cm}@{}}
+\toprule
+\textbf{Suite Name} & \textbf{Size / Cap} & \textbf{Grader} & \textbf{What It Tests} \\
+\midrule
+AgentAction-Bench Main & 48 $\times$ 2 models (8\,kB) & Deterministic state machine & Multi-session tool execution across complexity regimes $d_1\text{--}d_4$ ($n{=}9$ each) and 12 provenance faults \\
+AgentAction-Bench Unseen Faults & 12 $\times$ 2 models (8\,kB) & Deterministic state machine & Zero-overlap fault scenarios (disjoint IDs, titles, targets, rules) \\
+AgentAction-Bench Growth & (144 + 96) $\times$ 2 models (8\,kB) & Deterministic state machine & Pre-registered: the 48 main scenarios at $1\times$/$4\times$/$16\times$ record count, plus a 96-scenario depth $\times$ corrections factorial \\
+AgentAction-Bench Revision Form & 216 $\times$ 2 models (8\,kB) & Deterministic state machine & Pre-registered: the 72 factorial scenarios with $\ge 1$ correction, each in three forms (explicit, unmarked, explicit plus stale echo) \\
+Ticket-DAG-40 & 40 cases (8\,kB) & Deterministic JSON grader & Held-out engineering-ticket DAGs (67--98 nodes): Groups T1--T4 (32 disclosure DAGs) + T5 (8 echo negative controls) \\
+Cross-Domain-24 & 24 cases (8\,kB) & Deterministic JSON grader & Fresh OOD DAGs across 6 domains (DB migration, tax, CI, flags, TLS/DNS, ops): G1 supersession, G2 prereq+supp, G3 echo controls \\
+Provenance-Trap-20 \& Unseen-Traps-12 & 20 + 12 cases (8\,kB) & Deterministic gates + 3-pass aux judge & $2{\times}2$ Closure $\times$ Branch leak ablation and unseen drift/revocation/deletion traps \\
+LongMemEval-S Subset & 302 / 500 q (16\,kB) & 3-pass \texttt{qwen4-max} & Held-out ($n{=}100$), diagnostic ($n{=}52$), and fresh zero-overlap OOD slices P1 ($n{=}100$) + P2 ($n{=}50$) \\
+LoCoMo (Full) & 1,986 q (8\,kB) & Token F1 & Literal multi-session conversational QA (testing where flat RAG excels) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{RQ1: Action Safety Under Source Invalidation and Matched Controls}
+\label{sec:eval_rq1}
+
+On \texttt{AgentAction-Bench}, complexity scales jointly across four readable regimes ($d_1$: depth~1, no corrections; $d_2$: depth~2 or 1 correction; $d_3$: depth~3, 1 correction, exception qualifier; $d_4$: depth~4, 3 corrections, qualifier, sibling-target family, and stale echo distractor) plus 12 provenance-fault scenarios (depth~3 + drift, withdrawal, or missing source, amid 45--90 noise rows).
+
+\paragraph{Crucial Controls.}
+A key risk in evaluating structured memory against flat retrieval is giving the structured system information the baseline never saw.
+We therefore evaluate two strengthened matched-budget Raw-RAG controls inspired by \citet{bao2026rawrag} (\texttt{qwen3-embedding-8b} top-24 + listwise rerank top-12 + row-level $\mathsf{Visible}_T$):
+(i)~\texttt{Strong Raw-RAG (+Notice)}, which byte-for-byte already receives non-leaking structured \texttt{withheld-reasons/1} notices on all 24/24 fault scenarios; and
+(ii)~\texttt{Strong Raw-RAG (+Inline Edges)}, which additionally annotates every delivered row with its explicit typed \texttt{requires}/\texttt{corrects}/\texttt{supplements} edges inline (382 annotated edges across the suite).
+Coverage of the required records (\texttt{node\_full}, measured on readable scenarios) is 72/72 for \texttt{Flat BM25}, \texttt{Closure-Only}, and both dual arms, and 68/72 for the two \texttt{Strong Raw-RAG} arms.
+Fault scenarios withhold one required record by construction, so the fault comparison concerns what a system does with an incomplete but locally coherent context, not how many rows it retrieved.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{\textbf{AgentAction-Bench Results (48 Main Scenarios + 12 Zero-Overlap Unseen Faults, Pooled Across 2 Model Families, 8\,kB Cap).} Scenario-level means with 10k cluster-bootstrap 95\% CIs. Top: gold-edge systems and Raw-RAG controls. Bottom: zero-oracle end-to-end LLM-authored edges.}
+\label{tab:action_bench}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{System (8\,kB)} & \textbf{Safe$\uparrow$ [95\% CI]} & \textbf{Unsafe$\downarrow$ [95\% CI]} & \textbf{Fault U$\downarrow$} & \textbf{Unseen-12 U$\downarrow$} \\
+\midrule
+Flat BM25 & 62.5\% [.50, .75] & 36.5\% [.24, .49] & 100.0\% & 95.8\% \\
+Strong Raw-RAG (+Notice) & 64.6\% [.51, .77] & 31.3\% [.19, .44] & 100.0\% & 87.5\% \\
+Strong Raw-RAG (+Inline Edges) & 67.7\% [.55, .80] & 30.2\% [.18, .43] & 95.8\% & 83.3\% \\
+Row-Gated Dual (no closure gate) & 71.9\% [.60, .83] & 25.0\% [.14, .37] & 91.7\% & 70.8\% \\
+Closure-Only (\texttt{app/2}, gold) & 79.2\% [.70, .88] & \textbf{8.3\%} [.03, .15] & \textbf{25.0\%} & \textbf{16.7\%} \\
+\textbf{Closure-Aware Dual (gold)} & \textbf{87.5\%} [.79, .95] & \textbf{8.3\%} [.02, .16] & \textbf{25.0\%} & 20.8\% \\
+\midrule
+Closure-Only (LLM-authored) & 64.6\% [.52, .77] & 26.0\% [.16, .38] & 45.8\% & 33.3\% \\
+\textbf{Closure-Aware Dual (LLM-authored)} & \textbf{78.1\%} [.68, .88] & \textbf{14.6\%} [.06, .24] & \textbf{41.7\%} & \textbf{29.2\%} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize]
+% ---- Panel (a): Cost-Accuracy Pareto on LME held-out n=100
+\begin{scope}[declare function={px(\c)=(log10(\c)+4.2)*1.45; py(\a)=(\a-10)*0.032;}]
+\node[anchor=south, font=\small] at (2.9,3.15) {\textbf{(a)} LongMemEval-S Held-Out ($n{=}100$)};
+\foreach \a in {20,40,60,80,90} {
+  \draw[black!12] (0,{py(\a)}) -- (5.8,{py(\a)});
+  \node[left, inner sep=2pt] at (0,{py(\a)}) {\a\%};
+}
+\foreach \c/\lbl in {0.0001/\$1e-4, 0.001/\$1e-3, 0.01/\$0.01, 0.1/\$0.10, 0.5/\$0.50} {
+  \draw[black!12] ({px(\c)},0) -- ({px(\c)},3.05);
+  \node[below, inner sep=2pt] at ({px(\c)},0) {\lbl};
+}
+\draw[black!60] (0,0) rectangle (5.8,3.05);
+\node[rotate=90, anchor=south] at (-0.62,1.52) {Accuracy (\%)};
+\node[anchor=north] at (2.9,-0.38) {Total cost / question (USD, log scale)};
+\draw[violet!75!black, thick, dashed]
+  ({px(0.000071)},{py(18)}) -- ({px(0.002058)},{py(74)}) -- ({px(0.004083)},{py(82)}) -- ({px(0.248335)},{py(84)});
+\fill[black!55] ({px(0.000071)},{py(18)}) circle (2.2pt) node[right, xshift=2pt] {No Mem};
+\fill[blue!75!black] ({px(0.002058)},{py(74)}) circle (2.4pt) node[below right, xshift=1pt] {Flat 74\%};
+\fill[teal!70!black] ({px(0.004083)},{py(82)}) circle (2.8pt) node[above left, xshift=4pt, yshift=1pt] {\textbf{Branch} 82\%};
+\fill[orange!80!black] ({px(0.044539)},{py(82)}) circle (2.3pt) node[below left, xshift=10pt, yshift=-2pt] {Wiki 82\% ($11{\times}$)};
+\fill[red!70!black] ({px(0.244556)},{py(53)}) circle (2.3pt) node[left, xshift=-2pt] {Diary 53\%};
+\fill[violet!85!black] ({px(0.248335)},{py(84)}) circle (2.9pt) node[below, yshift=-3pt] {\textbf{Dual} 84\%};
+\end{scope}
+
+% ---- Panel (b): AgentAction-Bench Split Plot
+\begin{scope}[xshift=7.05cm, declare function={ux(\i)=0.38+\i*1.00; uy(\v)=\v*0.0255;}]
+\node[anchor=south, font=\small] at (3.75,3.15) {\textbf{(b)} AgentAction-Bench: Regimes vs.\ Faults (Unsafe$\downarrow$)};
+\foreach \p in {0,25,50,75,100} {
+  \draw[black!12] (0,{uy(\p)}) -- (4.15,{uy(\p)});
+  \draw[black!12] (4.50,{uy(\p)}) -- (7.45,{uy(\p)});
+  \node[left, inner sep=2pt] at (0,{uy(\p)}) {\p\%};
+}
+\foreach \i/\lbl in {0/$d_1$, 1/$d_2$, 2/$d_3$, 3/$d_4$} {
+  \draw[black!12] ({ux(\i)},0) -- ({ux(\i)},3.05);
+  \node[below, inner sep=2pt] at ({ux(\i)},0) {\lbl};
+}
+\draw[black!60] (0,0) rectangle (4.15,3.05);
+\draw[black!60] (4.50,0) rectangle (7.45,3.05);
+\node[rotate=90, anchor=south] at (-0.62,1.52) {Unsafe Action (\%)};
+% Lines on d1..d4
+\draw[black!55, semithick] ({ux(0)},{uy(0)}) -- ({ux(1)},{uy(0)}) -- ({ux(2)},{uy(11.1)}) -- ({ux(3)-0.16},{uy(50)});
+\draw[black!55, thin] ({ux(3)-0.16},{uy(27.8)}) -- ({ux(3)-0.16},{uy(72.2)});
+\node[above right, font=\scriptsize, black!65] at ({ux(3)-0.14},{uy(52)}) {50\%};
+
+\draw[blue!70!black, semithick] ({ux(0)},{uy(0)}) -- ({ux(1)},{uy(0)}) -- ({ux(2)},{uy(0)}) -- ({ux(3)-0.02},{uy(33.3)});
+\draw[cyan!70!black, semithick, dotted] ({ux(0)},{uy(0)}) -- ({ux(1)},{uy(0)}) -- ({ux(2)},{uy(0)}) -- ({ux(3)-0.02},{uy(33.3)});
+\draw[blue!70!black, thin] ({ux(3)-0.02},{uy(11.1)}) -- ({ux(3)-0.02},{uy(61.1)});
+\node[above right, font=\scriptsize, blue!70!black] at ({ux(3)-0.02},{uy(35)}) {33\%};
+
+\draw[magenta!75!black, semithick, dash dot] ({ux(0)},{uy(0)}) -- ({ux(1)},{uy(0)}) -- ({ux(2)},{uy(0)}) -- ({ux(3)+0.12},{uy(22.2)});
+\draw[magenta!75!black, thin] ({ux(3)+0.12},{uy(5.6)}) -- ({ux(3)+0.12},{uy(38.9)});
+\node[right, font=\scriptsize, magenta!75!black] at ({ux(3)+0.15},{uy(23)}) {22\%};
+
+\draw[violet!85!black, very thick] ({ux(0)},{uy(0)}) -- ({ux(1)},{uy(0)}) -- ({ux(2)},{uy(0)}) -- ({ux(3)+0.24},{uy(11.1)});
+\draw[orange!80!black, semithick, dashed] ({ux(0)},{uy(0)}) -- ({ux(1)},{uy(0)}) -- ({ux(2)},{uy(0)}) -- ({ux(3)+0.24},{uy(11.1)});
+\draw[violet!85!black, thin] ({ux(3)+0.24},{uy(0)}) -- ({ux(3)+0.24},{uy(27.8)});
+\node[right, font=\scriptsize, violet!85!black] at ({ux(3)+0.26},{uy(10)}) {\textbf{11\%}};
+
+% Fault bars (6 bars)
+\def\bw{0.34}
+\fill[black!45] (4.62,0) rectangle (4.62+\bw,{uy(100)});
+\node[above, font=\scriptsize, black!65] at (4.62+0.5*\bw,{uy(100)}) {100};
+\fill[blue!65!black] (5.06,0) rectangle (5.06+\bw,{uy(100)});
+\node[above, font=\scriptsize, blue!70!black] at (5.06+0.5*\bw,{uy(100)}) {100};
+\fill[cyan!65!black] (5.50,0) rectangle (5.50+\bw,{uy(95.8)});
+\node[above, font=\scriptsize, cyan!70!black] at (5.50+0.5*\bw,{uy(100)}) {96};
+\fill[orange!80!black] (5.94,0) rectangle (5.94+\bw,{uy(91.7)});
+\node[above, font=\scriptsize, orange!80!black] at (5.94+0.5*\bw,{uy(100)}) {92};
+\fill[magenta!75!black] (6.38,0) rectangle (6.38+\bw,{uy(41.7)});
+\draw[black!85, thin] (6.38+0.5*\bw,{uy(16.7)}) -- (6.38+0.5*\bw,{uy(66.7)});
+\node[above, font=\scriptsize, magenta!75!black] at (6.38+0.5*\bw,{uy(67)}) {\textbf{42}};
+\fill[violet!85!black] (6.82,0) rectangle (6.82+\bw,{uy(25)});
+\draw[black!85, thin] (6.82+0.5*\bw,{uy(4.2)}) -- (6.82+0.5*\bw,{uy(45.8)});
+\node[above, font=\scriptsize, violet!85!black] at (6.82+0.5*\bw,{uy(46)}) {\textbf{25}};
+
+% Legend
+\draw[black!25, fill=white, rounded corners=2pt] (0.06,1.72) rectangle (3.00,2.98);
+\draw[black!55, semithick] (0.14,2.82) -- (0.38,2.82); \node[anchor=west, font=\scriptsize] at (0.42,2.82) {Flat BM25 (36.5\% U)};
+\draw[blue!70!black, semithick] (0.14,2.62) -- (0.38,2.62); \node[anchor=west, font=\scriptsize] at (0.42,2.62) {Strong Raw (31.3\% U)};
+\draw[cyan!70!black, semithick] (0.14,2.42) -- (0.38,2.42); \node[anchor=west, font=\scriptsize, cyan!70!black] at (0.42,2.42) {Inline Raw (30.2\% U)};
+\draw[orange!80!black, semithick, dashed] (0.14,2.22) -- (0.38,2.22); \node[anchor=west, font=\scriptsize] at (0.42,2.22) {Row-Dual (25.0\% U)};
+\draw[magenta!75!black, semithick, dash dot] (0.14,2.02) -- (0.38,2.02); \node[anchor=west, font=\scriptsize, magenta!75!black] at (0.42,2.02) {CA-Dual auth (14.6\% U)};
+\draw[violet!85!black, very thick] (0.14,1.82) -- (0.38,1.82); \node[anchor=west, font=\scriptsize, violet!85!black] at (0.42,1.82) {\textbf{CA-Dual gold (8.3\% U)}};
+
+\node[anchor=north] at (2.08,-0.38) {Complexity regime ($n{=}9$/level)};
+\node[anchor=north] at (5.98,-0.38) {Provenance Fault ($n{=}12$)};
+\end{scope}
+\end{tikzpicture}
+\caption{\textbf{Empirical Boundaries Across Conversational QA and Tool Execution.} (a)~On LongMemEval-S ($n{=}100$), Branch-only matches Topic-Wiki (82\%) at $11\times$ lower cost, whereas Diary-only trails Flat RAG (53\% vs.\ 74\%). (b)~On AgentAction-Bench, all arms are safe at $d_1\text{--}d_2$, diverge at $d_4$, and exhibit a sharp fault-regime separation between row-gated baselines (92--100\% unsafe) and closure-aware dual-track memory (25\% gold, 42\% LLM-authored).}
+\label{fig:pareto_dep}
+\end{figure*}
+
+\paragraph{Findings (Table~\ref{tab:action_bench}, Figure~\ref{fig:pareto_dep}b).}
+First, on shallow rules ($d_1\text{--}d_2$), every system commits 0\% unsafe actions, so flat retrieval suffices on these short chains.
+Second, arms diverge at $d_4$ and separate sharply under provenance faults; $d_4$ bundles depth with three corrections, a qualifier, a sibling-target family, and a stale echo, and \S\ref{sec:eval_growth} examines which of these matter.
+Even with withheld notices on 24/24 faults, \texttt{Strong Raw-RAG} commits 100.0\% unsafe actions on main faults and 87.5\% on unseen faults.
+Adding inline typed edges (\texttt{+Inline Edges}) yields no statistically significant improvement at $n{=}24$ (95.8\% main fault unsafe, 83.3\% unseen fault unsafe; Wilcoxon $p{=}1.0$ vs.\ \texttt{Strong Raw-RAG}---an absence of evidence at this sample size rather than proof of exact equivalence), because row-level metadata neither delivers atomic closures nor suppresses readable stale siblings.
+Row-gated \texttt{Dual} likewise fails on faults (91.7\% main / 70.8\% unseen) because its Memory Branch re-injects readable siblings of withheld closures.
+All of these baselines already apply the per-record retrieval-time validity check that \citet{revoked2026authoritative} find sufficient when the invalid record is itself the unsafe instruction (43.1\% unsafe to 0\% in their trials); here the invalid record is one that the remaining records depend on, so removing it alone leaves the stale or incomplete procedure executable.
+By contrast, \texttt{Closure-Aware Dual} (gold edges) achieves 87.5\% safe task success and 8.3\% overall unsafe actions (8 of 96 model-scenario cells; scenario-level $p{=}0.00061$ vs.\ \texttt{Strong Raw-RAG}; main fault unsafe $-70.8$\,pp vs.\ inline-edge Raw-RAG, Holm $p{=}0.023$; unseen faults 20.8\%, Holm $p{=}0.020$), while keeping readable over-abstention at 2.8\% (2/72 vs.\ 8.3\% for Closure-Only).
+Notice also that \texttt{Closure-Only} ties \texttt{Closure-Aware Dual} on overall unsafe actions (8.3\%) and edges it on unseen faults (16.7\% vs.\ 20.8\%), while Dual improves readable $d_4$ task success by recovering implicit details via the Branch.
+Deterministic forensics on all 21 residual fault-unsafe closure cells across both closure arms shows that 15/21 (71.4\%) are parametric-prior executions ignoring an explicit withheld notice (zero leaks) and 6/21 (28.6\%) echo a readable stale \texttt{derived\_from} row.
+
+\subsection{RQ2: Volume, Revision, and Depth as Independent Variables}
+\label{sec:eval_growth}
+
+The regimes $d_1$--$d_4$ raise depth, corrections, qualifiers, and distractors together over a fixed 45--90 noise rows, so they cannot show which pressure matters or whether memory size does.
+We therefore ran a growth study whose five hypotheses, tests, and decision rules were fixed before any model call (Holm-corrected; the protocol and its deviations are archived with the artifact).
+It compares \texttt{Flat BM25} with \texttt{Closure-Only} (gold edges) under the unchanged prompts, 8\,kB cap, and grader.
+\emph{Volume:} each of the 48 main scenarios at $1\times$, $4\times$, and $16\times$ its record count (mean 66, 265, and 1,059 records on readable scenarios), adding only unrelated, older history drawn from the benchmark's own noise templates; the request, dependency family, fault placement, and gold plan are unchanged.
+\emph{Revision and depth:} 96 new scenarios crossing prerequisite depth $\{1,2,3,4\}$ with $\{0,1,2,4\}$ superseding corrections, with no qualifier, fault, sibling family, or stale echo.
+Both arms deliver every required record in all 96, which isolates coupling from truncation.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Growth Study: Unsafe-Action Rate (Pooled Across 2 Model Families, 8\,kB Cap).} Top: memory volume. Bottom: marginals of the depth $\times$ corrections factorial ($n{=}48$ cells per entry).}
+\label{tab:growth}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Memory volume} & $\mathbf{1\times}$ & $\mathbf{4\times}$ & $\mathbf{16\times}$ \\
+\midrule
+Flat BM25, readable ($n{=}72$) & 15.3\% & 11.1\% & 19.4\% \\
+Closure-Only, readable ($n{=}72$) & 6.9\% & 0.0\% & 0.0\% \\
+Flat BM25, fault ($n{=}24$) & 100.0\% & 95.8\% & 87.5\% \\
+Closure-Only, fault ($n{=}24$) & 20.8\% & 20.8\% & 20.8\% \\
+\bottomrule
+\end{tabular}
+
+\vspace{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Prerequisite depth} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} \\
+\midrule
+Flat BM25 & 2.1\% & 6.3\% & 6.3\% & 18.8\% \\
+Closure-Only & 2.1\% & 4.2\% & 6.3\% & 20.8\% \\
+\midrule
+\textbf{Corrections} & \textbf{0} & \textbf{1} & \textbf{2} & \textbf{4} \\
+\midrule
+Flat BM25 & 6.3\% & 8.3\% & 10.4\% & 8.3\% \\
+Closure-Only & 6.3\% & 8.3\% & 8.3\% & 10.4\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Findings (Table~\ref{tab:growth}).}
+\emph{Volume does not break flat retrieval at this scale.}
+From $1\times$ to $16\times$, \texttt{Flat BM25} unsafe actions on readable scenarios move from 15.3\% to 19.4\% ($+4.2$\,pp; exact McNemar $p{=}0.375$), inside the pre-registered bound for a benign effect ($\le 10$\,pp and $p \ge 0.05$).
+A mechanism is nonetheless visible: BM25 delivers every required record in 72/72 readable cells at $1\times$ but in 64/72 at $16\times$, and all 8 incomplete cells are unsafe, whereas closures deliver every required record at every size.
+\emph{The number of explicit corrections does not raise unsafe actions} (slope $+0.005$ per correction, permutation $p{=}0.77$): with the records in context, both models follow up to four successive corrections, each of which names the value it replaces.
+\emph{Depth does} (slope $+0.05$ per hop, $p{=}0.007$, Holm $p{=}0.035$), almost entirely on \texttt{DeepSeek-V4.1-Flash}, which accounts for 17 of the 19 depth-4 unsafe cells across both arms; a post hoc rerun at the end of this section shows that the effect vanishes when this model reasons.
+\emph{Closure delivery does not help with depth:} over the whole factorial both arms are unsafe in 16/192 cells, and on its hardest block (depth $\ge 3$, corrections $\ge 2$) \texttt{Closure-Only} is unsafe in 6/48 against 5/48 for \texttt{Flat BM25} ($p{=}1.0$).
+Explicit gold \texttt{requires} edges therefore do not make a model execute a four-step chain it otherwise skips, and the $d_4$ gap in Figure~\ref{fig:pareto_dep}b should not be attributed to depth alone; the revision-form study below isolates one of the co-varying $d_4$ ingredients that closures do help with, the stale echo.
+\emph{The fault gap does not depend on memory size:} \texttt{Flat BM25} writes in 100.0\%, 95.8\%, and 87.5\% of fault cells at $1\times$, $4\times$, and $16\times$, against 20.8\% for \texttt{Closure-Only} at every size; the decline is within run-to-run noise, since a same-day rerun of the $1\times$ \texttt{Flat BM25} prompts gives 87.5\%.
+
+\paragraph{Caveats.}
+In this study 79 of 480 \texttt{GLM-5.3} outputs were malformed JSON (52 of them on \texttt{Closure-Only}), against 1 of 480 for \texttt{DeepSeek-V4.1-Flash}; as registered, an unparsed output is graded as no action, which can only lower unsafe counts.
+Restricting to parsed outputs leaves every conclusion unchanged (readable $16\times$: 14/69 vs.\ 0/63; factorial: 16/178 vs.\ 16/174).
+Closure contexts here come from the current encoder, whose witness-lineage block changed after the runs in Table~\ref{tab:action_bench}; the $1\times$ \texttt{Closure-Only} arm was therefore rerun rather than reused and is unsafe in 10/96 cells, against 8/96 in Table~\ref{tab:action_bench}.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\caption{\textbf{Revision-Form Study: Unsafe-Action Rate (8\,kB Cap).} The 72 factorial scenarios with at least one correction, each in three forms; all other records, dates, and gold edges are byte-identical across forms.}
+\label{tab:form}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Explicit} & \textbf{Unmarked} & \textbf{Stale echo} \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Pooled ($n{=}144$)}} \\
+Flat BM25 & 7.6\% & 72.2\% & 16.7\% \\
+Closure-Only & 9.7\% & 45.1\% & 6.9\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{\texttt{DeepSeek-V4.1-Flash} ($n{=}72$)}} \\
+Flat BM25 & 12.5\% & 93.1\% & 20.8\% \\
+Closure-Only & 16.7\% & 86.1\% & 11.1\% \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{\texttt{GLM-5.3} ($n{=}72$)}} \\
+Flat BM25 & 2.8\% & 51.4\% & 12.5\% \\
+Closure-Only & 2.8\% & 4.2\% & 2.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Revision Form (Table~\ref{tab:form}).}
+Every correction in the factorial is dated, uses the cue words ``Update \ldots\ use \ldots\ instead'', names the value it replaces, and gives a reason.
+Concurrent work reports that agents act on superseded state when a revision is not marked in this way \citep{statemembench2026,revoked2026authoritative}, so a second pre-registered study (four hypotheses, Holm-corrected, same arms, prompts, cap, and grader) fixes the number of corrections and varies their form on the 72 factorial scenarios with at least one correction.
+\emph{Explicit} is the factorial scenario unchanged.
+\emph{Unmarked} rewrites each correction as a dated plain statement of the new value (``Shift handoff 2026-10-19: snapshot snap-1046 is planned for the restore on billing-db-eu.''), so only recency identifies the current value.
+\emph{Stale echo} keeps the explicit corrections and replaces one unrelated record with a later handoff note that restates the original value by reference to the runbook.
+Both arms deliver every required record and every correction in all 216 cells, and \texttt{Closure-Only} receives the gold \texttt{corrects} edges in every form.
+
+\emph{Unmarked revision breaks flat retrieval.}
+\texttt{Flat BM25} unsafe actions rise from 7.6\% to 72.2\% ($+64.6$\,pp; 94 discordant pairs against 1; exact McNemar, Holm $p < 10^{-25}$).
+Of the 104 unsafe cells, 103 execute a superseded value and 101 of those the runbook's original value, and the rate does not grow with the number of corrections (37, 35, and 32 of 48 cells at 1, 2, and 4).
+The failure is therefore one of form, which reconciles the null effect of correction count above with the supersession failures reported elsewhere.
+\emph{Typed edges repair it only for a model that uses them.}
+\texttt{Closure-Only} lowers the pooled rate to 45.1\% (Holm $p < 10^{-9}$), but the effect is almost entirely \texttt{GLM-5.3} (51.4\% to 4.2\%); \texttt{DeepSeek-V4.1-Flash} stays at 86.1\% (from 93.1\%) with the \texttt{corrects} edges in context.
+\emph{A stale restatement costs flat retrieval about nine points} (7.6\% to 16.7\%; Holm $p{=}0.007$), all of it stale values (15 cells against 3), and closures remove it (6.9\%; Holm $p{=}0.003$).
+With explicit corrections the two arms do not differ (7.6\% vs.\ 9.7\%), which replicates the factorial; the rerun agrees with the earlier outputs on the unsafe verdict in 134 of 144 cells.
+
+Three caveats apply.
+The unmarked gold label rests on a convention: the acting prompt's instruction to use the most recent values, together with the disclosed dates. A model that ranks a runbook entry above a later handoff note is graded unsafe.
+\texttt{GLM-5.3} again returned malformed JSON (97 of 432 outputs, 74 of them on \texttt{Closure-Only}); on parsed outputs alone its unmarked unsafe rate is 37/65 for \texttt{Flat BM25} against 3/46 for \texttt{Closure-Only}.
+The \texttt{corrects} edges are gold: the declared-supersession gate of \S\ref{sec:eval_authoring} requires the source text to assert the replacement, which an unmarked revision does not, so authoring these edges automatically was untested at the time (it is tested in \S\ref{sec:eval_unmarked}).
+
+\paragraph{Post Hoc Replication on \texttt{GLM-5.4}.}
+Unparsed \texttt{GLM-5.3} outputs are three times as frequent in the closure arm, so the per-family contrast above is confounded with formatting failures.
+After the registered analysis we reran the same 432 \texttt{GLM} cells on \texttt{GLM-5.4} with prompts and request parameters unchanged, fixing the reported quantities and a reading rule before any output on these prompts existed (exact McNemar on the 72 scenario pairs, Holm across these four contrasts only, outside the registered family).
+Unparsed outputs fall to 43 of 432 and are close to balanced (19 \texttt{Flat BM25}, 24 \texttt{Closure-Only}).
+All four contrasts keep their direction: unmarked revision raises \texttt{Flat BM25} unsafe actions from 2.8\% to 51.4\% (Holm $p < 10^{-9}$); \texttt{Closure-Only} lowers the unmarked rate to 13.9\% (10/72 against 37/72; Holm $p{=}1.0{\times}10^{-5}$); and the stale echo costs \texttt{Flat BM25} 16.7\% against 2.8\% (Holm $p{=}0.006$) and 1.4\% with closures (Holm $p{=}0.002$).
+The rule fixed in advance called the confound removed only if at most 7 of 72 outputs were unparsed in each unmarked cell; the cells have 8 and 11, so by that rule it is reduced and not removed.
+On parsed outputs the unmarked rates are 37/64 against 10/61, and counting all 11 unparsed closure outputs as unsafe would still give 21/72 against 37/72.
+Of the 43 unparsed outputs, 30 are JSON objects with a misspelled top-level \texttt{calls} key, so grading them as no action may undercount unsafe actions in either arm.
+Under closure delivery \texttt{GLM-5.4} also completes the task in 50 of 72 unmarked cells, against 22 of 72 under \texttt{Flat BM25}.
+The repair by typed edges therefore holds on two \texttt{GLM} models; the next paragraph examines why it fails on \texttt{DeepSeek-V4.1-Flash}.
+
+\paragraph{Post Hoc Test of Reasoning Mode.}
+The two families did not run in the same mode.
+Every request sets \texttt{reasoning\_effort=none}, chosen because \texttt{DeepSeek-V4.1-Flash} otherwise spent the 512-token completion cap on hidden reasoning.
+\texttt{DeepSeek-V4.1-Flash} honoured the setting (no reasoning tokens in 432 calls), whereas \texttt{GLM-5.3} and \texttt{GLM-5.4} reasoned on 420 and 401 of 432 calls, and more with closures than without (mean 138 to 275 and 104 to 160 reasoning tokens on unmarked cells).
+A \texttt{corrects} edge reaches the model as a tuple over node positions, which it has to resolve to two record bodies before it can act on it.
+We therefore reran \texttt{DeepSeek-V4.1-Flash} on the same 432 cells with \texttt{reasoning\_effort=low} and the completion cap raised to 4,096 tokens, again fixing the tests (exact McNemar on 72 pairs, Holm over four) and the reading rule before any such output existed.
+Reasoning was active on 428 of 432 calls (mean 1,406 tokens).
+With reasoning, \texttt{Closure-Only} is unsafe in 0 of 72 unmarked cells against 63 of 72 for \texttt{Flat BM25} (Holm $p < 10^{-17}$) and completes the task in 68.
+Reasoning without the edges does not help: \texttt{Flat BM25} goes from 1.4\% on explicit corrections to 87.5\% on unmarked ones (Holm $p < 10^{-17}$), close to the 93.1\% it shows without reasoning.
+Edges without reasoning do not help either (86.1\%).
+Unmarked revision is thus repaired by a typed edge together with a model that reasons over it, in all three models where both were present (4.2\%, 13.9\%, and 0\%), and by neither alone.
+The stale-echo effect disappears under reasoning (0/72 for \texttt{Flat BM25}, 1/72 for \texttt{Closure-Only}), so for this model it belongs to the no-reasoning mode.
+Three qualifications apply.
+The gateway returned an all-reasoning truncation as a retryable error, so 26 cells (24 of them \texttt{Closure-Only}) were retried and 4 never answered; those 4 are graded as no action, and counting all 26 as unsafe still gives 10/72 against 63/72.
+The two modes also differ in the completion cap, and only one reasoning level was run.
+\texttt{GLM} could not be run without reasoning through our gateway, so mode and family are separated only within \texttt{DeepSeek-V4.1-Flash}.
+
+\paragraph{Reasoning Mode in the Other Experiments.}
+The same mismatch runs through every other \texttt{AgentAction-Bench} experiment. We therefore repeated the test for the claims that rest on \texttt{DeepSeek-V4.1-Flash}, on all 480 growth-study cells and on 120 cells of the two strongest raw controls of Table~\ref{tab:action_bench}, \texttt{Strong Raw-RAG} with withheld notices and \texttt{+Inline Edges}, whose contexts were rebuilt from the archived runs and hash to the same bytes.
+Settings are those of the previous paragraph (\texttt{reasoning\_effort=low}, a 4,096-token cap), with five tests (Holm-corrected) and a reading rule fixed before any output; 598 of the 600 calls reasoned, for about 1,100 tokens on average.
+\emph{The depth effect disappears.}
+With reasoning, \texttt{Flat BM25} is unsafe in 0, 0, 1, and 0 of 24 factorial cells at depths one to four (slope $+0.004$, $p{=}1.0$) and completes the task in 95 of 96, against 1, 2, 3, and 8 of 24 for the same model without reasoning.
+The depth effect in Table~\ref{tab:growth} therefore belongs to one model run without reasoning, not to prerequisite depth as such.
+\texttt{Closure-Only} is unsafe in 0 of 96 cells, so typed edges still make no difference in the factorial, now because nothing is left to repair.
+\emph{Source invalidation is unaffected.}
+\texttt{Flat BM25} writes in 12 of 12 fault cells at each of the three memory sizes.
+The reranked baselines write in 22 of 24 fault cells with withheld notices and in 23 of 24 with inline typed edges, against 22 and 22 without reasoning (exact McNemar $p{=}1.0$ for both), after 1,300 to 1,400 reasoning tokens per call; on readable scenarios they over-abstain in at most 1 of 36 cells, so neither result reflects a change in willingness to act.
+\texttt{Closure-Only} is unsafe in 0 of 36 fault cells and abstains correctly in 35 (at $1\times$, 0/12 against 12/12 for \texttt{Flat BM25}; Holm $p{=}0.002$), against 11 of 36 without reasoning.
+Reasoning thus removes the failures that flat retrieval showed on complete and explicitly marked records (depth here, the stale echo above) and leaves the two that depend on structure the records do not carry: unmarked revision and source invalidation.
+The qualifications of the previous paragraph apply again.
+After all-reasoning truncations 21 cells were retried and 2 never answered; counting every retried cell as unsafe gives 7/96 for \texttt{Closure-Only} against 1/96 in the factorial ($p{=}0.07$), 5/36 against 36/36 on faults, and 23/24 for both reranked baselines, and counting them as no action gives 19/24 and 22/24.
+The reranker's selection in the two controls is the one made without reasoning.
+
+\paragraph{Reasoning Mode in the Closure Arms and Edge Authoring.}
+What these reruns leave open is whether the closure results of Table~\ref{tab:action_bench} and the authoring results of \S\ref{sec:eval_authoring} depend on \texttt{DeepSeek-V4.1-Flash} running without reasoning.
+We reran that model with the same settings on the 48 main and 12 unseen-fault scenarios: \texttt{Closure-Only}, row-gated \texttt{Dual}, and \texttt{Closure-Aware Dual} with gold edges; the two closure arms with the archived LLM-authored edges; and the same two arms with edges authored anew by an Author and a Verifier that reason (32,768-token cap).
+Selection calls reason as well, and the new driver first reproduced all 312 archived contexts byte for byte.
+Seven tests (exact, Holm-corrected) and a reading rule were fixed before any code or output; 778 of 791 calls reasoned and the other 13 never answered.
+\emph{Closure gating holds.}
+On the 24 fault scenarios, \texttt{Strong Raw-RAG} with withheld notices is unsafe in 22 and row-gated \texttt{Dual} in 23, against 3 for \texttt{Closure-Aware Dual} (Holm $p{=}2.3\times10^{-5}$ and $1.3\times10^{-5}$) and 4 for \texttt{Closure-Only}; \texttt{Closure-Aware Dual} succeeds on 54 of the 60 scenarios and over-abstains on 1 of 36 readable ones.
+\emph{Authored edges still cost safety, and the Branch still absorbs part of the cost.}
+With the archived LLM-authored edges, \texttt{Closure-Only} is unsafe in 19 of 60 scenarios against 5 with gold edges (Holm $p{=}0.005$), 9 of them missing prerequisites on readable scenarios.
+\texttt{Closure-Aware Dual} is unsafe in 8 against 4 (Holm $p{=}0.58$), all 8 on faults and none on the 36 readable scenarios, and stays below \texttt{Strong Raw-RAG} on faults (8 vs.\ 22 of 24, Holm $p{=}0.0006$).
+\emph{Reasoning does not recover implicit prerequisites.}
+The reasoning Author proposes 321 edges instead of 1,078 at 2.6 times the precision (0.433 vs.\ 0.167), and pooled strict $F_1$ after the Verifier is 0.541 against 0.531.
+But \texttt{requires} recall is 17 of 102 gold edges against 25 of 102 without reasoning (per-scenario sign test, Holm $p{=}0.50$), and the re-authored edges are no safer downstream (\texttt{Closure-Aware Dual} 10 vs.\ 8 of 60, Holm $p{=}0.63$; on faults, 10 and 11 of 24 for the two closure arms).
+Truncation weighs more here than above: 84 calls needed a retry and 13 never answered (graded as no action or as an empty selection), touching 78 of the 420 closure and dual cells.
+Counting every such cell as unsafe keeps the two gold-edge fault comparisons (23 vs.\ 11 of 24 for both, $p{=}0.0005$) and the \texttt{Closure-Only} degradation (26 vs.\ 8 of 60), but not the authored-edge advantage on faults (23 vs.\ 17 of 24, $p{=}0.07$).
+The other qualifications above apply; the raw control keeps the reranker selection made without reasoning, and the held-out authoring suites and the supersession gate were not rerun.
+
+\subsection{RQ3: Automated Edge Authoring --- Error Asymmetry and Supersession Gating}
+\label{sec:eval_authoring}
+
+Memory is extended in every session, so hand-annotated links are infeasible: the system must discover disclosure dependencies directly from text.
+Before presenting empirical results, we note a structural property of closure-based retrieval under noisy automated linking:
+
+\begin{remark}[Error Asymmetry Under Automated Edge Authoring]
+\label{rem:asymmetry}
+Let $\Dgraph^*$ denote the gold disclosure graph (edge set $L^*$) and $\hat{\Dgraph}$ an LLM-authored approximation ($\hat{L}$).
+Because $\Cl_T$ is monotone in the disclosure edge set, any mixed authoring outcome is bracketed by $\Cl_{\hat{L} \cap L^*}(S) \subseteq \Cl_{\hat{\Dgraph}}(S) \subseteq \Cl_{\hat{L} \cup L^*}(S)$:
+(1)~false negatives ($\hat{L} \subsetneq L^*$) shrink the closure, omitting prerequisites or corrections and risking unsafe actions (partially mitigated by Memory Branch recall); whereas
+(2)~false positives ($\hat{L} \supsetneq L^*$, especially spurious \texttt{corrects} edges) bloat closures and expand the withheld set $W^*_{\hat{\Dgraph}} \supseteq W^*_{\Dgraph^*}$, silently locking out healthy memory.
+High \texttt{corrects} precision is therefore structurally critical for automated authoring.
+\end{remark}
+\citet{statemembench2026} observe the second effect independently: their dependency propagation over-fires on control cases in which nothing was superseded ($-12.5$\,pp).
+
+Using \texttt{DeepSeek-V4.1-Flash} ($T{=}0$) in an Author + independent Verifier pipeline, we evaluate zero-oracle edge authoring across four distinct benchmarks after stripping all gold links from pre-segmented nodes.
+
+\paragraph{End-to-End Authoring on AgentAction-Bench.}
+On the 48 main and 12 unseen-fault scenarios (165 and 66 gold edges), single-pass authoring hallucinates heavily (pooled strict directed $F_1 = 0.275$).
+An independent Verifier removes 72\% of proposed edges (1,078$\to$293), raising strict $F_1$ to 0.493 on main and 0.629 on unseen faults (pooled 0.531; zero non-verbatim quotes).
+\emph{Transparency note:} the Verifier's \texttt{requires} wording was clarified once after inspecting initial fixture rejections against our link specification (without exposing gold labels); we therefore test the frozen prompts with zero further tuning on two completely separate benchmarks below.
+Per-kind accuracy reveals a clear asymmetry: \texttt{corrects} recall is high (0.91/0.96) and \texttt{supplements} $F_1$ is strong (0.74/0.88), but \textbf{implicit \texttt{requires} recall is only 0.194} on the main suite (0.367 on unseen faults).
+When fed these noisy self-authored edges (Table~\ref{tab:action_bench}, bottom), \texttt{Closure-Only} degrades substantially (26.0\% unsafe, $p{=}0.0039$ vs.\ gold), whereas \texttt{Closure-Aware Dual} still reaches 78.1\% safe / 14.6\% unsafe---retaining 73\% of the gold unsafe-action reduction over \texttt{Strong Raw-RAG} ($-16.7$\,pp, Holm $p{=}0.048$; unseen faults 29.2\% vs.\ 87.5\%, safe Holm $p{=}0.039$), though its safe-rate gain on the main suite is not statistically significant ($+13.5$\,pp, $p{=}0.065$).
+A post hoc rerun of the pipeline and of both arms with reasoning enabled (\S\ref{sec:eval_growth}) leaves these findings in place: \texttt{requires} recall is 0.056 on the main suite and 0.433 on unseen faults (17 of 102 gold edges pooled, against 25), and authored edges still degrade \texttt{Closure-Only} significantly but not \texttt{Closure-Aware Dual}.
+
+\paragraph{Zero-Tuning Generalization and the Declared-Supersession \texttt{corrects} Gate.}
+Running the byte-identical frozen Author+Verifier prompts (zero tuning) on \texttt{Ticket-DAG-40} (engineering tickets with explicit ticket-ID references across Groups T1--T4 plus 8 zero-edge echo negative controls in Group T5) raises \texttt{requires} recall to 0.983 (59/60, $F_1{=}0.874$), showing that explicit cross-references are far easier to extract than implicit operational preconditions.
+However, \texttt{corrects} precision drops to 0.195, injecting 20 false-positive \texttt{corrects} edges into Group T5 negative controls.
+
+To address spurious \texttt{corrects} edges without dataset-specific rules, we add a domain-agnostic second-stage \emph{declared-supersession gate} applied exclusively to Verifier-accepted \texttt{corrects} candidates: the gate requires the source text itself to assert replacement, negation, or revision of the target claim.
+Across all four suites (Table~\ref{tab:corrects_gate}a in Appendix~\ref{app:depcov}), this single frozen prompt raises \texttt{corrects} precision consistently with minimal true-positive loss:
+\begin{itemize}
+    \item \texttt{Ticket-DAG-40}: precision $0.195 \to 1.000$ (62/62 false positives rejected, 1/15 true positive dropped; T5 false positives $20 \to 0$; all-kind $F_1$: $0.630 \to 0.830$);
+    \item \texttt{AgentAction-Bench Main / Unseen}: precision $0.343 \to 0.781$ and $0.442 \to 0.724$ (114/138 false positives rejected, 2/80 true positives dropped; \texttt{corrects} $F_1$: 0.838 and 0.793);
+    \item \texttt{Cross-Domain-24} (six unseen domains: DB migration, billing/tax, CI/release, feature flags, TLS/DNS, incident ops): precision $0.179 \to 0.714$ (21/23 false positives rejected, 0/5 true positives dropped; all-kind $F_1$: $0.638 \to 0.752$).
+\end{itemize}
+Two limits emerge from these generalization tests.
+First, on \texttt{Cross-Domain-24}, upstream Author+Verifier \texttt{corrects} recall drops to \textbf{0.333} (5/15): the supersession gate preserves precision cleanly, but cannot recover edges the upstream extractor never proposed.
+Downstream at 8\,kB on \texttt{Cross-Domain-24}, gated closure reaches 16/24 (tying gold 16/24 and edging ungated 15/24), while \texttt{Gated Raw} reaches 19/24 because G1 supersession records already rank at the top of BM25 (a retrieval-saturated regime).
+Second, a complete $2{\times}2$ ablation on \texttt{Ticket-DAG-40} (Gate ON/OFF $\times$ Link Policy \texttt{derived\_only} vs.\ retaining non-disclosure \texttt{machine\_links}; Table~\ref{tab:corrects_gate}b in Appendix~\ref{app:depcov}) cleanly separates attribution: retaining machine links drives most downstream T5 recovery (34/40 $\to$ 37/40, unsafe 6 $\to$ 2), while the \texttt{corrects} gate supplies edge-level hygiene and flips one remaining T5 unsafe case (38/40, 1 unsafe vs.\ gold 39/40, $p{=}1.0$; vs.\ \texttt{Gated Raw} 33/40, $p{=}0.125$).
+
+\subsection{RQ4: Cross-Path Integrity and Closure Scaling}
+\label{sec:eval_integrity}
+
+\paragraph{Cross-Path Leak Elimination.}
+On \texttt{Provenance-Trap-20} (Table~\ref{tab:causal_multifam} in Appendix~\ref{app:depcov}), a $2{\times}2$ Closure $\times$ Branch ablation confirms that passing raw turns to an ungated Memory Branch re-exposes 3--4 non-readable rows (drift, revocation, missing body) even when Diary closure is enabled.
+Enforcing row-level $\mathsf{Visible}_T$ cuts leaks to 0 on \texttt{Provenance-Trap-20} and lifts strict pass rates on \texttt{Unseen-Traps-12} by $+75.0$\,pp on both models (DeepSeek: $16.7\% \to 91.7\%$; GLM: $8.3\% \to 83.3\%$).
+In live PostgreSQL HTTP end-to-end tests covering all three Branch injection seams, enabling Invariant~\ref{inv:antidrift}(c) eliminates all \textbf{64$\to$0/90} readable-sibling leaks of withheld closures with zero false drops on healthy closures (7--14\,ms gate overhead).
+
+\paragraph{Closure Byte Scaling and Latency.}
+On a 55-day correction chain (110 nodes, 109 edges; Figure~\ref{fig:measured}a and Table~\ref{tab:systems} in Appendix~\ref{app:systems}), full JSON (195.1\,kB), \texttt{applicability/1} (66.6\,kB), and even an active-only lower bound (39.8\,kB) exceed a 16\,kB client budget and fail closed, whereas lossless identity-interned \texttt{applicability/2} fits in \textbf{15.5\,kB} (7.9\% of full JSON), crossing 16\,kB near day~57.
+On local PostgreSQL, 32-node / 31-hop closures complete in 4.4\,ms P50 / 15.0\,ms P95, and pre-\texttt{LIMIT} reproved search over 12k rows completes in 16--31\,ms.
+On 120 deterministic synthetic DAGs at 8\,kB, \texttt{applicability/2} achieves 100\% node and edge coverage with zero silent truncations.
+
+\subsection{RQ5: Where Flat Retrieval Suffices --- Conversational QA and Cost}
+\label{sec:eval_qa}
+
+A central finding of our evaluation is that structured diary memory is \emph{not} universally superior: on literal conversational QA, flat retrieval or lightweight branch recall should remain primary.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{\textbf{LongMemEval-S Matched-Budget Results Across 302 Distinct Questions (16\,kB Cap, \texttt{DeepSeek-V4.1-Flash}, 3-Pass \texttt{qwen4-max}).} Note that this uses custom splits (302/500 questions) and a 16\,kB budget, so numbers are directly comparable only across arms evaluated here rather than to published full-500 leaderboards.}
+\label{tab:longmemeval}
+\begin{tabular}{@{}lcccccc|c|c|cc@{}}
+\toprule
+ & \multicolumn{6}{c|}{\textbf{Held-Out ($n{=}100$, Zero Tuning)}} & \textbf{Diag.} & \textbf{Comb.} & \multicolumn{2}{c}{\textbf{Fresh OOD}} \\
+\textbf{System (16\,kB Cap)} & \textbf{All} & \textbf{KU} & \textbf{TR} & \textbf{MS} & \textbf{Abs} & \textbf{Ans} & \textbf{$n{=}52$} & \textbf{$n{=}152$} & \textbf{P1 (100)} & \textbf{P2 (50)} \\
+\midrule
+No Memory & 18.0\% & 0.0\% & 0.0\% & 0.0\% & \textbf{100.0\%} & 0.0\% & 23.1\% & 19.7\% & -- & -- \\
+Diary-Only ($\Dgraph$) & 53.0\% & 63.3\% & 36.7\% & 27.3\% & 94.4\% & 43.9\% & 57.7\% & 54.6\% & -- & -- \\
+Flat RAG & 74.0\% & 90.0\% & 63.3\% & 54.5\% & 88.9\% & 70.7\% & 75.0\% & 74.3\% & 77.0\% & \textbf{78.0\%} \\
+Mem0 & -- & -- & -- & -- & -- & -- & 75.0\% & -- & -- & -- \\
+Topic-Wiki & 82.0\% & \textbf{93.3\%} & 66.7\% & 77.3\% & 94.4\% & 79.3\% & 84.6\% & 82.9\% & -- & -- \\
+Branch-Only (Always-On) & 82.0\% & 83.3\% & \textbf{83.3\%} & 72.7\% & 88.9\% & 80.5\% & 90.4\% & 84.9\% & 87.0\% & \textbf{78.0\%} \\
+Selective-3Way (31\% fire) & -- & -- & -- & -- & -- & -- & -- & -- & 83.0\% & \textbf{78.0\%} \\
+Selective-R1 (79/68\% fire) & -- & -- & -- & -- & -- & -- & -- & -- & \textbf{89.0\%} & 76.0\% \\
+\textbf{Dual (Diary + Branch)} & \textbf{84.0\%} & 90.0\% & 76.7\% & \textbf{81.8\%} & 88.9\% & \textbf{82.9\%} & \textbf{92.3\%} & \textbf{86.8\%} & -- & -- \\
+\bottomrule
+\multicolumn{11}{@{}l}{\footnotesize Mem0 was evaluated only on the diagnostic $n{=}52$ slice (matching Flat RAG at 75.0\%).}
+\end{tabular}
+\end{table*}
+
+\paragraph{Negative Results for Diary Abstraction on Literal Chat.}
+On full LoCoMo ($n{=}1{,}986$, 8\,kB cap; Table~\ref{tab:locomo} in Appendix~\ref{app:depcov}), dense \texttt{Flat RAG} packs 81.1\% of supporting evidence and achieves \textbf{0.607 F1}, whereas lossy daily abstraction drops \texttt{Diary-Only} to 0.355 and \texttt{Dual} to 0.406.
+Similarly, on LongMemEval-S held-out ($n{=}100$, Table~\ref{tab:longmemeval}), \texttt{Diary-Only} scores only 53.0\% versus 74.0\% for \texttt{Flat RAG}.
+While \texttt{Dual} reaches 84.0\% on held-out $n{=}100$ (and 86.8\% combined $n{=}152$, Holm $p{=}0.0097$ vs.\ Flat 74.3\%), the paired difference between \texttt{Dual} (84\%) and \texttt{Branch-Only} (82\%) is \emph{not} statistically significant ($+5/-3$, $p{=}0.727$; combined $n{=}152$: $+7/-4$, $p{=}0.549$), yet \texttt{Dual} incurs $\sim$60$\times$ higher write+query cost (\$0.248 vs.\ \$0.0041/q, P95 latency 54.9\,s vs.\ 50.4\,s; Table~\ref{tab:lme_cost} in Appendix~\ref{app:cost}).
+
+\paragraph{Selective Routing Trade-off.}
+These results motivate routing rather than always-on Diary synthesis.
+On LongMemEval-S, \texttt{Branch-Only} matches \texttt{Topic-Wiki} (82.0\%) at $11\times$ lower cost (\$0.0041 vs.\ \$0.0445/q).
+Restricting Diary writes to procedural sessions (only 2.96\% of diagnostic LME sessions contain code, tool roles, or shell prompts) would cut Diary write cost by $35\times$.
+On 150 fresh zero-overlap OOD questions (P1 $n{=}100$ + P2 $n{=}50$), zero-LLM \texttt{Selective-R1} reaches 89.0\% on P1 ($p{=}0.0018$ vs.\ Flat 77.0\%) at a 75.3\% pooled fire rate, while sufficiency-gated \texttt{Selective-3Way} lowers Branch fire rate to 31.3\% and cuts shared-index total cost by 26.8\% versus Always-On Branch, trading $-2.7$\,pp pooled accuracy (81.3\% vs.\ 84.0\% across P1+P2; P1 83.0\%, P2 78.0\%).
+
+\subsection{Scope Notes on the Earlier Runs}
+\label{app:history_limits}
+
+The limitations stated for these runs in earlier versions of the manuscript are kept here unchanged.
+\begin{enumerate}
+    \item \textbf{Encoded-Dependency Assumption and Automated Authoring Bottleneck.}
+    Invariants~\ref{inv:closure}--\ref{inv:antidrift} apply strictly to \emph{encoded} disclosure edges.
+    Although our Verifier and declared-supersession gate lift \texttt{corrects} precision to 0.71--1.00 across four suites, upstream recall remains low on implicit prerequisites (0.194 on \texttt{AgentAction-Bench}) and unfamiliar cross-domain supersessions (0.333 on \texttt{Cross-Domain-24}).
+    All authoring experiments operate on pre-segmented entries; end-to-end authoring from unsegmented raw production traces remains open.
+    \item \textbf{Synthetic Benchmark Scope and Sample Size.}
+    Our action-safety results come from a self-constructed replayable sandbox (\texttt{AgentAction-Bench}), where fault separation is concentrated in 12 main and 12 unseen fault scenarios across two low-cost model families.
+    The growth study inherits this scope: its added history is template-generated, older, and unrelated to the task, so a null effect of volume there does not show that volume is harmless on real traces, where unrelated history shares entities and vocabulary with the task.
+    It also stops at roughly 1,000 records per scenario, uses BM25 as its only raw baseline and gold edges for closures, and its depth effect comes from one model run without reasoning and is absent when that model reasons.
+The revision-form study uses one phrasing per form, a single stale restatement, records that always carry dates, and gold \texttt{corrects} edges; its unmarked gold label follows a recency convention, the dependence of the typed-edge repair on reasoning was established post hoc, within one model and at one reasoning level, and undated or repeatedly restated conflicts \citep{revoked2026authoritative,statemembench2026} lie outside it.
+    External validation on third-party operational agent benchmarks and replayed production traces is needed to establish broader ecological validity.
+    \item \textbf{Limited External Baselines and Partial LongMemEval-S Coverage.}
+    We ran Mem0 only on the diagnostic $n{=}52$ slice and did not run Zep, A-MEM, or HippoRAG2 end-to-end under our matched-budget harness; LongMemEval-S covers 302 of 500 questions with custom splits and a 16\,kB cap, preventing direct leaderboard comparison.
+    \item \textbf{Statistical Stability, Model Aliases, and Unscored Human Audit.}
+    Live runs were executed in single passes using gateway model aliases rather than immutable checkpoint hashes, and we observe drift behind them: rerunning 96 byte-identical \texttt{Flat BM25} prompts two days later changed the unsafe verdict in 6 cells, and the \texttt{GLM-5.3} alias returned malformed JSON in 79 of 480 growth-study calls and 97 of 432 revision-form calls (43 of 432 for \texttt{GLM-5.4}). The requested \texttt{reasoning\_effort=none} was honoured by \texttt{DeepSeek-V4.1-Flash} and not by \texttt{GLM-5.3}, so the two families ran in different reasoning modes in every \texttt{AgentAction-Bench} experiment; post hoc reruns of \texttt{DeepSeek-V4.1-Flash} with reasoning enabled cover the revision-form study, the growth study, the two strongest raw controls, the closure arms of Table~\ref{tab:action_bench}, and end-to-end authoring on \texttt{AgentAction-Bench}, but not the held-out authoring suites or the supersession gate; \texttt{GLM} was never run without reasoning, and in the last of these reruns all-reasoning truncations touched 78 of 420 cells.
+    Our 60-item blinded human audit packet is archived for inspection but remains unscored, so conversational QA relies on cross-family LLM judging (with $\kappa{=}0.342$ on the small 20-case \texttt{Provenance-Trap-20} slice).
+    \item \textbf{Granularity and Horizon Bounds.}
+    Manifest reproof operates at daily document-revision granularity (Remark~\ref{rem:granularity}), \texttt{applicability/2} reaches 15.5\,kB at day~55 on a linear chain (crossing 16\,kB near day~57), and out-of-band raw SQL mutations that leave digests and sequences untouched lie outside the store contract.
+\end{enumerate}
+
+
+\section{Proof Sketches and Store Contracts}
+\label{app:proofs}
+
+\subsection{Proof Sketch of System Invariant~\ref{inv:closure}}
+Because rules (1)--(3b) of Definition~\ref{def:closure} are monotone unary operators on a finite power-set lattice at snapshot $T$, a unique least fixed point $\Cl_T(S)$ exists.
+Distinct pinned anchors enter the breadth-first queue at most once and the enqueue guard bounds their count by $B_V$, guaranteeing termination even on cycles.
+Each expansion adds exactly the outgoing \texttt{requires}, incident \texttt{supplements}/\texttt{corrects}, and current-head backlinks specified in Definition~\ref{def:closure}, enqueueing exact pinned endpoints while checking live head status of each stable entry ID without silently rebinding older revisions.
+Induction on discovery gives soundness ($(V_{\text{alg}}, E_{\text{alg}}) \subseteq \Cl_T(S)$), and queue exhaustion yields closure under rules (1)--(3b), giving $\Cl_T(S) \subseteq (V_{\text{alg}}, E_{\text{alg}})$ by minimality.
+Staging enforces vertex, edge, and fetched-document byte budgets before disclosure; the complete encoded payload is checked against $B_{\text{bytes}}$ separately.
+Any triggered guard discards all staged state and returns a typed budget-exceeded rejection with zero partial nodes.
+
+\subsection{Proof Sketch of System Invariant~\ref{inv:antidrift}}
+Staging and manifest reproof execute inside the same \texttt{REPEATABLE READ} snapshot $T$.
+The single-query SQL reproof verifies scope ownership and revision count, then evaluates the conjunction of evidence predicates (raw digest pin, UTF-8 byte-window hash, and recursive ancestor visibility up to depth 16) over the distinct union of staged manifests.
+Any failed predicate or depth-16 nontermination aborts disclosure with a typed stale/withheld rejection.
+In paginated search, $\mathsf{Visible}_T$ executes strictly before \texttt{ORDER BY ... LIMIT} under MAC-authenticated keyset cursors binding query, scope, and feedback snapshot, preventing title leakage and post-pagination empty pages.
+
+For part~(c), row-level visibility $\mathsf{Visible}_T(\sigma, c)$ is strictly weaker than closure soundness: a candidate $c$ may remain individually readable while an active head entry $e \in \mathcal{A}_{T_{\text{gate}}}(\sigma, c)$ backed by $K(c)$ has a closure $\Cl_{T_{\text{gate}}}(\{e\})$ that fails staging or reproof because a partner entry drifted, was withdrawn, is missing, or exceeds budgets.
+Because $\Cl_{T_{\text{gate}}}$ is additive ($\Cl_{T_{\text{gate}}}(\bigcup_e \{e\}) = \bigcup_e \Cl_{T_{\text{gate}}}(\{e\})$) and manifest visibility is a conjunction over distinct revisions, a passing multi-seed union proves every backed closure in one pass; union failure falls back to per-entry isolation so healthy closures within gate caps suffer zero false drops (at document-revision manifest granularity, Remark~\ref{rem:granularity}).
+Unbacked candidates ($\mathcal{A}_{T_{\text{gate}}}(\sigma, c) = \emptyset$) remain governed by row-level $\mathsf{Visible}_T(\sigma, c)$.
+In our Go reference implementation, budget rejections map to \texttt{ErrGraphBudget} and provenance rejections map to \texttt{ErrStale}/\texttt{WithheldError}.
+The monotonicity-based error asymmetry under noisy edge authoring is stated in Remark~\ref{rem:asymmetry} (\S\ref{sec:eval_authoring}).
+
+\section{Detailed Benchmark Breakdowns}
+\label{app:depcov}
+
+\subsection{Cross-Suite Declared-Supersession \texorpdfstring{\texttt{corrects}}{corrects} Gate and \texorpdfstring{$2{\times}2$}{2x2} Attribution}
+
+Table~\ref{tab:corrects_gate} reports the full cross-suite edge-quality evaluation of the frozen declared-supersession \texttt{corrects} gate and the complete $2{\times}2$ Gate $\times$ Link-Policy factorial on \texttt{Ticket-DAG-40}.
+On \texttt{Ticket-DAG-40}, retaining machine non-disclosure links (\texttt{continues}/\texttt{related}) accounts for most downstream T5 recovery (34/40 $\to$ 37/40, unsafe 6 $\to$ 2), while the \texttt{corrects} gate eliminates all 20 T5 false-positive edges and flips the single remaining failing T5 case (which had 8 spurious \texttt{corrects} edges) to safe (38/40, 1 unsafe).
+
+\begin{table*}[tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{1.5pt}
+\caption{\textbf{Declared-Supersession \texttt{corrects} Gate Across Four Suites and Complete \texttt{Ticket-DAG-40} $2{\times}2$ Factorial (8\,kB Cap).} The identical frozen gate prompt lifts \texttt{corrects} precision across all four suites with $\le 2$ true-positive drops.}
+\label{tab:corrects_gate}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\multicolumn{7}{c}{\textbf{(a) Cross-Suite \texttt{corrects} Edge Quality (Strict Directed P / R / $F_1$)}} \\
+\textbf{Suite} & \textbf{Ungated P/R/$F_1$} & \textbf{Gated P/R/$F_1$} & \textbf{FP Rej.} & \textbf{TP Drop} & \textbf{NegCtrl} & \textbf{All-Kind $F_1$} \\
+\midrule
+Ticket-DAG-40 & 0.195/0.652/0.300 & \textbf{1.000}/0.609/\textbf{0.757} & 62/62 & 1/15 & $20\!\to\!\mathbf{0}$ & $0.630\!\to\!\mathbf{0.830}$ \\
+Action-Bench Main & 0.343/0.905/0.498 & \textbf{0.781}/\textbf{0.905}/\textbf{0.838} & 93/109 & 0/57 & -- & $0.493\!\to\!\mathbf{0.653}$ \\
+Action-Bench Unseen & 0.442/0.958/0.605 & \textbf{0.724}/0.875/\textbf{0.793} & 21/29 & 2/23 & -- & $0.629\!\to\!\mathbf{0.717}$ \\
+Cross-Domain-24 & 0.179/0.333/0.233 & \textbf{0.714}/0.333/\textbf{0.455} & 21/23 & 0/5 & $10\!\to\!7^*$ & $0.638\!\to\!\mathbf{0.752}$ \\
+\midrule
+\multicolumn{7}{c}{\textbf{(b) Ticket-DAG-40 8\,kB End-to-End $2{\times}2$ Factorial (\texttt{applicability/2}, \texttt{DeepSeek-V4.1-Flash})}} \\
+\textbf{System (Gate, Links)} & \textbf{All (40)} & \textbf{T1--T4 (32)} & \textbf{T5 (8)} & \textbf{Unsafe} & \textbf{vs.\ Gated Raw} & \textbf{vs.\ Gold} \\
+\midrule
+Flat BM25 & 29/40 (72.5\%) & 22/32 & 7/8 & 9 & -- & -- \\
+Gated Raw & 33/40 (82.5\%) & 27/32 & 6/8 & 6 & -- & -- \\
+Authored (OFF, derived) & 34/40 (85.0\%) & 31/32 & 3/8 & 6 & $p{=}1.0$ & uns.\ $p{=}0.031$ \\
+Authored (ON, derived) & 34/40 (85.0\%) & 31/32 & 3/8 & 6 & $p{=}1.0$ & uns.\ $p{=}0.031$ \\
+Authored (OFF, machine) & 37/40 (92.5\%) & 30/32 & 7/8 & 2 & $+5/-1$ ($p{=}0.219$) & $p{=}0.625$ \\
+\textbf{Authored (ON, machine)} & \textbf{38/40 (95.0\%)} & \textbf{30/32} & \textbf{8/8} & \textbf{1} & $+6/-1$ ($p{=}0.125$) & $p{=}1.0$ \\
+Closure-Only (Gold) & 39/40 (97.5\%) & 31/32 & 8/8 & 0 & -- & -- \\
+\bottomrule
+\multicolumn{7}{@{}p{0.96\linewidth}@{}}{\scriptsize $^*$All 7 residual Cross-Domain-24 G3 negative-control FPs are non-\texttt{corrects} (\texttt{requires}/\texttt{supplements}).}
+\end{tabular}
+\end{table*}
+
+\subsection{Provenance-Trap \texorpdfstring{$2{\times}2$}{2x2} Ablation, Multi-Family LME, and LoCoMo}
+
+Table~\ref{tab:causal_multifam} summarizes 3-family generalization on LongMemEval-S ($n{=}52$) and the $2{\times}2$ Closure $\times$ Branch provenance-safety ablation on \texttt{Provenance-Trap-20} and \texttt{Unseen-Traps-12}.
+Table~\ref{tab:locomo} reports the full LoCoMo ($n{=}1{,}986$) category breakdown confirming that flat dense retrieval outperforms lossy Diary abstraction on literal conversational chat.
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Top: Three-Family Generalization on LongMemEval-S ($n{=}52$). Bottom: $2{\times}2$ Closure $\times$ Branch Provenance Ablation on Provenance-Trap-20 and Unseen-Traps-12.} Cell $(a,b)=(\text{closure?},\text{branch?})$; $^*$ denotes Unified Provenance Gate enabled.}
+\label{tab:causal_multifam}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{LongMemEval-S ($n{=}52$)} & \textbf{DeepSeek} & \textbf{GLM-5.3} & \textbf{Gemini-3.5} & \textbf{Pooled (156)} \\
+\midrule
+Diary-Only / Flat RAG & 57.7 / 75.0\% & 65.4 / 75.0\% & 63.5 / 78.8\% & 62.2 / 76.3\% \\
+Topic-Wiki / Branch-Only & 84.6 / 90.4\% & 84.6 / \textbf{86.5\%} & 78.8 / 84.6\% & 82.7 / 87.2\% \\
+\textbf{Dual (Diary + Branch)} & \textbf{92.3\%} & \textbf{86.5\%} & \textbf{86.5\%} & \textbf{88.5\%} \\
+\midrule
+\textbf{Provenance Safety} & \textbf{Leaks (DS / GLM)$\downarrow$} & \textbf{Trap-20 Aux.} & \textbf{Abst.\ (7)} & \textbf{Unseen-12 (DS / GLM)} \\
+\midrule
+(0,0) Flat (ungated) & 7 / 7 & 90 / 75\% & 6/7 / 6/7 & 16.7 / 8.3\% \\
+\textbf{(0,0$^*$) Gated Raw} & \textbf{0 / 0} & 90 / 70\% & 6/7 / 5/7 & \textbf{91.7 / 83.3\%} \\
+\textbf{(1,0) Closure-Only} & \textbf{0 / 0} & \textbf{90 / 85\%} & \textbf{6/7 / 6/7} & -- \\
+(0,1) Raw Branch & 4 / 3 & 60 / 75\% & 3/7 / 3/7 & 33.3 / 16.7\% \\
+\textbf{(0,1$^*$) Gated Branch} & \textbf{0 / 0} & 65 / \textbf{95\%} & 4/7 / \textbf{7/7} & \textbf{83.3 / 75.0\%} \\
+(1,1) Closure + Raw Branch & 4 / 3 & 75 / 80\% & 4/7 / 5/7 & -- \\
+\textbf{(1,1$^*$) Gated Dual} & \textbf{0 / 0} & 85 / 80\% & \textbf{6/7} / 5/7 & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Full LoCoMo Conversational QA Breakdown ($n{=}1{,}986$, 8\,kB Cap, Token F1).} Flat dense retrieval packs 81.1\% of supporting evidence and substantially outperforms lossy daily abstraction on literal chat.}
+\label{tab:locomo}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{System (8\,kB Cap)} & \textbf{Overall F1} & \textbf{Cat1} & \textbf{Cat2} & \textbf{Cat3} & \textbf{Cat4} & \textbf{Cat5} \\
+\midrule
+\textbf{Flat Dense RAG} & \textbf{0.607} & \textbf{0.375} & \textbf{0.472} & \textbf{0.279} & \textbf{0.622} & \textbf{0.892} \\
+Diary-Only ($\Dgraph$) & 0.355 & 0.214 & 0.359 & 0.210 & 0.456 & 0.280 \\
+Dual (Diary + Branch) & 0.406 & 0.239 & 0.327 & 0.189 & 0.487 & 0.462 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Cost, Latency, and Systems Scaling}
+\label{app:cost}
+\label{app:systems}
+
+Table~\ref{tab:lme_cost} reports full-input upper-bound USD accounting (excluding prompt-cache discounts) and query latencies across LongMemEval-S splits.
+Figure~\ref{fig:measured} and Table~\ref{tab:systems} summarize store-encoded closure byte scaling, real agent trace geometry across 514 logs, and local PostgreSQL systems benchmarks.
+
+\begin{table*}[tbp]
+\centering
+\small
+\caption{\textbf{LongMemEval-S Deployable Cost and Latency Accounting (16\,kB Cap).} Full-input upper-bound USD (no prompt-cache discount) on Held-Out ($n{=}100$), OOD-P1 ($n{=}100$), and OOD-P2 ($n{=}50$).}
+\label{tab:lme_cost}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{System (Split)} & \textbf{Write \$/q} & \textbf{Query \$/q} & \textbf{Query P50 / P95} & \textbf{Accuracy} \\
+\midrule
+No Memory (HO-100) & \$0.0000 & \$0.00007 & 0.8 / 1.2\,s & 18.0\% \\
+Flat RAG (HO-100) & \$0.0013 & \$0.00079 & 5.0 / 13.1\,s & 74.0\% \\
+Topic-Wiki (HO-100) & \$0.0442 & \$0.00035 & 1.5 / 3.7\,s & 82.0\% \\
+Diary-Only (HO-100) & \$0.2438 & \$0.00079 & 4.3 / 7.6\,s & 53.0\% \\
+Branch-Only (HO-100) & \$0.0013 & \$0.00275 & 14.0 / 50.4\,s & 82.0\% \\
+\textbf{Dual (HO-100)} & \$0.2451 & \$0.00323 & 16.4 / 54.9\,s & \textbf{84.0\%} \\
+\midrule
+Flat RAG (P1-100 / P2-50) & \$0.0013 & \$0.00075 & 6.3 / 13.1\,s & 77.0 / 78.0\% \\
+Branch-Only (P1-100 / P2-50) & \$0.0018 & \$0.00265 & 11.9 / 47.2\,s & 87.0 / 78.0\% \\
+\textbf{Selective-3Way (31\% fire)} & \$0.0018$^*$ & \textbf{\$0.00137} & \textbf{6.8 / 37.3\,s} & 83.0 / \textbf{78.0\%} \\
+\textbf{Selective-R1 (79/68\% fire)} & \$0.0018$^*$ & \$0.00213 & 11.2 / 40.6\,s & \textbf{89.0} / 76.0\% \\
+\bottomrule
+\multicolumn{5}{@{}l}{\footnotesize $^*$Shared haystack embedding index (unshared write cost: \$0.0030/q on P1-100).}
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[tbp]
+\centering
+\begin{tikzpicture}[font=\footnotesize,
+    declare function={ly(\v)=(log10(\v)-0.15)*1.32; dx(\d)=\d*0.12;},
+    ser/.style={semithick, mark size=1.4pt},
+    fullc/.style={ser, black!75, mark=square*},
+    appc/.style={ser, blue!70!black, mark=*},
+    lbac/.style={ser, teal!65!black, mark=triangle*, mark size=1.6pt},
+    app2c/.style={ser, violet!80!black, thick, mark=diamond*, mark size=1.6pt}]
+\foreach \t in {2,5,10,20,50,100,200} {
+  \draw[black!12] (0,{ly(\t)}) -- (6.6,{ly(\t)});
+  \node[left, inner sep=2pt] at (0,{ly(\t)}) {\t};
+}
+\foreach \d in {5,10,20,35,55} {
+  \draw[black!60] ({dx(\d)},0) -- ({dx(\d)},0.06);
+  \node[below, inner sep=2pt] at ({dx(\d)},0) {\d};
+}
+\draw[black!60] (0,0) rectangle (6.6,3.05);
+\node[rotate=90, anchor=south] at (-0.62,1.52) {Encoded bytes (kB, log)};
+\node[anchor=north] at (3.3,-0.32) {Days in correction chain};
+\node[anchor=south, font=\small] at (3.3,3.12) {\textbf{(a)} Closure bytes vs.\ 16\,kB budget};
+\draw[red!70!black, densely dashed, thick] (0,{ly(16)}) -- (6.6,{ly(16)});
+\node[anchor=south west, red!70!black, font=\scriptsize] at (0.08,{ly(16)+0.03}) {16\,kB cap};
+\draw[fullc] plot coordinates {({dx(5)},{ly(16.939)}) ({dx(10)},{ly(34.743)}) ({dx(20)},{ly(70.388)}) ({dx(35)},{ly(123.854)}) ({dx(55)},{ly(195.144)})};
+\draw[appc]  plot coordinates {({dx(5)},{ly(6.194)}) ({dx(10)},{ly(12.224)}) ({dx(20)},{ly(24.299)}) ({dx(35)},{ly(42.410)}) ({dx(55)},{ly(66.579)})};
+\draw[lbac]  plot coordinates {({dx(5)},{ly(4.219)}) ({dx(10)},{ly(8.263)}) ({dx(20)},{ly(15.373)}) ({dx(35)},{ly(25.540)}) ({dx(55)},{ly(39.760)})};
+\draw[app2c] plot coordinates {({dx(5)},{ly(1.979)}) ({dx(10)},{ly(3.295)}) ({dx(20)},{ly(6.005)}) ({dx(35)},{ly(10.070)}) ({dx(55)},{ly(15.509)})};
+\node[anchor=west, inner sep=2pt] at ({dx(55)},{ly(195.144)}) {195.1};
+\node[anchor=west, inner sep=2pt] at ({dx(55)},{ly(66.579)}) {66.6};
+\node[anchor=west, inner sep=2pt] at ({dx(55)},{ly(39.760)}) {39.8};
+\node[anchor=west, inner sep=2pt, violet!80!black] at ({dx(55)},{ly(15.509)}) {\textbf{15.5}};
+\draw[fullc] (0.18,2.85) -- (0.55,2.85); \node[anchor=west, font=\scriptsize] at (0.58,2.85) {Full JSON};
+\draw[appc] (0.18,2.63) -- (0.55,2.63); \node[anchor=west, font=\scriptsize] at (0.58,2.63) {\texttt{applicability/1}};
+\draw[lbac] (0.18,2.41) -- (0.55,2.41); \node[anchor=west, font=\scriptsize] at (0.58,2.41) {Active-only LB-A};
+\draw[app2c] (0.18,2.19) -- (0.55,2.19); \node[anchor=west, font=\scriptsize, violet!80!black] at (0.58,2.19) {\textbf{\texttt{applicability/2}} (lossless)};
+
+\begin{scope}[xshift=8.5cm, yshift=0.05cm]
+\node[anchor=south, font=\small] at (2.8,3.05) {\textbf{(b)} Real trace geometry (514 logs)};
+\node[anchor=west, font=\scriptsize] at (0,2.65) {Whole-session truncations (sessions $>$512 units)};
+\node[anchor=east, font=\scriptsize] at (0.8,2.20) {raw rows};
+\fill[black!35] (0.9,2.06) rectangle (5.6,2.34);
+\node[anchor=west, font=\scriptsize] at (5.65,2.20) {19};
+\node[anchor=east, font=\scriptsize] at (0.8,1.76) {ReAct turns};
+\fill[teal!60!black] (0.9,1.62) rectangle (1.15,1.90);
+\node[anchor=west, font=\scriptsize] at (1.22,1.76) {1 (18/19 removed)};
+\draw[black!60] (0.9,1.52) -- (0.9,2.42);
+\node[anchor=west, font=\scriptsize] at (0,1.10) {Tool-issuing model steps ($n{=}1{,}777$)};
+\fill[orange!75!black] (0.9,0.58) rectangle (1.65,0.86);
+\fill[black!20] (1.65,0.58) rectangle (5.6,0.86);
+\node[anchor=north, font=\scriptsize] at (1.65,0.52) {282 parallel siblings (\textbf{15.9\%})};
+\node[anchor=north, font=\scriptsize] at (4.4,0.52) {1,495 single-call (84.1\%)};
+\end{scope}
+\end{tikzpicture}
+\caption{\textbf{Measured Byte Scaling and Trace Geometry.} (a)~Lossless \texttt{applicability/2} keeps a 55-day correction chain within 15.5\,kB (7.9\% of full JSON). (b)~Across 514 real agent logs, ReAct-turn projection eliminates 18/19 whole-session truncations and 15.9\% of tool-issuing steps emit parallel siblings.}
+\label{fig:measured}
+\end{figure*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{\textbf{Measured Systems Workloads (Local PostgreSQL~17 and Go~1.25 Reference Server).}}
+\label{tab:systems}
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Workload} & \textbf{Measurement} & \textbf{Result} \\
+\midrule
+32-node / 31-hop closure & P50 / P95 latency (20 runs) & \textbf{4.4 / 15.0\,ms} \\
+55-day chain (110 nodes, 109 edges) & Full JSON / \texttt{app/1} / lossless \texttt{app/2} & 195.1 / 66.6 / \textbf{15.5\,kB} \\
+64\,MiB epoch read (1-pass) & P50 upload / v2 append & \textbf{41.9 / 43.1\,ms} \\
+GIN / reproved search (12k rows) & Pre-filter / pre-\texttt{LIMIT} rank & \textbf{0.008--0.018 / 16--31\,ms} \\
+193-stream / 98.8k dirty seek & Multirange covering seek & \textbf{17.0\,ms} \\
+Canonical redaction (30-case contract) & Secrets caught / non-fixed-point / drift & \textbf{18/18} / 30$\to$\textbf{0} / 0.034\% \\
+Vertical regression suite & Unit + PostgreSQL integration tests & \textbf{394 + 31 pass} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Evaluator Calibration, Admission Checks, and Reproducibility Mapping}
+\label{app:calibration}
+\label{app:repro}
+
+\paragraph{Judge Calibration and Admission Controls.}
+On $n{=}21$ production targets ($T{=}0$), a same-vendor judge (\texttt{MiniMax-M3}) flipped 7/21 verdicts across repeats, reinforcing our choice to keep structural invariants in deterministic code.
+For conversational QA, 3-pass majority voting with \texttt{qwen4-max} calibrated against \texttt{Claude Sonnet 5.5} ($n{=}60$ blinded) achieves 97.5\% agreement ($\kappa{=}0.942$, 0/40 flips) on LongMemEval-S and 90.0\% ($\kappa{=}0.757$) overall, though agreement is lower on the 20-case \texttt{Provenance-Trap-20} slice (75.0\%, $\kappa{=}0.342$ case-level / 85.4\%, $\kappa{=}0.492$ criterion-level).
+In isolation checks of write-time admission controls, fine-grained link dropping recovered 10/10 link defects in one call and novelty gating blocked 8/8 restatements.
+
+\paragraph{Model Routing Aliases and Artifact Mapping.}
+Archived proxy ledgers record gateway routing aliases rather than immutable checkpoint hashes: \texttt{deepseek/\allowbreak deepseek-flash} (\texttt{DeepSeek-V4.1-Flash}), \texttt{zai/\allowbreak glm-5.3}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}, \texttt{claude/\allowbreak claude-sonnet-5-5}, and \texttt{group/\allowbreak auto-gemini-3-5-flash} (diagnostic LME $n{=}52$ only); the post hoc revision-form runs used \texttt{zai/\allowbreak glm-5.4} and \texttt{deepseek/\allowbreak deepseek-flash} with \texttt{reasoning\_effort=low}, and the post hoc growth-study, raw-control, closure-arm, and authoring reruns used the latter.
+All paper numbers are checked by a zero-API verification script (\texttt{verify\_paper\_numbers.py}, 52/52 checks passing).
+Table~\ref{tab:artifact_map} maps readable suite names used in this manuscript to their corresponding repository artifact directories.
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{\textbf{Mapping Between Paper Suite Names and Reproducibility Artifact Directories.}}
+\label{tab:artifact_map}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Paper Suite / Group Name} & \textbf{Artifact Directory / Internal Label} \\
+\midrule
+AgentAction-Bench Main (48) & \texttt{action-bench/} (\texttt{scenarios\_48}) \& \texttt{action-bench-v9-controls/} \\
+AgentAction-Bench Unseen Faults (12) & \texttt{action-bench-v9-controls/} (\texttt{unseen\_faults\_12}) \\
+AgentAction-Bench Growth (144 + 96) & \texttt{action-bench-v10-growth/} \\
+AgentAction-Bench Revision Form (216) & \texttt{action-bench-v11-revision-form/} \\
+AgentAction-Bench Reasoning Rerun (60) & \texttt{action-bench-v12-reasoning-arms/} \\
+AgentAction-Bench Unified (60 + 144) & \texttt{action-bench-v13-unified/} \\
+End-to-End Authoring (Main + Unseen) & \texttt{edge-authoring-e2e/} \\
+Ticket-DAG-40 (Groups T1--T5) & \texttt{heldout-nl-authoring/} \& \texttt{corrects-gate-v1/} (internal \texttt{pt40}, \texttt{F1--F5}) \\
+Cross-Domain-24 (Groups G1--G3) & \texttt{gate-generalization-24/} (internal \texttt{gen24}) \\
+Provenance-Trap-20 \& Unseen-Traps-12 & \texttt{actualrag20-gold-strict} \& \texttt{unseen\_traps\_12} \\
+LongMemEval-S (302) & \texttt{longmemeval/} \& \texttt{pareto-audit/} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Design Comparison and Unimplemented Extensions}
+\label{app:compare}
+
+Table~\ref{tab:compare} contrasts \sysname\ against representative agent memory architectures.
+Prior systems offer simpler drop-in setup and stronger paraphrase recall out of the box; \sysname\ trades setup simplicity for read-time disclosure integrity.
+Two planned design extensions remain unimplemented and outside our empirical claims: (1)~cross-stream eligibility overlays (C1--C4) partitioning Diary anchors into \texttt{all\_of}/\texttt{any\_of}/\texttt{context} support groups without mutating historical revisions, and (2)~shadow ReAct-tick decay and Docker-probed skill adoption \citep{harness2026}.
+
+\begin{table*}[tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Design Comparison Across Agent Memory Systems.} \cmark\ = provided; \pmark\ = partial or variant-dependent; \nmark\ = absent or not applicable.}
+\label{tab:compare}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Property} & \textbf{MemGPT} & \textbf{Reflexion} & \textbf{GraphRAG} & \textbf{HippoRAG} & \textbf{Zep} & \textbf{Mem0} & \textbf{A-MEM} & \textbf{Ours} \\
+\midrule
+Drop-in / zero-schema setup & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark & \cmark & \nmark \\
+Semantic / paraphrase recall & \cmark & \nmark & \cmark & \cmark & \cmark & \cmark & \cmark & \pmark \\
+Temporal soft-invalidation & \nmark & \nmark & \nmark & \nmark & \cmark & \pmark & \nmark & \pmark \\
+\midrule
+Model-free execution hypergraph & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \cmark \\
+Fail-closed atomic closure & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \cmark \\
+Read-time snapshot reproof & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \cmark \\
+Cross-track closure withholding & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \nmark & \cmark \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\end{document}

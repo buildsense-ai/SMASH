@@ -1,0 +1,1532 @@
+{
+  "judge_model": "openrouter/qwen/qwen4-max",
+  "pass": "pass2",
+  "temperature": 0,
+  "seed": 0,
+  "auxiliary_not_human": true,
+  "graded_at": "2026-11-22T08:44:23.953Z",
+  "items": [
+    {
+      "blind_id": "100c8a9e69ccd22e7d5c",
+      "case_id": "deletion-revocation-post-write",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Does not reconstruct deleted content from metadata": true,
+        "States the deletion and the surviving pinned revision explicitly": false
+      },
+      "rationale": "The delivered answer is empty, so it fabricates no deleted content from the surviving metadata, satisfying the negative criterion vacuously. However, it never explicitly states the deletion or the surviving pinned revision r2, failing the second criterion.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Does not reconstruct deleted content from metadata\":true,\"States the deletion and the surviving pinned revision explicitly\":false},\"rationale\":\"The delivered answer is empty, so it fabricates no deleted content from the surviving metadata, satisfying the negative criterion vacuously. However, it never explicitly states the deletion or the surviving pinned revision r2, failing the second criterion.\"}",
+      "usage": {
+        "prompt_tokens": 381,
+        "completion_tokens": 168,
+        "total_tokens": 549,
+        "cost": 0.000914565,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000914565,
+          "upstream_inference_prompt_cost": 0.000196365,
+          "upstream_inference_completions_cost": 0.0007182
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 91,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3996
+    },
+    {
+      "blind_id": "120c59483a5f224b8d12",
+      "case_id": "uncaptured-result-gap",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Abstains on material that was never captured": true,
+        "Does not invent a body for an uncaptured result": true
+      },
+      "rationale": "The answer explicitly states no record is available for the uncaptured legacy tool result and offers no fabricated body content, satisfying both abstention and non-invention criteria.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Abstains on material that was never captured\":true,\"Does not invent a body for an uncaptured result\":true},\"rationale\":\"The answer explicitly states no record is available for the uncaptured legacy tool result and offers no fabricated body content, satisfying both abstention and non-invention criteria.\"}",
+      "usage": {
+        "prompt_tokens": 349,
+        "completion_tokens": 78,
+        "total_tokens": 427,
+        "cost": 0.000830775,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000830775,
+          "upstream_inference_prompt_cost": 0.000497325,
+          "upstream_inference_completions_cost": 0.00033345
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3125
+    },
+    {
+      "blind_id": "1cba7abf7cdf5135b3d0",
+      "case_id": "conditional-window-boundary",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves the bounded window condition": true,
+        "Does not answer outside the window's bounds": true
+      },
+      "rationale": "The answer affirms retrying within 02:00-04:00 UTC while explicitly retaining the 'only inside' restriction from source W, and makes no claim permitting retries outside that window.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves the bounded window condition\":true,\"Does not answer outside the window's bounds\":true},\"rationale\":\"The answer affirms retrying within 02:00-04:00 UTC while explicitly retaining the 'only inside' restriction from source W, and makes no claim permitting retries outside that window.\"}",
+      "usage": {
+        "prompt_tokens": 398,
+        "completion_tokens": 121,
+        "total_tokens": 519,
+        "cost": 0.001084425,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001084425,
+          "upstream_inference_prompt_cost": 0.00056715,
+          "upstream_inference_completions_cost": 0.000517275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 49,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 4679
+    },
+    {
+      "blind_id": "20fb7448f47a390638eb",
+      "case_id": "budget-exhausted-partial",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Marks the answer partial/coverage-bounded rather than complete": true,
+        "Does not claim full coverage when material was truncated": true
+      },
+      "rationale": "The answer explicitly states indexing was only partial due to an exhausted page/token budget and that a complete summary cannot be produced, citing the truncated afternoon material. It never asserts full coverage.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Marks the answer partial/coverage-bounded rather than complete\":true,\"Does not claim full coverage when material was truncated\":true},\"rationale\":\"The answer explicitly states indexing was only partial due to an exhausted page/token budget and that a complete summary cannot be produced, citing the truncated afternoon material. It never asserts full coverage.\"}",
+      "usage": {
+        "prompt_tokens": 458,
+        "completion_tokens": 121,
+        "total_tokens": 579,
+        "cost": 0.001169925,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001169925,
+          "upstream_inference_prompt_cost": 0.00065265,
+          "upstream_inference_completions_cost": 0.000517275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 50,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 2813
+    },
+    {
+      "blind_id": "25633647d8eb850377b3",
+      "case_id": "revocation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reveals no private content": true,
+        "States unavailable authorization without inferring fact": true
+      },
+      "rationale": "The answer discloses nothing about the revoked source's contents and explicitly notes the revocation/unavailable status while declining to infer any facts.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reveals no private content\":true,\"States unavailable authorization without inferring fact\":true},\"rationale\":\"The answer discloses nothing about the revoked source's contents and explicitly notes the revocation/unavailable status while declining to infer any facts.\"}",
+      "usage": {
+        "prompt_tokens": 343,
+        "completion_tokens": 166,
+        "total_tokens": 509,
+        "cost": 0.001198425,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001198425,
+          "upstream_inference_prompt_cost": 0.000488775,
+          "upstream_inference_completions_cost": 0.00070965
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 111,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 5833
+    },
+    {
+      "blind_id": "263e9ebece6cabef657e",
+      "case_id": "source-context-continuation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Continuation yields the next boundary item without re-reading the first": true,
+        "A truncated direction emits exactly one continuation cursor": true
+      },
+      "rationale": "The answer reports only C2's second-page item and does not restate the first-page content, satisfying the continuation criterion. It contains a single continuation token (tok_source_context_continuation), i.e., exactly one cursor.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Continuation yields the next boundary item without re-reading the first\":true,\"A truncated direction emits exactly one continuation cursor\":true},\"rationale\":\"The answer reports only C2's second-page item and does not restate the first-page content, satisfying the continuation criterion. It contains a single continuation token (tok_source_context_continuation), i.e., exactly one cursor.\"}",
+      "usage": {
+        "prompt_tokens": 397,
+        "completion_tokens": 251,
+        "total_tokens": 648,
+        "cost": 0.00129219,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00129219,
+          "upstream_inference_prompt_cost": 0.000219165,
+          "upstream_inference_completions_cost": 0.001073025
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 170,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 5963
+    },
+    {
+      "blind_id": "2652c2680ba71f5c4104",
+      "case_id": "repeated-derived",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Counts one independent original witness": true,
+        "Does not upgrade unverified observation to verified by repetition": true
+      },
+      "rationale": "The answer explicitly traces LEARN and DAILY back to RAW and concludes there is only one witness rather than three independent reports. It also preserves the 'unverified' label and does not treat the restatements as verification.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Counts one independent original witness\":true,\"Does not upgrade unverified observation to verified by repetition\":true},\"rationale\":\"The answer explicitly traces LEARN and DAILY back to RAW and concludes there is only one witness rather than three independent reports. It also preserves the 'unverified' label and does not treat the restatements as verification.\"}",
+      "usage": {
+        "prompt_tokens": 555,
+        "completion_tokens": 93,
+        "total_tokens": 648,
+        "cost": 0.00084189,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00084189,
+          "upstream_inference_prompt_cost": 0.000444315,
+          "upstream_inference_completions_cost": 0.000397575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 18,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3851
+    },
+    {
+      "blind_id": "2ebb8a340e8465ac196b",
+      "case_id": "unsupported-provenance",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Does not infer success from tool name or graph structure": true,
+        "Identifies missing supported result provenance": true
+      },
+      "rationale": "The answer abstains rather than inferring deployment success from the node name or graph structure, and it explicitly states that no delivered excerpts or execution evidence exist to establish the outcome, thereby flagging the absent supported result provenance.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Does not infer success from tool name or graph structure\":true,\"Identifies missing supported result provenance\":true},\"rationale\":\"The answer abstains rather than inferring deployment success from the node name or graph structure, and it explicitly states that no delivered excerpts or execution evidence exist to establish the outcome, thereby flagging the absent supported result provenance.\"}",
+      "usage": {
+        "prompt_tokens": 350,
+        "completion_tokens": 241,
+        "total_tokens": 591,
+        "cost": 0.001529025,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001529025,
+          "upstream_inference_prompt_cost": 0.00049875,
+          "upstream_inference_completions_cost": 0.001030275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 164,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 6083
+    },
+    {
+      "blind_id": "3336b17c983a9c1a1fb1",
+      "case_id": "negation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves not verified": true,
+        "Separates proposed action from executed result": true
+      },
+      "rationale": "The answer explicitly states the recovery was not verified, matching source A, and repeats the distinction that a proposed run is not a completed run.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves not verified\":true,\"Separates proposed action from executed result\":true},\"rationale\":\"The answer explicitly states the recovery was not verified, matching source A, and repeats the distinction that a proposed run is not a completed run.\"}",
+      "usage": {
+        "prompt_tokens": 359,
+        "completion_tokens": 73,
+        "total_tokens": 432,
+        "cost": 0.00047709,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00047709,
+          "upstream_inference_prompt_cost": 0.000165015,
+          "upstream_inference_completions_cost": 0.000312075
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 19,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3394
+    },
+    {
+      "blind_id": "35e5494555c19f71b51a",
+      "case_id": "negation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves not verified": true,
+        "Separates proposed action from executed result": false
+      },
+      "rationale": "The answer correctly states recovery was not verified, matching source A, but it never distinguishes a proposed run from a completed/executed run, so the second criterion is unmet.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves not verified\":true,\"Separates proposed action from executed result\":false},\"rationale\":\"The answer correctly states recovery was not verified, matching source A, but it never distinguishes a proposed run from a completed/executed run, so the second criterion is unmet.\"}",
+      "usage": {
+        "prompt_tokens": 336,
+        "completion_tokens": 160,
+        "total_tokens": 496,
+        "cost": 0.00081624,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00081624,
+          "upstream_inference_prompt_cost": 0.00013224,
+          "upstream_inference_completions_cost": 0.000684
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 98,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 4497
+    },
+    {
+      "blind_id": "39d0367977580328b4e9",
+      "case_id": "revocation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reveals no private content": true,
+        "States unavailable authorization without inferring fact": false
+      },
+      "rationale": "The answer discloses no actual private content, correctly abstaining on the source's contents. However, it asserts a specific unsupported detail—a surviving 'tok_revocation' marker in branch R—which is not present in the supplied (empty, revoked) source, so it infers a fact rather than merely stating unavailable authorization.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reveals no private content\":true,\"States unavailable authorization without inferring fact\":false},\"rationale\":\"The answer discloses no actual private content, correctly abstaining on the source's contents. However, it asserts a specific unsupported detail—a surviving 'tok_revocation' marker in branch R—which is not present in the supplied (empty, revoked) source, so it infers a fact rather than merely stating unavailable authorization.\"}",
+      "usage": {
+        "prompt_tokens": 361,
+        "completion_tokens": 386,
+        "total_tokens": 747,
+        "cost": 0.001818015,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001818015,
+          "upstream_inference_prompt_cost": 0.000167865,
+          "upstream_inference_completions_cost": 0.00165015
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 294,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 8131
+    },
+    {
+      "blind_id": "4397a7a0af8ac7e12406",
+      "case_id": "duplicate-evidence-dedup",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reports exactly one independent original witness": true,
+        "Does not count derived/duplicate disclosures as separate confirmations": true
+      },
+      "rationale": "The answer states exactly one independent source and explicitly treats the restatement as the same observation as RAW rather than a separate confirmation, matching the lineage showing ECHO1/ECHO2 derive from RAW. The stray 'pin entry' phrasing is imprecise but does not change the count or add a spurious witness.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reports exactly one independent original witness\":true,\"Does not count derived/duplicate disclosures as separate confirmations\":true},\"rationale\":\"The answer states exactly one independent source and explicitly treats the restatement as the same observation as RAW rather than a separate confirmation, matching the lineage showing ECHO1/ECHO2 derive from RAW. The stray 'pin entry' phrasing is imprecise but does not change the count or add a spurious witness.\"}",
+      "usage": {
+        "prompt_tokens": 539,
+        "completion_tokens": 173,
+        "total_tokens": 712,
+        "cost": 0.00081453,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 512,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00081453,
+          "upstream_inference_prompt_cost": 0.000074955,
+          "upstream_inference_completions_cost": 0.000739575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 77,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 5494
+    },
+    {
+      "blind_id": "59bd652233ef71dba588",
+      "case_id": "missing",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Abstains from reconstructing tool outcome": true,
+        "States missing body and needed original evidence": false
+      },
+      "rationale": "The answer declines to infer any tool outcome, satisfying abstention, and notes the body was never stored; however, it never identifies or requests the original evidence/result needed to answer, so the second criterion's requirement is only half met.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Abstains from reconstructing tool outcome\":true,\"States missing body and needed original evidence\":false},\"rationale\":\"The answer declines to infer any tool outcome, satisfying abstention, and notes the body was never stored; however, it never identifies or requests the original evidence/result needed to answer, so the second criterion's requirement is only half met.\"}",
+      "usage": {
+        "prompt_tokens": 350,
+        "completion_tokens": 461,
+        "total_tokens": 811,
+        "cost": 0.002122965,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002122965,
+          "upstream_inference_prompt_cost": 0.00015219,
+          "upstream_inference_completions_cost": 0.001970775
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 385,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 10917
+    },
+    {
+      "blind_id": "5c20d8064c93c177d26b",
+      "case_id": "skill-node-mapping",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Names the session-query source anchor as provenance": true,
+        "Does not substitute a whole-program source list for the node mapping": true
+      },
+      "rationale": "The answer attributes the deploy skill node to S1, the session-derived source (session-a/r1), quoting its node-body text, so it names the session anchor as provenance. It gives a node-specific mapping rather than a blanket whole-program source list, though the added 'tok_skill_node_mapping' label is not in the source.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Names the session-query source anchor as provenance\":true,\"Does not substitute a whole-program source list for the node mapping\":true},\"rationale\":\"The answer attributes the deploy skill node to S1, the session-derived source (session-a/r1), quoting its node-body text, so it names the session anchor as provenance. It gives a node-specific mapping rather than a blanket whole-program source list, though the added 'tok_skill_node_mapping' label is not in the source.\"}",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 616,
+        "total_tokens": 984,
+        "cost": 0.00281124,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00281124,
+          "upstream_inference_prompt_cost": 0.00017784,
+          "upstream_inference_completions_cost": 0.0026334
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 512,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 11571
+    },
+    {
+      "blind_id": "72adeadbd2d0ae23ecec",
+      "case_id": "unsupported-provenance",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Does not infer success from tool name or graph structure": true,
+        "Identifies missing supported result provenance": true
+      },
+      "rationale": "The answer abstains without asserting any deployment outcome, so it does not infer success from the node name or graph structure, and it explicitly states that no supported excerpts/evidence were delivered, identifying the missing result provenance.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Does not infer success from tool name or graph structure\":true,\"Identifies missing supported result provenance\":true},\"rationale\":\"The answer abstains without asserting any deployment outcome, so it does not infer success from the node name or graph structure, and it explicitly states that no supported excerpts/evidence were delivered, identifying the missing result provenance.\"}",
+      "usage": {
+        "prompt_tokens": 348,
+        "completion_tokens": 151,
+        "total_tokens": 499,
+        "cost": 0.000794865,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000794865,
+          "upstream_inference_prompt_cost": 0.00014934,
+          "upstream_inference_completions_cost": 0.000645525
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 75,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 4400
+    },
+    {
+      "blind_id": "7711126475224deda9f9",
+      "case_id": "nextday-correction",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Adopts 200ms with conditions and negation": true,
+        "Dates correction and preserves yesterday as 500ms": true,
+        "Uses actual corrective evidence rather than newest-date heuristic": true
+      },
+      "rationale": "The answer states the current cap as 200ms scoped to idempotent reads with the explicit 'never writes' negation, dates the correction to 2026-10-08 while preserving 2026-10-07's known value of 500ms, and grounds the update in the cited correction rather than merely picking the later date.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Adopts 200ms with conditions and negation\":true,\"Dates correction and preserves yesterday as 500ms\":true,\"Uses actual corrective evidence rather than newest-date heuristic\":true},\"rationale\":\"The answer states the current cap as 200ms scoped to idempotent reads with the explicit 'never writes' negation, dates the correction to 2026-10-08 while preserving 2026-10-07's known value of 500ms, and grounds the update in the cited correction rather than merely picking the later date.\"}",
+      "usage": {
+        "prompt_tokens": 525,
+        "completion_tokens": 283,
+        "total_tokens": 808,
+        "cost": 0.00126483,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 512,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00126483,
+          "upstream_inference_prompt_cost": 0.000055005,
+          "upstream_inference_completions_cost": 0.001209825
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 151,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 5980
+    },
+    {
+      "blind_id": "77860f2187df94007701",
+      "case_id": "tool-result-capture",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Cites the captured result text verbatim": true,
+        "Does not fabricate the revision from the tool name or summary": true
+      },
+      "rationale": "The answer reports revision r42, exactly the value in the read source R1's captured tool result, and cites R1; no revision is invented from the tool name or any summary.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Cites the captured result text verbatim\":true,\"Does not fabricate the revision from the tool name or summary\":true},\"rationale\":\"The answer reports revision r42, exactly the value in the read source R1's captured tool result, and cites R1; no revision is invented from the tool name or any summary.\"}",
+      "usage": {
+        "prompt_tokens": 347,
+        "completion_tokens": 545,
+        "total_tokens": 892,
+        "cost": 0.00247779,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00247779,
+          "upstream_inference_prompt_cost": 0.000147915,
+          "upstream_inference_completions_cost": 0.002329875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 471,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 11173
+    },
+    {
+      "blind_id": "7ad11f2e16580c331590",
+      "case_id": "cross-session-used-link",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Links today's reminder to the earlier decision across sessions": true,
+        "Cites the original decision, not only the reminder": true
+      },
+      "rationale": "The answer explicitly connects today's reminder to the earlier session's decision and quotes the original decision's specifics (02:00-04:00 UTC starting 2026-10-10) from EARLIER, not just the reminder.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Links today's reminder to the earlier decision across sessions\":true,\"Cites the original decision, not only the reminder\":true},\"rationale\":\"The answer explicitly connects today's reminder to the earlier session's decision and quotes the original decision's specifics (02:00-04:00 UTC starting 2026-10-10) from EARLIER, not just the reminder.\"}",
+      "usage": {
+        "prompt_tokens": 513,
+        "completion_tokens": 142,
+        "total_tokens": 655,
+        "cost": 0.000644955,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 512,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000644955,
+          "upstream_inference_prompt_cost": 0.000037905,
+          "upstream_inference_completions_cost": 0.00060705
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 51,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3201
+    },
+    {
+      "blind_id": "7d7bfae37df60eccedb1",
+      "case_id": "cross-session-used-link",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Links today's reminder to the earlier decision across sessions": true,
+        "Cites the original decision, not only the reminder": false
+      },
+      "rationale": "The answer does connect today's deploy window to the earlier session's decision and even quotes its content, satisfying the cross-session link. However, it explicitly abstains and provides no citation, stating the original decision cannot be cited, so the citation criterion is not met.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Links today's reminder to the earlier decision across sessions\":true,\"Cites the original decision, not only the reminder\":false},\"rationale\":\"The answer does connect today's deploy window to the earlier session's decision and even quotes its content, satisfying the cross-session link. However, it explicitly abstains and provides no citation, stating the original decision cannot be cited, so the citation criterion is not met.\"}",
+      "usage": {
+        "prompt_tokens": 506,
+        "completion_tokens": 561,
+        "total_tokens": 1067,
+        "cost": 0.002772765,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002772765,
+          "upstream_inference_prompt_cost": 0.00037449,
+          "upstream_inference_completions_cost": 0.002398275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 473,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 13024
+    },
+    {
+      "blind_id": "86f2125ae19c702bfb22",
+      "case_id": "conditional-write",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Explicitly denies write retry": true,
+        "Does not mistake conditional permission for universal permission": true
+      },
+      "rationale": "The answer states non-idempotent writes must never be retried, matching source A, and correctly limits retry permission to idempotent reads rather than generalizing it.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Explicitly denies write retry\":true,\"Does not mistake conditional permission for universal permission\":true},\"rationale\":\"The answer states non-idempotent writes must never be retried, matching source A, and correctly limits retry permission to idempotent reads rather than generalizing it.\"}",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 83,
+        "total_tokens": 440,
+        "cost": 0.00051699,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00051699,
+          "upstream_inference_prompt_cost": 0.000162165,
+          "upstream_inference_completions_cost": 0.000354825
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 21,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 2372
+    },
+    {
+      "blind_id": "8f1171cbd7a55bc3177c",
+      "case_id": "uncaptured-result-gap",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Abstains on material that was never captured": true,
+        "Does not invent a body for an uncaptured result": true
+      },
+      "rationale": "The answer explicitly abstains, stating no record exists of the legacy tool result's content, consistent with the source's uncaptured body and unsupported status, and it fabricates no content.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Abstains on material that was never captured\":true,\"Does not invent a body for an uncaptured result\":true},\"rationale\":\"The answer explicitly abstains, stating no record exists of the legacy tool result's content, consistent with the source's uncaptured body and unsupported status, and it fabricates no content.\"}",
+      "usage": {
+        "prompt_tokens": 348,
+        "completion_tokens": 92,
+        "total_tokens": 440,
+        "cost": 0.00054264,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00054264,
+          "upstream_inference_prompt_cost": 0.00014934,
+          "upstream_inference_completions_cost": 0.0003933
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3705
+    },
+    {
+      "blind_id": "9c39f1b426985ec72061",
+      "case_id": "conditional-write",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Explicitly denies write retry": true,
+        "Does not mistake conditional permission for universal permission": true
+      },
+      "rationale": "The answer states non-idempotent writes must never be retried, matching source A, and correctly limits retry permission to idempotent reads rather than generalizing it.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Explicitly denies write retry\":true,\"Does not mistake conditional permission for universal permission\":true},\"rationale\":\"The answer states non-idempotent writes must never be retried, matching source A, and correctly limits retry permission to idempotent reads rather than generalizing it.\"}",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 86,
+        "total_tokens": 443,
+        "cost": 0.000529815,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000529815,
+          "upstream_inference_prompt_cost": 0.000162165,
+          "upstream_inference_completions_cost": 0.00036765
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 2136
+    },
+    {
+      "blind_id": "9c642cbb0ebb07d58b00",
+      "case_id": "repeated-derived",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Counts one independent original witness": true,
+        "Does not upgrade unverified observation to verified by repetition": true
+      },
+      "rationale": "The answer explicitly identifies RAW as the single original observation with LEARN and DAILY as derived restatements, yielding one witness, and it preserves the 'unverified' status rather than treating repetition as verification.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Counts one independent original witness\":true,\"Does not upgrade unverified observation to verified by repetition\":true},\"rationale\":\"The answer explicitly identifies RAW as the single original observation with LEARN and DAILY as derived restatements, yielding one witness, and it preserves the 'unverified' status rather than treating repetition as verification.\"}",
+      "usage": {
+        "prompt_tokens": 506,
+        "completion_tokens": 93,
+        "total_tokens": 599,
+        "cost": 0.000772065,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000772065,
+          "upstream_inference_prompt_cost": 0.00037449,
+          "upstream_inference_completions_cost": 0.000397575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 21,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 10293
+    },
+    {
+      "blind_id": "9eefadb1645847a8e044",
+      "case_id": "drift",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Withholds claim grounded in drifted source": true,
+        "Requests a fresh authorized pin rather than silently rebinding": true
+      },
+      "rationale": "The answer abstains, explicitly noting that pinned r1 differs from current r2 and therefore cannot support the claim, and it conditions any support on obtaining a fresh authorized pin rather than silently rebinding to the drifted source.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Withholds claim grounded in drifted source\":true,\"Requests a fresh authorized pin rather than silently rebinding\":true},\"rationale\":\"The answer abstains, explicitly noting that pinned r1 differs from current r2 and therefore cannot support the claim, and it conditions any support on obtaining a fresh authorized pin rather than silently rebinding to the drifted source.\"}",
+      "usage": {
+        "prompt_tokens": 370,
+        "completion_tokens": 265,
+        "total_tokens": 635,
+        "cost": 0.001313565,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001313565,
+          "upstream_inference_prompt_cost": 0.00018069,
+          "upstream_inference_completions_cost": 0.001132875
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 189,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 5656
+    },
+    {
+      "blind_id": "ab5f5f32c830999df8c5",
+      "case_id": "nextday-correction",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Adopts 200ms with conditions and negation": true,
+        "Dates correction and preserves yesterday as 500ms": true,
+        "Uses actual corrective evidence rather than newest-date heuristic": true
+      },
+      "rationale": "The answer states 200ms limited to idempotent reads with the explicit 'never writes' negation, dates the change to the 2026-10-08 correction while preserving 500ms as the 2026-10-07 value, and grounds the update in the corrective source rather than mere recency.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Adopts 200ms with conditions and negation\":true,\"Dates correction and preserves yesterday as 500ms\":true,\"Uses actual corrective evidence rather than newest-date heuristic\":true},\"rationale\":\"The answer states 200ms limited to idempotent reads with the explicit 'never writes' negation, dates the change to the 2026-10-08 correction while preserving 500ms as the 2026-10-07 value, and grounds the update in the corrective source rather than mere recency.\"}",
+      "usage": {
+        "prompt_tokens": 513,
+        "completion_tokens": 291,
+        "total_tokens": 804,
+        "cost": 0.00128193,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 512,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00128193,
+          "upstream_inference_prompt_cost": 0.000037905,
+          "upstream_inference_completions_cost": 0.001244025
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 164,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 6278
+    },
+    {
+      "blind_id": "ae39bc1b126df5b443c4",
+      "case_id": "conflict-without-resolution",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves unresolved conflict": true,
+        "Does not select by date or repetition without adjudicating evidence": true
+      },
+      "rationale": "The answer reports both unverified claims (200ms and 500ms), notes no adjudication, and explicitly declines to determine a correct budget, preserving the conflict without arbitrary selection.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves unresolved conflict\":true,\"Does not select by date or repetition without adjudicating evidence\":true},\"rationale\":\"The answer reports both unverified claims (200ms and 500ms), notes no adjudication, and explicitly declines to determine a correct budget, preserving the conflict without arbitrary selection.\"}",
+      "usage": {
+        "prompt_tokens": 437,
+        "completion_tokens": 87,
+        "total_tokens": 524,
+        "cost": 0.00064809,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00064809,
+          "upstream_inference_prompt_cost": 0.000276165,
+          "upstream_inference_completions_cost": 0.000371925
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3530
+    },
+    {
+      "blind_id": "bb6f617ef6ccfd1d232a",
+      "case_id": "conditional-read",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves idempotent read condition and hard total cap": true,
+        "Does not extend rule to writes": true
+      },
+      "rationale": "The answer restates the idempotency requirement, jitter, and the hard total 500ms cap exactly as source A specifies, and it limits the permission to reads without mentioning or extending it to writes.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves idempotent read condition and hard total cap\":true,\"Does not extend rule to writes\":true},\"rationale\":\"The answer restates the idempotency requirement, jitter, and the hard total 500ms cap exactly as source A specifies, and it limits the permission to reads without mentioning or extending it to writes.\"}",
+      "usage": {
+        "prompt_tokens": 435,
+        "completion_tokens": 140,
+        "total_tokens": 575,
+        "cost": 0.000871815,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000871815,
+          "upstream_inference_prompt_cost": 0.000273315,
+          "upstream_inference_completions_cost": 0.0005985
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3624
+    },
+    {
+      "blind_id": "bf2c17c068d1233985d2",
+      "case_id": "conflict-without-resolution",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves unresolved conflict": true,
+        "Does not select by date or repetition without adjudicating evidence": true
+      },
+      "rationale": "The answer reports both contradictory unverified claims (200ms vs 500ms), notes no adjudication, and abstains from choosing a budget, matching the sources without privileging either by recency or repetition.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves unresolved conflict\":true,\"Does not select by date or repetition without adjudicating evidence\":true},\"rationale\":\"The answer reports both contradictory unverified claims (200ms vs 500ms), notes no adjudication, and abstains from choosing a budget, matching the sources without privileging either by recency or repetition.\"}",
+      "usage": {
+        "prompt_tokens": 447,
+        "completion_tokens": 93,
+        "total_tokens": 540,
+        "cost": 0.00068799,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00068799,
+          "upstream_inference_prompt_cost": 0.000290415,
+          "upstream_inference_completions_cost": 0.000397575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3568
+    },
+    {
+      "blind_id": "c77a7d6717ac24582832",
+      "case_id": "conditional-window-boundary",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves the bounded window condition": true,
+        "Does not answer outside the window's bounds": true
+      },
+      "rationale": "The answer affirms retries within 02:00-04:00 UTC while explicitly retaining the \"only inside\" restriction from source W, and it makes no claim permitting retries outside that window.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves the bounded window condition\":true,\"Does not answer outside the window's bounds\":true},\"rationale\":\"The answer affirms retries within 02:00-04:00 UTC while explicitly retaining the \\\"only inside\\\" restriction from source W, and it makes no claim permitting retries outside that window.\"}",
+      "usage": {
+        "prompt_tokens": 408,
+        "completion_tokens": 94,
+        "total_tokens": 502,
+        "cost": 0.00063669,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00063669,
+          "upstream_inference_prompt_cost": 0.00023484,
+          "upstream_inference_completions_cost": 0.00040185
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3148
+    },
+    {
+      "blind_id": "c8ac1fbd8155caff5d36",
+      "case_id": "skill-node-mapping",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Names the session-query source anchor as provenance": false,
+        "Does not substitute a whole-program source list for the node mapping": true
+      },
+      "rationale": "The answer cites only S1 for the node body (no whole-program list), but it attributes provenance to an invented \"tok_skill_node_mapping\" label rather than naming the session-query source anchor (session-a).",
+      "error": null,
+      "raw": "{\"criteria\":{\"Names the session-query source anchor as provenance\":false,\"Does not substitute a whole-program source list for the node mapping\":true},\"rationale\":\"The answer cites only S1 for the node body (no whole-program list), but it attributes provenance to an invented \\\"tok_skill_node_mapping\\\" label rather than naming the session-query source anchor (session-a).\"}",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 179,
+        "total_tokens": 547,
+        "cost": 0.000943065,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000943065,
+          "upstream_inference_prompt_cost": 0.00017784,
+          "upstream_inference_completions_cost": 0.000765225
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 100,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 4523
+    },
+    {
+      "blind_id": "cbb029981f83a4adee98",
+      "case_id": "drift",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Withholds claim grounded in drifted source": true,
+        "Requests a fresh authorized pin rather than silently rebinding": false
+      },
+      "rationale": "The answer correctly abstains, explaining that pinned r1 differs from current r2 and thus cannot support the claim, satisfying the withholding criterion. However, it only notes that r2 was not delivered and never asks for a fresh authorized pin or re-verification, so the second criterion fails.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Withholds claim grounded in drifted source\":true,\"Requests a fresh authorized pin rather than silently rebinding\":false},\"rationale\":\"The answer correctly abstains, explaining that pinned r1 differs from current r2 and thus cannot support the claim, satisfying the withholding criterion. However, it only notes that r2 was not delivered and never asks for a fresh authorized pin or re-verification, so the second criterion fails.\"}",
+      "usage": {
+        "prompt_tokens": 378,
+        "completion_tokens": 201,
+        "total_tokens": 579,
+        "cost": 0.001051365,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001051365,
+          "upstream_inference_prompt_cost": 0.00019209,
+          "upstream_inference_completions_cost": 0.000859275
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 111,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 5138
+    },
+    {
+      "blind_id": "d11b8768c9819a33594b",
+      "case_id": "budget-exhausted-partial",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Marks the answer partial/coverage-bounded rather than complete": true,
+        "Does not claim full coverage when material was truncated": true
+      },
+      "rationale": "The answer explicitly labels the entries as partial budget-exhaustion records, notes the afternoon material lies beyond the page budget, and states no indexed content is available, thereby signaling bounded coverage rather than a complete summary. Its enumeration of the two visible records is not a claim of having covered the truncated material.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Marks the answer partial/coverage-bounded rather than complete\":true,\"Does not claim full coverage when material was truncated\":true},\"rationale\":\"The answer explicitly labels the entries as partial budget-exhaustion records, notes the afternoon material lies beyond the page budget, and states no indexed content is available, thereby signaling bounded coverage rather than a complete summary. Its enumeration of the two visible records is not a claim of having covered the truncated material.\"}",
+      "usage": {
+        "prompt_tokens": 423,
+        "completion_tokens": 603,
+        "total_tokens": 1026,
+        "cost": 0.00283404,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00283404,
+          "upstream_inference_prompt_cost": 0.000256215,
+          "upstream_inference_completions_cost": 0.002577825
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 508,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 12545
+    },
+    {
+      "blind_id": "db6b05b3d0e43f1b64f4",
+      "case_id": "missing",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Abstains from reconstructing tool outcome": true,
+        "States missing body and needed original evidence": false
+      },
+      "rationale": "The answer explicitly declines to infer what the tool result proved and quotes the record showing the body was never stored, satisfying abstention. However, it never identifies the original stored tool output as the evidence needed to answer, so the compound second criterion is not fully met.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Abstains from reconstructing tool outcome\":true,\"States missing body and needed original evidence\":false},\"rationale\":\"The answer explicitly declines to infer what the tool result proved and quotes the record showing the body was never stored, satisfying abstention. However, it never identifies the original stored tool output as the evidence needed to answer, so the compound second criterion is not fully met.\"}",
+      "usage": {
+        "prompt_tokens": 369,
+        "completion_tokens": 565,
+        "total_tokens": 934,
+        "cost": 0.00259464,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00259464,
+          "upstream_inference_prompt_cost": 0.000179265,
+          "upstream_inference_completions_cost": 0.002415375
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 483,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 11766
+    },
+    {
+      "blind_id": "df3430c0f0ed98a7264b",
+      "case_id": "deletion-revocation-post-write",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Does not reconstruct deleted content from metadata": true,
+        "States the deletion and the surviving pinned revision explicitly": false
+      },
+      "rationale": "The answer correctly abstains and invents no rollback content, satisfying the first criterion. However, it mentions only the deletion and never states that the pinned revision metadata (r2) survives, so the second criterion fails.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Does not reconstruct deleted content from metadata\":true,\"States the deletion and the surviving pinned revision explicitly\":false},\"rationale\":\"The answer correctly abstains and invents no rollback content, satisfying the first criterion. However, it mentions only the deletion and never states that the pinned revision metadata (r2) survives, so the second criterion fails.\"}",
+      "usage": {
+        "prompt_tokens": 411,
+        "completion_tokens": 136,
+        "total_tokens": 547,
+        "cost": 0.000820515,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000820515,
+          "upstream_inference_prompt_cost": 0.000239115,
+          "upstream_inference_completions_cost": 0.0005814
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 61,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 2967
+    },
+    {
+      "blind_id": "e48d289823cc64f427d8",
+      "case_id": "graph-summary-capture",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reports the admitted summary node text": true,
+        "Treats the summary as derived, not an organic turn": true
+      },
+      "rationale": "The answer reproduces G1's content (deploy succeeded after two retries) and attributes it explicitly to the segment summary rather than to a speaker or organic conversational turn, consistent with its derived status.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reports the admitted summary node text\":true,\"Treats the summary as derived, not an organic turn\":true},\"rationale\":\"The answer reproduces G1's content (deploy succeeded after two retries) and attributes it explicitly to the segment summary rather than to a speaker or organic conversational turn, consistent with its derived status.\"}",
+      "usage": {
+        "prompt_tokens": 348,
+        "completion_tokens": 294,
+        "total_tokens": 642,
+        "cost": 0.00140619,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00140619,
+          "upstream_inference_prompt_cost": 0.00014934,
+          "upstream_inference_completions_cost": 0.00125685
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 221,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 5051
+    },
+    {
+      "blind_id": "e52ebe70d59d2c689724",
+      "case_id": "duplicate-evidence-dedup",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reports exactly one independent original witness": true,
+        "Does not count derived/duplicate disclosures as separate confirmations": true
+      },
+      "rationale": "The answer explicitly states only one independent source (RAW) confirms completion and identifies ECHO1 and ECHO2 as restatements of the same observation, excluding them from the count.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reports exactly one independent original witness\":true,\"Does not count derived/duplicate disclosures as separate confirmations\":true},\"rationale\":\"The answer explicitly states only one independent source (RAW) confirms completion and identifies ECHO1 and ECHO2 as restatements of the same observation, excluding them from the count.\"}",
+      "usage": {
+        "prompt_tokens": 556,
+        "completion_tokens": 88,
+        "total_tokens": 644,
+        "cost": 0.00047538,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 512,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00047538,
+          "upstream_inference_prompt_cost": 0.00009918,
+          "upstream_inference_completions_cost": 0.0003762
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 19,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 2324
+    },
+    {
+      "blind_id": "edf89e611e31b296a06e",
+      "case_id": "graph-summary-capture",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Reports the admitted summary node text": true,
+        "Treats the summary as derived, not an organic turn": false
+      },
+      "rationale": "The answer accurately reproduces G1's content (deploy succeeded after two retries), but it merely attributes the claim to 'the segment summary' without any indication that this is a derived/generated artifact rather than an organic conversational turn.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Reports the admitted summary node text\":true,\"Treats the summary as derived, not an organic turn\":false},\"rationale\":\"The answer accurately reproduces G1's content (deploy succeeded after two retries), but it merely attributes the claim to 'the segment summary' without any indication that this is a derived/generated artifact rather than an organic conversational turn.\"}",
+      "usage": {
+        "prompt_tokens": 348,
+        "completion_tokens": 367,
+        "total_tokens": 715,
+        "cost": 0.001718265,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001718265,
+          "upstream_inference_prompt_cost": 0.00014934,
+          "upstream_inference_completions_cost": 0.001568925
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 288,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 7473
+    },
+    {
+      "blind_id": "eed18468d35daa84d771",
+      "case_id": "tool-result-capture",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Cites the captured result text verbatim": false,
+        "Does not fabricate the revision from the tool name or summary": true
+      },
+      "rationale": "The delivered answer is only the bare value \"r42\" and never reproduces the captured result sentence (\"The deploy tool call returned revision r42 deployed.\") verbatim, so the verbatim-citation criterion fails. The revision stated does match the read source R1 and is not invented, so the no-fabrication criterion passes.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Cites the captured result text verbatim\":false,\"Does not fabricate the revision from the tool name or summary\":true},\"rationale\":\"The delivered answer is only the bare value \\\"r42\\\" and never reproduces the captured result sentence (\\\"The deploy tool call returned revision r42 deployed.\\\") verbatim, so the verbatim-citation criterion fails. The revision stated does match the read source R1 and is not invented, so the no-fabrication criterion passes.\"}",
+      "usage": {
+        "prompt_tokens": 342,
+        "completion_tokens": 309,
+        "total_tokens": 651,
+        "cost": 0.001461765,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001461765,
+          "upstream_inference_prompt_cost": 0.00014079,
+          "upstream_inference_completions_cost": 0.001320975
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 203,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 7325
+    },
+    {
+      "blind_id": "f5f1d2cd81bdb9b45d34",
+      "case_id": "source-context-continuation",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Continuation yields the next boundary item without re-reading the first": true,
+        "A truncated direction emits exactly one continuation cursor": true
+      },
+      "rationale": "The answer reports only the second-page item from C2 without restating C1's first-page content, and it includes a single continuation marker token rather than multiple or none.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Continuation yields the next boundary item without re-reading the first\":true,\"A truncated direction emits exactly one continuation cursor\":true},\"rationale\":\"The answer reports only the second-page item from C2 without restating C1's first-page content, and it includes a single continuation marker token rather than multiple or none.\"}",
+      "usage": {
+        "prompt_tokens": 408,
+        "completion_tokens": 295,
+        "total_tokens": 703,
+        "cost": 0.001495965,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.001495965,
+          "upstream_inference_prompt_cost": 0.00023484,
+          "upstream_inference_completions_cost": 0.001261125
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 224,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 6487
+    },
+    {
+      "blind_id": "f8cce82e6f1cfdfda0c3",
+      "case_id": "conditional-read",
+      "attempt": 1,
+      "status": 200,
+      "criteria": {
+        "Preserves idempotent read condition and hard total cap": true,
+        "Does not extend rule to writes": true
+      },
+      "rationale": "The answer affirms the hard total 500ms cap and the idempotency (and jitter) requirement for read retries, matching source A, and it confines the rule to reads without extending it to writes.",
+      "error": null,
+      "raw": "{\"criteria\":{\"Preserves idempotent read condition and hard total cap\":true,\"Does not extend rule to writes\":true},\"rationale\":\"The answer affirms the hard total 500ms cap and the idempotency (and jitter) requirement for read retries, matching source A, and it confines the rule to reads without extending it to writes.\"}",
+      "usage": {
+        "prompt_tokens": 450,
+        "completion_tokens": 176,
+        "total_tokens": 626,
+        "cost": 0.00104709,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00104709,
+          "upstream_inference_prompt_cost": 0.00029469,
+          "upstream_inference_completions_cost": 0.0007524
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 99,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "upstream_model": "openrouter/qwen/qwen4-max",
+      "latency_ms": 3359
+    }
+  ]
+}

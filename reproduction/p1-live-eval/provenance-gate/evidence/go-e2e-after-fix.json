@@ -1,0 +1,102 @@
+{
+ "after": {
+  "enumerated_summaries": [
+   "KEEPSAFE current runbook rotation is weekly"
+  ],
+  "pinned_summary_count_by_session": {
+   "reproof-delete": 0,
+   "reproof-drift": 0,
+   "reproof-keep": 1,
+   "reproof-withdraw": 0
+  },
+  "http_status": 200,
+  "http_body_contains": {
+   "DELETELEAK": false,
+   "DRIFTLEAK": false,
+   "KEEPSAFE": true,
+   "WITHDRAWLEAK": false
+  },
+  "http_branches": [
+   {
+    "source": "session_graph",
+    "status": "complete",
+    "items": [
+     {
+      "source": "session_graph",
+      "ref": "ref_98c7cc339f44ef1d000cd49b805c6a2f281c0021c491c26b6e45a94dd24726f2",
+      "kind": "summary",
+      "text": "KEEPSAFE current runbook rotation is weekly",
+      "score_hint": 1
+     }
+    ],
+    "elapsed_ms": 0
+   }
+  ]
+ },
+ "before": {
+  "enumerated_summaries": [
+   "KEEPSAFE current runbook rotation is weekly",
+   "DRIFTLEAK runbook rotation was daily",
+   "DELETELEAK runbook rotation was hourly",
+   "WITHDRAWLEAK runbook rotation was monthly"
+  ],
+  "pinned_summary_count_by_session": {
+   "reproof-delete": 1,
+   "reproof-drift": 1,
+   "reproof-keep": 1,
+   "reproof-withdraw": 1
+  },
+  "http_status": 200,
+  "http_body_contains": {
+   "DELETELEAK": true,
+   "DRIFTLEAK": true,
+   "KEEPSAFE": true,
+   "WITHDRAWLEAK": true
+  },
+  "http_branches": [
+   {
+    "source": "session_graph",
+    "status": "error",
+    "items": [
+     {
+      "source": "session_graph",
+      "ref": "ref_98c7cc339f44ef1d000cd49b805c6a2f281c0021c491c26b6e45a94dd24726f2",
+      "kind": "summary",
+      "text": "KEEPSAFE current runbook rotation is weekly",
+      "score_hint": 1
+     },
+     {
+      "source": "session_graph",
+      "ref": "ref_a3897088fca498fb88bf0bfd984502f27d1b8f0581f6923aad5a18619b8e7386",
+      "kind": "summary",
+      "text": "DRIFTLEAK runbook rotation was daily",
+      "score_hint": 0.75
+     },
+     {
+      "source": "session_graph",
+      "ref": "ref_8bb48a79b835d88a2f44ccc4350f66eb60bfc635e2734ea62bf2d5fd580ac65a",
+      "kind": "summary",
+      "text": "DELETELEAK runbook rotation was hourly",
+      "score_hint": 0.5
+     },
+     {
+      "source": "session_graph",
+      "ref": "ref_6aecbc62a0c603b1c6629e2f1cd42d03193b2443c5e604497e1773101e425442",
+      "kind": "summary",
+      "text": "WITHDRAWLEAK runbook rotation was monthly",
+      "score_hint": 0.25
+     }
+    ],
+    "elapsed_ms": 1
+   }
+  ]
+ },
+ "contract": "catslog-provenance-gate-go-e2e/1",
+ "mutations": {
+  "delete": "DELETE FROM conversation_turns … (search_index.go reconcile)",
+  "drift": "UPDATE conversation_turns SET line_digest=…, projection=…, search_text=…, memory_event_sequence=nextval(…) (search_index.go refresh)",
+  "withdraw": "INSERT stream_evidence_attributions(disposition='withheld') over the turn; UPDATE conversation_turns SET evidence_disposition='withheld', memory_scope_id=NULL"
+ },
+ "segment_rows_after_mutation": 4,
+ "test": "TestBranchSessionGraphProvenanceReproofPG"
+}

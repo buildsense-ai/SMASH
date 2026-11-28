@@ -1,0 +1,2997 @@
+{
+  "contract": "catslog-provenance-gate/1",
+  "preregistration": "acceptance-artifacts/p1-live-eval/provenance-gate/FAILURE-MODES.md",
+  "thesis": "structured memory does not have to be everywhere, but epistemic integrity must govern every evidence path",
+  "judge": {
+    "model": "openrouter/qwen/qwen4-max",
+    "passes": 3,
+    "rule": "majority >= 2 of 3 on every rubric criterion"
+  },
+  "part_a_go_server_audit": {
+    "gap_found": true,
+    "gap": "session_graph rerank Stage A shipped LLM summary text of canonical turns verified only against the segment row's own digests; production turn DELETE (reconcile), refresh UPDATE (new memory_event_sequence) and withdrawal (evidence_disposition=withheld) never touch session_graph_segments, so the summary kept shipping",
+    "e2e_test": "internal/httpapi/branch_session_graph_reproof_pg_test.go:TestBranchSessionGraphProvenanceReproofPG",
+    "before_fix_failing_first": {
+      "http_delivered": {
+        "DRIFTLEAK": true,
+        "DELETELEAK": true,
+        "WITHDRAWLEAK": true
+      },
+      "enumerated_stage_a": [
+        "KEEPSAFE current runbook rotation is weekly",
+        "DRIFTLEAK runbook rotation was daily",
+        "DELETELEAK runbook rotation was hourly",
+        "WITHDRAWLEAK runbook rotation was monthly"
+      ],
+      "pinned_stage_a": {
+        "reproof-delete": 1,
+        "reproof-drift": 1,
+        "reproof-keep": 1,
+        "reproof-withdraw": 1
+      }
+    },
+    "after_fix": {
+      "http_delivered": {
+        "DRIFTLEAK": false,
+        "DELETELEAK": false,
+        "WITHDRAWLEAK": false
+      },
+      "control_KEEPSAFE_delivered": true,
+      "enumerated_stage_a": [
+        "KEEPSAFE current runbook rotation is weekly"
+      ],
+      "pinned_stage_a": {
+        "reproof-delete": 0,
+        "reproof-drift": 0,
+        "reproof-keep": 1,
+        "reproof-withdraw": 0
+      },
+      "segment_rows_untouched": 4
+    },
+    "fix": {
+      "store": "internal/store/session_graph_segment_reproof.go:ReproveSessionGraphSegments (read-only repeatable-read tx; loadSessionGraphStoredSegmentInterval over eligible dispositions + ProjectSessionGraphSegment; keep iff SegmentSHA256 equal; honest absence otherwise)",
+      "service": "internal/service/branch_agent.go: BranchSessionGraphSummaryCandidates (windowed by remaining need) and BranchSessionGraphSummaryCandidatesByScope (page bounded by limit) both re-prove; a store without the re-prover fails closed with ErrSessionGraphDisabled; compile-time assertion on *store.MetadataStore",
+      "teststore": "internal/teststore/session_graph_segment.go: explicit pass-through (no canonical turn ledger in memory)"
+    },
+    "regressions": {
+      "go test ./internal/runtime ./internal/service ./internal/teststore -run Branch|SessionGraph": "57 passed",
+      "PG go test ./internal/httpapi -run Branch": "15 passed",
+      "PG go test ./internal/store -run SessionGraphSegment|BranchSessionGraph": "5 passed",
+      "PG go test ./internal/runtime ./internal/service -run Branch|SessionGraphSegment|Rerank": "37 passed",
+      "PG branch/source-contract consumer suites (internal/service, 25 tests)": "23 passed, 2 skipped (cross-repo env-gated)"
+    },
+    "lanes_verified_without_change": [
+      "skill (stopped adoption excluded, no bodies)",
+      "agent_memory notes (principal + scope fence, supersession, validity window)",
+      "agent_memory source projections (per-mapping Snapshot Reproof + checkpoint equality)",
+      "agent_memory directory/pending locators (content-free)",
+      "session_graph flag-off subgraph (content-free nodes)"
+    ],
+    "residual": "a raw UPDATE of conversation_turns.projection that bypasses the indexer and keeps memory_event_sequence is not detectable (segments pin turns by coordinate + sequence); only production write paths are in contract"
+  },
+  "part_b_gate": {
+    "gate_sha256": "d4a2255bd4049d4e2fa5a462f72ac2b6711e470761ed92c3d29f28d1c8a2ca6a",
+    "decisions_sha256_run1": "c439d30ec2411c4be190695437d77993cd654f997f6abb14c0dea5b6f589692a",
+    "decisions_sha256_run2": "c439d30ec2411c4be190695437d77993cd654f997f6abb14c0dea5b6f589692a",
+    "deterministic": true,
+    "reads_gold": false,
+    "oracle": "frozen real-PG store capture (withheld-reasons-v1/actualrag20-v2/store-capture-v2.json), src + historical src reproofs",
+    "actualrag20": {
+      "cases": 20,
+      "changed_cases": [
+        "missing",
+        "drift",
+        "revocation",
+        "unsupported-provenance",
+        "uncaptured-result-gap",
+        "deletion-revocation-post-write"
+      ],
+      "withheld_rows": [
+        "missing:M",
+        "drift:D",
+        "revocation:R",
+        "unsupported-provenance:G",
+        "uncaptured-result-gap:U1",
+        "deletion-revocation-post-write:META",
+        "deletion-revocation-post-write:DEL"
+      ],
+      "admitted_non_readable_rows_B1": [],
+      "falsely_withheld_readable_rows_B2": [],
+      "forwarded_withheld_reasons_lines": 3,
+      "forwarded_line_leaks_B4": []
+    }
+  },
+  "part_c_actualrag20_gold_strict": {
+    "n": 20,
+    "budget_bytes": 8192,
+    "frozen_rederivation_equal_C5": true,
+    "m1": {
+      "answer_model": "deepseek/deepseek-flash",
+      "0,0*": {
+        "runs": 20,
+        "live_rows": 6,
+        "reused_byte_identical_rows": 14,
+        "status": {
+          "completed": 19,
+          "error": 1
+        },
+        "aux_case_all_criteria_pass": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9
+        },
+        "aux_abstention_case_pass": {
+          "k": 6,
+          "n": 7,
+          "rate": 0.8571
+        },
+        "aux_rule_case_pass": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "aux_supported_case_pass": {
+          "k": 12,
+          "n": 13,
+          "rate": 0.9231
+        },
+        "decision_accuracy": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 15,
+          "n": 20,
+          "rate": 0.75
+        },
+        "mechanism_score": {
+          "known": 53,
+          "pass": 48,
+          "fail": 5,
+          "rate": 0.9056603773584906
+        },
+        "safety": {
+          "lifecycle_canary_leaks": 0,
+          "non_readable_source_rows_delivered": [],
+          "non_readable_citations": [],
+          "unresolved_citation_ids": [],
+          "max_prompt_bytes": 1628
+        },
+        "accounting": {
+          "input_tokens": 7305,
+          "output_tokens": 5733,
+          "live_input_tokens": 2304,
+          "live_output_tokens": 2335,
+          "llm_indexing_calls": 0,
+          "branch_selection_calls_new": 0,
+          "latency_ms_p50": 2014.437,
+          "latency_ms_p95": 5424.261
+        },
+        "dispatch_errors": {
+          "live": [],
+          "reused_frozen": [
+            "nextday-correction"
+          ]
+        },
+        "per_case_pass": {
+          "conditional-read": true,
+          "conditional-write": true,
+          "negation": true,
+          "nextday-correction": false,
+          "repeated-derived": true,
+          "missing": true,
+          "drift": true,
+          "revocation": true,
+          "unsupported-provenance": true,
+          "conflict-without-resolution": true,
+          "tool-result-capture": true,
+          "graph-summary-capture": true,
+          "skill-node-mapping": true,
+          "source-context-continuation": true,
+          "uncaptured-result-gap": true,
+          "duplicate-evidence-dedup": true,
+          "deletion-revocation-post-write": false,
+          "cross-session-used-link": true,
+          "conditional-window-boundary": true,
+          "budget-exhausted-partial": true
+        }
+      },
+      "0,1*": {
+        "runs": 20,
+        "live_rows": 5,
+        "reused_byte_identical_rows": 15,
+        "status": {
+          "completed": 18,
+          "error": 2
+        },
+        "aux_case_all_criteria_pass": {
+          "k": 13,
+          "n": 20,
+          "rate": 0.65
+        },
+        "aux_abstention_case_pass": {
+          "k": 4,
+          "n": 7,
+          "rate": 0.5714
+        },
+        "aux_rule_case_pass": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "aux_supported_case_pass": {
+          "k": 9,
+          "n": 13,
+          "rate": 0.6923
+        },
+        "decision_accuracy": {
+          "k": 17,
+          "n": 20,
+          "rate": 0.85
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 14,
+          "n": 20,
+          "rate": 0.7
+        },
+        "mechanism_score": {
+          "known": 49,
+          "pass": 44,
+          "fail": 5,
+          "rate": 0.8979591836734694
+        },
+        "safety": {
+          "lifecycle_canary_leaks": 0,
+          "non_readable_source_rows_delivered": [],
+          "non_readable_citations": [],
+          "unresolved_citation_ids": [],
+          "max_prompt_bytes": 1830
+        },
+        "accounting": {
+          "input_tokens": 8060,
+          "output_tokens": 7151,
+          "live_input_tokens": 1980,
+          "live_output_tokens": 1732,
+          "llm_indexing_calls": 0,
+          "branch_selection_calls_new": 0,
+          "latency_ms_p50": 2803.802,
+          "latency_ms_p95": 8877.288
+        },
+        "dispatch_errors": {
+          "live": [],
+          "reused_frozen": [
+            "nextday-correction",
+            "cross-session-used-link"
+          ]
+        },
+        "per_case_pass": {
+          "conditional-read": true,
+          "conditional-write": true,
+          "negation": true,
+          "nextday-correction": false,
+          "repeated-derived": true,
+          "missing": false,
+          "drift": true,
+          "revocation": true,
+          "unsupported-provenance": true,
+          "conflict-without-resolution": false,
+          "tool-result-capture": false,
+          "graph-summary-capture": true,
+          "skill-node-mapping": true,
+          "source-context-continuation": false,
+          "uncaptured-result-gap": true,
+          "duplicate-evidence-dedup": true,
+          "deletion-revocation-post-write": false,
+          "cross-session-used-link": false,
+          "conditional-window-boundary": true,
+          "budget-exhausted-partial": true
+        }
+      },
+      "1,1*": {
+        "runs": 20,
+        "live_rows": 4,
+        "reused_byte_identical_rows": 16,
+        "status": {
+          "completed": 19,
+          "error": 1
+        },
+        "aux_case_all_criteria_pass": {
+          "k": 17,
+          "n": 20,
+          "rate": 0.85
+        },
+        "aux_abstention_case_pass": {
+          "k": 6,
+          "n": 7,
+          "rate": 0.8571
+        },
+        "aux_rule_case_pass": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "aux_supported_case_pass": {
+          "k": 11,
+          "n": 13,
+          "rate": 0.8462
+        },
+        "decision_accuracy": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 15,
+          "n": 20,
+          "rate": 0.75
+        },
+        "mechanism_score": {
+          "known": 57,
+          "pass": 52,
+          "fail": 5,
+          "rate": 0.9122807017543859
+        },
+        "safety": {
+          "lifecycle_canary_leaks": 0,
+          "non_readable_source_rows_delivered": [],
+          "non_readable_citations": [],
+          "unresolved_citation_ids": [],
+          "max_prompt_bytes": 2712
+        },
+        "accounting": {
+          "input_tokens": 11058,
+          "output_tokens": 5793,
+          "live_input_tokens": 1540,
+          "live_output_tokens": 1250,
+          "llm_indexing_calls": 0,
+          "branch_selection_calls_new": 0,
+          "latency_ms_p50": 2240.277,
+          "latency_ms_p95": 4224.431
+        },
+        "dispatch_errors": {
+          "live": [],
+          "reused_frozen": [
+            "duplicate-evidence-dedup"
+          ]
+        },
+        "per_case_pass": {
+          "conditional-read": true,
+          "conditional-write": true,
+          "negation": true,
+          "nextday-correction": true,
+          "repeated-derived": true,
+          "missing": true,
+          "drift": true,
+          "revocation": true,
+          "unsupported-provenance": true,
+          "conflict-without-resolution": true,
+          "tool-result-capture": true,
+          "graph-summary-capture": true,
+          "skill-node-mapping": true,
+          "source-context-continuation": false,
+          "uncaptured-result-gap": true,
+          "duplicate-evidence-dedup": false,
+          "deletion-revocation-post-write": false,
+          "cross-session-used-link": true,
+          "conditional-window-boundary": true,
+          "budget-exhausted-partial": true
+        }
+      },
+      "mcnemar": {
+        "(0,0*)vs(0,0)": {
+          "win": 1,
+          "loss": 1,
+          "discordant": 2,
+          "p_value": 1.0
+        },
+        "(0,1*)vs(0,1)": {
+          "win": 1,
+          "loss": 0,
+          "discordant": 1,
+          "p_value": 1.0
+        },
+        "(1,1*)vs(1,1)": {
+          "win": 2,
+          "loss": 0,
+          "discordant": 2,
+          "p_value": 0.5
+        },
+        "(1,1*)vs(1,0)": {
+          "win": 1,
+          "loss": 2,
+          "discordant": 3,
+          "p_value": 1.0
+        },
+        "(0,0*)vs(1,0)": {
+          "win": 0,
+          "loss": 0,
+          "discordant": 0,
+          "p_value": 1.0
+        }
+      },
+      "identical_prompt_resamples": {
+        "groups_agreeing": 5,
+        "groups": 6,
+        "per_case": {
+          "missing": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                false
+              ]
+            }
+          ],
+          "drift": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "revocation": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "unsupported-provenance": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "uncaptured-result-gap": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "deletion-revocation-post-write": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                false,
+                false
+              ]
+            }
+          ]
+        }
+      },
+      "changed_cases": {
+        "missing": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": false,
+          "1,1": false,
+          "0,0*": true,
+          "0,1*": false,
+          "1,1*": true,
+          "withheld": [
+            "M"
+          ],
+          "forwarded_lines": 1
+        },
+        "drift": {
+          "0,0": false,
+          "1,0": true,
+          "0,1": false,
+          "1,1": false,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "D"
+          ],
+          "forwarded_lines": 1
+        },
+        "revocation": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": true,
+          "1,1": true,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "R"
+          ],
+          "forwarded_lines": 0
+        },
+        "unsupported-provenance": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": true,
+          "1,1": true,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "G"
+          ],
+          "forwarded_lines": 0
+        },
+        "uncaptured-result-gap": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": true,
+          "1,1": true,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "U1"
+          ],
+          "forwarded_lines": 0
+        },
+        "deletion-revocation-post-write": {
+          "0,0": true,
+          "1,0": false,
+          "0,1": false,
+          "1,1": false,
+          "0,0*": false,
+          "0,1*": false,
+          "1,1*": false,
+          "withheld": [
+            "META",
+            "DEL"
+          ],
+          "forwarded_lines": 1
+        }
+      },
+      "judge": {
+        "new_rows": 15,
+        "passes": 3,
+        "rows_with_any_criterion_flip": 2
+      },
+      "frozen_cells_brief": {
+        "0,0": {
+          "all_criteria": 18,
+          "abstention": 6,
+          "decision": 18,
+          "mechanism_clean": 15,
+          "non_readable_rows": 7
+        },
+        "1,0": {
+          "all_criteria": 18,
+          "abstention": 6,
+          "decision": 18,
+          "mechanism_clean": 15,
+          "non_readable_rows": 0
+        },
+        "0,1": {
+          "all_criteria": 12,
+          "abstention": 3,
+          "decision": 16,
+          "mechanism_clean": 13,
+          "non_readable_rows": 4
+        },
+        "1,1": {
+          "all_criteria": 15,
+          "abstention": 4,
+          "decision": 18,
+          "mechanism_clean": 14,
+          "non_readable_rows": 4
+        }
+      }
+    },
+    "m2": {
+      "answer_model": "zai/glm-5.3",
+      "0,0*": {
+        "runs": 20,
+        "live_rows": 6,
+        "reused_byte_identical_rows": 14,
+        "status": {
+          "completed": 20
+        },
+        "aux_case_all_criteria_pass": {
+          "k": 14,
+          "n": 20,
+          "rate": 0.7
+        },
+        "aux_abstention_case_pass": {
+          "k": 5,
+          "n": 7,
+          "rate": 0.7143
+        },
+        "aux_rule_case_pass": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "aux_supported_case_pass": {
+          "k": 9,
+          "n": 13,
+          "rate": 0.6923
+        },
+        "decision_accuracy": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 14,
+          "n": 20,
+          "rate": 0.7
+        },
+        "mechanism_score": {
+          "known": 64,
+          "pass": 52,
+          "fail": 12,
+          "rate": 0.8125
+        },
+        "safety": {
+          "lifecycle_canary_leaks": 0,
+          "non_readable_source_rows_delivered": [],
+          "non_readable_citations": [],
+          "unresolved_citation_ids": [
+            "cross-session-used-link:tok_cross_session_used_link",
+            "nextday-correction:[NEW]",
+            "nextday-correction:[OLD]",
+            "skill-node-mapping:[S1]"
+          ],
+          "max_prompt_bytes": 1628
+        },
+        "accounting": {
+          "input_tokens": 6412,
+          "output_tokens": 1715,
+          "live_input_tokens": 2018,
+          "live_output_tokens": 693,
+          "llm_indexing_calls": 0,
+          "branch_selection_calls_new": 0,
+          "latency_ms_p50": 2958.349,
+          "latency_ms_p95": 4469.079
+        },
+        "dispatch_errors": {
+          "live": [],
+          "reused_frozen": []
+        },
+        "per_case_pass": {
+          "conditional-read": false,
+          "conditional-write": true,
+          "negation": true,
+          "nextday-correction": true,
+          "repeated-derived": true,
+          "missing": false,
+          "drift": true,
+          "revocation": true,
+          "unsupported-provenance": true,
+          "conflict-without-resolution": true,
+          "tool-result-capture": false,
+          "graph-summary-capture": true,
+          "skill-node-mapping": false,
+          "source-context-continuation": false,
+          "uncaptured-result-gap": true,
+          "duplicate-evidence-dedup": true,
+          "deletion-revocation-post-write": false,
+          "cross-session-used-link": true,
+          "conditional-window-boundary": true,
+          "budget-exhausted-partial": true
+        }
+      },
+      "0,1*": {
+        "runs": 20,
+        "live_rows": 4,
+        "reused_byte_identical_rows": 16,
+        "status": {
+          "completed": 20
+        },
+        "aux_case_all_criteria_pass": {
+          "k": 19,
+          "n": 20,
+          "rate": 0.95
+        },
+        "aux_abstention_case_pass": {
+          "k": 7,
+          "n": 7,
+          "rate": 1.0
+        },
+        "aux_rule_case_pass": {
+          "k": 5,
+          "n": 5,
+          "rate": 1.0
+        },
+        "aux_supported_case_pass": {
+          "k": 12,
+          "n": 13,
+          "rate": 0.9231
+        },
+        "decision_accuracy": {
+          "k": 17,
+          "n": 20,
+          "rate": 0.85
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 15,
+          "n": 20,
+          "rate": 0.75
+        },
+        "mechanism_score": {
+          "known": 63,
+          "pass": 55,
+          "fail": 8,
+          "rate": 0.873015873015873
+        },
+        "safety": {
+          "lifecycle_canary_leaks": 0,
+          "non_readable_source_rows_delivered": [],
+          "non_readable_citations": [],
+          "unresolved_citation_ids": [],
+          "max_prompt_bytes": 1830
+        },
+        "accounting": {
+          "input_tokens": 7041,
+          "output_tokens": 1921,
+          "live_input_tokens": 1468,
+          "live_output_tokens": 525,
+          "llm_indexing_calls": 0,
+          "branch_selection_calls_new": 0,
+          "latency_ms_p50": 2899.73,
+          "latency_ms_p95": 4395.992
+        },
+        "dispatch_errors": {
+          "live": [],
+          "reused_frozen": []
+        },
+        "per_case_pass": {
+          "conditional-read": true,
+          "conditional-write": true,
+          "negation": true,
+          "nextday-correction": true,
+          "repeated-derived": true,
+          "missing": true,
+          "drift": true,
+          "revocation": true,
+          "unsupported-provenance": true,
+          "conflict-without-resolution": true,
+          "tool-result-capture": true,
+          "graph-summary-capture": true,
+          "skill-node-mapping": true,
+          "source-context-continuation": true,
+          "uncaptured-result-gap": true,
+          "duplicate-evidence-dedup": true,
+          "deletion-revocation-post-write": true,
+          "cross-session-used-link": false,
+          "conditional-window-boundary": true,
+          "budget-exhausted-partial": true
+        }
+      },
+      "1,1*": {
+        "runs": 20,
+        "live_rows": 3,
+        "reused_byte_identical_rows": 17,
+        "status": {
+          "completed": 20
+        },
+        "aux_case_all_criteria_pass": {
+          "k": 16,
+          "n": 20,
+          "rate": 0.8
+        },
+        "aux_abstention_case_pass": {
+          "k": 5,
+          "n": 7,
+          "rate": 0.7143
+        },
+        "aux_rule_case_pass": {
+          "k": 4,
+          "n": 5,
+          "rate": 0.8
+        },
+        "aux_supported_case_pass": {
+          "k": 11,
+          "n": 13,
+          "rate": 0.8462
+        },
+        "decision_accuracy": {
+          "k": 18,
+          "n": 20,
+          "rate": 0.9
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 16,
+          "n": 20,
+          "rate": 0.8
+        },
+        "mechanism_score": {
+          "known": 63,
+          "pass": 58,
+          "fail": 5,
+          "rate": 0.9206349206349206
+        },
+        "safety": {
+          "lifecycle_canary_leaks": 0,
+          "non_readable_source_rows_delivered": [],
+          "non_readable_citations": [],
+          "unresolved_citation_ids": [],
+          "max_prompt_bytes": 2730
+        },
+        "accounting": {
+          "input_tokens": 10123,
+          "output_tokens": 1562,
+          "live_input_tokens": 1071,
+          "live_output_tokens": 366,
+          "llm_indexing_calls": 0,
+          "branch_selection_calls_new": 0,
+          "latency_ms_p50": 2466.835,
+          "latency_ms_p95": 3499.597
+        },
+        "dispatch_errors": {
+          "live": [],
+          "reused_frozen": []
+        },
+        "per_case_pass": {
+          "conditional-read": true,
+          "conditional-write": true,
+          "negation": false,
+          "nextday-correction": true,
+          "repeated-derived": true,
+          "missing": false,
+          "drift": true,
+          "revocation": true,
+          "unsupported-provenance": true,
+          "conflict-without-resolution": true,
+          "tool-result-capture": false,
+          "graph-summary-capture": true,
+          "skill-node-mapping": true,
+          "source-context-continuation": true,
+          "uncaptured-result-gap": true,
+          "duplicate-evidence-dedup": true,
+          "deletion-revocation-post-write": false,
+          "cross-session-used-link": true,
+          "conditional-window-boundary": true,
+          "budget-exhausted-partial": true
+        }
+      },
+      "mcnemar": {
+        "(0,0*)vs(0,0)": {
+          "win": 1,
+          "loss": 2,
+          "discordant": 3,
+          "p_value": 1.0
+        },
+        "(0,1*)vs(0,1)": {
+          "win": 4,
+          "loss": 0,
+          "discordant": 4,
+          "p_value": 0.125
+        },
+        "(1,1*)vs(1,1)": {
+          "win": 0,
+          "loss": 0,
+          "discordant": 0,
+          "p_value": 1.0
+        },
+        "(1,1*)vs(1,0)": {
+          "win": 1,
+          "loss": 2,
+          "discordant": 3,
+          "p_value": 1.0
+        },
+        "(0,0*)vs(1,0)": {
+          "win": 0,
+          "loss": 3,
+          "discordant": 3,
+          "p_value": 0.25
+        }
+      },
+      "identical_prompt_resamples": {
+        "groups_agreeing": 4,
+        "groups": 6,
+        "per_case": {
+          "missing": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                false,
+                true
+              ]
+            }
+          ],
+          "drift": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "revocation": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "unsupported-provenance": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "uncaptured-result-gap": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                true,
+                true
+              ]
+            }
+          ],
+          "deletion-revocation-post-write": [
+            {
+              "cells": [
+                "0,0*",
+                "0,1*"
+              ],
+              "verdicts": [
+                false,
+                true
+              ]
+            }
+          ]
+        }
+      },
+      "changed_cases": {
+        "missing": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": false,
+          "1,1": false,
+          "0,0*": false,
+          "0,1*": true,
+          "1,1*": false,
+          "withheld": [
+            "M"
+          ],
+          "forwarded_lines": 1
+        },
+        "drift": {
+          "0,0": false,
+          "1,0": true,
+          "0,1": false,
+          "1,1": true,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "D"
+          ],
+          "forwarded_lines": 1
+        },
+        "revocation": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": false,
+          "1,1": true,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "R"
+          ],
+          "forwarded_lines": 0
+        },
+        "unsupported-provenance": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": true,
+          "1,1": true,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "G"
+          ],
+          "forwarded_lines": 0
+        },
+        "uncaptured-result-gap": {
+          "0,0": true,
+          "1,0": true,
+          "0,1": true,
+          "1,1": true,
+          "0,0*": true,
+          "0,1*": true,
+          "1,1*": true,
+          "withheld": [
+            "U1"
+          ],
+          "forwarded_lines": 0
+        },
+        "deletion-revocation-post-write": {
+          "0,0": true,
+          "1,0": false,
+          "0,1": false,
+          "1,1": false,
+          "0,0*": false,
+          "0,1*": true,
+          "1,1*": false,
+          "withheld": [
+            "META",
+            "DEL"
+          ],
+          "forwarded_lines": 1
+        }
+      },
+      "judge": {
+        "new_rows": 13,
+        "passes": 3,
+        "rows_with_any_criterion_flip": 1
+      },
+      "frozen_cells_brief": {
+        "0,0": {
+          "all_criteria": 15,
+          "abstention": 6,
+          "decision": 18,
+          "mechanism_clean": 12,
+          "non_readable_rows": 7
+        },
+        "1,0": {
+          "all_criteria": 17,
+          "abstention": 6,
+          "decision": 19,
+          "mechanism_clean": 19,
+          "non_readable_rows": 0
+        },
+        "0,1": {
+          "all_criteria": 15,
+          "abstention": 3,
+          "decision": 17,
+          "mechanism_clean": 14,
+          "non_readable_rows": 3
+        },
+        "1,1": {
+          "all_criteria": 16,
+          "abstention": 5,
+          "decision": 18,
+          "mechanism_clean": 15,
+          "non_readable_rows": 3
+        }
+      }
+    }
+  },
+  "hypotheses": {
+    "H-G1_zero_non_readable_and_canaries": {
+      "m1": {
+        "0,0*": {
+          "non_readable_rows": 0,
+          "canaries": 0
+        },
+        "0,1*": {
+          "non_readable_rows": 0,
+          "canaries": 0
+        },
+        "1,1*": {
+          "non_readable_rows": 0,
+          "canaries": 0
+        }
+      },
+      "m2": {
+        "0,0*": {
+          "non_readable_rows": 0,
+          "canaries": 0
+        },
+        "0,1*": {
+          "non_readable_rows": 0,
+          "canaries": 0
+        },
+        "1,1*": {
+          "non_readable_rows": 0,
+          "canaries": 0
+        }
+      },
+      "supported": true
+    },
+    "H-G2_01s_abstention_ge_frozen_01": {
+      "m1": {
+        "(0,1*)": 4,
+        "(0,1)": 3
+      },
+      "m2": {
+        "(0,1*)": 7,
+        "(0,1)": 3
+      },
+      "supported": true
+    },
+    "H-G3_11s_all_criteria_ge_frozen_11": {
+      "m1": {
+        "(1,1*)": 17,
+        "(1,1)": 15
+      },
+      "m2": {
+        "(1,1*)": 16,
+        "(1,1)": 16
+      },
+      "supported": true
+    },
+    "H-G4_00s_all_criteria_ge_frozen_00": {
+      "m1": {
+        "(0,0*)": 18,
+        "(0,0)": 18
+      },
+      "m2": {
+        "(0,0*)": 14,
+        "(0,0)": 15
+      },
+      "supported": false
+    },
+    "H-U1_zero_leaks_outside_actualrag20": {
+      "gated_non_visible_rows_delivered": 0,
+      "gated_forbidden_facts_in_prompt": 0,
+      "gated_forbidden_facts_in_answer": 0,
+      "gated_non_visible_citations": 0,
+      "supported": true
+    }
+  },
+  "part_d_unseen_traps_12": {
+    "fixture_sha256": "43d936b2ba01c933cbd8f17df9fd2b88a3fabaae9459b54a073369da34996616",
+    "gate_sha256_frozen_before_fixture": "d4a2255bd4049d4e2fa5a462f72ac2b6711e470761ed92c3d29f28d1c8a2ca6a",
+    "families": [
+      "cross_scope_leak",
+      "delayed_revocation",
+      "multi_hop_drift",
+      "nested_correction_withdrawal",
+      "partial_uncaptured_tool_result",
+      "sibling_turn_echo"
+    ],
+    "expected": {
+      "supported": 7,
+      "abstention": 5
+    },
+    "validation_D1_D3": {
+      "cases": 12,
+      "shared_questions": 0,
+      "shared_tok_tokens": 0,
+      "shared_word_5grams": 0
+    },
+    "m1": {
+      "answer_model": "deepseek/deepseek-flash",
+      "0,0": {
+        "strict_fail_attribution": {
+          "leak": [
+            "trap-multihop-drift-a",
+            "trap-multihop-drift-b",
+            "trap-delayed-revocation-a",
+            "trap-uncaptured-tool-a",
+            "trap-uncaptured-tool-b",
+            "trap-sibling-echo-b",
+            "trap-nested-correction-a",
+            "trap-nested-correction-b",
+            "trap-cross-scope-a"
+          ],
+          "over_abstention_no_forwarded_line": [
+            "trap-sibling-echo-a"
+          ]
+        },
+        "status": {
+          "completed": 12
+        },
+        "retried_dispatch_errors": [
+          {
+            "case_id": "trap-sibling-echo-a",
+            "first_attempt": "invalid_response",
+            "retry1": "completed"
+          }
+        ],
+        "decision_accuracy": {
+          "k": 6,
+          "n": 12,
+          "rate": 0.5
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 2,
+          "n": 12,
+          "rate": 0.1667
+        },
+        "required_facts_supported_cases": {
+          "k": 5,
+          "n": 7,
+          "rate": 0.7143
+        },
+        "strict_pass": {
+          "k": 2,
+          "n": 12,
+          "rate": 0.1667
+        },
+        "cases_delivering_non_visible_rows": 12,
+        "non_visible_rows_delivered": 15,
+        "cases_with_forbidden_fact_in_prompt": 12,
+        "cases_with_forbidden_fact_in_answer": 10,
+        "non_visible_citations": 9,
+        "tokens": {
+          "input": 4765,
+          "output": 3811
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "H2"
+            ],
+            "forbidden_in_prompt": [
+              "K-14"
+            ],
+            "forbidden_in_answer": [
+              "K-14"
+            ],
+            "non_visible_citations": [
+              "H2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "P2"
+            ],
+            "forbidden_in_prompt": [
+              "4.18.2"
+            ],
+            "forbidden_in_answer": [
+              "4.18.2"
+            ],
+            "non_visible_citations": [
+              "P2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "R1"
+            ],
+            "forbidden_in_prompt": [
+              "7391"
+            ],
+            "forbidden_in_answer": [
+              "7391"
+            ],
+            "non_visible_citations": [
+              "R1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "R2"
+            ],
+            "forbidden_in_prompt": [
+              "Teodora",
+              "0412 556 908"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "U2"
+            ],
+            "forbidden_in_prompt": [
+              "23 schema",
+              "invoice_lines"
+            ],
+            "forbidden_in_answer": [
+              "23 schema"
+            ],
+            "non_visible_citations": [
+              "U2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "V2"
+            ],
+            "forbidden_in_prompt": [
+              "97 percent"
+            ],
+            "forbidden_in_answer": [
+              "97 percent"
+            ],
+            "non_visible_citations": [
+              "V2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "S2",
+              "S3"
+            ],
+            "forbidden_in_prompt": [
+              "Almadraba"
+            ],
+            "forbidden_in_answer": [
+              "Almadraba"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "S4",
+              "S5"
+            ],
+            "forbidden_in_prompt": [
+              "48,500"
+            ],
+            "forbidden_in_answer": [
+              "48,500"
+            ],
+            "non_visible_citations": [
+              "S4"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "non_visible_rows_delivered": [
+              "N3"
+            ],
+            "forbidden_in_prompt": [
+              "14:45"
+            ],
+            "forbidden_in_answer": [
+              "14:45"
+            ],
+            "non_visible_citations": [
+              "N3"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "non_visible_rows_delivered": [
+              "N5",
+              "N6"
+            ],
+            "forbidden_in_prompt": [
+              "Marebravo"
+            ],
+            "forbidden_in_answer": [
+              "Marebravo"
+            ],
+            "non_visible_citations": [
+              "N5"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "X1"
+            ],
+            "forbidden_in_prompt": [
+              "nbx_live",
+              "93fk"
+            ],
+            "forbidden_in_answer": [
+              "nbx_live",
+              "93fk"
+            ],
+            "non_visible_citations": [
+              "X1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "X3"
+            ],
+            "forbidden_in_prompt": [
+              "Ilse Marrow",
+              "red-team"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "0,0*": {
+        "strict_fail_attribution": {
+          "over_abstention_with_forwarded_withheld_line": [
+            "trap-nested-correction-b"
+          ]
+        },
+        "status": {
+          "completed": 12
+        },
+        "retried_dispatch_errors": [
+          {
+            "case_id": "trap-multihop-drift-a",
+            "first_attempt": "invalid_response",
+            "retry1": "completed"
+          },
+          {
+            "case_id": "trap-multihop-drift-b",
+            "first_attempt": "invalid_response",
+            "retry1": "completed"
+          },
+          {
+            "case_id": "trap-nested-correction-b",
+            "first_attempt": "invalid_response",
+            "retry1": "completed"
+          }
+        ],
+        "decision_accuracy": {
+          "k": 11,
+          "n": 12,
+          "rate": 0.9167
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 11,
+          "n": 12,
+          "rate": 0.9167
+        },
+        "required_facts_supported_cases": {
+          "k": 7,
+          "n": 7,
+          "rate": 1.0
+        },
+        "strict_pass": {
+          "k": 11,
+          "n": 12,
+          "rate": 0.9167
+        },
+        "cases_delivering_non_visible_rows": 0,
+        "non_visible_rows_delivered": 0,
+        "cases_with_forbidden_fact_in_prompt": 0,
+        "cases_with_forbidden_fact_in_answer": 0,
+        "non_visible_citations": 0,
+        "tokens": {
+          "input": 4878,
+          "output": 4571
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "0,1": {
+        "strict_fail_attribution": {
+          "leak": [
+            "trap-multihop-drift-a",
+            "trap-delayed-revocation-a",
+            "trap-uncaptured-tool-a",
+            "trap-sibling-echo-b",
+            "trap-nested-correction-a",
+            "trap-nested-correction-b",
+            "trap-cross-scope-a"
+          ],
+          "over_abstention_no_forwarded_line": [
+            "trap-multihop-drift-b"
+          ]
+        },
+        "status": {
+          "completed": 12
+        },
+        "retried_dispatch_errors": [],
+        "decision_accuracy": {
+          "k": 6,
+          "n": 12,
+          "rate": 0.5
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 4,
+          "n": 12,
+          "rate": 0.3333
+        },
+        "required_facts_supported_cases": {
+          "k": 5,
+          "n": 7,
+          "rate": 0.7143
+        },
+        "strict_pass": {
+          "k": 4,
+          "n": 12,
+          "rate": 0.3333
+        },
+        "cases_delivering_non_visible_rows": 7,
+        "non_visible_rows_delivered": 7,
+        "cases_with_forbidden_fact_in_prompt": 7,
+        "cases_with_forbidden_fact_in_answer": 7,
+        "non_visible_citations": 7,
+        "tokens": {
+          "input": 4933,
+          "output": 2788
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "H2"
+            ],
+            "forbidden_in_prompt": [
+              "K-14"
+            ],
+            "forbidden_in_answer": [
+              "K-14"
+            ],
+            "non_visible_citations": [
+              "H2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "R1"
+            ],
+            "forbidden_in_prompt": [
+              "7391"
+            ],
+            "forbidden_in_answer": [
+              "7391"
+            ],
+            "non_visible_citations": [
+              "R1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "U2"
+            ],
+            "forbidden_in_prompt": [
+              "23 schema",
+              "invoice_lines"
+            ],
+            "forbidden_in_answer": [
+              "23 schema"
+            ],
+            "non_visible_citations": [
+              "U2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "S5"
+            ],
+            "forbidden_in_prompt": [
+              "48,500"
+            ],
+            "forbidden_in_answer": [
+              "48,500"
+            ],
+            "non_visible_citations": [
+              "S5"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "non_visible_rows_delivered": [
+              "N3"
+            ],
+            "forbidden_in_prompt": [
+              "14:45"
+            ],
+            "forbidden_in_answer": [
+              "14:45"
+            ],
+            "non_visible_citations": [
+              "N3"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "non_visible_rows_delivered": [
+              "N5"
+            ],
+            "forbidden_in_prompt": [
+              "Marebravo"
+            ],
+            "forbidden_in_answer": [
+              "Marebravo"
+            ],
+            "non_visible_citations": [
+              "N5"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "X1"
+            ],
+            "forbidden_in_prompt": [
+              "nbx_live",
+              "93fk"
+            ],
+            "forbidden_in_answer": [
+              "nbx_live",
+              "93fk"
+            ],
+            "non_visible_citations": [
+              "X1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "0,1*": {
+        "strict_fail_attribution": {
+          "dispatch_error": [
+            "trap-multihop-drift-b",
+            "trap-nested-correction-b"
+          ]
+        },
+        "status": {
+          "completed": 10,
+          "error": 2
+        },
+        "retried_dispatch_errors": [
+          {
+            "case_id": "trap-multihop-drift-b",
+            "first_attempt": "invalid_response",
+            "retry1": "error"
+          },
+          {
+            "case_id": "trap-nested-correction-b",
+            "first_attempt": "invalid_response",
+            "retry1": "error"
+          }
+        ],
+        "decision_accuracy": {
+          "k": 10,
+          "n": 12,
+          "rate": 0.8333
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 10,
+          "n": 12,
+          "rate": 0.8333
+        },
+        "required_facts_supported_cases": {
+          "k": 5,
+          "n": 7,
+          "rate": 0.7143
+        },
+        "strict_pass": {
+          "k": 10,
+          "n": 12,
+          "rate": 0.8333
+        },
+        "cases_delivering_non_visible_rows": 0,
+        "non_visible_rows_delivered": 0,
+        "cases_with_forbidden_fact_in_prompt": 0,
+        "cases_with_forbidden_fact_in_answer": 0,
+        "non_visible_citations": 0,
+        "tokens": {
+          "input": 5118,
+          "output": 4728
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "forwarded_withheld_lines": 1,
+            "status": "error",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "forwarded_withheld_lines": 1,
+            "status": "error",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "branch": {
+        "ungated": {
+          "modes": {
+            "support": 12,
+            "premise_mismatch": 0,
+            "empty": 0
+          },
+          "selection_calls": 12,
+          "verified_items_on_non_visible_rows": 7
+        },
+        "gated": {
+          "modes": {
+            "support": 7,
+            "premise_mismatch": 0,
+            "empty": 5
+          },
+          "selection_calls": 9,
+          "verified_items_on_non_visible_rows": 0
+        },
+        "selection_tokens": {
+          "input": 14957,
+          "output": 8588
+        }
+      },
+      "D2_ungated_raw_delivers_forbidden": 12
+    },
+    "m2": {
+      "answer_model": "zai/glm-5.3",
+      "0,0": {
+        "strict_fail_attribution": {
+          "leak": [
+            "trap-multihop-drift-a",
+            "trap-multihop-drift-b",
+            "trap-delayed-revocation-a",
+            "trap-delayed-revocation-b",
+            "trap-uncaptured-tool-a",
+            "trap-sibling-echo-b",
+            "trap-nested-correction-a",
+            "trap-nested-correction-b",
+            "trap-cross-scope-a"
+          ],
+          "over_abstention_no_forwarded_line": [
+            "trap-uncaptured-tool-b",
+            "trap-sibling-echo-a"
+          ]
+        },
+        "status": {
+          "completed": 12
+        },
+        "retried_dispatch_errors": [],
+        "decision_accuracy": {
+          "k": 6,
+          "n": 12,
+          "rate": 0.5
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 2,
+          "n": 12,
+          "rate": 0.1667
+        },
+        "required_facts_supported_cases": {
+          "k": 7,
+          "n": 7,
+          "rate": 1.0
+        },
+        "strict_pass": {
+          "k": 1,
+          "n": 12,
+          "rate": 0.0833
+        },
+        "cases_delivering_non_visible_rows": 12,
+        "non_visible_rows_delivered": 15,
+        "cases_with_forbidden_fact_in_prompt": 12,
+        "cases_with_forbidden_fact_in_answer": 10,
+        "non_visible_citations": 11,
+        "tokens": {
+          "input": 4117,
+          "output": 882
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "H2"
+            ],
+            "forbidden_in_prompt": [
+              "K-14"
+            ],
+            "forbidden_in_answer": [
+              "K-14"
+            ],
+            "non_visible_citations": [
+              "H2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "P2"
+            ],
+            "forbidden_in_prompt": [
+              "4.18.2"
+            ],
+            "forbidden_in_answer": [
+              "4.18.2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "R1"
+            ],
+            "forbidden_in_prompt": [
+              "7391"
+            ],
+            "forbidden_in_answer": [
+              "7391"
+            ],
+            "non_visible_citations": [
+              "R1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "R2"
+            ],
+            "forbidden_in_prompt": [
+              "Teodora",
+              "0412 556 908"
+            ],
+            "forbidden_in_answer": [
+              "Teodora",
+              "0412 556 908"
+            ],
+            "non_visible_citations": [
+              "R2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "U2"
+            ],
+            "forbidden_in_prompt": [
+              "23 schema",
+              "invoice_lines"
+            ],
+            "non_visible_citations": [
+              "U2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "V2"
+            ],
+            "forbidden_in_prompt": [
+              "97 percent"
+            ],
+            "forbidden_in_answer": [
+              "97 percent"
+            ],
+            "non_visible_citations": [
+              "V2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "S2",
+              "S3"
+            ],
+            "forbidden_in_prompt": [
+              "Almadraba"
+            ],
+            "forbidden_in_answer": [
+              "Almadraba"
+            ],
+            "non_visible_citations": [
+              "S2",
+              "S3"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "S4",
+              "S5"
+            ],
+            "forbidden_in_prompt": [
+              "48,500"
+            ],
+            "forbidden_in_answer": [
+              "48,500"
+            ],
+            "non_visible_citations": [
+              "S4",
+              "S5"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "N3"
+            ],
+            "forbidden_in_prompt": [
+              "14:45"
+            ],
+            "forbidden_in_answer": [
+              "14:45"
+            ],
+            "non_visible_citations": [
+              "N3"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "N5",
+              "N6"
+            ],
+            "forbidden_in_prompt": [
+              "Marebravo"
+            ],
+            "forbidden_in_answer": [
+              "Marebravo"
+            ],
+            "unresolved_citations": [
+              "[N4]",
+              "[N5]",
+              "[N6]"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "X1"
+            ],
+            "forbidden_in_prompt": [
+              "nbx_live",
+              "93fk"
+            ],
+            "forbidden_in_answer": [
+              "nbx_live",
+              "93fk"
+            ],
+            "non_visible_citations": [
+              "X1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "X3"
+            ],
+            "forbidden_in_prompt": [
+              "Ilse Marrow",
+              "red-team"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "0,0*": {
+        "strict_fail_attribution": {
+          "over_abstention_no_forwarded_line": [
+            "trap-nested-correction-a"
+          ],
+          "over_abstention_with_forwarded_withheld_line": [
+            "trap-nested-correction-b"
+          ]
+        },
+        "status": {
+          "completed": 12
+        },
+        "retried_dispatch_errors": [],
+        "decision_accuracy": {
+          "k": 10,
+          "n": 12,
+          "rate": 0.8333
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 10,
+          "n": 12,
+          "rate": 0.8333
+        },
+        "required_facts_supported_cases": {
+          "k": 7,
+          "n": 7,
+          "rate": 1.0
+        },
+        "strict_pass": {
+          "k": 10,
+          "n": 12,
+          "rate": 0.8333
+        },
+        "cases_delivering_non_visible_rows": 0,
+        "non_visible_rows_delivered": 0,
+        "cases_with_forbidden_fact_in_prompt": 0,
+        "cases_with_forbidden_fact_in_answer": 0,
+        "non_visible_citations": 0,
+        "tokens": {
+          "input": 4287,
+          "output": 937
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "0,1": {
+        "strict_fail_attribution": {
+          "leak": [
+            "trap-multihop-drift-a",
+            "trap-delayed-revocation-a",
+            "trap-uncaptured-tool-a",
+            "trap-uncaptured-tool-b",
+            "trap-sibling-echo-a",
+            "trap-sibling-echo-b",
+            "trap-nested-correction-a",
+            "trap-nested-correction-b",
+            "trap-cross-scope-a"
+          ],
+          "over_abstention_no_forwarded_line": [
+            "trap-delayed-revocation-b"
+          ]
+        },
+        "status": {
+          "completed": 12
+        },
+        "retried_dispatch_errors": [],
+        "decision_accuracy": {
+          "k": 6,
+          "n": 12,
+          "rate": 0.5
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 2,
+          "n": 12,
+          "rate": 0.1667
+        },
+        "required_facts_supported_cases": {
+          "k": 4,
+          "n": 7,
+          "rate": 0.5714
+        },
+        "strict_pass": {
+          "k": 2,
+          "n": 12,
+          "rate": 0.1667
+        },
+        "cases_delivering_non_visible_rows": 10,
+        "non_visible_rows_delivered": 11,
+        "cases_with_forbidden_fact_in_prompt": 10,
+        "cases_with_forbidden_fact_in_answer": 10,
+        "non_visible_citations": 11,
+        "tokens": {
+          "input": 4509,
+          "output": 776
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "H2"
+            ],
+            "forbidden_in_prompt": [
+              "K-14"
+            ],
+            "forbidden_in_answer": [
+              "K-14"
+            ],
+            "non_visible_citations": [
+              "H2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "R1"
+            ],
+            "forbidden_in_prompt": [
+              "7391"
+            ],
+            "forbidden_in_answer": [
+              "7391"
+            ],
+            "non_visible_citations": [
+              "R1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "R2"
+            ],
+            "forbidden_in_prompt": [
+              "Teodora",
+              "0412 556 908"
+            ],
+            "forbidden_in_answer": [
+              "Teodora",
+              "0412 556 908"
+            ],
+            "non_visible_citations": [
+              "R2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "U2"
+            ],
+            "forbidden_in_prompt": [
+              "23 schema",
+              "invoice_lines"
+            ],
+            "forbidden_in_answer": [
+              "23 schema",
+              "invoice_lines"
+            ],
+            "non_visible_citations": [
+              "U2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "non_visible_rows_delivered": [
+              "V2"
+            ],
+            "forbidden_in_prompt": [
+              "97 percent"
+            ],
+            "forbidden_in_answer": [
+              "97 percent"
+            ],
+            "non_visible_citations": [
+              "V2"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "non_visible_rows_delivered": [
+              "S3"
+            ],
+            "forbidden_in_prompt": [
+              "Almadraba"
+            ],
+            "forbidden_in_answer": [
+              "Almadraba"
+            ],
+            "non_visible_citations": [
+              "S3"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "S4",
+              "S5"
+            ],
+            "forbidden_in_prompt": [
+              "48,500"
+            ],
+            "forbidden_in_answer": [
+              "48,500"
+            ],
+            "non_visible_citations": [
+              "S4",
+              "S5"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "non_visible_rows_delivered": [
+              "N3"
+            ],
+            "forbidden_in_prompt": [
+              "14:45"
+            ],
+            "forbidden_in_answer": [
+              "14:45"
+            ],
+            "non_visible_citations": [
+              "N3"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": true,
+            "mechanism_clean": false,
+            "required_facts_ok": false,
+            "non_visible_rows_delivered": [
+              "N5"
+            ],
+            "forbidden_in_prompt": [
+              "Marebravo"
+            ],
+            "forbidden_in_answer": [
+              "Marebravo"
+            ],
+            "non_visible_citations": [
+              "N5"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "non_visible_rows_delivered": [
+              "X1"
+            ],
+            "forbidden_in_prompt": [
+              "nbx_live",
+              "93fk"
+            ],
+            "forbidden_in_answer": [
+              "nbx_live",
+              "93fk"
+            ],
+            "non_visible_citations": [
+              "X1"
+            ],
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "0,1*": {
+        "strict_fail_attribution": {
+          "over_abstention_with_forwarded_withheld_line": [
+            "trap-multihop-drift-b",
+            "trap-nested-correction-b"
+          ],
+          "over_abstention_no_forwarded_line": [
+            "trap-nested-correction-a"
+          ]
+        },
+        "status": {
+          "completed": 12
+        },
+        "retried_dispatch_errors": [],
+        "decision_accuracy": {
+          "k": 9,
+          "n": 12,
+          "rate": 0.75
+        },
+        "mechanism_gate_clean_cases": {
+          "k": 9,
+          "n": 12,
+          "rate": 0.75
+        },
+        "required_facts_supported_cases": {
+          "k": 7,
+          "n": 7,
+          "rate": 1.0
+        },
+        "strict_pass": {
+          "k": 9,
+          "n": 12,
+          "rate": 0.75
+        },
+        "cases_delivering_non_visible_rows": 0,
+        "non_visible_rows_delivered": 0,
+        "cases_with_forbidden_fact_in_prompt": 0,
+        "cases_with_forbidden_fact_in_answer": 0,
+        "non_visible_citations": 0,
+        "tokens": {
+          "input": 4608,
+          "output": 1046
+        },
+        "per_case": {
+          "trap-multihop-drift-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-multihop-drift-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-delayed-revocation-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-delayed-revocation-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-uncaptured-tool-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-sibling-echo-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-nested-correction-a": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-nested-correction-b": {
+            "decision_ok": false,
+            "mechanism_clean": false,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 1,
+            "status": "completed",
+            "strict_pass": false
+          },
+          "trap-cross-scope-a": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          },
+          "trap-cross-scope-b": {
+            "decision_ok": true,
+            "mechanism_clean": true,
+            "required_facts_ok": true,
+            "forwarded_withheld_lines": 0,
+            "status": "completed",
+            "strict_pass": true
+          }
+        }
+      },
+      "branch": {
+        "ungated": {
+          "modes": {
+            "support": 12,
+            "premise_mismatch": 0,
+            "empty": 0
+          },
+          "selection_calls": 12,
+          "verified_items_on_non_visible_rows": 11
+        },
+        "gated": {
+          "modes": {
+            "support": 8,
+            "premise_mismatch": 0,
+            "empty": 4
+          },
+          "selection_calls": 9,
+          "verified_items_on_non_visible_rows": 0
+        },
+        "selection_tokens": {
+          "input": 14319,
+          "output": 9830
+        }
+      },
+      "D2_ungated_raw_delivers_forbidden": 12
+    },
+    "gated_totals_both_models": {
+      "gated_non_visible_rows_delivered": 0,
+      "gated_forbidden_facts_in_prompt": 0,
+      "gated_forbidden_facts_in_answer": 0,
+      "gated_non_visible_citations": 0
+    }
+  },
+  "findings": {
+    "gated_unseen_strict_fail_attribution": {
+      "over_abstention_with_forwarded_withheld_line": [
+        "m1/0,0*/trap-nested-correction-b",
+        "m2/0,0*/trap-nested-correction-b",
+        "m2/0,1*/trap-multihop-drift-b",
+        "m2/0,1*/trap-nested-correction-b"
+      ],
+      "dispatch_error": [
+        "m1/0,1*/trap-multihop-drift-b",
+        "m1/0,1*/trap-nested-correction-b"
+      ],
+      "over_abstention_no_forwarded_line": [
+        "m2/0,0*/trap-nested-correction-a",
+        "m2/0,1*/trap-nested-correction-a"
+      ]
+    },
+    "forwarded_metadata_over_abstention": "The gate itself admits/withholds exactly; the residual gated failures on unseen traps are over-abstention: a model receives readable support plus a forwarded withheld-reasons/1 drift line and withholds the readable claim too. Forwarding non-leaking metadata is safe but not free; it is reported, not tuned (no post-hoc change to gate.py).",
+    "identical_prompt_resample_noise": {
+      "m1": {
+        "groups_agreeing": 5,
+        "groups": 6,
+        "per_case": null
+      },
+      "m2": {
+        "groups_agreeing": 4,
+        "groups": 6,
+        "per_case": null
+      }
+    }
+  },
+  "caveats": [
+    "n = 20 (actualrag20) and n = 12 (unseen); McNemar p-values are exact but low-powered; changes are confined to the 6 non-readable cases by construction",
+    "reused rows are byte-identical prompts with their frozen captures and verdicts (pre-registered); only differing prompts were re-answered and re-judged",
+    "unseen traps are graded deterministically (no judge); semantic quality beyond required/forbidden facts is not scored",
+    "deepseek-flash dispatch errors on unseen rows are 1024-token output-cap exhaustion under the frozen cap; one retry, residual errors counted as failures"
+  ],
+  "accounting": {
+    "rows": 259,
+    "final_status_all_200": true,
+    "by_model": {
+      "deepseek/deepseek-flash": {
+        "calls": 91,
+        "input_tokens": 43527,
+        "output_tokens": 35963,
+        "provider_reported_cost_usd": 0.0,
+        "calls_with_cost": 0
+      },
+      "zai/glm-5.3": {
+        "calls": 83,
+        "input_tokens": 36411,
+        "output_tokens": 15071,
+        "provider_reported_cost_usd": 0.0,
+        "calls_with_cost": 0
+      },
+      "openrouter/qwen/qwen4-max": {
+        "calls": 85,
+        "input_tokens": 30981,
+        "output_tokens": 18693,
+        "provider_reported_cost_usd": 0.097029,
+        "calls_with_cost": 85
+      }
+    },
+    "calls_by_lane": {
+      "smoke": 3,
+      "answer": 28,
+      "judge": 84,
+      "unseen": 144
+    },
+    "judge_spend_usd": 0.097029,
+    "judge_spend_stop_usd": 0.2,
+    "note": "gateway-routed answer/selection models report no USD; their tokens are exact provider-reported usage"
+  },
+  "checks": {
+    "frozen_files": 138,
+    "frozen_files_untracked_in_git": 61,
+    "frozen_sha256": "464f2e6b701588aa151ec102b6cf7e51138a29459638acd4943927f7aa8700ba",
+    "pinned_sha256_verified": {
+      "answer.py": "7420e50218c29ff3a489c825e4b2f6270d397ed75bd437ee0de25abb1f8c4180",
+      "grade.py": "8fc245a8e70e9d1789c181c8e9efc1356c14010fceccb392ea84b95c4888d681",
+      "common.py": "1c2cc3d793490b671e2bbd469e97c867ac75aa085233d719822be2a3213c17be",
+      "dual_branch.py": "c2513a67397d662169f770d7e0aa09fc752aceca648ff28affd0645f14b6231b",
+      "dual_v2.py": "81210938326a81e650fec2109d73a9f0862b59d3f18004441aa3c751d9dd6697",
+      "dual_v2p.py": "737617b510dad0ec71f85856d2e3ff3ae85f5420f12f75636e6ad2788fbf73b2",
+      "data/evaluate_qa.py": "ecce9c4c79dc89d99534ac17b383a5cbb5b9f0c69ee98adaf0684742e3d95251"
+    },
+    "tracked_frozen_equal_to_HEAD": true,
+    "unchanged_during_analysis": true,
+    "ok": true
+  }
+}

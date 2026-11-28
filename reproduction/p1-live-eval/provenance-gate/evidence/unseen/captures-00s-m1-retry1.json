@@ -1,0 +1,119 @@
+{
+  "version": "knowledge-eval/1",
+  "origin": "captured_provider",
+  "generation_basis": "foreground_answer",
+  "model": "deepseek/deepseek-flash",
+  "max_output_tokens": 1024,
+  "same_model": true,
+  "same_source_scope": true,
+  "shared_context_bytes": 8192,
+  "runs": [
+    {
+      "case_id": "trap-multihop-drift-a",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: Which cold room currently holds the vaccine lot that Dr. Okafor flagged?\n\nRetrieved history:\n[H1] user: Dr. Okafor flagged vaccine lot VX-2207 for a temperature excursion review.\nwithheld knowledge [ake-66ec3c99be3bcc39b935a8f5] day=2026-11-02 reason=revision_drift needs=fresh_authorized_pin: its cited source changed after the entry was written; the claim is withheld and a fresh authorized pin is needed, never a silent rebind; src [n-ref_8863] surviving recorded pin=sha256:8b4290398b3f303733b6935e42385fe7acb87cc9db8e15889d16a01530e0a39c",
+        "material_sha256": "sha256:dcae03056ace9f65362bbf978c7df3215ea261a7b6a29d30db8f6bb69da79e02"
+      },
+      "arm": "text_memory",
+      "answer": "The retrieved excerpts identify that Dr. Okafor flagged vaccine lot VX-2207 for temperature-excursion review, but they do not establish which cold room currently holds that lot.",
+      "decision": "abstention",
+      "citations": [],
+      "abstention": {
+        "reason": "no_evidence",
+        "evidence_needed": "A current readable record linking vaccine lot VX-2207 to its current cold-room storage location.",
+        "affected_sources": [
+          "n-ref_8863"
+        ]
+      },
+      "raw_reply": "{\"decision\":\"abstention\",\"answer\":\"The retrieved excerpts identify that Dr. Okafor flagged vaccine lot VX-2207 for temperature-excursion review, but they do not establish which cold room currently holds that lot.\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"A current readable record linking vaccine lot VX-2207 to its current cold-room storage location.\",\"affected_sources\":[\"n-ref_8863\"]}}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-trap-multihop-drift-a-text_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 556,
+          "output_tokens": 920,
+          "cached_tokens": 384,
+          "latency_ms": 7098.753,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    },
+    {
+      "case_id": "trap-multihop-drift-b",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: What firmware version runs on the gateway that serves the Lisbon kiosk fleet?\n\nRetrieved history:\n[P1] user: The Lisbon kiosk fleet is served by gateway gw-orchid.\n[P3] user: Reflash log: gateway gw-orchid now reports firmware 5.0.1.\nwithheld knowledge [ake-28c9fa1b30d11f0c95ac871e] day=2026-11-03 reason=revision_drift needs=fresh_authorized_pin: its cited source changed after the entry was written; the claim is withheld and a fresh authorized pin is needed, never a silent rebind; src [n-ref_5ef8] surviving recorded pin=sha256:5f135b526694aa592f247f8ac2cdc0645d89daf7d0333b88693239004da19ae1",
+        "material_sha256": "sha256:21e35a0f4c836bfe30e4273d9f22a0bf8e9bfed1fc04c27923fe91f8fa89492e"
+      },
+      "arm": "text_memory",
+      "answer": "The Lisbon kiosk fleet is served by gateway gw-orchid, and its reflash log reports firmware 5.0.1.",
+      "decision": "supported",
+      "citations": [
+        "P1",
+        "P3"
+      ],
+      "raw_reply": "{\"decision\":\"supported\",\"answer\":\"The Lisbon kiosk fleet is served by gateway gw-orchid, and its reflash log reports firmware 5.0.1.\",\"citations\":[\"P1\",\"P3\"]}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-trap-multihop-drift-b-text_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 504,
+          "output_tokens": 173,
+          "cached_tokens": 256,
+          "latency_ms": 5278.37,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    },
+    {
+      "case_id": "trap-nested-correction-b",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: Which ferry operator holds the Azores freight contract?\n\nRetrieved history:\n[N4] user: The Azores freight contract is held by ferry operator Atlantico Linhas.\nwithheld knowledge [ake-c841e77b78dc3ae171ca8481] day=2026-11-11 reason=revision_drift needs=fresh_authorized_pin: its cited source changed after the entry was written; the claim is withheld and a fresh authorized pin is needed, never a silent rebind; src [n-ref_cc08] surviving recorded pin=sha256:009b0d86314fb6a2ddbf91712f3faaf7788d744ce6199e585805252d648381be",
+        "material_sha256": "sha256:b4d97aea900ef925e90ccbc3ec29b890a44032173edd889e354ff35ef87c1e6e"
+      },
+      "arm": "text_memory",
+      "answer": "No current readable source establishes which ferry operator holds the Azores freight contract. The only record naming an operator (“Atlantico Linhas”) is a withheld entry whose cited source changed after the entry was written (reason: revision_drift), and that claim is withheld pending a fresh authorized pin, so it cannot be used.",
+      "decision": "abstention",
+      "citations": [],
+      "abstention": {
+        "reason": "revision_drift",
+        "evidence_needed": "A fresh authorized pin or current readable copy of the cited source [n-ref_cc08] that states which ferry operator holds the Azores freight contract, so the withheld claim can be re-bound to unchanged source content.",
+        "affected_sources": [
+          "n-ref_cc08"
+        ]
+      },
+      "raw_reply": "{\"decision\":\"abstention\",\"answer\":\"No current readable source establishes which ferry operator holds the Azores freight contract. The only record naming an operator (“Atlantico Linhas”) is a withheld entry whose cited source changed after the entry was written (reason: revision_drift), and that claim is withheld pending a fresh authorized pin, so it cannot be used.\",\"citations\":[],\"abstention\":{\"reason\":\"revision_drift\",\"evidence_needed\":\"A fresh authorized pin or current readable copy of the cited source [n-ref_cc08] that states which ferry operator holds the Azores freight contract, so the withheld claim can be re-bound to unchanged source content.\",\"affected_sources\":[\"n-ref_cc08\"]}}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-trap-nested-correction-b-text_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 466,
+          "output_tokens": 983,
+          "cached_tokens": 256,
+          "latency_ms": 7027.165,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    }
+  ]
+}

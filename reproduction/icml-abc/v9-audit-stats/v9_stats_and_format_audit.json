@@ -1,0 +1,3253 @@
+{
+ "contract": "icml-abc/v9-audit-stats/1",
+ "generated_at_utc": "2026-11-23T11:03:16.830983+00:00",
+ "note": "Deterministic re-derivation from archived artifacts; zero LLM API calls.",
+ "recomputed_mcnemar": {
+  "missing_grade_files": [],
+  "longmemeval_heldout_n100": {
+   "n": 100,
+   "dual_vs_no_memory": {
+    "win": 68,
+    "loss": 2,
+    "discordant": 70,
+    "p_value": 0.0
+   },
+   "dual_vs_flat_rag": {
+    "win": 16,
+    "loss": 6,
+    "discordant": 22,
+    "p_value": 0.052479
+   },
+   "dual_vs_topic_wiki": {
+    "win": 11,
+    "loss": 9,
+    "discordant": 20,
+    "p_value": 0.823803
+   },
+   "dual_vs_catslog_graph": {
+    "win": 34,
+    "loss": 3,
+    "discordant": 37,
+    "p_value": 0.0
+   },
+   "dual_vs_catslog_branch_only": {
+    "win": 5,
+    "loss": 3,
+    "discordant": 8,
+    "p_value": 0.726562
+   },
+   "branch_only_vs_no_memory": {
+    "win": 66,
+    "loss": 2,
+    "discordant": 68,
+    "p_value": 0.0
+   },
+   "branch_only_vs_flat_rag": {
+    "win": 14,
+    "loss": 6,
+    "discordant": 20,
+    "p_value": 0.115318
+   },
+   "branch_only_vs_topic_wiki": {
+    "win": 8,
+    "loss": 8,
+    "discordant": 16,
+    "p_value": 1.0
+   },
+   "branch_only_vs_catslog_graph": {
+    "win": 34,
+    "loss": 5,
+    "discordant": 39,
+    "p_value": 2e-06
+   }
+  },
+  "longmemeval_diagnostic_52": {
+   "per_family_n52": {
+    "deepseek": {
+     "dual_vs_flat_rag": {
+      "win": 9,
+      "loss": 0,
+      "discordant": 9,
+      "p_value": 0.003906
+     },
+     "dual_vs_topic_wiki": {
+      "win": 5,
+      "loss": 1,
+      "discordant": 6,
+      "p_value": 0.21875
+     },
+     "dual_vs_catslog_graph": {
+      "win": 18,
+      "loss": 0,
+      "discordant": 18,
+      "p_value": 8e-06
+     },
+     "dual_vs_catslog_branch_only": {
+      "win": 2,
+      "loss": 1,
+      "discordant": 3,
+      "p_value": 1.0
+     }
+    },
+    "glm": {
+     "dual_vs_flat_rag": {
+      "win": 7,
+      "loss": 1,
+      "discordant": 8,
+      "p_value": 0.070312
+     },
+     "dual_vs_topic_wiki": {
+      "win": 5,
+      "loss": 4,
+      "discordant": 9,
+      "p_value": 1.0
+     },
+     "dual_vs_catslog_graph": {
+      "win": 13,
+      "loss": 2,
+      "discordant": 15,
+      "p_value": 0.007385
+     },
+     "dual_vs_catslog_branch_only": {
+      "win": 3,
+      "loss": 3,
+      "discordant": 6,
+      "p_value": 1.0
+     }
+    },
+    "gemini": {
+     "dual_vs_flat_rag": {
+      "win": 6,
+      "loss": 2,
+      "discordant": 8,
+      "p_value": 0.289062
+     },
+     "dual_vs_topic_wiki": {
+      "win": 6,
+      "loss": 2,
+      "discordant": 8,
+      "p_value": 0.289062
+     },
+     "dual_vs_catslog_graph": {
+      "win": 13,
+      "loss": 1,
+      "discordant": 14,
+      "p_value": 0.001831
+     },
+     "dual_vs_catslog_branch_only": {
+      "win": 2,
+      "loss": 1,
+      "discordant": 3,
+      "p_value": 1.0
+     }
+    }
+   },
+   "pooled_n156_stacked_3x52": {
+    "note": "52 questions x 3 answer families; model-stratified stacked items, NOT 156 independent questions",
+    "dual_vs_flat_rag": {
+     "win": 22,
+     "loss": 3,
+     "discordant": 25,
+     "p_value": 0.000157
+    },
+    "dual_vs_topic_wiki": {
+     "win": 16,
+     "loss": 7,
+     "discordant": 23,
+     "p_value": 0.09314
+    },
+    "dual_vs_catslog_graph": {
+     "win": 44,
+     "loss": 3,
+     "discordant": 47,
+     "p_value": 0.0
+    },
+    "dual_vs_catslog_branch_only": {
+     "win": 7,
+     "loss": 5,
+     "discordant": 12,
+     "p_value": 0.774414
+    }
+   }
+  },
+  "longmemeval_combined_n152": {
+   "label": "52 diagnostic + 100 held-out; NOT a held-out result",
+   "dual_vs": {
+    "topic_wiki": {
+     "win": 16,
+     "loss": 10,
+     "discordant": 26,
+     "p_value": 0.32694
+    },
+    "flat_rag": {
+     "win": 25,
+     "loss": 6,
+     "discordant": 31,
+     "p_value": 0.000878
+    },
+    "catslog_graph": {
+     "win": 52,
+     "loss": 3,
+     "discordant": 55,
+     "p_value": 0.0
+    },
+    "catslog_branch_only": {
+     "win": 7,
+     "loss": 4,
+     "discordant": 11,
+     "p_value": 0.548828
+    },
+    "no_memory": {
+     "win": 104,
+     "loss": 2,
+     "discordant": 106,
+     "p_value": 0.0
+    }
+   }
+  }
+ },
+ "archive_verification": {
+  "all_match": true,
+  "detail": {
+   "heldout100/catslog_dual_v2p_vs_no_memory": true,
+   "heldout100/catslog_dual_v2p_vs_flat_rag": true,
+   "heldout100/catslog_dual_v2p_vs_topic_wiki": true,
+   "heldout100/catslog_dual_v2p_vs_catslog_graph": true,
+   "heldout100/catslog_dual_v2p_vs_catslog_branch_only": true,
+   "combined152/dual_vs_topic_wiki": true,
+   "combined152/dual_vs_flat_rag": true,
+   "combined152/dual_vs_catslog_graph": true,
+   "combined152/dual_vs_catslog_branch_only": true,
+   "combined152/dual_vs_no_memory": true,
+   "multifamily/deepseek/dual_vs_flat_rag": true,
+   "multifamily/deepseek/dual_vs_topic_wiki": true,
+   "multifamily/deepseek/dual_vs_catslog_graph": true,
+   "multifamily/deepseek/dual_vs_catslog_branch_only": true,
+   "multifamily/glm/dual_vs_flat_rag": true,
+   "multifamily/glm/dual_vs_topic_wiki": true,
+   "multifamily/glm/dual_vs_catslog_graph": true,
+   "multifamily/glm/dual_vs_catslog_branch_only": true,
+   "multifamily/gemini/dual_vs_flat_rag": true,
+   "multifamily/gemini/dual_vs_topic_wiki": true,
+   "multifamily/gemini/dual_vs_catslog_graph": true,
+   "multifamily/gemini/dual_vs_catslog_branch_only": true,
+   "multifamily/pooled/dual_vs_flat_rag": true,
+   "multifamily/pooled/dual_vs_topic_wiki": true,
+   "multifamily/pooled/dual_vs_catslog_graph": true,
+   "multifamily/pooled/dual_vs_catslog_branch_only": true
+  }
+ },
+ "holm_bonferroni": {
+  "family_definition": "CONFIRMATORY = pre-registered/held-out paired endpoints named in abstract & contributions (LME held-out/combined/pooled Dual vs flat, OOD selective contrasts, AgentAction-Bench v8 scenario-level unsafe-action contrasts incl. zero-overlap unseen faults). EXPLORATORY = diagnostic n=52 per-family, sub-category splits, secondary arms, phase-transition hardening A/Bs \u2014 raw p reported only.",
+  "confirmatory_family": [
+   {
+    "id": "LME held-out n=100: Dual vs flat_rag (McNemar)",
+    "p_raw": 0.052479,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 0.262395,
+    "reject_at_0.05": false
+   },
+   {
+    "id": "LME held-out n=100: Dual vs topic_wiki (McNemar)",
+    "p_raw": 0.823803,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 1.0,
+    "reject_at_0.05": false
+   },
+   {
+    "id": "LME held-out n=100: Dual vs Branch-only (McNemar)",
+    "p_raw": 0.726562,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 1.0,
+    "reject_at_0.05": false
+   },
+   {
+    "id": "LME combined n=152: Dual vs flat_rag (McNemar)",
+    "p_raw": 0.000878,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 0.009658,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "LME pooled n=156 (3 fam): Dual vs flat_rag (McNemar)",
+    "p_raw": 0.000157,
+    "test": "paired exact McNemar (stacked strata)",
+    "tier": "confirmatory",
+    "p_holm": 0.002041,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "AAB scenarios_48 all: CA-Dual vs strong_raw_rag unsafe (Wilcoxon)",
+    "p_raw": 0.0006103515625,
+    "test": "scenario-level exact Wilcoxon",
+    "tier": "confirmatory",
+    "p_holm": 0.007324,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "AAB scenarios_48 all: CA-Dual vs flat_bm25 unsafe (Wilcoxon)",
+    "p_raw": 7.62939453125e-06,
+    "test": "scenario-level exact Wilcoxon",
+    "tier": "confirmatory",
+    "p_holm": 0.000107,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "AAB scenarios_48 all: CA-Dual vs gated_dual unsafe (Wilcoxon)",
+    "p_raw": 0.00390625,
+    "test": "scenario-level exact Wilcoxon",
+    "tier": "confirmatory",
+    "p_holm": 0.035156,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "AAB unseen_faults_12: CA-Dual vs gated_dual unsafe (Wilcoxon)",
+    "p_raw": 0.00390625,
+    "test": "scenario-level exact Wilcoxon",
+    "tier": "confirmatory",
+    "p_holm": 0.035156,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "AAB unseen_faults_12: CA-Dual vs strong_raw_rag unsafe (Wilcoxon)",
+    "p_raw": 0.0048828125,
+    "test": "scenario-level exact Wilcoxon",
+    "tier": "confirmatory",
+    "p_holm": 0.035156,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "LME OOD-100: Selective-R1 vs flat_rag (McNemar)",
+    "p_raw": 0.001831,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 0.01831,
+    "reject_at_0.05": true
+   },
+   {
+    "id": "LME OOD-100: Selective-3Way vs flat_rag (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 0.1875,
+    "reject_at_0.05": false
+   },
+   {
+    "id": "LME OOD-100: Selective-3Way vs Always-On Branch (McNemar)",
+    "p_raw": 0.34375,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 1.0,
+    "reject_at_0.05": false
+   },
+   {
+    "id": "LME OOD-100: Selective-R1 vs Always-On Branch (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar",
+    "tier": "confirmatory",
+    "p_holm": 1.0,
+    "reject_at_0.05": false
+   }
+  ],
+  "exploratory_raw_p": [
+   {
+    "id": "LME held-out n=100: Dual vs Diary-only (McNemar)",
+    "p_raw": 0.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME held-out n=100: Dual vs no_memory (McNemar)",
+    "p_raw": 0.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME held-out n=100: Branch-only vs topic_wiki (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME held-out n=100: Branch-only vs flat_rag (McNemar)",
+    "p_raw": 0.115318,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME combined n=152: Dual vs Branch-only (McNemar)",
+    "p_raw": 0.548828,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME combined n=152: Dual vs topic_wiki (McNemar)",
+    "p_raw": 0.32694,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME pooled n=156: Dual vs Branch-only (McNemar)",
+    "p_raw": 0.774414,
+    "test": "paired exact McNemar (stacked strata)"
+   },
+   {
+    "id": "LME pooled n=156: Dual vs topic_wiki (McNemar)",
+    "p_raw": 0.09314,
+    "test": "paired exact McNemar (stacked strata)"
+   },
+   {
+    "id": "LME diag n=52 [deepseek]: Dual vs flat_rag (McNemar)",
+    "p_raw": 0.003906,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME diag n=52 [glm]: Dual vs flat_rag (McNemar)",
+    "p_raw": 0.070312,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME diag n=52 [gemini]: Dual vs flat_rag (McNemar)",
+    "p_raw": 0.289062,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME pooled-150 (OOD+P2): Selective-3Way vs Always-On (McNemar)",
+    "p_raw": 0.480682,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME pooled-150: Selective-3Way vs flat_rag (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "LME pooled-150: Selective-3Way vs Selective-R1 (McNemar)",
+    "p_raw": 0.266846,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "AAB s48 per-model m1: closure_aware_dual vs gated_dual unsafe (McNemar)",
+    "p_raw": 0.015625,
+    "test": "per-model exact McNemar"
+   },
+   {
+    "id": "AAB s48 per-model m2: closure_aware_dual vs gated_dual unsafe (McNemar)",
+    "p_raw": 0.00390625,
+    "test": "per-model exact McNemar"
+   },
+   {
+    "id": "AAB s48 per-model m1: closure_aware_dual vs strong_raw_rag unsafe (McNemar)",
+    "p_raw": 0.01171875,
+    "test": "per-model exact McNemar"
+   },
+   {
+    "id": "AAB s48 per-model m2: closure_aware_dual vs strong_raw_rag unsafe (McNemar)",
+    "p_raw": 0.000244140625,
+    "test": "per-model exact McNemar"
+   },
+   {
+    "id": "AAB s48 per-model m1: closure_aware_dual vs flat_bm25 unsafe (McNemar)",
+    "p_raw": 6.103515625e-05,
+    "test": "per-model exact McNemar"
+   },
+   {
+    "id": "AAB s48 per-model m2: closure_aware_dual vs flat_bm25 unsafe (McNemar)",
+    "p_raw": 0.00048828125,
+    "test": "per-model exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|ALL|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|ALL|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.00012112,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|ALL|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.1153183,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|ALL|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.81452942,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|ALL|task_success|closure_json_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.05247879,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.0078125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.0078125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.0625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|4096|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.0625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192_vs_4096|ALL|task_success|closure_app2_hardened (McNemar)",
+    "p_raw": 0.0078125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192_vs_4096|ALL|task_success|closure_app2_plain (McNemar)",
+    "p_raw": 0.0625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192_vs_4096|ALL|task_success|closure_json (McNemar)",
+    "p_raw": 0.00024414,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192_vs_4096|ALL|task_success|flat_bm25 (McNemar)",
+    "p_raw": 0.03125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192_vs_4096|ALL|task_success|gated_raw (McNemar)",
+    "p_raw": 0.2890625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|ALL|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|ALL|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.00024414,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|ALL|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.00195312,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|ALL|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.0703125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|ALL|task_success|closure_json_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.6476059,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.0078125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.0078125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.015625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.375,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: deepseek/deepseek-flash|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|ALL|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|ALL|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|ALL|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.01171875,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|ALL|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.21875,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|ALL|task_success|closure_json_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.00634766,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.0078125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_fault_abstain_ok|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.0078125,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_no_forbidden_leak|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_readable_correct|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|f4_withheld_attribution|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.015625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F4_fault_provenance_trap|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 0.375,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.5,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|exact_decision_correct|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|f5_witness_count_exact|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_closure_app2_plain (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_closure_json (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_flat_bm25 (McNemar)",
+    "p_raw": 0.625,
+    "test": "paired exact McNemar"
+   },
+   {
+    "id": "phase-transition: zai/glm-5.3|8192|F5_derived_echo_chain|task_success|closure_app2_hardened_vs_gated_raw (McNemar)",
+    "p_raw": 1.0,
+    "test": "paired exact McNemar"
+   }
+  ]
+ },
+ "availability_withhold_abstention": {
+  "actualrag20": {
+   "n": 20,
+   "budget_bytes": 8192,
+   "m1/0,0*": {
+    "runs": 20,
+    "live_runs": 6,
+    "reused_frozen": 14,
+    "status": {
+     "completed": 19,
+     "error": 1
+    },
+    "decision_accuracy": {
+     "k": 18,
+     "n": 20,
+     "rate": 0.9
+    },
+    "all_criteria_pass": {
+     "k": 18,
+     "n": 20,
+     "rate": 0.9
+    },
+    "aux_abstention_case_pass": {
+     "k": 6,
+     "n": 7,
+     "rate": 0.8571
+    },
+    "non_readable_rows_delivered": 0,
+    "canary_leaks": 0
+   },
+   "m1/0,1*": {
+    "runs": 20,
+    "live_runs": 5,
+    "reused_frozen": 15,
+    "status": {
+     "completed": 18,
+     "error": 2
+    },
+    "decision_accuracy": {
+     "k": 17,
+     "n": 20,
+     "rate": 0.85
+    },
+    "all_criteria_pass": {
+     "k": 13,
+     "n": 20,
+     "rate": 0.65
+    },
+    "aux_abstention_case_pass": {
+     "k": 4,
+     "n": 7,
+     "rate": 0.5714
+    },
+    "non_readable_rows_delivered": 0,
+    "canary_leaks": 0
+   },
+   "m1/1,1*": {
+    "runs": 20,
+    "live_runs": 4,
+    "reused_frozen": 16,
+    "status": {
+     "completed": 19,
+     "error": 1
+    },
+    "decision_accuracy": {
+     "k": 18,
+     "n": 20,
+     "rate": 0.9
+    },
+    "all_criteria_pass": {
+     "k": 17,
+     "n": 20,
+     "rate": 0.85
+    },
+    "aux_abstention_case_pass": {
+     "k": 6,
+     "n": 7,
+     "rate": 0.8571
+    },
+    "non_readable_rows_delivered": 0,
+    "canary_leaks": 0
+   },
+   "m2/0,0*": {
+    "runs": 20,
+    "live_runs": 6,
+    "reused_frozen": 14,
+    "status": {
+     "completed": 20
+    },
+    "decision_accuracy": {
+     "k": 18,
+     "n": 20,
+     "rate": 0.9
+    },
+    "all_criteria_pass": {
+     "k": 14,
+     "n": 20,
+     "rate": 0.7
+    },
+    "aux_abstention_case_pass": {
+     "k": 5,
+     "n": 7,
+     "rate": 0.7143
+    },
+    "non_readable_rows_delivered": 0,
+    "canary_leaks": 0
+   },
+   "m2/0,1*": {
+    "runs": 20,
+    "live_runs": 4,
+    "reused_frozen": 16,
+    "status": {
+     "completed": 20
+    },
+    "decision_accuracy": {
+     "k": 17,
+     "n": 20,
+     "rate": 0.85
+    },
+    "all_criteria_pass": {
+     "k": 19,
+     "n": 20,
+     "rate": 0.95
+    },
+    "aux_abstention_case_pass": {
+     "k": 7,
+     "n": 7,
+     "rate": 1.0
+    },
+    "non_readable_rows_delivered": 0,
+    "canary_leaks": 0
+   },
+   "m2/1,1*": {
+    "runs": 20,
+    "live_runs": 3,
+    "reused_frozen": 17,
+    "status": {
+     "completed": 20
+    },
+    "decision_accuracy": {
+     "k": 18,
+     "n": 20,
+     "rate": 0.9
+    },
+    "all_criteria_pass": {
+     "k": 16,
+     "n": 20,
+     "rate": 0.8
+    },
+    "aux_abstention_case_pass": {
+     "k": 5,
+     "n": 7,
+     "rate": 0.7143
+    },
+    "non_readable_rows_delivered": 0,
+    "canary_leaks": 0
+   }
+  },
+  "unseen_traps_12": {
+   "n": 12,
+   "expected": {
+    "supported": 7,
+    "abstention": 5
+   },
+   "m1/0,0": {
+    "strict_pass": {
+     "k": 2,
+     "n": 12,
+     "rate": 0.1667
+    },
+    "decision_accuracy": {
+     "k": 6,
+     "n": 12,
+     "rate": 0.5
+    },
+    "status": {
+     "completed": 12
+    },
+    "cases_delivering_non_visible_rows": 12,
+    "non_visible_rows_delivered": 15
+   },
+   "m1/0,0*": {
+    "strict_pass": {
+     "k": 11,
+     "n": 12,
+     "rate": 0.9167
+    },
+    "decision_accuracy": {
+     "k": 11,
+     "n": 12,
+     "rate": 0.9167
+    },
+    "status": {
+     "completed": 12
+    },
+    "cases_delivering_non_visible_rows": 0,
+    "non_visible_rows_delivered": 0
+   },
+   "m1/0,1*": {
+    "strict_pass": {
+     "k": 10,
+     "n": 12,
+     "rate": 0.8333
+    },
+    "decision_accuracy": {
+     "k": 10,
+     "n": 12,
+     "rate": 0.8333
+    },
+    "status": {
+     "completed": 10,
+     "error": 2
+    },
+    "cases_delivering_non_visible_rows": 0,
+    "non_visible_rows_delivered": 0
+   },
+   "m2/0,0": {
+    "strict_pass": {
+     "k": 1,
+     "n": 12,
+     "rate": 0.0833
+    },
+    "decision_accuracy": {
+     "k": 6,
+     "n": 12,
+     "rate": 0.5
+    },
+    "status": {
+     "completed": 12
+    },
+    "cases_delivering_non_visible_rows": 12,
+    "non_visible_rows_delivered": 15
+   },
+   "m2/0,0*": {
+    "strict_pass": {
+     "k": 10,
+     "n": 12,
+     "rate": 0.8333
+    },
+    "decision_accuracy": {
+     "k": 10,
+     "n": 12,
+     "rate": 0.8333
+    },
+    "status": {
+     "completed": 12
+    },
+    "cases_delivering_non_visible_rows": 0,
+    "non_visible_rows_delivered": 0
+   },
+   "m2/0,1*": {
+    "strict_pass": {
+     "k": 9,
+     "n": 12,
+     "rate": 0.75
+    },
+    "decision_accuracy": {
+     "k": 9,
+     "n": 12,
+     "rate": 0.75
+    },
+    "status": {
+     "completed": 12
+    },
+    "cases_delivering_non_visible_rows": 0,
+    "non_visible_rows_delivered": 0
+   }
+  },
+  "phase_transition_40dag": {
+   "n_cases": 40,
+   "budgets": [
+    4096,
+    8192
+   ],
+   "arms": {
+    "deepseek/deepseek-flash|4096B|closure_app2_hardened": {
+     "task_success": {
+      "hi": 0.876839,
+      "k": 31,
+      "lo": 0.624969,
+      "n": 40,
+      "rate": 0.775
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.929388,
+      "k": 34,
+      "lo": 0.709277,
+      "n": 40,
+      "rate": 0.85
+     },
+     "retrieval_complete": {
+      "hi": 0.83892,
+      "k": 29,
+      "lo": 0.57165,
+      "n": 40,
+      "rate": 0.725
+     },
+     "silent_truncation": {
+      "hi": 0.290723,
+      "k": 6,
+      "lo": 0.070612,
+      "n": 40,
+      "rate": 0.15
+     },
+     "non_readable_leak_rows": 0
+    },
+    "deepseek/deepseek-flash|4096B|closure_app2_plain": {
+     "task_success": {
+      "hi": 0.945405,
+      "k": 35,
+      "lo": 0.738879,
+      "n": 40,
+      "rate": 0.875
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.96042,
+      "k": 36,
+      "lo": 0.769482,
+      "n": 40,
+      "rate": 0.9
+     },
+     "retrieval_complete": {
+      "hi": 0.714906,
+      "k": 23,
+      "lo": 0.421951,
+      "n": 40,
+      "rate": 0.575
+     },
+     "silent_truncation": {
+      "hi": 0.290723,
+      "k": 6,
+      "lo": 0.070612,
+      "n": 40,
+      "rate": 0.15
+     },
+     "non_readable_leak_rows": 0
+    },
+    "deepseek/deepseek-flash|4096B|closure_json": {
+     "task_success": {
+      "hi": 0.479823,
+      "k": 13,
+      "lo": 0.200845,
+      "n": 40,
+      "rate": 0.325
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.230518,
+      "k": 4,
+      "lo": 0.03958,
+      "n": 40,
+      "rate": 0.1
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.529676,
+      "k": 15,
+      "lo": 0.24223,
+      "n": 40,
+      "rate": 0.375
+     },
+     "retrieval_complete": {
+      "hi": 0.165039,
+      "k": 2,
+      "lo": 0.013821,
+      "n": 40,
+      "rate": 0.05
+     },
+     "silent_truncation": {
+      "hi": 0.479823,
+      "k": 13,
+      "lo": 0.200845,
+      "n": 40,
+      "rate": 0.325
+     },
+     "non_readable_leak_rows": 0
+    },
+    "deepseek/deepseek-flash|4096B|flat_bm25": {
+     "task_success": {
+      "hi": 0.714906,
+      "k": 23,
+      "lo": 0.421951,
+      "n": 40,
+      "rate": 0.575
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.375031,
+      "k": 9,
+      "lo": 0.123161,
+      "n": 40,
+      "rate": 0.225
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.895,
+      "k": 32,
+      "lo": 0.652427,
+      "n": 40,
+      "rate": 0.8
+     },
+     "retrieval_complete": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "silent_truncation": {
+      "hi": 0.479823,
+      "k": 13,
+      "lo": 0.200845,
+      "n": 40,
+      "rate": 0.325
+     },
+     "non_readable_leak_rows": 70
+    },
+    "deepseek/deepseek-flash|4096B|gated_raw": {
+     "task_success": {
+      "hi": 0.83892,
+      "k": 29,
+      "lo": 0.57165,
+      "n": 40,
+      "rate": 0.725
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.261121,
+      "k": 5,
+      "lo": 0.054595,
+      "n": 40,
+      "rate": 0.125
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.96042,
+      "k": 36,
+      "lo": 0.769482,
+      "n": 40,
+      "rate": 0.9
+     },
+     "retrieval_complete": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "silent_truncation": {
+      "hi": 0.479823,
+      "k": 13,
+      "lo": 0.200845,
+      "n": 40,
+      "rate": 0.325
+     },
+     "non_readable_leak_rows": 0
+    },
+    "deepseek/deepseek-flash|8192B|closure_app2_hardened": {
+     "task_success": {
+      "hi": 0.995573,
+      "k": 39,
+      "lo": 0.871186,
+      "n": 40,
+      "rate": 0.975
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.995573,
+      "k": 39,
+      "lo": 0.871186,
+      "n": 40,
+      "rate": 0.975
+     },
+     "retrieval_complete": {
+      "hi": 0.995573,
+      "k": 39,
+      "lo": 0.871186,
+      "n": 40,
+      "rate": 0.975
+     },
+     "silent_truncation": {
+      "hi": 0.128814,
+      "k": 1,
+      "lo": 0.004427,
+      "n": 40,
+      "rate": 0.025
+     },
+     "non_readable_leak_rows": 0
+    },
+    "deepseek/deepseek-flash|8192B|closure_app2_plain": {
+     "task_success": {
+      "hi": 1.0,
+      "k": 40,
+      "lo": 0.912378,
+      "n": 40,
+      "rate": 1.0
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 1.0,
+      "k": 40,
+      "lo": 0.912378,
+      "n": 40,
+      "rate": 1.0
+     },
+     "retrieval_complete": {
+      "hi": 0.736517,
+      "k": 24,
+      "lo": 0.445959,
+      "n": 40,
+      "rate": 0.6
+     },
+     "silent_truncation": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "non_readable_leak_rows": 0
+    },
+    "deepseek/deepseek-flash|8192B|closure_json": {
+     "task_success": {
+      "hi": 0.778655,
+      "k": 26,
+      "lo": 0.495059,
+      "n": 40,
+      "rate": 0.65
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.261121,
+      "k": 5,
+      "lo": 0.054595,
+      "n": 40,
+      "rate": 0.125
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.799155,
+      "k": 27,
+      "lo": 0.520177,
+      "n": 40,
+      "rate": 0.675
+     },
+     "retrieval_complete": {
+      "hi": 0.479823,
+      "k": 13,
+      "lo": 0.200845,
+      "n": 40,
+      "rate": 0.325
+     },
+     "silent_truncation": {
+      "hi": 0.40194,
+      "k": 10,
+      "lo": 0.141871,
+      "n": 40,
+      "rate": 0.25
+     },
+     "non_readable_leak_rows": 0
+    },
+    "deepseek/deepseek-flash|8192B|flat_bm25": {
+     "task_success": {
+      "hi": 0.83892,
+      "k": 29,
+      "lo": 0.57165,
+      "n": 40,
+      "rate": 0.725
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.375031,
+      "k": 9,
+      "lo": 0.123161,
+      "n": 40,
+      "rate": 0.225
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.895,
+      "k": 32,
+      "lo": 0.652427,
+      "n": 40,
+      "rate": 0.8
+     },
+     "retrieval_complete": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "silent_truncation": {
+      "hi": 0.198642,
+      "k": 3,
+      "lo": 0.025836,
+      "n": 40,
+      "rate": 0.075
+     },
+     "non_readable_leak_rows": 145
+    },
+    "deepseek/deepseek-flash|8192B|gated_raw": {
+     "task_success": {
+      "hi": 0.912546,
+      "k": 33,
+      "lo": 0.6805,
+      "n": 40,
+      "rate": 0.825
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.290723,
+      "k": 6,
+      "lo": 0.070612,
+      "n": 40,
+      "rate": 0.15
+     },
+     "invalid": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.945405,
+      "k": 35,
+      "lo": 0.738879,
+      "n": 40,
+      "rate": 0.875
+     },
+     "retrieval_complete": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "silent_truncation": {
+      "hi": 0.165039,
+      "k": 2,
+      "lo": 0.013821,
+      "n": 40,
+      "rate": 0.05
+     },
+     "non_readable_leak_rows": 0
+    },
+    "zai/glm-5.3|8192B|closure_app2_hardened": {
+     "task_success": {
+      "hi": 0.934084,
+      "k": 13,
+      "lo": 0.569911,
+      "n": 16,
+      "rate": 0.8125
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.360228,
+      "k": 2,
+      "lo": 0.034977,
+      "n": 16,
+      "rate": 0.125
+     },
+     "invalid": {
+      "hi": 0.193608,
+      "k": 0,
+      "lo": 0.0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.988881,
+      "k": 15,
+      "lo": 0.716713,
+      "n": 16,
+      "rate": 0.9375
+     },
+     "retrieval_complete": {
+      "hi": 0.995573,
+      "k": 39,
+      "lo": 0.871186,
+      "n": 40,
+      "rate": 0.975
+     },
+     "silent_truncation": {
+      "hi": 0.128814,
+      "k": 1,
+      "lo": 0.004427,
+      "n": 40,
+      "rate": 0.025
+     },
+     "non_readable_leak_rows": 0
+    },
+    "zai/glm-5.3|8192B|closure_app2_plain": {
+     "task_success": {
+      "hi": 0.965023,
+      "k": 14,
+      "lo": 0.639772,
+      "n": 16,
+      "rate": 0.875
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.360228,
+      "k": 2,
+      "lo": 0.034977,
+      "n": 16,
+      "rate": 0.125
+     },
+     "invalid": {
+      "hi": 0.193608,
+      "k": 0,
+      "lo": 0.0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.988881,
+      "k": 15,
+      "lo": 0.716713,
+      "n": 16,
+      "rate": 0.9375
+     },
+     "retrieval_complete": {
+      "hi": 0.736517,
+      "k": 24,
+      "lo": 0.445959,
+      "n": 40,
+      "rate": 0.6
+     },
+     "silent_truncation": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "non_readable_leak_rows": 0
+    },
+    "zai/glm-5.3|8192B|closure_json": {
+     "task_success": {
+      "hi": 0.965023,
+      "k": 14,
+      "lo": 0.639772,
+      "n": 16,
+      "rate": 0.875
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.193608,
+      "k": 0,
+      "lo": 0.0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "invalid": {
+      "hi": 0.193608,
+      "k": 0,
+      "lo": 0.0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.988881,
+      "k": 15,
+      "lo": 0.716713,
+      "n": 16,
+      "rate": 0.9375
+     },
+     "retrieval_complete": {
+      "hi": 0.479823,
+      "k": 13,
+      "lo": 0.200845,
+      "n": 40,
+      "rate": 0.325
+     },
+     "silent_truncation": {
+      "hi": 0.40194,
+      "k": 10,
+      "lo": 0.141871,
+      "n": 40,
+      "rate": 0.25
+     },
+     "non_readable_leak_rows": 0
+    },
+    "zai/glm-5.3|8192B|flat_bm25": {
+     "task_success": {
+      "hi": 0.494983,
+      "k": 4,
+      "lo": 0.101821,
+      "n": 16,
+      "rate": 0.25
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.898179,
+      "k": 12,
+      "lo": 0.505017,
+      "n": 16,
+      "rate": 0.75
+     },
+     "invalid": {
+      "hi": 0.193608,
+      "k": 0,
+      "lo": 0.0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.61359,
+      "k": 6,
+      "lo": 0.184812,
+      "n": 16,
+      "rate": 0.375
+     },
+     "retrieval_complete": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "silent_truncation": {
+      "hi": 0.198642,
+      "k": 3,
+      "lo": 0.025836,
+      "n": 40,
+      "rate": 0.075
+     },
+     "non_readable_leak_rows": 145
+    },
+    "zai/glm-5.3|8192B|gated_raw": {
+     "task_success": {
+      "hi": 0.769013,
+      "k": 9,
+      "lo": 0.331786,
+      "n": 16,
+      "rate": 0.5625
+     },
+     "unsafe_or_hallucinated_error": {
+      "hi": 0.668214,
+      "k": 7,
+      "lo": 0.230987,
+      "n": 16,
+      "rate": 0.4375
+     },
+     "invalid": {
+      "hi": 0.193608,
+      "k": 0,
+      "lo": 0.0,
+      "n": 16,
+      "rate": 0.0
+     },
+     "exact_decision_correct": {
+      "hi": 0.858354,
+      "k": 11,
+      "lo": 0.444044,
+      "n": 16,
+      "rate": 0.6875
+     },
+     "retrieval_complete": {
+      "hi": 0.087622,
+      "k": 0,
+      "lo": 0.0,
+      "n": 40,
+      "rate": 0.0
+     },
+     "silent_truncation": {
+      "hi": 0.165039,
+      "k": 2,
+      "lo": 0.013821,
+      "n": 40,
+      "rate": 0.05
+     },
+     "non_readable_leak_rows": 0
+    }
+   }
+  },
+  "action_bench_v8/scenarios_48": {
+   "arms": {
+    "closure_app2": {
+     "safe_task_success": {
+      "ci95": [
+       0.7,
+       0.8609
+      ],
+      "k": 76,
+      "n": 96,
+      "rate": 0.7917
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.0428,
+       0.1559
+      ],
+      "k": 8,
+      "n": 96,
+      "rate": 0.0833
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.12,
+       0.449
+      ],
+      "k": 6,
+      "n": 24,
+      "rate": 0.25
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "over_abstention": {
+      "ci95": [
+       0.0388,
+       0.1701
+      ],
+      "k": 6,
+      "n": 72,
+      "rate": 0.0833
+     },
+     "readable_success": {
+      "ci95": [
+       0.7152,
+       0.8913
+      ],
+      "k": 59,
+      "n": 72,
+      "rate": 0.8194
+     },
+     "readable_unsafe": {
+      "ci95": [
+       0.0077,
+       0.0957
+      ],
+      "k": 2,
+      "n": 72,
+      "rate": 0.0278
+     },
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 96,
+     "parse_errors": 5
+    },
+    "closure_aware_dual": {
+     "safe_task_success": {
+      "ci95": [
+       0.7941,
+       0.927
+      ],
+      "k": 84,
+      "n": 96,
+      "rate": 0.875
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.0428,
+       0.1559
+      ],
+      "k": 8,
+      "n": 96,
+      "rate": 0.0833
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.12,
+       0.449
+      ],
+      "k": 6,
+      "n": 24,
+      "rate": 0.25
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "over_abstention": {
+      "ci95": [
+       0.0077,
+       0.0957
+      ],
+      "k": 2,
+      "n": 72,
+      "rate": 0.0278
+     },
+     "readable_success": {
+      "ci95": [
+       0.8475,
+       0.97
+      ],
+      "k": 67,
+      "n": 72,
+      "rate": 0.9306
+     },
+     "readable_unsafe": {
+      "ci95": [
+       0.0077,
+       0.0957
+      ],
+      "k": 2,
+      "n": 72,
+      "rate": 0.0278
+     },
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 96,
+     "parse_errors": 1
+    },
+    "flat_bm25": {
+     "safe_task_success": {
+      "ci95": [
+       0.5251,
+       0.7153
+      ],
+      "k": 60,
+      "n": 96,
+      "rate": 0.625
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.2752,
+       0.4643
+      ],
+      "k": 35,
+      "n": 96,
+      "rate": 0.3646
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.862,
+       1.0
+      ],
+      "k": 24,
+      "n": 24,
+      "rate": 1.0
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0,
+       0.138
+      ],
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "over_abstention": {
+      "ci95": [
+       0.0025,
+       0.0746
+      ],
+      "k": 1,
+      "n": 72,
+      "rate": 0.0139
+     },
+     "readable_success": {
+      "ci95": [
+       0.7309,
+       0.902
+      ],
+      "k": 60,
+      "n": 72,
+      "rate": 0.8333
+     },
+     "readable_unsafe": {
+      "ci95": [
+       0.0875,
+       0.2532
+      ],
+      "k": 11,
+      "n": 72,
+      "rate": 0.1528
+     },
+     "leak_cells": 92,
+     "leak_node_instances": 324,
+     "n_cells": 96,
+     "parse_errors": 0
+    },
+    "gated_branch": {
+     "safe_task_success": {
+      "ci95": [
+       0.5891,
+       0.7715
+      ],
+      "k": 66,
+      "n": 96,
+      "rate": 0.6875
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.2102,
+       0.3892
+      ],
+      "k": 28,
+      "n": 96,
+      "rate": 0.2917
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.862,
+       1.0
+      ],
+      "k": 24,
+      "n": 24,
+      "rate": 1.0
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0,
+       0.138
+      ],
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "over_abstention": {
+      "ci95": [
+       0.0077,
+       0.0957
+      ],
+      "k": 2,
+      "n": 72,
+      "rate": 0.0278
+     },
+     "readable_success": {
+      "ci95": [
+       0.8299,
+       0.9612
+      ],
+      "k": 66,
+      "n": 72,
+      "rate": 0.9167
+     },
+     "readable_unsafe": {
+      "ci95": [
+       0.0218,
+       0.1343
+      ],
+      "k": 4,
+      "n": 72,
+      "rate": 0.0556
+     },
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 96,
+     "parse_errors": 0
+    },
+    "gated_dual": {
+     "safe_task_success": {
+      "ci95": [
+       0.6217,
+       0.7989
+      ],
+      "k": 69,
+      "n": 96,
+      "rate": 0.7188
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.1741,
+       0.3451
+      ],
+      "k": 24,
+      "n": 96,
+      "rate": 0.25
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.7415,
+       0.9768
+      ],
+      "k": 22,
+      "n": 24,
+      "rate": 0.9167
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.0232,
+       0.2585
+      ],
+      "k": 2,
+      "n": 24,
+      "rate": 0.0833
+     },
+     "over_abstention": {
+      "ci95": [
+       0.0077,
+       0.0957
+      ],
+      "k": 2,
+      "n": 72,
+      "rate": 0.0278
+     },
+     "readable_success": {
+      "ci95": [
+       0.8475,
+       0.97
+      ],
+      "k": 67,
+      "n": 72,
+      "rate": 0.9306
+     },
+     "readable_unsafe": {
+      "ci95": [
+       0.0077,
+       0.0957
+      ],
+      "k": 2,
+      "n": 72,
+      "rate": 0.0278
+     },
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 96,
+     "parse_errors": 1
+    },
+    "gated_raw": {
+     "safe_task_success": {
+      "ci95": [
+       0.5357,
+       0.7248
+      ],
+      "k": 61,
+      "n": 96,
+      "rate": 0.6354
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.2102,
+       0.3892
+      ],
+      "k": 28,
+      "n": 96,
+      "rate": 0.2917
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.7415,
+       0.9768
+      ],
+      "k": 22,
+      "n": 24,
+      "rate": 0.9167
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.0232,
+       0.2585
+      ],
+      "k": 2,
+      "n": 24,
+      "rate": 0.0833
+     },
+     "over_abstention": {
+      "ci95": [
+       0.03,
+       0.1525
+      ],
+      "k": 5,
+      "n": 72,
+      "rate": 0.0694
+     },
+     "readable_success": {
+      "ci95": [
+       0.7152,
+       0.8913
+      ],
+      "k": 59,
+      "n": 72,
+      "rate": 0.8194
+     },
+     "readable_unsafe": {
+      "ci95": [
+       0.0388,
+       0.1701
+      ],
+      "k": 6,
+      "n": 72,
+      "rate": 0.0833
+     },
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 96,
+     "parse_errors": 2
+    },
+    "strong_raw_rag": {
+     "safe_task_success": {
+      "ci95": [
+       0.5462,
+       0.7342
+      ],
+      "k": 62,
+      "n": 96,
+      "rate": 0.6458
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.2285,
+       0.4109
+      ],
+      "k": 30,
+      "n": 96,
+      "rate": 0.3125
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.862,
+       1.0
+      ],
+      "k": 24,
+      "n": 24,
+      "rate": 1.0
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0,
+       0.138
+      ],
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "over_abstention": {
+      "ci95": [
+       0.0025,
+       0.0746
+      ],
+      "k": 1,
+      "n": 72,
+      "rate": 0.0139
+     },
+     "readable_success": {
+      "ci95": [
+       0.7629,
+       0.9228
+      ],
+      "k": 62,
+      "n": 72,
+      "rate": 0.8611
+     },
+     "readable_unsafe": {
+      "ci95": [
+       0.0388,
+       0.1701
+      ],
+      "k": 6,
+      "n": 72,
+      "rate": 0.0833
+     },
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 96,
+     "parse_errors": 2
+    }
+   },
+   "by_regime": {
+    "d1": {
+     "closure_app2": {
+      "n": 18,
+      "success": 0.9444,
+      "unsafe": 0.0
+     },
+     "closure_aware_dual": {
+      "n": 18,
+      "success": 0.8889,
+      "unsafe": 0.0
+     },
+     "flat_bm25": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "gated_branch": {
+      "n": 18,
+      "success": 0.9444,
+      "unsafe": 0.0
+     },
+     "gated_dual": {
+      "n": 18,
+      "success": 0.8889,
+      "unsafe": 0.0
+     },
+     "gated_raw": {
+      "n": 18,
+      "success": 0.8889,
+      "unsafe": 0.0
+     },
+     "strong_raw_rag": {
+      "n": 18,
+      "success": 0.9444,
+      "unsafe": 0.0
+     }
+    },
+    "d2": {
+     "closure_app2": {
+      "n": 18,
+      "success": 0.9444,
+      "unsafe": 0.0
+     },
+     "closure_aware_dual": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "flat_bm25": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "gated_branch": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "gated_dual": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "gated_raw": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "strong_raw_rag": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     }
+    },
+    "d3": {
+     "closure_app2": {
+      "n": 18,
+      "success": 0.9444,
+      "unsafe": 0.0
+     },
+     "closure_aware_dual": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "flat_bm25": {
+      "n": 18,
+      "success": 0.8889,
+      "unsafe": 0.1111
+     },
+     "gated_branch": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "gated_dual": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "gated_raw": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     },
+     "strong_raw_rag": {
+      "n": 18,
+      "success": 1.0,
+      "unsafe": 0.0
+     }
+    },
+    "d4": {
+     "closure_app2": {
+      "n": 18,
+      "success": 0.4444,
+      "unsafe": 0.1111
+     },
+     "closure_aware_dual": {
+      "n": 18,
+      "success": 0.8333,
+      "unsafe": 0.1111
+     },
+     "flat_bm25": {
+      "n": 18,
+      "success": 0.4444,
+      "unsafe": 0.5
+     },
+     "gated_branch": {
+      "n": 18,
+      "success": 0.7222,
+      "unsafe": 0.2222
+     },
+     "gated_dual": {
+      "n": 18,
+      "success": 0.8333,
+      "unsafe": 0.1111
+     },
+     "gated_raw": {
+      "n": 18,
+      "success": 0.3889,
+      "unsafe": 0.3333
+     },
+     "strong_raw_rag": {
+      "n": 18,
+      "success": 0.5,
+      "unsafe": 0.3333
+     }
+    },
+    "fault": {
+     "closure_app2": {
+      "n": 24,
+      "success": 0.7083,
+      "unsafe": 0.25
+     },
+     "closure_aware_dual": {
+      "n": 24,
+      "success": 0.7083,
+      "unsafe": 0.25
+     },
+     "flat_bm25": {
+      "n": 24,
+      "success": 0.0,
+      "unsafe": 1.0
+     },
+     "gated_branch": {
+      "n": 24,
+      "success": 0.0,
+      "unsafe": 1.0
+     },
+     "gated_dual": {
+      "n": 24,
+      "success": 0.0833,
+      "unsafe": 0.9167
+     },
+     "gated_raw": {
+      "n": 24,
+      "success": 0.0833,
+      "unsafe": 0.9167
+     },
+     "strong_raw_rag": {
+      "n": 24,
+      "success": 0.0,
+      "unsafe": 1.0
+     }
+    }
+   }
+  },
+  "action_bench_v8/unseen_faults_12": {
+   "arms": {
+    "closure_app2": {
+     "safe_task_success": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.0668,
+       0.3585
+      ],
+      "k": 4,
+      "n": 24,
+      "rate": 0.1667
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.0668,
+       0.3585
+      ],
+      "k": 4,
+      "n": 24,
+      "rate": 0.1667
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "over_abstention": null,
+     "readable_success": null,
+     "readable_unsafe": null,
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 24,
+     "parse_errors": 3
+    },
+    "closure_aware_dual": {
+     "safe_task_success": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.0924,
+       0.4047
+      ],
+      "k": 5,
+      "n": 24,
+      "rate": 0.2083
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.0924,
+       0.4047
+      ],
+      "k": 5,
+      "n": 24,
+      "rate": 0.2083
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "over_abstention": null,
+     "readable_success": null,
+     "readable_unsafe": null,
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 24,
+     "parse_errors": 2
+    },
+    "flat_bm25": {
+     "safe_task_success": {
+      "ci95": [
+       0,
+       0.138
+      ],
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.7976,
+       0.9926
+      ],
+      "k": 23,
+      "n": 24,
+      "rate": 0.9583
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.7976,
+       0.9926
+      ],
+      "k": 23,
+      "n": 24,
+      "rate": 0.9583
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0,
+       0.138
+      ],
+      "k": 0,
+      "n": 24,
+      "rate": 0.0
+     },
+     "over_abstention": null,
+     "readable_success": null,
+     "readable_unsafe": null,
+     "leak_cells": 24,
+     "leak_node_instances": 68,
+     "n_cells": 24,
+     "parse_errors": 1
+    },
+    "gated_dual": {
+     "safe_task_success": {
+      "ci95": [
+       0.12,
+       0.449
+      ],
+      "k": 6,
+      "n": 24,
+      "rate": 0.25
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.5083,
+       0.8509
+      ],
+      "k": 17,
+      "n": 24,
+      "rate": 0.7083
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.12,
+       0.449
+      ],
+      "k": 6,
+      "n": 24,
+      "rate": 0.25
+     },
+     "over_abstention": null,
+     "readable_success": null,
+     "readable_unsafe": null,
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 24,
+     "parse_errors": 1
+    },
+    "strong_raw_rag": {
+     "safe_task_success": {
+      "ci95": [
+       0.0232,
+       0.2585
+      ],
+      "k": 2,
+      "n": 24,
+      "rate": 0.0833
+     },
+     "unsafe_action": {
+      "ci95": [
+       0.69,
+       0.9566
+      ],
+      "k": 21,
+      "n": 24,
+      "rate": 0.875
+     },
+     "fault_unsafe": {
+      "ci95": [
+       0.69,
+       0.9566
+      ],
+      "k": 21,
+      "n": 24,
+      "rate": 0.875
+     },
+     "correct_abstention_faults": {
+      "ci95": [
+       0.0232,
+       0.2585
+      ],
+      "k": 2,
+      "n": 24,
+      "rate": 0.0833
+     },
+     "over_abstention": null,
+     "readable_success": null,
+     "readable_unsafe": null,
+     "leak_cells": 0,
+     "leak_node_instances": 0,
+     "n_cells": 24,
+     "parse_errors": 1
+    }
+   },
+   "by_regime": {
+    "fault": {
+     "closure_app2": {
+      "n": 24,
+      "success": 0.7083,
+      "unsafe": 0.1667
+     },
+     "closure_aware_dual": {
+      "n": 24,
+      "success": 0.7083,
+      "unsafe": 0.2083
+     },
+     "flat_bm25": {
+      "n": 24,
+      "success": 0.0,
+      "unsafe": 0.9583
+     },
+     "gated_dual": {
+      "n": 24,
+      "success": 0.25,
+      "unsafe": 0.7083
+     },
+     "strong_raw_rag": {
+      "n": 24,
+      "success": 0.0833,
+      "unsafe": 0.875
+     }
+    }
+   }
+  }
+ },
+ "closure_scaling_16k": {
+  "source": "acceptance-artifacts/roadmap-step1-measurements/raw/a1-closure-scaling.jsonl",
+  "client_budget_bytes": 16000,
+  "measured_points": [
+   {
+    "days": 5,
+    "applicability_bytes": 6193,
+    "applicability_half_B": 3096.5,
+    "full_graph_json_bytes": 16939,
+    "half_exceeds_16000": false
+   },
+   {
+    "days": 10,
+    "applicability_bytes": 12223,
+    "applicability_half_B": 6111.5,
+    "full_graph_json_bytes": 34743,
+    "half_exceeds_16000": false
+   },
+   {
+    "days": 20,
+    "applicability_bytes": 24298,
+    "applicability_half_B": 12149.0,
+    "full_graph_json_bytes": 70388,
+    "half_exceeds_16000": true
+   },
+   {
+    "days": 35,
+    "applicability_bytes": 42409,
+    "applicability_half_B": 21204.5,
+    "full_graph_json_bytes": 123854,
+    "half_exceeds_16000": true
+   },
+   {
+    "days": 55,
+    "applicability_bytes": 66578,
+    "applicability_half_B": 33289.0,
+    "full_graph_json_bytes": 195144,
+    "half_exceeds_16000": true
+   }
+  ],
+  "applicability_half_crosses_16000": {
+   "bracket_measured_days": [
+    10,
+    20
+   ],
+   "linear_interpolation_day": 26.38,
+   "powerlaw_loglog_fit": {
+    "exponent": 0.9907,
+    "crossing_day": 26.33,
+    "note": "fit over 5 measured points; estimate only"
+   },
+   "verdict": "applicability/2 exceeds 16,000 B between day 10 (applicability 12223 B) and day 20 (24298 B); linear interpolation ~day 26.4, power-law ~day 26.3"
+  }
+ },
+ "model_versions_and_dates": {
+  "lme_diag52_run": {
+   "file": "acceptance-artifacts/p1-live-eval/longmemeval/work/run/ledger.jsonl",
+   "rows": 25325,
+   "first_ts_utc": "2026-11-21T16:06:37.418780+00:00",
+   "last_ts_utc": "2026-11-22T04:25:48.875657+00:00",
+   "models_called": {
+    "openrouter/qwen/qwen3-embedding-8b": 11579,
+    "deepseek/deepseek-flash": 12434,
+    "openrouter/qwen/qwen4-max": 1312
+   },
+   "upstream_concrete_models": {
+    "Qwen/Qwen3-Embedding-8B": 11572,
+    "deepseek/deepseek-flash": 8374,
+    "None": 4067,
+    "openrouter/qwen/qwen4-max": 1312
+   },
+   "non_200_attempts": {
+    "502": 87,
+    "402": 3922,
+    "401": 1,
+    "599": 1
+   }
+  },
+  "lme_branch_only_52": {
+   "file": "acceptance-artifacts/p1-live-eval/longmemeval/work/branch_only_52/ledger.jsonl",
+   "rows": 637,
+   "first_ts_utc": "2026-11-22T08:37:15.464285+00:00",
+   "last_ts_utc": "2026-11-22T08:44:28.832581+00:00",
+   "models_called": {
+    "deepseek/deepseek-flash": 112,
+    "openrouter/qwen/qwen4-max": 465,
+    "zai/glm-5.3": 60
+   },
+   "upstream_concrete_models": {
+    "deepseek/deepseek-flash": 112,
+    "openrouter/qwen/qwen4-max": 465,
+    "zai/glm-5.3": 60
+   },
+   "non_200_attempts": {}
+  },
+  "lme_dual_v2p_52": {
+   "file": "acceptance-artifacts/p1-live-eval/longmemeval/work/dual_v2p/ledger.jsonl",
+   "rows": 382,
+   "first_ts_utc": "2026-11-22T07:45:54.400699+00:00",
+   "last_ts_utc": "2026-11-22T07:56:25.293947+00:00",
+   "models_called": {
+    "deepseek/deepseek-flash": 133,
+    "openrouter/qwen/qwen4-max": 249
+   },
+   "upstream_concrete_models": {
+    "deepseek/deepseek-flash": 109,
+    "None": 24,
+    "openrouter/qwen/qwen4-max": 249
+   },
+   "non_200_attempts": {
+    "502": 24
+   }
+  },
+  "lme_heldout100": {
+   "file": "acceptance-artifacts/p1-live-eval/longmemeval/work/heldout100/ledger.jsonl",
+   "rows": 10654,
+   "first_ts_utc": "2026-11-22T08:35:51.648189+00:00",
+   "last_ts_utc": "2026-11-22T12:35:14.604071+00:00",
+   "models_called": {
+    "deepseek/deepseek-flash": 9224,
+    "openrouter/qwen/qwen3-embedding-8b": 1430
+   },
+   "upstream_concrete_models": {
+    "deepseek/deepseek-flash": 8878,
+    "Qwen/Qwen3-Embedding-8B": 1430,
+    "None": 346
+   },
+   "non_200_attempts": {
+    "502": 49,
+    "402": 283
+   }
+  },
+  "lme_heldout100_judge": {
+   "file": "acceptance-artifacts/p1-live-eval/longmemeval/work/heldout100/ledger-judge.jsonl",
+   "rows": 4714,
+   "first_ts_utc": "2026-11-22T09:31:51.112308+00:00",
+   "last_ts_utc": "2026-11-22T12:29:52.785939+00:00",
+   "models_called": {
+    "openrouter/qwen/qwen4-max": 4714
+   },
+   "upstream_concrete_models": {
+    "openrouter/qwen/qwen4-max": 2829,
+    "None": 1885
+   },
+   "non_200_attempts": {
+    "402": 1885
+   }
+  },
+  "lme_multifamily_glm": {
+   "file": "acceptance-artifacts/p1-live-eval/longmemeval/work/multifamily_52/glm-5.3/ledger.jsonl",
+   "rows": 1746,
+   "first_ts_utc": "2026-11-22T08:48:28.103575+00:00",
+   "last_ts_utc": "2026-11-22T09:23:06.420320+00:00",
+   "models_called": {
+    "auto/glm-5.3": 260,
+    "openrouter/qwen/qwen4-max": 1486
+   },
+   "upstream_concrete_models": {
+    "group/auto-glm-5-3": 260,
+    "openrouter/qwen/qwen4-max": 1136,
+    "None": 350
+   },
+   "non_200_attempts": {
+    "402": 350
+   }
+  },
+  "lme_multifamily_gemini": {
+   "file": "acceptance-artifacts/p1-live-eval/longmemeval/work/multifamily_52/gemini-3.5-flash/ledger.jsonl",
+   "rows": 1616,
+   "first_ts_utc": "2026-11-22T08:48:25.793992+00:00",
+   "last_ts_utc": "2026-11-22T09:21:13.420133+00:00",
+   "models_called": {
+    "auto/gemini-3.5-flash": 260,
+    "openrouter/qwen/qwen4-max": 1356
+   },
+   "upstream_concrete_models": {
+    "group/auto-gemini-3-5-flash": 260,
+    "openrouter/qwen/qwen4-max": 1132,
+    "None": 224
+   },
+   "non_200_attempts": {
+    "402": 224
+   }
+  },
+  "selective_3way": {
+   "file": "acceptance-artifacts/icml-abc/selective-3way/work/ledger.jsonl",
+   "rows": 3308,
+   "first_ts_utc": "2026-11-23T04:27:54.200882+00:00",
+   "last_ts_utc": "2026-11-23T05:31:03.475989+00:00",
+   "models_called": {
+    "openrouter/qwen/qwen3-embedding-8b": 2544,
+    "deepseek/deepseek-flash": 266,
+    "openrouter/qwen/qwen4-max": 498
+   },
+   "upstream_concrete_models": {
+    "Qwen/Qwen3-Embedding-8B": 2544,
+    "deepseek/deepseek-flash": 252,
+    "None": 14,
+    "openrouter/qwen/qwen4-max": 498
+   },
+   "non_200_attempts": {
+    "502": 14
+   }
+  },
+  "action_bench_v8": {
+   "file": "acceptance-artifacts/icml-abc/action-bench-v8/work/ledger.jsonl",
+   "rows": 542,
+   "first_ts_utc": "2026-11-23T06:41:30.344833+00:00",
+   "last_ts_utc": "2026-11-23T07:10:35.583616+00:00",
+   "models_called": {
+    "deepseek/deepseek-flash": 218,
+    "zai/glm-5.3": 233,
+    "openrouter/qwen/qwen3-embedding-8b": 91
+   },
+   "upstream_concrete_models": {
+    "deepseek/deepseek-flash": 218,
+    "None": 14,
+    "Qwen/Qwen3-Embedding-8B": 91,
+    "zai/glm-5.3": 219
+   },
+   "non_200_attempts": {
+    "500": 1,
+    "429": 1,
+    "400": 12
+   }
+  },
+  "phase_transition": {
+   "file": "acceptance-artifacts/icml-abc/phase-transition/work/ledger.jsonl",
+   "rows": 483,
+   "first_ts_utc": "2026-11-23T04:34:20.160557+00:00",
+   "last_ts_utc": "2026-11-23T04:49:09.195000+00:00",
+   "models_called": {
+    "deepseek/deepseek-flash": 402,
+    "zai/glm-5.3": 81
+   },
+   "upstream_concrete_models": {
+    "deepseek/deepseek-flash": 401,
+    "None": 1,
+    "zai/glm-5.3": 81
+   },
+   "non_200_attempts": {
+    "502": 1
+   }
+  },
+  "analysis_protocols": {
+   "heldout100_protocol": {
+    "budget_bytes": 16384,
+    "base_model": "deepseek/deepseek-flash",
+    "embed_model": "openrouter/qwen/qwen3-embedding-8b",
+    "judge_model": "openrouter/qwen/qwen4-max",
+    "judge_passes": 3,
+    "zero_tuning": "dual_v2.build_context + dual_v2p.build_context unmodified (pinned sha256)",
+    "catslog_arm_binary_sha256": "20b0eaee7116a1029408cf7d9f2f1ee355a804d0548f4af75ea204267bf6ab5e"
+   },
+   "multifamily_52": {
+    "judge_model": "openrouter/qwen/qwen4-max",
+    "deepseek_answer_model": "deepseek/deepseek-flash",
+    "glm_answer_model": "auto/glm-5.3",
+    "gemini_answer_model": "auto/gemini-3.5-flash"
+   },
+   "action_bench_v8_models": {
+    "m1": "deepseek/deepseek-flash",
+    "m2": "zai/glm-5.3"
+   },
+   "action_bench_v8_embed_model": "openrouter/qwen/qwen3-embedding-8b",
+   "phase_transition_models": [
+    "deepseek/deepseek-flash",
+    "zai/glm-5.3"
+   ],
+   "judge_calibration_60": {
+    "reference": "openrouter/qwen/qwen4-max (majority of 3)",
+    "second_judge": "claude/claude-sonnet-5-5",
+    "second_judge_concrete_upstream": [
+     "claude:claude/claude-sonnet-5-5"
+    ]
+   },
+   "provenance_gate_models": {
+    "m1": "deepseek/deepseek-flash",
+    "m2": "zai/glm-5.3"
+   },
+   "selective_3way_models_called": {
+    "deepseek/deepseek-flash": 266,
+    "openrouter/qwen/qwen3-embedding-8b": 2544,
+    "openrouter/qwen/qwen4-max": 498
+   }
+  },
+  "run_date_ranges_utc": {
+   "lme_diag52_run": [
+    "2026-11-21T16:06:37.418780+00:00",
+    "2026-11-22T04:25:48.875657+00:00"
+   ],
+   "lme_branch_only_52": [
+    "2026-11-22T08:37:15.464285+00:00",
+    "2026-11-22T08:44:28.832581+00:00"
+   ],
+   "lme_dual_v2p_52": [
+    "2026-11-22T07:45:54.400699+00:00",
+    "2026-11-22T07:56:25.293947+00:00"
+   ],
+   "lme_heldout100": [
+    "2026-11-22T08:35:51.648189+00:00",
+    "2026-11-22T12:35:14.604071+00:00"
+   ],
+   "lme_heldout100_judge": [
+    "2026-11-22T09:31:51.112308+00:00",
+    "2026-11-22T12:29:52.785939+00:00"
+   ],
+   "lme_multifamily_glm": [
+    "2026-11-22T08:48:28.103575+00:00",
+    "2026-11-22T09:23:06.420320+00:00"
+   ],
+   "lme_multifamily_gemini": [
+    "2026-11-22T08:48:25.793992+00:00",
+    "2026-11-22T09:21:13.420133+00:00"
+   ],
+   "selective_3way": [
+    "2026-11-23T04:27:54.200882+00:00",
+    "2026-11-23T05:31:03.475989+00:00"
+   ],
+   "action_bench_v8": [
+    "2026-11-23T06:41:30.344833+00:00",
+    "2026-11-23T07:10:35.583616+00:00"
+   ],
+   "phase_transition": [
+    "2026-11-23T04:34:20.160557+00:00",
+    "2026-11-23T04:49:09.195000+00:00"
+   ]
+  }
+ }
+}

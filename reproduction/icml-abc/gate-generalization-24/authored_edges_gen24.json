@@ -1,0 +1,2262 @@
+{
+  "author_prompt_sha256": "14e9a377567041ecc76a314f8bdf84a20ce54b0da5504ed960864285105e55a5",
+  "cases": {
+    "g1-00": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by FXR-2651; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n020",
+          "target_quote": "FXR-2651 (Bruno): rotate the signing keys for the ci-runner-pool credentials."
+        },
+        {
+          "evidence_quote": "after the regression we moved it on ci-runner-pool to 476 slots for the release pipeline; this supersedes the earlier figure",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n034",
+          "target_quote": "set the job concurrency on ci-runner-pool to 228 slots for the release pipeline"
+        },
+        {
+          "evidence_quote": "this does not apply to nightly fuzz jobs",
+          "kind": "supplements",
+          "source": "n006",
+          "target": "n034",
+          "target_quote": "set the job concurrency on ci-runner-pool to 228 slots for the release pipeline"
+        },
+        {
+          "evidence_quote": "the job concurrency for the snapshot test lane on ci-runner-pool still reads 88 slots",
+          "kind": "corrects",
+          "source": "n040",
+          "target": "n012",
+          "target_quote": "ci-runner-pool job concurrency for the snapshot test lane set to 120 slots after the review"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by FXR-2651; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n020",
+          "target_quote": "FXR-2651 (Bruno): rotate the signing keys for the ci-runner-pool credentials."
+        },
+        {
+          "evidence_quote": "after the regression we moved it on ci-runner-pool to 476 slots for the release pipeline; this supersedes the earlier figure",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n034",
+          "target_quote": "set the job concurrency on ci-runner-pool to 228 slots for the release pipeline"
+        },
+        {
+          "evidence_quote": "this does not apply to nightly fuzz jobs",
+          "kind": "supplements",
+          "source": "n006",
+          "target": "n034",
+          "target_quote": "set the job concurrency on ci-runner-pool to 228 slots for the release pipeline"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by FXR-2651; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n020",
+          "target_quote": "FXR-2651 (Bruno): rotate the signing keys for the ci-runner-pool credentials."
+        },
+        {
+          "evidence_quote": "after the regression we moved it on ci-runner-pool to 476 slots for the release pipeline; this supersedes the earlier figure",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n034",
+          "target_quote": "set the job concurrency on ci-runner-pool to 228 slots for the release pipeline"
+        },
+        {
+          "evidence_quote": "this does not apply to nightly fuzz jobs",
+          "kind": "supplements",
+          "source": "n006",
+          "target": "n034",
+          "target_quote": "set the job concurrency on ci-runner-pool to 228 slots for the release pipeline"
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "75d9ab27ff218ef492436e17d38238927d4f30f882397ca2d9ed54576642a362"
+    },
+    "g1-01": {
+      "author_only": [
+        {
+          "evidence_quote": "This one is waiting on ITR-4117.",
+          "kind": "requires",
+          "source": "n020",
+          "target": "n017",
+          "target_quote": "ITR-4117 (Tomas): publish the customer notice for the registry-cache change."
+        },
+        {
+          "evidence_quote": "Blocked by SEC-5015; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n020",
+          "target_quote": "SEC-5015 (Indra): renew the service account tokens for registry-cache."
+        },
+        {
+          "evidence_quote": "correction: the manifest cache ttl for image pulls on registry-cache is now 236 minutes, not the previous value",
+          "kind": "corrects",
+          "source": "n028",
+          "target": "n001",
+          "target_quote": "the earlier manifest cache ttl value on registry-cache was measured wrong; it is now 436 minutes."
+        },
+        {
+          "evidence_quote": "this does not apply to signed release manifests",
+          "kind": "supplements",
+          "source": "n028",
+          "target": "n034",
+          "target_quote": "set the manifest cache ttl on registry-cache to 144 minutes for image pulls."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 332 minutes after the review.",
+          "kind": "corrects",
+          "source": "n012",
+          "target": "n042",
+          "target_quote": "Leah proposed moving the registry-cache manifest cache ttl for blob fetches to 104 minutes; rejected in change review."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 528 minutes after the review.",
+          "kind": "corrects",
+          "source": "n039",
+          "target": "n009",
+          "target_quote": "the manifest cache ttl for blob fetches on registry-cache still reads 308 minutes."
+        },
+        {
+          "evidence_quote": "Noor proposed moving the registry-cache manifest cache ttl for image pulls to 324 minutes; rejected in change review.",
+          "kind": "corrects",
+          "source": "n018",
+          "target": "n028",
+          "target_quote": "the manifest cache ttl for image pulls on registry-cache is now 236 minutes"
+        },
+        {
+          "evidence_quote": "open question whether the manifest cache ttl on registry-cache should differ for blob fetches. Nobody owns it yet.",
+          "kind": "supplements",
+          "source": "n033",
+          "target": "n002",
+          "target_quote": "open question whether the manifest cache ttl on registry-cache should differ for blob fetches. Nobody owns it yet."
+        },
+        {
+          "evidence_quote": "how to refresh the registry cache policy on registry-cache was discussed in the sync but not scheduled.",
+          "kind": "supplements",
+          "source": "n011",
+          "target": "n027",
+          "target_quote": "how to refresh the registry cache policy on registry-cache was discussed in the sync but not scheduled."
+        },
+        {
+          "evidence_quote": "how to refresh the registry cache policy on registry-cache was discussed in the sync but not scheduled.",
+          "kind": "supplements",
+          "source": "n008",
+          "target": "n027",
+          "target_quote": "how to refresh the registry cache policy on registry-cache was discussed in the sync but not scheduled."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "This one is waiting on ITR-4117.",
+          "kind": "requires",
+          "source": "n020",
+          "target": "n017",
+          "target_quote": "ITR-4117 (Tomas): publish the customer notice for the registry-cache change."
+        },
+        {
+          "evidence_quote": "Blocked by SEC-5015; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n020",
+          "target_quote": "SEC-5015 (Indra): renew the service account tokens for registry-cache."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 332 minutes after the review.",
+          "kind": "corrects",
+          "source": "n012",
+          "target": "n042",
+          "target_quote": "Leah proposed moving the registry-cache manifest cache ttl for blob fetches to 104 minutes; rejected in change review."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 528 minutes after the review.",
+          "kind": "corrects",
+          "source": "n039",
+          "target": "n009",
+          "target_quote": "the manifest cache ttl for blob fetches on registry-cache still reads 308 minutes."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "This one is waiting on ITR-4117.",
+          "kind": "requires",
+          "source": "n020",
+          "target": "n017",
+          "target_quote": "ITR-4117 (Tomas): publish the customer notice for the registry-cache change."
+        },
+        {
+          "evidence_quote": "Blocked by SEC-5015; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n020",
+          "target_quote": "SEC-5015 (Indra): renew the service account tokens for registry-cache."
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "7f6c6ea9daf0d5bee399a0c14dd0b411782dad1cb58078184cdbcfcdb951f84d"
+    },
+    "g1-02": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by SEC-1363; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n003",
+          "target": "n015",
+          "target_quote": "SEC-1363 (Amara): freeze config pushes to dns-zone for the window."
+        },
+        {
+          "evidence_quote": "use 400 seconds instead of the older setting for the service-a cname cutover",
+          "kind": "corrects",
+          "source": "n021",
+          "target": "n009",
+          "target_quote": "the record ttl for the service-b a-record move on dns-zone still reads 200 seconds"
+        },
+        {
+          "evidence_quote": "the record ttl for the service-a cname cutover on dns-zone is now 416 seconds, not the previous value",
+          "kind": "corrects",
+          "source": "n001",
+          "target": "n021",
+          "target_quote": "use 400 seconds instead of the older setting for the service-a cname cutover"
+        },
+        {
+          "evidence_quote": "use 80 seconds instead of the older setting for the service-a cname cutover",
+          "kind": "corrects",
+          "source": "n007",
+          "target": "n001",
+          "target_quote": "the record ttl for the service-a cname cutover on dns-zone is now 416 seconds"
+        },
+        {
+          "evidence_quote": "this does not apply to internal split-horizon views",
+          "kind": "supplements",
+          "source": "n007",
+          "target": "n001",
+          "target_quote": "the record ttl for the service-a cname cutover on dns-zone is now 416 seconds"
+        },
+        {
+          "evidence_quote": "dns-zone record ttl for the service-b a-record move set to 500 seconds after the review",
+          "kind": "corrects",
+          "source": "n012",
+          "target": "n009",
+          "target_quote": "the record ttl for the service-b a-record move on dns-zone still reads 200 seconds"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by SEC-1363; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n003",
+          "target": "n015",
+          "target_quote": "SEC-1363 (Amara): freeze config pushes to dns-zone for the window."
+        },
+        {
+          "evidence_quote": "the record ttl for the service-a cname cutover on dns-zone is now 416 seconds, not the previous value",
+          "kind": "corrects",
+          "source": "n001",
+          "target": "n021",
+          "target_quote": "use 400 seconds instead of the older setting for the service-a cname cutover"
+        },
+        {
+          "evidence_quote": "dns-zone record ttl for the service-b a-record move set to 500 seconds after the review",
+          "kind": "corrects",
+          "source": "n012",
+          "target": "n009",
+          "target_quote": "the record ttl for the service-b a-record move on dns-zone still reads 200 seconds"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by SEC-1363; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n003",
+          "target": "n015",
+          "target_quote": "SEC-1363 (Amara): freeze config pushes to dns-zone for the window."
+        },
+        {
+          "evidence_quote": "the record ttl for the service-a cname cutover on dns-zone is now 416 seconds, not the previous value",
+          "kind": "corrects",
+          "source": "n001",
+          "target": "n021",
+          "target_quote": "use 400 seconds instead of the older setting for the service-a cname cutover"
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "16fb3efa15f242eea1d87e4d62bdec1f1438c768d7b0269f1011e1a2fc56697a"
+    },
+    "g1-03": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by REL-7076; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n016",
+          "target": "n033",
+          "target_quote": "REL-7076 (Dmitri): freeze config pushes to dns-zone for the window."
+        },
+        {
+          "evidence_quote": "This one is waiting on ITR-1292.",
+          "kind": "requires",
+          "source": "n033",
+          "target": "n004",
+          "target_quote": "ITR-1292 (Indra): renew the service account tokens for dns-zone."
+        },
+        {
+          "evidence_quote": "the earlier record ttl value on dns-zone was measured wrong; it is now 276 seconds",
+          "kind": "corrects",
+          "source": "n042",
+          "target": "n015",
+          "target_quote": "dns-zone record ttl for the mx record migration set to 156 seconds after the review."
+        },
+        {
+          "evidence_quote": "this does not apply to internal split-horizon views",
+          "kind": "supplements",
+          "source": "n042",
+          "target": "n043",
+          "target_quote": "internal split-horizon views as a contributing factor"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by REL-7076; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n016",
+          "target": "n033",
+          "target_quote": "REL-7076 (Dmitri): freeze config pushes to dns-zone for the window."
+        },
+        {
+          "evidence_quote": "This one is waiting on ITR-1292.",
+          "kind": "requires",
+          "source": "n033",
+          "target": "n004",
+          "target_quote": "ITR-1292 (Indra): renew the service account tokens for dns-zone."
+        },
+        {
+          "evidence_quote": "the earlier record ttl value on dns-zone was measured wrong; it is now 276 seconds",
+          "kind": "corrects",
+          "source": "n042",
+          "target": "n015",
+          "target_quote": "dns-zone record ttl for the mx record migration set to 156 seconds after the review."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by REL-7076; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n016",
+          "target": "n033",
+          "target_quote": "REL-7076 (Dmitri): freeze config pushes to dns-zone for the window."
+        },
+        {
+          "evidence_quote": "This one is waiting on ITR-1292.",
+          "kind": "requires",
+          "source": "n033",
+          "target": "n004",
+          "target_quote": "ITR-1292 (Indra): renew the service account tokens for dns-zone."
+        },
+        {
+          "evidence_quote": "the earlier record ttl value on dns-zone was measured wrong; it is now 276 seconds",
+          "kind": "corrects",
+          "source": "n042",
+          "target": "n015",
+          "target_quote": "dns-zone record ttl for the mx record migration set to 156 seconds after the review."
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "af0d511edd06d4a3623b23aa696bbfb2ee71c915c1d40fae5f656595f4cd8302"
+    },
+    "g1-04": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by REL-8645; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n037",
+          "target_quote": "renew the service account tokens for tax-engine"
+        },
+        {
+          "evidence_quote": "after the regression we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices; this supersedes the earlier figure",
+          "kind": "corrects",
+          "source": "n029",
+          "target": "n015",
+          "target_quote": "set the fallback rate on tax-engine to 340 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "the earlier fallback rate value on tax-engine was measured wrong; it is now 488 basis points",
+          "kind": "corrects",
+          "source": "n032",
+          "target": "n029",
+          "target_quote": "we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "this does not apply to domestic invoices",
+          "kind": "supplements",
+          "source": "n032",
+          "target": "n029",
+          "target_quote": "we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for credit memos set to 268 basis points after the review",
+          "kind": "corrects",
+          "source": "n010",
+          "target": "n003",
+          "target_quote": "maybe set the fallback rate to 296 basis points for credit memos"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for credit memos set to 448 basis points after the review",
+          "kind": "corrects",
+          "source": "n033",
+          "target": "n010",
+          "target_quote": "tax-engine fallback rate for credit memos set to 268 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for credit memos set to 308 basis points after the review",
+          "kind": "corrects",
+          "source": "n039",
+          "target": "n033",
+          "target_quote": "tax-engine fallback rate for credit memos set to 448 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for digital-goods invoices set to 292 basis points after the review",
+          "kind": "corrects",
+          "source": "n004",
+          "target": "n021",
+          "target_quote": "tax-engine fallback rate for digital-goods invoices set to 200 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for digital-goods invoices set to 464 basis points after the review",
+          "kind": "corrects",
+          "source": "n034",
+          "target": "n004",
+          "target_quote": "tax-engine fallback rate for digital-goods invoices set to 292 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for digital-goods invoices set to 120 basis points after the review",
+          "kind": "corrects",
+          "source": "n022",
+          "target": "n034",
+          "target_quote": "tax-engine fallback rate for digital-goods invoices set to 464 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine log retention raised to 15 days",
+          "kind": "corrects",
+          "source": "n030",
+          "target": "n016",
+          "target_quote": "tax-engine log retention raised to 35 days"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by REL-8645; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n037",
+          "target_quote": "renew the service account tokens for tax-engine"
+        },
+        {
+          "evidence_quote": "after the regression we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices; this supersedes the earlier figure",
+          "kind": "corrects",
+          "source": "n029",
+          "target": "n015",
+          "target_quote": "set the fallback rate on tax-engine to 340 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "the earlier fallback rate value on tax-engine was measured wrong; it is now 488 basis points",
+          "kind": "corrects",
+          "source": "n032",
+          "target": "n029",
+          "target_quote": "we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "this does not apply to domestic invoices",
+          "kind": "supplements",
+          "source": "n032",
+          "target": "n029",
+          "target_quote": "we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for credit memos set to 268 basis points after the review",
+          "kind": "corrects",
+          "source": "n010",
+          "target": "n003",
+          "target_quote": "maybe set the fallback rate to 296 basis points for credit memos"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for credit memos set to 448 basis points after the review",
+          "kind": "corrects",
+          "source": "n033",
+          "target": "n010",
+          "target_quote": "tax-engine fallback rate for credit memos set to 268 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for credit memos set to 308 basis points after the review",
+          "kind": "corrects",
+          "source": "n039",
+          "target": "n033",
+          "target_quote": "tax-engine fallback rate for credit memos set to 448 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for digital-goods invoices set to 292 basis points after the review",
+          "kind": "corrects",
+          "source": "n004",
+          "target": "n021",
+          "target_quote": "tax-engine fallback rate for digital-goods invoices set to 200 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for digital-goods invoices set to 464 basis points after the review",
+          "kind": "corrects",
+          "source": "n034",
+          "target": "n004",
+          "target_quote": "tax-engine fallback rate for digital-goods invoices set to 292 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine fallback rate for digital-goods invoices set to 120 basis points after the review",
+          "kind": "corrects",
+          "source": "n022",
+          "target": "n034",
+          "target_quote": "tax-engine fallback rate for digital-goods invoices set to 464 basis points after the review"
+        },
+        {
+          "evidence_quote": "tax-engine log retention raised to 15 days",
+          "kind": "corrects",
+          "source": "n030",
+          "target": "n016",
+          "target_quote": "tax-engine log retention raised to 35 days"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by REL-8645; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n037",
+          "target_quote": "renew the service account tokens for tax-engine"
+        },
+        {
+          "evidence_quote": "after the regression we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices; this supersedes the earlier figure",
+          "kind": "corrects",
+          "source": "n029",
+          "target": "n015",
+          "target_quote": "set the fallback rate on tax-engine to 340 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "the earlier fallback rate value on tax-engine was measured wrong; it is now 488 basis points",
+          "kind": "corrects",
+          "source": "n032",
+          "target": "n029",
+          "target_quote": "we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices"
+        },
+        {
+          "evidence_quote": "this does not apply to domestic invoices",
+          "kind": "supplements",
+          "source": "n032",
+          "target": "n029",
+          "target_quote": "we moved the fallback rate on tax-engine to 124 basis points for cross-border invoices"
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "a9fb0c3e985a92818a703490ec8aac489d9508c3856983dd31cf44a0f9df9ce9"
+    },
+    "g1-05": {
+      "author_only": [
+        {
+          "evidence_quote": "This one is waiting on REL-3943.",
+          "kind": "requires",
+          "source": "n021",
+          "target": "n000",
+          "target_quote": "upgrade the registry-cache client libraries to the pinned version"
+        },
+        {
+          "evidence_quote": "Blocked by DBM-7597; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n025",
+          "target": "n021",
+          "target_quote": "run a dry-run of image pulls in the staging cell"
+        },
+        {
+          "evidence_quote": "the earlier manifest cache ttl value on registry-cache was measured wrong; it is now 60 minutes.",
+          "kind": "corrects",
+          "source": "n024",
+          "target": "n002",
+          "target_quote": "manifest cache ttl for blob fetches set to 412 minutes"
+        },
+        {
+          "evidence_quote": "the earlier manifest cache ttl value on registry-cache was measured wrong; it is now 316 minutes.",
+          "kind": "corrects",
+          "source": "n036",
+          "target": "n024",
+          "target_quote": "it is now 60 minutes"
+        },
+        {
+          "evidence_quote": "correction: the manifest cache ttl for image pulls on registry-cache is now 92 minutes, not the previous value",
+          "kind": "corrects",
+          "source": "n015",
+          "target": "n036",
+          "target_quote": "it is now 316 minutes"
+        },
+        {
+          "evidence_quote": "this does not apply to signed release manifests",
+          "kind": "supplements",
+          "source": "n015",
+          "target": "n005",
+          "target_quote": "lists signed release manifests as a contributing factor"
+        },
+        {
+          "evidence_quote": "note on the audit-exporter export batch window change, it does not apply to the compliance archive stream; leave those alone.",
+          "kind": "supplements",
+          "source": "n029",
+          "target": "n032",
+          "target_quote": "open question whether the export batch window on audit-exporter should differ for the metrics bridge"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "This one is waiting on REL-3943.",
+          "kind": "requires",
+          "source": "n021",
+          "target": "n000",
+          "target_quote": "upgrade the registry-cache client libraries to the pinned version"
+        },
+        {
+          "evidence_quote": "Blocked by DBM-7597; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n025",
+          "target": "n021",
+          "target_quote": "run a dry-run of image pulls in the staging cell"
+        },
+        {
+          "evidence_quote": "the earlier manifest cache ttl value on registry-cache was measured wrong; it is now 60 minutes.",
+          "kind": "corrects",
+          "source": "n024",
+          "target": "n002",
+          "target_quote": "manifest cache ttl for blob fetches set to 412 minutes"
+        },
+        {
+          "evidence_quote": "the earlier manifest cache ttl value on registry-cache was measured wrong; it is now 316 minutes.",
+          "kind": "corrects",
+          "source": "n036",
+          "target": "n024",
+          "target_quote": "it is now 60 minutes"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "This one is waiting on REL-3943.",
+          "kind": "requires",
+          "source": "n021",
+          "target": "n000",
+          "target_quote": "upgrade the registry-cache client libraries to the pinned version"
+        },
+        {
+          "evidence_quote": "Blocked by DBM-7597; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n025",
+          "target": "n021",
+          "target_quote": "run a dry-run of image pulls in the staging cell"
+        },
+        {
+          "evidence_quote": "the earlier manifest cache ttl value on registry-cache was measured wrong; it is now 60 minutes.",
+          "kind": "corrects",
+          "source": "n024",
+          "target": "n002",
+          "target_quote": "manifest cache ttl for blob fetches set to 412 minutes"
+        },
+        {
+          "evidence_quote": "the earlier manifest cache ttl value on registry-cache was measured wrong; it is now 316 minutes.",
+          "kind": "corrects",
+          "source": "n036",
+          "target": "n024",
+          "target_quote": "it is now 60 minutes"
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "108404fb563ef56e96623e85150682da5718ef2cc5c09c2865ddd212db33631d"
+    },
+    "g1-06": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by DBM-4929; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n000",
+          "target_quote": "DBM-4929 (Selin): rotate the signing keys for the invoice-pipeline credentials."
+        },
+        {
+          "evidence_quote": "use 516 seconds instead of the older setting for webhook redeliveries",
+          "kind": "corrects",
+          "source": "n017",
+          "target": "n018",
+          "target_quote": "the retry backoff for pdf regeneration jobs on invoice-pipeline still reads 404 seconds"
+        },
+        {
+          "evidence_quote": "this does not apply to manual reissue requests",
+          "kind": "supplements",
+          "source": "n017",
+          "target": "n015",
+          "target_quote": "set the retry backoff on invoice-pipeline to 548 seconds for webhook redeliveries"
+        },
+        {
+          "evidence_quote": "invoice-pipeline log retention raised to 57 days",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n039",
+          "target_quote": "invoice-pipeline log retention raised to 84 days"
+        },
+        {
+          "evidence_quote": "invoice-pipeline retry backoff for pdf regeneration jobs set to 496 seconds after the review",
+          "kind": "corrects",
+          "source": "n011",
+          "target": "n018",
+          "target_quote": "the retry backoff for pdf regeneration jobs on invoice-pipeline still reads 404 seconds"
+        },
+        {
+          "evidence_quote": "invoice-pipeline retry backoff for pdf regeneration jobs set to 320 seconds after the review",
+          "kind": "corrects",
+          "source": "n031",
+          "target": "n018",
+          "target_quote": "the retry backoff for pdf regeneration jobs on invoice-pipeline still reads 404 seconds"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by DBM-4929; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n000",
+          "target_quote": "DBM-4929 (Selin): rotate the signing keys for the invoice-pipeline credentials."
+        },
+        {
+          "evidence_quote": "invoice-pipeline log retention raised to 57 days",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n039",
+          "target_quote": "invoice-pipeline log retention raised to 84 days"
+        },
+        {
+          "evidence_quote": "invoice-pipeline retry backoff for pdf regeneration jobs set to 496 seconds after the review",
+          "kind": "corrects",
+          "source": "n011",
+          "target": "n018",
+          "target_quote": "the retry backoff for pdf regeneration jobs on invoice-pipeline still reads 404 seconds"
+        },
+        {
+          "evidence_quote": "invoice-pipeline retry backoff for pdf regeneration jobs set to 320 seconds after the review",
+          "kind": "corrects",
+          "source": "n031",
+          "target": "n018",
+          "target_quote": "the retry backoff for pdf regeneration jobs on invoice-pipeline still reads 404 seconds"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by DBM-4929; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n000",
+          "target_quote": "DBM-4929 (Selin): rotate the signing keys for the invoice-pipeline credentials."
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "9a6e4a2f90b23240f714b8526aa3aeeb2b715fd0aa6eb0669656cb5ad45959c8"
+    },
+    "g1-07": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by ITR-9161; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n042",
+          "target": "n043",
+          "target_quote": "ITR-9161 (Leah): upgrade the edge-cert client libraries to the pinned version."
+        },
+        {
+          "evidence_quote": "This one is waiting on SEC-9875.",
+          "kind": "requires",
+          "source": "n043",
+          "target": "n007",
+          "target_quote": "SEC-9875 (Selin): reserve headroom on the failover cell for edge-cert."
+        },
+        {
+          "evidence_quote": "this does not apply to staging subdomains",
+          "kind": "supplements",
+          "source": "n035",
+          "target": "n024",
+          "target_quote": "Postmortem ITR-2729 for edge-cert lists staging subdomains as a contributing factor."
+        },
+        {
+          "evidence_quote": "edge-cert ocsp staple lifetime for the docs.example.org cert set to 508 hours after the review",
+          "kind": "corrects",
+          "source": "n001",
+          "target": "n032",
+          "target_quote": "edge-cert ocsp staple lifetime for the docs.example.org cert set to 172 hours after the review"
+        },
+        {
+          "evidence_quote": "DOC-9423: edge-cert log retention raised to 77 days.",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n005",
+          "target_quote": "DOC-2915: edge-cert log retention raised to 76 days."
+        },
+        {
+          "evidence_quote": "DOC-9641: edge-cert log retention raised to 23 days.",
+          "kind": "corrects",
+          "source": "n014",
+          "target": "n006",
+          "target_quote": "DOC-9423: edge-cert log retention raised to 77 days."
+        },
+        {
+          "evidence_quote": "dns-zone record ttl for the service-b a-record move set to 120 seconds after the review",
+          "kind": "corrects",
+          "source": "n034",
+          "target": "n022",
+          "target_quote": "Anders proposed moving the dns-zone record ttl for the service-b a-record move to 332 seconds; rejected in change review."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by ITR-9161; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n042",
+          "target": "n043",
+          "target_quote": "ITR-9161 (Leah): upgrade the edge-cert client libraries to the pinned version."
+        },
+        {
+          "evidence_quote": "This one is waiting on SEC-9875.",
+          "kind": "requires",
+          "source": "n043",
+          "target": "n007",
+          "target_quote": "SEC-9875 (Selin): reserve headroom on the failover cell for edge-cert."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by ITR-9161; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n042",
+          "target": "n043",
+          "target_quote": "ITR-9161 (Leah): upgrade the edge-cert client libraries to the pinned version."
+        },
+        {
+          "evidence_quote": "This one is waiting on SEC-9875.",
+          "kind": "requires",
+          "source": "n043",
+          "target": "n007",
+          "target_quote": "SEC-9875 (Selin): reserve headroom on the failover cell for edge-cert."
+        }
+      ],
+      "family": "G1_supersession",
+      "payload_sha256": "0e2fc57422e5e050c3802cffb886995d2df12e2145bdab9fcc653eb5d7b6184b"
+    },
+    "g2-00": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by ITR-6660; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n005",
+          "target": "n007",
+          "target_quote": "Rui picked up ITR-6660: patch the audit-exporter sidecar to the current baseline."
+        },
+        {
+          "evidence_quote": "Blocked by ITR-3893; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n011",
+          "target_quote": "ITR-3893 (Saoirse): renew the service account tokens for audit-exporter."
+        },
+        {
+          "evidence_quote": "for the compliance archive stream the export batch window stays at 460 minutes; the REL-5904 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n006",
+          "target": "n005",
+          "target_quote": "Plan: set the export batch window to 532 minutes for siem forwarding."
+        },
+        {
+          "evidence_quote": "the audit-exporter export batch window for the metrics bridge now reads 552 minutes on the dashboard.",
+          "kind": "corrects",
+          "source": "n034",
+          "target": "n010",
+          "target_quote": "audit-exporter export batch window for the metrics bridge set to 52 minutes after the review."
+        },
+        {
+          "evidence_quote": "the audit-exporter export batch window for the metrics bridge now reads 552 minutes on the dashboard.",
+          "kind": "corrects",
+          "source": "n034",
+          "target": "n036",
+          "target_quote": "audit-exporter export batch window for the metrics bridge set to 364 minutes after the review."
+        },
+        {
+          "evidence_quote": "audit-exporter log retention raised to 58 days.",
+          "kind": "corrects",
+          "source": "n020",
+          "target": "n022",
+          "target_quote": "audit-exporter log retention raised to 79 days."
+        },
+        {
+          "evidence_quote": "audit-exporter log retention raised to 35 days.",
+          "kind": "corrects",
+          "source": "n008",
+          "target": "n022",
+          "target_quote": "audit-exporter log retention raised to 79 days."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by ITR-6660; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n005",
+          "target": "n007",
+          "target_quote": "Rui picked up ITR-6660: patch the audit-exporter sidecar to the current baseline."
+        },
+        {
+          "evidence_quote": "Blocked by ITR-3893; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n011",
+          "target_quote": "ITR-3893 (Saoirse): renew the service account tokens for audit-exporter."
+        },
+        {
+          "evidence_quote": "for the compliance archive stream the export batch window stays at 460 minutes; the REL-5904 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n006",
+          "target": "n005",
+          "target_quote": "Plan: set the export batch window to 532 minutes for siem forwarding."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by ITR-6660; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n005",
+          "target": "n007",
+          "target_quote": "Rui picked up ITR-6660: patch the audit-exporter sidecar to the current baseline."
+        },
+        {
+          "evidence_quote": "Blocked by ITR-3893; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n011",
+          "target_quote": "ITR-3893 (Saoirse): renew the service account tokens for audit-exporter."
+        },
+        {
+          "evidence_quote": "for the compliance archive stream the export batch window stays at 460 minutes; the REL-5904 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n006",
+          "target": "n005",
+          "target_quote": "Plan: set the export batch window to 532 minutes for siem forwarding."
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "4b2b5d8709a87da4e0b53955b0d392f91c227a8109c4d487277df96cac1c4800"
+    },
+    "g2-01": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by DBM-1470; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n012",
+          "target": "n013",
+          "target_quote": "DBM-1470 (Petra): reserve headroom on the failover cell for registry-cache."
+        },
+        {
+          "evidence_quote": "Blocked by SEC-2403; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n011",
+          "target_quote": "SEC-2403 (Selin): close out the capacity review for registry-cache."
+        },
+        {
+          "evidence_quote": "This one is waiting on DBM-4543.",
+          "kind": "requires",
+          "source": "n011",
+          "target": "n041",
+          "target_quote": "Fatima picked up DBM-4543: run a dry-run of image pulls in the staging cell."
+        },
+        {
+          "evidence_quote": "for signed release manifests the manifest cache ttl stays at 252 minutes; the SEC-4036 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n005",
+          "target": "n015",
+          "target_quote": "Plan: set the manifest cache ttl to 344 minutes for image pulls."
+        },
+        {
+          "evidence_quote": "the 252 minutes hold also covers the failover test window on registry-cache.",
+          "kind": "supplements",
+          "source": "n003",
+          "target": "n005",
+          "target_quote": "for signed release manifests the manifest cache ttl stays at 252 minutes"
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 60 minutes after the review.",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n032",
+          "target_quote": "the registry-cache manifest cache ttl for blob fetches now reads 216 minutes on the dashboard."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 52 minutes after the review.",
+          "kind": "corrects",
+          "source": "n014",
+          "target": "n006",
+          "target_quote": "registry-cache manifest cache ttl for blob fetches set to 60 minutes after the review."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for chart pulls set to 464 minutes after the review.",
+          "kind": "corrects",
+          "source": "n009",
+          "target": "n018",
+          "target_quote": "Yuki proposed moving the registry-cache manifest cache ttl for chart pulls to 484 minutes; rejected in change review."
+        },
+        {
+          "evidence_quote": "ITR-8863: registry-cache log retention raised to 67 days.",
+          "kind": "corrects",
+          "source": "n007",
+          "target": "n017",
+          "target_quote": "SEC-7731: registry-cache log retention raised to 26 days."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by DBM-1470; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n012",
+          "target": "n013",
+          "target_quote": "DBM-1470 (Petra): reserve headroom on the failover cell for registry-cache."
+        },
+        {
+          "evidence_quote": "Blocked by SEC-2403; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n011",
+          "target_quote": "SEC-2403 (Selin): close out the capacity review for registry-cache."
+        },
+        {
+          "evidence_quote": "This one is waiting on DBM-4543.",
+          "kind": "requires",
+          "source": "n011",
+          "target": "n041",
+          "target_quote": "Fatima picked up DBM-4543: run a dry-run of image pulls in the staging cell."
+        },
+        {
+          "evidence_quote": "for signed release manifests the manifest cache ttl stays at 252 minutes; the SEC-4036 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n005",
+          "target": "n015",
+          "target_quote": "Plan: set the manifest cache ttl to 344 minutes for image pulls."
+        },
+        {
+          "evidence_quote": "the 252 minutes hold also covers the failover test window on registry-cache.",
+          "kind": "supplements",
+          "source": "n003",
+          "target": "n005",
+          "target_quote": "for signed release manifests the manifest cache ttl stays at 252 minutes"
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 60 minutes after the review.",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n032",
+          "target_quote": "the registry-cache manifest cache ttl for blob fetches now reads 216 minutes on the dashboard."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for blob fetches set to 52 minutes after the review.",
+          "kind": "corrects",
+          "source": "n014",
+          "target": "n006",
+          "target_quote": "registry-cache manifest cache ttl for blob fetches set to 60 minutes after the review."
+        },
+        {
+          "evidence_quote": "registry-cache manifest cache ttl for chart pulls set to 464 minutes after the review.",
+          "kind": "corrects",
+          "source": "n009",
+          "target": "n018",
+          "target_quote": "Yuki proposed moving the registry-cache manifest cache ttl for chart pulls to 484 minutes; rejected in change review."
+        },
+        {
+          "evidence_quote": "ITR-8863: registry-cache log retention raised to 67 days.",
+          "kind": "corrects",
+          "source": "n007",
+          "target": "n017",
+          "target_quote": "SEC-7731: registry-cache log retention raised to 26 days."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by DBM-1470; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n012",
+          "target": "n013",
+          "target_quote": "DBM-1470 (Petra): reserve headroom on the failover cell for registry-cache."
+        },
+        {
+          "evidence_quote": "Blocked by SEC-2403; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n011",
+          "target_quote": "SEC-2403 (Selin): close out the capacity review for registry-cache."
+        },
+        {
+          "evidence_quote": "This one is waiting on DBM-4543.",
+          "kind": "requires",
+          "source": "n011",
+          "target": "n041",
+          "target_quote": "Fatima picked up DBM-4543: run a dry-run of image pulls in the staging cell."
+        },
+        {
+          "evidence_quote": "for signed release manifests the manifest cache ttl stays at 252 minutes; the SEC-4036 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n005",
+          "target": "n015",
+          "target_quote": "Plan: set the manifest cache ttl to 344 minutes for image pulls."
+        },
+        {
+          "evidence_quote": "the 252 minutes hold also covers the failover test window on registry-cache.",
+          "kind": "supplements",
+          "source": "n003",
+          "target": "n005",
+          "target_quote": "for signed release manifests the manifest cache ttl stays at 252 minutes"
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "4e1587195d31dd0624f6e58430287975b79e3277b1f68143042e75e5ccd35998"
+    },
+    "g2-02": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by REL-4855; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n022",
+          "target": "n028",
+          "target_quote": "REL-4855 (Yuki): get the dns-zone change window approved by the release board."
+        },
+        {
+          "evidence_quote": "This one is waiting on DOC-4872.",
+          "kind": "requires",
+          "source": "n009",
+          "target": "n035",
+          "target_quote": "DOC-4872 (Viktor): publish the customer notice for the dns-zone change."
+        },
+        {
+          "evidence_quote": "Cannot close it before DBM-9634 is done.",
+          "kind": "requires",
+          "source": "n011",
+          "target": "n009",
+          "target_quote": "DBM-9634 (Leah): patch the dns-zone sidecar to the current baseline."
+        },
+        {
+          "evidence_quote": "Blocked by DOC-5218; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n011",
+          "target_quote": "Viktor picked up DOC-5218: rotate the signing keys for the dns-zone credentials."
+        },
+        {
+          "evidence_quote": "for internal split-horizon views the record ttl stays at 520 seconds; the REL-6664 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n000",
+          "target": "n019",
+          "target_quote": "REL-6664 change request (Bruno): lower the ttl before the cutover on dns-zone. Plan: set the record ttl to 92 seconds for the service-a cname cutover."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by REL-4855; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n022",
+          "target": "n028",
+          "target_quote": "REL-4855 (Yuki): get the dns-zone change window approved by the release board."
+        },
+        {
+          "evidence_quote": "This one is waiting on DOC-4872.",
+          "kind": "requires",
+          "source": "n009",
+          "target": "n035",
+          "target_quote": "DOC-4872 (Viktor): publish the customer notice for the dns-zone change."
+        },
+        {
+          "evidence_quote": "Cannot close it before DBM-9634 is done.",
+          "kind": "requires",
+          "source": "n011",
+          "target": "n009",
+          "target_quote": "DBM-9634 (Leah): patch the dns-zone sidecar to the current baseline."
+        },
+        {
+          "evidence_quote": "Blocked by DOC-5218; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n011",
+          "target_quote": "Viktor picked up DOC-5218: rotate the signing keys for the dns-zone credentials."
+        },
+        {
+          "evidence_quote": "for internal split-horizon views the record ttl stays at 520 seconds; the REL-6664 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n000",
+          "target": "n019",
+          "target_quote": "REL-6664 change request (Bruno): lower the ttl before the cutover on dns-zone. Plan: set the record ttl to 92 seconds for the service-a cname cutover."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by REL-4855; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n022",
+          "target": "n028",
+          "target_quote": "REL-4855 (Yuki): get the dns-zone change window approved by the release board."
+        },
+        {
+          "evidence_quote": "This one is waiting on DOC-4872.",
+          "kind": "requires",
+          "source": "n009",
+          "target": "n035",
+          "target_quote": "DOC-4872 (Viktor): publish the customer notice for the dns-zone change."
+        },
+        {
+          "evidence_quote": "Cannot close it before DBM-9634 is done.",
+          "kind": "requires",
+          "source": "n011",
+          "target": "n009",
+          "target_quote": "DBM-9634 (Leah): patch the dns-zone sidecar to the current baseline."
+        },
+        {
+          "evidence_quote": "Blocked by DOC-5218; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n011",
+          "target_quote": "Viktor picked up DOC-5218: rotate the signing keys for the dns-zone credentials."
+        },
+        {
+          "evidence_quote": "for internal split-horizon views the record ttl stays at 520 seconds; the REL-6664 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n000",
+          "target": "n019",
+          "target_quote": "REL-6664 change request (Bruno): lower the ttl before the cutover on dns-zone. Plan: set the record ttl to 92 seconds for the service-a cname cutover."
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "e3d4087822fdc6ee9cfdb1b75ddae25febc999848951c1011b0ae102f147bc42"
+    },
+    "g2-03": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by DOC-5533; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n021",
+          "target": "n033",
+          "target_quote": "Indra picked up DOC-5533: publish the customer notice for the audit-exporter change."
+        },
+        {
+          "evidence_quote": "Blocked by DBM-9714; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n002",
+          "target": "n024",
+          "target_quote": "DBM-9714 (Dmitri): freeze config pushes to audit-exporter for the window."
+        },
+        {
+          "evidence_quote": "for the compliance archive stream the export batch window stays at 468 minutes; the FXR-7743 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n004",
+          "target": "n021",
+          "target_quote": "FXR-7743 change request (Yuki): enable batched audit export on audit-exporter."
+        },
+        {
+          "evidence_quote": "the 468 minutes hold also covers the failover test window on audit-exporter.",
+          "kind": "supplements",
+          "source": "n027",
+          "target": "n004",
+          "target_quote": "for the compliance archive stream the export batch window stays at 468 minutes"
+        },
+        {
+          "evidence_quote": "we thought we had to patch the audit-exporter sidecar to the current baseline before we enable batched audit export on audit-exporter, but review dropped it. Not a blocker.",
+          "kind": "corrects",
+          "source": "n012",
+          "target": "n021",
+          "target_quote": "enable batched audit export on audit-exporter"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by DOC-5533; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n021",
+          "target": "n033",
+          "target_quote": "Indra picked up DOC-5533: publish the customer notice for the audit-exporter change."
+        },
+        {
+          "evidence_quote": "Blocked by DBM-9714; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n002",
+          "target": "n024",
+          "target_quote": "DBM-9714 (Dmitri): freeze config pushes to audit-exporter for the window."
+        },
+        {
+          "evidence_quote": "for the compliance archive stream the export batch window stays at 468 minutes; the FXR-7743 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n004",
+          "target": "n021",
+          "target_quote": "FXR-7743 change request (Yuki): enable batched audit export on audit-exporter."
+        },
+        {
+          "evidence_quote": "the 468 minutes hold also covers the failover test window on audit-exporter.",
+          "kind": "supplements",
+          "source": "n027",
+          "target": "n004",
+          "target_quote": "for the compliance archive stream the export batch window stays at 468 minutes"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by DOC-5533; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n021",
+          "target": "n033",
+          "target_quote": "Indra picked up DOC-5533: publish the customer notice for the audit-exporter change."
+        },
+        {
+          "evidence_quote": "Blocked by DBM-9714; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n002",
+          "target": "n024",
+          "target_quote": "DBM-9714 (Dmitri): freeze config pushes to audit-exporter for the window."
+        },
+        {
+          "evidence_quote": "for the compliance archive stream the export batch window stays at 468 minutes; the FXR-7743 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n004",
+          "target": "n021",
+          "target_quote": "FXR-7743 change request (Yuki): enable batched audit export on audit-exporter."
+        },
+        {
+          "evidence_quote": "the 468 minutes hold also covers the failover test window on audit-exporter.",
+          "kind": "supplements",
+          "source": "n027",
+          "target": "n004",
+          "target_quote": "for the compliance archive stream the export batch window stays at 468 minutes"
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "4bbbe031ada9c60b1e45352ce7934609ebf0606cf9bacb116c1d8419cb6866eb"
+    },
+    "g2-04": {
+      "author_only": [
+        {
+          "evidence_quote": "This one is waiting on DOC-1689.",
+          "kind": "requires",
+          "source": "n023",
+          "target": "n001",
+          "target_quote": "get the incident-hub change window approved by the release board"
+        },
+        {
+          "evidence_quote": "Blocked by SEC-9162; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n027",
+          "target": "n023",
+          "target_quote": "rotate the signing keys for the incident-hub credentials"
+        },
+        {
+          "evidence_quote": "Blocked by FXR-8463; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n002",
+          "target_quote": "walk the rollback plan for incident-hub through with the release captain"
+        },
+        {
+          "evidence_quote": "for shadow rotation alerts the escalation timer stays at 148 minutes; the SEC-4113 plan does not apply there",
+          "kind": "supplements",
+          "source": "n033",
+          "target": "n027",
+          "target_quote": "enable the new escalation policy on incident-hub. Plan: set the escalation timer to 556 minutes for sev-1 paging"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "This one is waiting on DOC-1689.",
+          "kind": "requires",
+          "source": "n023",
+          "target": "n001",
+          "target_quote": "get the incident-hub change window approved by the release board"
+        },
+        {
+          "evidence_quote": "Blocked by SEC-9162; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n027",
+          "target": "n023",
+          "target_quote": "rotate the signing keys for the incident-hub credentials"
+        },
+        {
+          "evidence_quote": "Blocked by FXR-8463; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n002",
+          "target_quote": "walk the rollback plan for incident-hub through with the release captain"
+        },
+        {
+          "evidence_quote": "for shadow rotation alerts the escalation timer stays at 148 minutes; the SEC-4113 plan does not apply there",
+          "kind": "supplements",
+          "source": "n033",
+          "target": "n027",
+          "target_quote": "enable the new escalation policy on incident-hub. Plan: set the escalation timer to 556 minutes for sev-1 paging"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "This one is waiting on DOC-1689.",
+          "kind": "requires",
+          "source": "n023",
+          "target": "n001",
+          "target_quote": "get the incident-hub change window approved by the release board"
+        },
+        {
+          "evidence_quote": "Blocked by SEC-9162; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n027",
+          "target": "n023",
+          "target_quote": "rotate the signing keys for the incident-hub credentials"
+        },
+        {
+          "evidence_quote": "Blocked by FXR-8463; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n034",
+          "target": "n002",
+          "target_quote": "walk the rollback plan for incident-hub through with the release captain"
+        },
+        {
+          "evidence_quote": "for shadow rotation alerts the escalation timer stays at 148 minutes; the SEC-4113 plan does not apply there",
+          "kind": "supplements",
+          "source": "n033",
+          "target": "n027",
+          "target_quote": "enable the new escalation policy on incident-hub. Plan: set the escalation timer to 556 minutes for sev-1 paging"
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "fa7515359a4f255d29d41d04fa0d9daefa52c0ed551dbe3a3e1fa86b3f1c2d95"
+    },
+    "g2-05": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by FXR-9907; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n037",
+          "target": "n008",
+          "target_quote": "FXR-9907 (Petra): run a dry-run of the checkout-rewrite flag in the staging cell."
+        },
+        {
+          "evidence_quote": "This one is waiting on ITR-6015.",
+          "kind": "requires",
+          "source": "n008",
+          "target": "n019",
+          "target_quote": "ITR-6015 (Noor): get the flag-service change window approved by the release board."
+        },
+        {
+          "evidence_quote": "This one is waiting on SEC-9259.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n031",
+          "target_quote": "Anders picked up SEC-9259: close out the capacity review for flag-service."
+        },
+        {
+          "evidence_quote": "Blocked by FXR-1896; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n018",
+          "target": "n039",
+          "target_quote": "FXR-1896 (Rui): reserve headroom on the failover cell for flag-service."
+        },
+        {
+          "evidence_quote": "for internal QA cohorts the rollout percentage stays at 396 percent; the FXR-1441 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n026",
+          "target": "n037",
+          "target_quote": "FXR-1441 change request (Indra): ramp the checkout-rewrite flag on flag-service."
+        },
+        {
+          "evidence_quote": "the 396 percent hold also covers the failover test window on flag-service.",
+          "kind": "supplements",
+          "source": "n025",
+          "target": "n026",
+          "target_quote": "for internal QA cohorts the rollout percentage stays at 396 percent"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by FXR-9907; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n037",
+          "target": "n008",
+          "target_quote": "FXR-9907 (Petra): run a dry-run of the checkout-rewrite flag in the staging cell."
+        },
+        {
+          "evidence_quote": "This one is waiting on ITR-6015.",
+          "kind": "requires",
+          "source": "n008",
+          "target": "n019",
+          "target_quote": "ITR-6015 (Noor): get the flag-service change window approved by the release board."
+        },
+        {
+          "evidence_quote": "This one is waiting on SEC-9259.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n031",
+          "target_quote": "Anders picked up SEC-9259: close out the capacity review for flag-service."
+        },
+        {
+          "evidence_quote": "Blocked by FXR-1896; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n018",
+          "target": "n039",
+          "target_quote": "FXR-1896 (Rui): reserve headroom on the failover cell for flag-service."
+        },
+        {
+          "evidence_quote": "for internal QA cohorts the rollout percentage stays at 396 percent; the FXR-1441 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n026",
+          "target": "n037",
+          "target_quote": "FXR-1441 change request (Indra): ramp the checkout-rewrite flag on flag-service."
+        },
+        {
+          "evidence_quote": "the 396 percent hold also covers the failover test window on flag-service.",
+          "kind": "supplements",
+          "source": "n025",
+          "target": "n026",
+          "target_quote": "for internal QA cohorts the rollout percentage stays at 396 percent"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by FXR-9907; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n037",
+          "target": "n008",
+          "target_quote": "FXR-9907 (Petra): run a dry-run of the checkout-rewrite flag in the staging cell."
+        },
+        {
+          "evidence_quote": "This one is waiting on ITR-6015.",
+          "kind": "requires",
+          "source": "n008",
+          "target": "n019",
+          "target_quote": "ITR-6015 (Noor): get the flag-service change window approved by the release board."
+        },
+        {
+          "evidence_quote": "This one is waiting on SEC-9259.",
+          "kind": "requires",
+          "source": "n019",
+          "target": "n031",
+          "target_quote": "Anders picked up SEC-9259: close out the capacity review for flag-service."
+        },
+        {
+          "evidence_quote": "Blocked by FXR-1896; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n018",
+          "target": "n039",
+          "target_quote": "FXR-1896 (Rui): reserve headroom on the failover cell for flag-service."
+        },
+        {
+          "evidence_quote": "for internal QA cohorts the rollout percentage stays at 396 percent; the FXR-1441 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n026",
+          "target": "n037",
+          "target_quote": "FXR-1441 change request (Indra): ramp the checkout-rewrite flag on flag-service."
+        },
+        {
+          "evidence_quote": "the 396 percent hold also covers the failover test window on flag-service.",
+          "kind": "supplements",
+          "source": "n025",
+          "target": "n026",
+          "target_quote": "for internal QA cohorts the rollout percentage stays at 396 percent"
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "1bfbc63ea408fce687b0f6ca82c7ffbfa836152f36cad505b1d71f0bf06f8977"
+    },
+    "g2-06": {
+      "author_only": [
+        {
+          "evidence_quote": "Blocked by REL-4201; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n006",
+          "target": "n028",
+          "target_quote": "REL-4201 (Dmitri): run a dry-run of image pulls in the staging cell."
+        },
+        {
+          "evidence_quote": "Blocked by DOC-4948; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n022",
+          "target": "n001",
+          "target_quote": "Tomas picked up DOC-4948: rotate the signing keys for the registry-cache credentials."
+        },
+        {
+          "evidence_quote": "for signed release manifests the manifest cache ttl stays at 144 minutes; the REL-6392 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n017",
+          "target": "n022",
+          "target_quote": "Plan: set the manifest cache ttl to 48 minutes for image pulls."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Blocked by REL-4201; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n006",
+          "target": "n028",
+          "target_quote": "REL-4201 (Dmitri): run a dry-run of image pulls in the staging cell."
+        },
+        {
+          "evidence_quote": "Blocked by DOC-4948; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n022",
+          "target": "n001",
+          "target_quote": "Tomas picked up DOC-4948: rotate the signing keys for the registry-cache credentials."
+        },
+        {
+          "evidence_quote": "for signed release manifests the manifest cache ttl stays at 144 minutes; the REL-6392 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n017",
+          "target": "n022",
+          "target_quote": "Plan: set the manifest cache ttl to 48 minutes for image pulls."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "Blocked by REL-4201; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n006",
+          "target": "n028",
+          "target_quote": "REL-4201 (Dmitri): run a dry-run of image pulls in the staging cell."
+        },
+        {
+          "evidence_quote": "Blocked by DOC-4948; do not start until it is closed.",
+          "kind": "requires",
+          "source": "n022",
+          "target": "n001",
+          "target_quote": "Tomas picked up DOC-4948: rotate the signing keys for the registry-cache credentials."
+        },
+        {
+          "evidence_quote": "for signed release manifests the manifest cache ttl stays at 144 minutes; the REL-6392 plan does not apply there.",
+          "kind": "supplements",
+          "source": "n017",
+          "target": "n022",
+          "target_quote": "Plan: set the manifest cache ttl to 48 minutes for image pulls."
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "ad7a5b45a3f1311ff6c76b56a3cd7c7031a3f93209d95d5ee19e76949579c127"
+    },
+    "g2-07": {
+      "author_only": [
+        {
+          "evidence_quote": "get the dns-zone change window approved by the release board. This one is waiting on SEC-9959",
+          "kind": "requires",
+          "source": "n013",
+          "target": "n036",
+          "target_quote": "reserve headroom on the failover cell for dns-zone"
+        },
+        {
+          "evidence_quote": "DBM-1234 has to land first",
+          "kind": "requires",
+          "source": "n016",
+          "target": "n013",
+          "target_quote": "get the dns-zone change window approved by the release board"
+        },
+        {
+          "evidence_quote": "Blocked by DBM-9911; do not start until it is closed",
+          "kind": "requires",
+          "source": "n035",
+          "target": "n038",
+          "target_quote": "publish the customer notice for the dns-zone change"
+        },
+        {
+          "evidence_quote": "dns-zone log retention raised to 53 days",
+          "kind": "corrects",
+          "source": "n005",
+          "target": "n010",
+          "target_quote": "dns-zone log retention raised to 55 days"
+        },
+        {
+          "evidence_quote": "dns-zone cost report for 2026-10 shared with finance by Saoirse",
+          "kind": "corrects",
+          "source": "n023",
+          "target": "n006",
+          "target_quote": "dns-zone cost report for 2026-10 shared with finance by Amara"
+        },
+        {
+          "evidence_quote": "dns-zone record ttl for the service-b a-record move set to 60 seconds after the review",
+          "kind": "corrects",
+          "source": "n003",
+          "target": "n017",
+          "target_quote": "moving the dns-zone record ttl for the service-b a-record move to 528 seconds"
+        },
+        {
+          "evidence_quote": "for internal split-horizon views the record ttl stays at 116 seconds; the DBM-9593 plan does not apply there",
+          "kind": "supplements",
+          "source": "n040",
+          "target": "n016",
+          "target_quote": "we will lower the ttl before the cutover on dns-zone by setting the record ttl to 76 seconds for the service-a cname cutover"
+        },
+        {
+          "evidence_quote": "the 116 seconds hold also covers the failover test window on dns-zone",
+          "kind": "supplements",
+          "source": "n012",
+          "target": "n040",
+          "target_quote": "for internal split-horizon views the record ttl stays at 116 seconds"
+        },
+        {
+          "evidence_quote": "dns-zone cost report for 2026-10 shared with finance by Selin",
+          "kind": "corrects",
+          "source": "n037",
+          "target": "n023",
+          "target_quote": "dns-zone cost report for 2026-10 shared with finance by Saoirse"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "get the dns-zone change window approved by the release board. This one is waiting on SEC-9959",
+          "kind": "requires",
+          "source": "n013",
+          "target": "n036",
+          "target_quote": "reserve headroom on the failover cell for dns-zone"
+        },
+        {
+          "evidence_quote": "DBM-1234 has to land first",
+          "kind": "requires",
+          "source": "n016",
+          "target": "n013",
+          "target_quote": "get the dns-zone change window approved by the release board"
+        },
+        {
+          "evidence_quote": "Blocked by DBM-9911; do not start until it is closed",
+          "kind": "requires",
+          "source": "n035",
+          "target": "n038",
+          "target_quote": "publish the customer notice for the dns-zone change"
+        },
+        {
+          "evidence_quote": "dns-zone record ttl for the service-b a-record move set to 60 seconds after the review",
+          "kind": "corrects",
+          "source": "n003",
+          "target": "n017",
+          "target_quote": "moving the dns-zone record ttl for the service-b a-record move to 528 seconds"
+        },
+        {
+          "evidence_quote": "for internal split-horizon views the record ttl stays at 116 seconds; the DBM-9593 plan does not apply there",
+          "kind": "supplements",
+          "source": "n040",
+          "target": "n016",
+          "target_quote": "we will lower the ttl before the cutover on dns-zone by setting the record ttl to 76 seconds for the service-a cname cutover"
+        },
+        {
+          "evidence_quote": "the 116 seconds hold also covers the failover test window on dns-zone",
+          "kind": "supplements",
+          "source": "n012",
+          "target": "n040",
+          "target_quote": "for internal split-horizon views the record ttl stays at 116 seconds"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "get the dns-zone change window approved by the release board. This one is waiting on SEC-9959",
+          "kind": "requires",
+          "source": "n013",
+          "target": "n036",
+          "target_quote": "reserve headroom on the failover cell for dns-zone"
+        },
+        {
+          "evidence_quote": "DBM-1234 has to land first",
+          "kind": "requires",
+          "source": "n016",
+          "target": "n013",
+          "target_quote": "get the dns-zone change window approved by the release board"
+        },
+        {
+          "evidence_quote": "Blocked by DBM-9911; do not start until it is closed",
+          "kind": "requires",
+          "source": "n035",
+          "target": "n038",
+          "target_quote": "publish the customer notice for the dns-zone change"
+        },
+        {
+          "evidence_quote": "for internal split-horizon views the record ttl stays at 116 seconds; the DBM-9593 plan does not apply there",
+          "kind": "supplements",
+          "source": "n040",
+          "target": "n016",
+          "target_quote": "we will lower the ttl before the cutover on dns-zone by setting the record ttl to 76 seconds for the service-a cname cutover"
+        },
+        {
+          "evidence_quote": "the 116 seconds hold also covers the failover test window on dns-zone",
+          "kind": "supplements",
+          "source": "n012",
+          "target": "n040",
+          "target_quote": "for internal split-horizon views the record ttl stays at 116 seconds"
+        }
+      ],
+      "family": "G2_prereq_supp",
+      "payload_sha256": "e983b4a07c622ce0c37403efe768851976e83dfc92daca083dfb9a055ddaf247"
+    },
+    "g3-00": {
+      "author_only": [
+        {
+          "evidence_quote": "Saoirse: tax-engine fallback rate for digital-goods invoices set to 60 basis points after the review.",
+          "kind": "corrects",
+          "source": "n016",
+          "target": "n025",
+          "target_quote": "Saoirse: tax-engine fallback rate for digital-goods invoices set to 292 basis points after the review."
+        },
+        {
+          "evidence_quote": "SEC-7686 (Rui): tax-engine runbook addendum: contact list refreshed; the retry section stands as posted in DOC-9983.",
+          "kind": "supplements",
+          "source": "n043",
+          "target": "n031",
+          "target_quote": "DOC-9983 (Noor): tax-engine runbook updated: retry section rewritten for cross-border invoices."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "Saoirse: tax-engine fallback rate for digital-goods invoices set to 60 basis points after the review.",
+          "kind": "corrects",
+          "source": "n016",
+          "target": "n025",
+          "target_quote": "Saoirse: tax-engine fallback rate for digital-goods invoices set to 292 basis points after the review."
+        },
+        {
+          "evidence_quote": "SEC-7686 (Rui): tax-engine runbook addendum: contact list refreshed; the retry section stands as posted in DOC-9983.",
+          "kind": "supplements",
+          "source": "n043",
+          "target": "n031",
+          "target_quote": "DOC-9983 (Noor): tax-engine runbook updated: retry section rewritten for cross-border invoices."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "SEC-7686 (Rui): tax-engine runbook addendum: contact list refreshed; the retry section stands as posted in DOC-9983.",
+          "kind": "supplements",
+          "source": "n043",
+          "target": "n031",
+          "target_quote": "DOC-9983 (Noor): tax-engine runbook updated: retry section rewritten for cross-border invoices."
+        }
+      ],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "6a6d1243f6e09b64aba638f85ee37ca6452910ff54330348f0f23aba9ed7e8a8"
+    },
+    "g3-01": {
+      "author_only": [
+        {
+          "evidence_quote": "the next invoice replay drill on invoice-pipeline is scheduled for 2026-10-31; not run yet",
+          "kind": "requires",
+          "source": "n015",
+          "target": "n001",
+          "target_quote": "Noor did a tabletop walk-through of the invoice replay drill on invoice-pipeline"
+        },
+        {
+          "evidence_quote": "ran the invoice replay drill on invoice-pipeline at 13:53 UTC; it passed with 9 warnings",
+          "kind": "requires",
+          "source": "n038",
+          "target": "n015",
+          "target_quote": "the next invoice replay drill on invoice-pipeline is scheduled for 2026-10-31"
+        },
+        {
+          "evidence_quote": "confirmed the invoice replay drill on invoice-pipeline went green with 9 warnings",
+          "kind": "supplements",
+          "source": "n000",
+          "target": "n038",
+          "target_quote": "ran the invoice replay drill on invoice-pipeline at 13:53 UTC; it passed with 9 warnings"
+        },
+        {
+          "evidence_quote": "invoice replay drill on invoice-pipeline passed with 9 warnings; noting it for the promotion review",
+          "kind": "supplements",
+          "source": "n027",
+          "target": "n038",
+          "target_quote": "ran the invoice replay drill on invoice-pipeline at 13:53 UTC; it passed with 9 warnings"
+        },
+        {
+          "evidence_quote": "the retry section stands as posted in SEC-3421",
+          "kind": "supplements",
+          "source": "n031",
+          "target": "n036",
+          "target_quote": "invoice-pipeline runbook updated: retry section rewritten for webhook redeliveries"
+        },
+        {
+          "evidence_quote": "proposed moving the invoice-pipeline retry backoff for dunning emails to 500 seconds; rejected in change review",
+          "kind": "corrects",
+          "source": "n019",
+          "target": "n037",
+          "target_quote": "open question whether the retry backoff on invoice-pipeline should differ for dunning emails"
+        },
+        {
+          "evidence_quote": "open question whether the retry backoff on invoice-pipeline should differ for pdf regeneration jobs. Nobody owns it yet.",
+          "kind": "supplements",
+          "source": "n034",
+          "target": "n042",
+          "target_quote": "open question whether the retry backoff on invoice-pipeline should differ for pdf regeneration jobs"
+        },
+        {
+          "evidence_quote": "open question whether the retry backoff on invoice-pipeline should differ for dunning emails. Nobody owns it yet.",
+          "kind": "supplements",
+          "source": "n010",
+          "target": "n037",
+          "target_quote": "open question whether the retry backoff on invoice-pipeline should differ for dunning emails"
+        },
+        {
+          "evidence_quote": "open question whether the record ttl on dns-zone should differ for the service-b a-record move. Nobody owns it yet.",
+          "kind": "supplements",
+          "source": "n028",
+          "target": "n008",
+          "target_quote": "open question whether the record ttl on dns-zone should differ for the service-b a-record move"
+        },
+        {
+          "evidence_quote": "the wiki page for the dns-zone record ttl is out of date; rewrite pending",
+          "kind": "supplements",
+          "source": "n007",
+          "target": "n024",
+          "target_quote": "dns-zone headroom is fine and the record ttl was left untouched"
+        },
+        {
+          "evidence_quote": "proposed moving the flag-service rollout percentage for the onboarding-tour flag to 412 percent; rejected in change review",
+          "kind": "corrects",
+          "source": "n021",
+          "target": "n039",
+          "target_quote": "flag-service rollout percentage trend reviewed for the checkout-rewrite flag"
+        },
+        {
+          "evidence_quote": "the flag-service rollout percentage panels moved to the new folder; alerts unchanged",
+          "kind": "supplements",
+          "source": "n029",
+          "target": "n005",
+          "target_quote": "the tax-engine fallback rate panels moved to the new folder; alerts unchanged"
+        },
+        {
+          "evidence_quote": "the invoice-pipeline retry backoff panels moved to the new folder; alerts unchanged",
+          "kind": "supplements",
+          "source": "n032",
+          "target": "n011",
+          "target_quote": "invoice-pipeline headroom is fine and the retry backoff was left untouched"
+        },
+        {
+          "evidence_quote": "invoice-pipeline is green this week; no open items on webhook redeliveries",
+          "kind": "supplements",
+          "source": "n017",
+          "target": "n033",
+          "target_quote": "invoice-pipeline saw latency spikes during webhook redeliveries around 21:00 UTC, cause unknown"
+        },
+        {
+          "evidence_quote": "invoice-pipeline cost report for 2026-11 shared with finance by Indra",
+          "kind": "supplements",
+          "source": "n020",
+          "target": "n016",
+          "target_quote": "invoice-pipeline cost report for 2026-10 shared with finance by Saoirse"
+        },
+        {
+          "evidence_quote": "invoice-pipeline cost report for 2026-11 shared with finance by Saoirse",
+          "kind": "supplements",
+          "source": "n030",
+          "target": "n016",
+          "target_quote": "invoice-pipeline cost report for 2026-10 shared with finance by Saoirse"
+        }
+      ],
+      "author_plus_verifier": [],
+      "corrects_gated": [],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "f642bd4adbff05e6a7a5ab2dfbb8015ad895932372f55f6b1f4f83a5d47534f4"
+    },
+    "g3-02": {
+      "author_only": [
+        {
+          "evidence_quote": "audit-exporter export batch window for the metrics bridge set to 560 minutes after the review.",
+          "kind": "corrects",
+          "source": "n002",
+          "target": "n014",
+          "target_quote": "Yuki proposed moving the audit-exporter export batch window for the metrics bridge to 520 minutes; rejected in change review."
+        },
+        {
+          "evidence_quote": "the retry section stands as posted in FXR-8548.",
+          "kind": "supplements",
+          "source": "n036",
+          "target": "n017",
+          "target_quote": "audit-exporter runbook updated: retry section rewritten for siem forwarding."
+        },
+        {
+          "evidence_quote": "confirmed the audit gap drill on audit-exporter went green with 9 warnings.",
+          "kind": "supplements",
+          "source": "n009",
+          "target": "n027",
+          "target_quote": "audit-exporter audit gap drill came back green this cycle, 9 warnings."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "audit-exporter export batch window for the metrics bridge set to 560 minutes after the review.",
+          "kind": "corrects",
+          "source": "n002",
+          "target": "n014",
+          "target_quote": "Yuki proposed moving the audit-exporter export batch window for the metrics bridge to 520 minutes; rejected in change review."
+        },
+        {
+          "evidence_quote": "the retry section stands as posted in FXR-8548.",
+          "kind": "supplements",
+          "source": "n036",
+          "target": "n017",
+          "target_quote": "audit-exporter runbook updated: retry section rewritten for siem forwarding."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "the retry section stands as posted in FXR-8548.",
+          "kind": "supplements",
+          "source": "n036",
+          "target": "n017",
+          "target_quote": "audit-exporter runbook updated: retry section rewritten for siem forwarding."
+        }
+      ],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "fd6046a403f4669dc101b7eeaf263f7db83e44cce5066aae82b64bd117b7dbfa"
+    },
+    "g3-03": {
+      "author_only": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7210",
+          "kind": "supplements",
+          "source": "n008",
+          "target": "n030",
+          "target_quote": "retry section rewritten for webhook redeliveries"
+        },
+        {
+          "evidence_quote": "FXR-1072: invoice-pipeline log retention raised to 20 days.",
+          "kind": "corrects",
+          "source": "n019",
+          "target": "n002",
+          "target_quote": "FXR-7101: invoice-pipeline log retention raised to 42 days."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7210",
+          "kind": "supplements",
+          "source": "n008",
+          "target": "n030",
+          "target_quote": "retry section rewritten for webhook redeliveries"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7210",
+          "kind": "supplements",
+          "source": "n008",
+          "target": "n030",
+          "target_quote": "retry section rewritten for webhook redeliveries"
+        }
+      ],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "c8d0558e32d149124156e4e5de2afb0e0dd6e90b4957e767c6e4f378fc224693"
+    },
+    "g3-04": {
+      "author_only": [
+        {
+          "evidence_quote": "the retry section stands as posted in DOC-6804",
+          "kind": "supplements",
+          "source": "n002",
+          "target": "n017",
+          "target_quote": "ci-runner-pool runbook updated: retry section rewritten for the release pipeline."
+        },
+        {
+          "evidence_quote": "ci-runner-pool job concurrency for the snapshot test lane set to 544 slots after the review",
+          "kind": "supplements",
+          "source": "n029",
+          "target": "n009",
+          "target_quote": "ci-runner-pool headroom is fine and the job concurrency was left untouched."
+        },
+        {
+          "evidence_quote": "open question whether the job concurrency on ci-runner-pool should differ for the snapshot test lane",
+          "kind": "supplements",
+          "source": "n036",
+          "target": "n029",
+          "target_quote": "ci-runner-pool job concurrency for the snapshot test lane set to 544 slots after the review."
+        },
+        {
+          "evidence_quote": "open question whether the job concurrency on ci-runner-pool should differ for the container build lane",
+          "kind": "supplements",
+          "source": "n021",
+          "target": "n009",
+          "target_quote": "ci-runner-pool headroom is fine and the job concurrency was left untouched."
+        },
+        {
+          "evidence_quote": "the wiki page for the ci-runner-pool job concurrency is out of date; rewrite pending",
+          "kind": "supplements",
+          "source": "n035",
+          "target": "n041",
+          "target_quote": "the wiki page for the ci-runner-pool job concurrency is out of date; rewrite pending."
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "the retry section stands as posted in DOC-6804",
+          "kind": "supplements",
+          "source": "n002",
+          "target": "n017",
+          "target_quote": "ci-runner-pool runbook updated: retry section rewritten for the release pipeline."
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "the retry section stands as posted in DOC-6804",
+          "kind": "supplements",
+          "source": "n002",
+          "target": "n017",
+          "target_quote": "ci-runner-pool runbook updated: retry section rewritten for the release pipeline."
+        }
+      ],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "c38e26aa921ac87e3968f679edf7bb9dbc262514e0f1a37951a0e45cd0cb3298"
+    },
+    "g3-05": {
+      "author_only": [
+        {
+          "evidence_quote": "the retry section stands as posted in SEC-1731",
+          "kind": "supplements",
+          "source": "n025",
+          "target": "n002",
+          "target_quote": "retry section rewritten for the service-a cname cutover"
+        },
+        {
+          "evidence_quote": "Viktor proposed moving the dns-zone record ttl for the service-b a-record move to 256 seconds; rejected in change review.",
+          "kind": "corrects",
+          "source": "n018",
+          "target": "n031",
+          "target_quote": "Selin proposed moving the dns-zone record ttl for the service-b a-record move to 304 seconds; rejected in change review."
+        },
+        {
+          "evidence_quote": "dns-zone log retention raised to 62 days",
+          "kind": "corrects",
+          "source": "n006",
+          "target": "n005",
+          "target_quote": "dns-zone log retention raised to 29 days"
+        },
+        {
+          "evidence_quote": "dns-zone log retention raised to 29 days",
+          "kind": "corrects",
+          "source": "n005",
+          "target": "n010",
+          "target_quote": "dns-zone log retention raised to 28 days"
+        },
+        {
+          "evidence_quote": "dns-zone log retention raised to 58 days",
+          "kind": "corrects",
+          "source": "n027",
+          "target": "n006",
+          "target_quote": "dns-zone log retention raised to 62 days"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "the retry section stands as posted in SEC-1731",
+          "kind": "supplements",
+          "source": "n025",
+          "target": "n002",
+          "target_quote": "retry section rewritten for the service-a cname cutover"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "the retry section stands as posted in SEC-1731",
+          "kind": "supplements",
+          "source": "n025",
+          "target": "n002",
+          "target_quote": "retry section rewritten for the service-a cname cutover"
+        }
+      ],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "aa53e31a52c1a2cd29009f9df278d1197716f07bb23b8f17e6cac63d56cab5df"
+    },
+    "g3-06": {
+      "author_only": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7743",
+          "kind": "supplements",
+          "source": "n013",
+          "target": "n008",
+          "target_quote": "flag-service runbook updated: retry section rewritten for the checkout-rewrite flag"
+        },
+        {
+          "evidence_quote": "the wiki page for the edge-cert ocsp staple lifetime is out of date; rewrite pending",
+          "kind": "supplements",
+          "source": "n035",
+          "target": "n023",
+          "target_quote": "open question whether the ocsp staple lifetime on edge-cert should differ for the docs.example.org cert"
+        },
+        {
+          "evidence_quote": "flag-service log retention raised to 55 days",
+          "kind": "corrects",
+          "source": "n037",
+          "target": "n032",
+          "target_quote": "flag-service log retention raised to 73 days"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7743",
+          "kind": "supplements",
+          "source": "n013",
+          "target": "n008",
+          "target_quote": "flag-service runbook updated: retry section rewritten for the checkout-rewrite flag"
+        },
+        {
+          "evidence_quote": "flag-service log retention raised to 55 days",
+          "kind": "corrects",
+          "source": "n037",
+          "target": "n032",
+          "target_quote": "flag-service log retention raised to 73 days"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7743",
+          "kind": "supplements",
+          "source": "n013",
+          "target": "n008",
+          "target_quote": "flag-service runbook updated: retry section rewritten for the checkout-rewrite flag"
+        }
+      ],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "4eddef637f41d2fd647528d6cf333d0884145fb73fda018d574485ddca36c9a3"
+    },
+    "g3-07": {
+      "author_only": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7622",
+          "kind": "supplements",
+          "source": "n018",
+          "target": "n025",
+          "target_quote": "retry section rewritten for image pulls"
+        },
+        {
+          "evidence_quote": "registry-cache log retention raised to 61 days",
+          "kind": "corrects",
+          "source": "n028",
+          "target": "n024",
+          "target_quote": "registry-cache log retention raised to 36 days"
+        }
+      ],
+      "author_plus_verifier": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7622",
+          "kind": "supplements",
+          "source": "n018",
+          "target": "n025",
+          "target_quote": "retry section rewritten for image pulls"
+        }
+      ],
+      "corrects_gated": [
+        {
+          "evidence_quote": "the retry section stands as posted in DBM-7622",
+          "kind": "supplements",
+          "source": "n018",
+          "target": "n025",
+          "target_quote": "retry section rewritten for image pulls"
+        }
+      ],
+      "family": "G3_echo_negctrl",
+      "payload_sha256": "827eb61736e478e7c2f7b97fa6be190b491ac2792f5733a4490f5a0013fb71d9"
+    }
+  },
+  "fixture_sha256": "04f60de8662d67c42e7812741c89c62ae49ec2c86a1d1ccbf5dc0bed9e2134ec",
+  "gate_prompt_sha256": "cdeee0c9b149f66294a9f19b6c5b24634aaee7057931bbf2dd210191e2fd8249",
+  "verifier_prompt_sha256": "637e6809af06ccf4e79c2d66a9d01c9cb6152aa8f4a1d4749b8e00f4bf7f996f"
+}

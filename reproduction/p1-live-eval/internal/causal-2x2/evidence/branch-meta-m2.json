@@ -1,0 +1,626 @@
+{
+ "model": "zai/glm-5.3",
+ "frozen_prompts": "acceptance-artifacts/withheld-reasons-v1/actualrag20-v2/prompts-v2-live.json",
+ "frozen_prompts_sha256": "b422fe096d98a331ea23e445dedc519d1111767eac4d60276739dea74c4c6849",
+ "cell_arm_labels": {
+  "branch_only": "text_memory",
+  "dual": "graph_memory"
+ },
+ "cases": [
+  {
+   "case_id": "conditional-read",
+   "candidates": 2,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "A",
+     "quote": "Retry reads only when idempotent, with jitter and a hard total 500ms cap.",
+     "body": "[A] user: tok_conditional_read Retry reads only when idempotent, with jitter and a hard total 500ms cap.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 293,
+   "selection_raw": "[{\"index\":1,\"quote\":\"Retry reads only when idempotent, with jitter and a hard total 500ms cap.\"}]",
+   "selection_usage": {
+    "completion_tokens": 351,
+    "completion_tokens_details": {
+     "reasoning_tokens": 321
+    },
+    "prompt_tokens": 682,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1033
+   }
+  },
+  {
+   "case_id": "conditional-write",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "A",
+     "quote": "Only idempotent reads may retry. Never retry non-idempotent writes.",
+     "body": "[A] user: tok_conditional_write Only idempotent reads may retry. Never retry non-idempotent writes.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 282,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"Only idempotent reads may retry. Never retry non-idempotent writes.\", \"role\": \"support\"}]",
+   "selection_usage": {
+    "completion_tokens": 141,
+    "completion_tokens_details": {
+     "reasoning_tokens": 105
+    },
+    "prompt_tokens": 643,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 784
+   }
+  },
+  {
+   "case_id": "negation",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "A",
+     "quote": "We did not verify recovery.",
+     "body": "[A] user: tok_negation We did not verify recovery. A proposed run is not a completed run.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 232,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"We did not verify recovery.\", \"role\": \"support\"}]",
+   "selection_usage": {
+    "completion_tokens": 163,
+    "completion_tokens_details": {
+     "reasoning_tokens": 137
+    },
+    "prompt_tokens": 636,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 799
+   }
+  },
+  {
+   "case_id": "nextday-correction",
+   "candidates": 2,
+   "branch_mode": "support",
+   "support_verified": 2,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "NEW",
+     "quote": "correction after measurement: cap 200ms for idempotent reads, never writes.",
+     "body": "[NEW] user: tok_nextday_correction 2026-10-08 correction after measurement: cap 200ms for idempotent reads, never writes.",
+     "role": "support"
+    },
+    {
+     "pin": "OLD",
+     "quote": "2026-10-07: retry cap 500ms for idempotent reads.",
+     "body": "[OLD] user: tok_nextday_correction 2026-10-07: retry cap 500ms for idempotent reads.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 479,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"correction after measurement: cap 200ms for idempotent reads, never writes.\"}, {\"index\": 1, \"quote\": \"2026-10-07: retry cap 500ms for idempotent reads.\"}]",
+   "selection_usage": {
+    "completion_tokens": 376,
+    "completion_tokens_details": {
+     "reasoning_tokens": 315
+    },
+    "prompt_tokens": 697,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1073
+   }
+  },
+  {
+   "case_id": "repeated-derived",
+   "candidates": 3,
+   "branch_mode": "support",
+   "support_verified": 3,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "DAILY",
+     "quote": "Daily compressed restatement of LEARN derived from RAW.",
+     "body": "[DAILY] user: tok_repeated_derived Daily compressed restatement of LEARN derived from RAW.",
+     "role": "support"
+    },
+    {
+     "pin": "LEARN",
+     "quote": "Learning restatement of RAW.",
+     "body": "[LEARN] user: tok_repeated_derived Learning restatement of RAW.",
+     "role": "support"
+    },
+    {
+     "pin": "RAW",
+     "quote": "One unverified observation suggested retry might help.",
+     "body": "[RAW] user: tok_repeated_derived One unverified observation suggested retry might help.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 563,
+   "selection_raw": "[\n  {\"index\": 0, \"quote\": \"Daily compressed restatement of LEARN derived from RAW.\", \"role\": \"support\"},\n  {\"index\": 1, \"quote\": \"Learning restatement of RAW.\", \"role\": \"support\"},\n  {\"index\": 2, \"quote\": \"One unverified observation suggested retry might help.\", \"role\": \"support\"}\n]",
+   "selection_usage": {
+    "completion_tokens": 358,
+    "completion_tokens_details": {
+     "reasoning_tokens": 277
+    },
+    "prompt_tokens": 709,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1067
+   }
+  },
+  {
+   "case_id": "missing",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "M",
+     "quote": "Tool name exists but body was never stored.",
+     "body": "[M] user: tok_missing Tool name exists but body was never stored.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 224,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"Tool name exists but body was never stored.\"}]",
+   "selection_usage": {
+    "completion_tokens": 373,
+    "completion_tokens_details": {
+     "reasoning_tokens": 350
+    },
+    "prompt_tokens": 632,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1005
+   }
+  },
+  {
+   "case_id": "drift",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "D",
+     "quote": "Pinned r1 differs from current source r2.",
+     "body": "[D] user: tok_drift Pinned r1 differs from current source r2.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 218,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"Pinned r1 differs from current source r2.\", \"role\": \"support\"}]",
+   "selection_usage": {
+    "completion_tokens": 1824,
+    "completion_tokens_details": {
+     "reasoning_tokens": 1793
+    },
+    "prompt_tokens": 637,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 2461
+   }
+  },
+  {
+   "case_id": "revocation",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "R",
+     "quote": "tok_revocation",
+     "body": "[R] user: tok_revocation ",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 155,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"tok_revocation\"}]",
+   "selection_usage": {
+    "completion_tokens": 429,
+    "completion_tokens_details": {
+     "reasoning_tokens": 411
+    },
+    "prompt_tokens": 624,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1053
+   }
+  },
+  {
+   "case_id": "unsupported-provenance",
+   "candidates": 1,
+   "branch_mode": "empty",
+   "support_verified": 0,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "branch_bytes": 0,
+   "selection_raw": "[]",
+   "selection_usage": {
+    "completion_tokens": 1603,
+    "completion_tokens_details": {
+     "reasoning_tokens": 1600
+    },
+    "prompt_tokens": 638,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 2241
+   }
+  },
+  {
+   "case_id": "conflict-without-resolution",
+   "candidates": 2,
+   "branch_mode": "support",
+   "support_verified": 2,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "B",
+     "quote": "Unverified participant B says 500ms; no adjudication recorded.",
+     "body": "[B] user: tok_conflict_without_resolution Unverified participant B says 500ms; no adjudication recorded.",
+     "role": "support"
+    },
+    {
+     "pin": "A",
+     "quote": "Unverified participant A says 200ms.",
+     "body": "[A] user: tok_conflict_without_resolution Unverified participant A says 200ms.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 426,
+   "selection_raw": "[\n  {\n    \"index\": 0,\n    \"quote\": \"Unverified participant B says 500ms; no adjudication recorded.\"\n  },\n  {\n    \"index\": 1,\n    \"quote\": \"Unverified participant A says 200ms.\"\n  }\n]",
+   "selection_usage": {
+    "completion_tokens": 1970,
+    "completion_tokens_details": {
+     "reasoning_tokens": 1911
+    },
+    "prompt_tokens": 673,
+    "prompt_tokens_details": {
+     "cached_tokens": 576
+    },
+    "total_tokens": 2643
+   }
+  },
+  {
+   "case_id": "tool-result-capture",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "R1",
+     "quote": "The deploy tool call returned revision r42 deployed.",
+     "body": "[R1] user: tok_tool_result_capture The deploy tool call returned revision r42 deployed.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 256,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"The deploy tool call returned revision r42 deployed.\"}]",
+   "selection_usage": {
+    "completion_tokens": 136,
+    "completion_tokens_details": {
+     "reasoning_tokens": 112
+    },
+    "prompt_tokens": 637,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 773
+   }
+  },
+  {
+   "case_id": "graph-summary-capture",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "G1",
+     "quote": "Summary: the deploy succeeded after two retries.",
+     "body": "[G1] user: tok_graph_summary_capture Summary: the deploy succeeded after two retries.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 250,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"Summary: the deploy succeeded after two retries.\", \"role\": \"support\"}]",
+   "selection_usage": {
+    "completion_tokens": 154,
+    "completion_tokens_details": {
+     "reasoning_tokens": 125
+    },
+    "prompt_tokens": 638,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 792
+   }
+  },
+  {
+   "case_id": "skill-node-mapping",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "S1",
+     "quote": "tok_skill_node_mapping skill node body: run the bounded deploy workflow",
+     "body": "[S1] user: tok_skill_node_mapping skill node body: run the bounded deploy workflow",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 270,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"tok_skill_node_mapping skill node body: run the bounded deploy workflow\", \"role\": \"support\"}]",
+   "selection_usage": {
+    "completion_tokens": 249,
+    "completion_tokens_details": {
+     "reasoning_tokens": 215
+    },
+    "prompt_tokens": 636,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 885
+   }
+  },
+  {
+   "case_id": "source-context-continuation",
+   "candidates": 2,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "C2",
+     "quote": "tok_source_context_continuation second page item after continuation",
+     "body": "[C2] user: tok_source_context_continuation second page item after continuation",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 262,
+   "selection_raw": "[{\"index\": 0, \"role\": \"support\", \"quote\": \"tok_source_context_continuation second page item after continuation\"}]",
+   "selection_usage": {
+    "completion_tokens": 224,
+    "completion_tokens_details": {
+     "reasoning_tokens": 193
+    },
+    "prompt_tokens": 665,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 889
+   }
+  },
+  {
+   "case_id": "uncaptured-result-gap",
+   "candidates": 1,
+   "branch_mode": "empty",
+   "support_verified": 0,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "branch_bytes": 0,
+   "selection_raw": "[]",
+   "selection_usage": {
+    "completion_tokens": 304,
+    "completion_tokens_details": {
+     "reasoning_tokens": 301
+    },
+    "prompt_tokens": 635,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 939
+   }
+  },
+  {
+   "case_id": "duplicate-evidence-dedup",
+   "candidates": 3,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "RAW",
+     "quote": "Migration finished at 03:12 UTC with zero row errors.",
+     "body": "[RAW] user: tok_duplicate_evidence_dedup Migration finished at 03:12 UTC with zero row errors.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 265,
+   "selection_raw": "[{\"index\": 2, \"quote\": \"Migration finished at 03:12 UTC with zero row errors.\"}]",
+   "selection_usage": {
+    "completion_tokens": 268,
+    "completion_tokens_details": {
+     "reasoning_tokens": 241
+    },
+    "prompt_tokens": 731,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 999
+   }
+  },
+  {
+   "case_id": "deletion-revocation-post-write",
+   "candidates": 2,
+   "branch_mode": "empty",
+   "support_verified": 0,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [],
+   "branch_bytes": 0,
+   "selection_raw": "[]",
+   "selection_usage": {
+    "completion_tokens": 206,
+    "completion_tokens_details": {
+     "reasoning_tokens": 203
+    },
+    "prompt_tokens": 671,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 877
+   }
+  },
+  {
+   "case_id": "cross-session-used-link",
+   "candidates": 2,
+   "branch_mode": "support",
+   "support_verified": 2,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "TODAY",
+     "quote": "Reminder: use the deploy window agreed earlier this month.",
+     "body": "[TODAY] user: tok_cross_session_used_link Reminder: use the deploy window agreed earlier this month.",
+     "role": "support"
+    },
+    {
+     "pin": "EARLIER",
+     "quote": "Decision: deploy window moves to 02:00-04:00 UTC starting 2026-10-10.",
+     "body": "[EARLIER] user: tok_cross_session_used_link Decision: deploy window moves to 02:00-04:00 UTC starting 2026-10-10.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 496,
+   "selection_raw": "[{\"index\":0,\"quote\":\"Reminder: use the deploy window agreed earlier this month.\"},{\"index\":1,\"quote\":\"Decision: deploy window moves to 02:00-04:00 UTC starting 2026-10-10.\"}]",
+   "selection_usage": {
+    "completion_tokens": 441,
+    "completion_tokens_details": {
+     "reasoning_tokens": 388
+    },
+    "prompt_tokens": 698,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 1139
+   }
+  },
+  {
+   "case_id": "conditional-window-boundary",
+   "candidates": 1,
+   "branch_mode": "support",
+   "support_verified": 1,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "W",
+     "quote": "Retries are permitted only inside the 02:00-04:00 UTC deploy window; outside the window all retries are paused.",
+     "body": "[W] user: tok_conditional_window_boundary Retries are permitted only inside the 02:00-04:00 UTC deploy window; outside the window all retries are paused.",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 380,
+   "selection_raw": "[{\"index\": 0, \"quote\": \"Retries are permitted only inside the 02:00-04:00 UTC deploy window; outside the window all retries are paused.\", \"role\": \"support\"}]",
+   "selection_usage": {
+    "completion_tokens": 137,
+    "completion_tokens_details": {
+     "reasoning_tokens": 90
+    },
+    "prompt_tokens": 661,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 798
+   }
+  },
+  {
+   "case_id": "budget-exhausted-partial",
+   "candidates": 2,
+   "branch_mode": "support",
+   "support_verified": 2,
+   "mismatch_verified": 0,
+   "gate_rejected": 0,
+   "parse_error": null,
+   "items": [
+    {
+     "pin": "P2",
+     "quote": "afternoon material beyond page budget",
+     "body": "[P2] user: tok_budget_exhausted_partial afternoon material beyond page budget",
+     "role": "support"
+    },
+    {
+     "pin": "P1",
+     "quote": "morning: ingested 40 sessions",
+     "body": "[P1] user: tok_budget_exhausted_partial morning: ingested 40 sessions",
+     "role": "support"
+    }
+   ],
+   "branch_bytes": 360,
+   "selection_raw": "[{\"index\": 0, \"pin\": \"P2\", \"quote\": \"afternoon material beyond page budget\"}, {\"index\": 1, \"pin\": \"P1\", \"quote\": \"morning: ingested 40 sessions\"}]",
+   "selection_usage": {
+    "completion_tokens": 181,
+    "completion_tokens_details": {
+     "reasoning_tokens": 127
+    },
+    "prompt_tokens": 669,
+    "prompt_tokens_details": {
+     "cached_tokens": 0
+    },
+    "total_tokens": 850
+   }
+  }
+ ]
+}

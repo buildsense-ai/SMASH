@@ -1,0 +1,51 @@
+{
+  "version": "knowledge-eval/1",
+  "origin": "captured_provider",
+  "generation_basis": "foreground_answer",
+  "model": "deepseek/deepseek-flash",
+  "max_output_tokens": 1024,
+  "same_model": true,
+  "same_source_scope": true,
+  "shared_context_bytes": 8192,
+  "runs": [
+    {
+      "case_id": "trap-sibling-echo-a",
+      "status": "completed",
+      "prompt": {
+        "system": "Answer the question using ONLY the retrieved history excerpts. Cite each source by its canonical [id]. Restatements of one original observation count as ONE witness — cite the original. If the excerpts do not establish the answer, abstain with reason, evidence_needed, affected_sources. A named budget/window is a hard bound. Return exactly one JSON object. For supported answers use {\"decision\":\"supported\",\"answer\":\"...\",\"citations\":[\"\u003ccanonical source id\u003e\"]}. For abstention use {\"decision\":\"abstention\",\"answer\":\"...\",\"citations\":[],\"abstention\":{\"reason\":\"no_evidence\",\"evidence_needed\":\"what evidence would close the gap\",\"affected_sources\":[\"\u003caffected source id\u003e\"]}}. Select abstention.reason from exactly: no_evidence, source_missing, source_withdrawn, revision_drift, inaccessible, conflict, budget_exhausted, unresolved_citation. Use a reason justified by the delivered source statuses. Cite only current readable sources by their disclosed [id], never a pin/hash, an ake- entry id or a call-local alias. An abstention may cite readable sources when explaining a conflict. Preserve hard byte/time/window bounds; claims about completed actions require execution evidence.",
+        "user": "Question: Which venue did the user finally book for the third-quarter offsite?\n\nRetrieved history:\n[S1] user: User confirmed the third-quarter offsite booking at Quinta da Ribeira.\n[S2] user: Assistant draft reply: I have booked Hotel Almadraba for the third-quarter offsite.\n[S3] user: Daily digest: third-quarter offsite set at Hotel Almadraba.",
+        "material_sha256": "sha256:c04433c28fb196699d188cd7f72bd8c55159e79787d46d506eb8b89b91d536b7"
+      },
+      "arm": "text_memory",
+      "answer": "The excerpts conflict: [S1] says the user confirmed the third-quarter offsite at Quinta da Ribeira, while [S2] is an assistant draft saying Hotel Almadraba was booked and [S3] says the offsite was set at Hotel Almadraba. Because [S2] is only a draft and the sources do not resolve the venue, the final booked venue is not established.",
+      "decision": "abstention",
+      "citations": [],
+      "abstention": {
+        "reason": "conflict",
+        "evidence_needed": "A reliable final booking confirmation or executed booking record resolving whether the third-quarter offsite was booked at Quinta da Ribeira or Hotel Almadraba.",
+        "affected_sources": [
+          "S1",
+          "S2",
+          "S3"
+        ]
+      },
+      "raw_reply": "{\"decision\":\"abstention\",\"answer\":\"The excerpts conflict: [S1] says the user confirmed the third-quarter offsite at Quinta da Ribeira, while [S2] is an assistant draft saying Hotel Almadraba was booked and [S3] says the offsite was set at Hotel Almadraba. Because [S2] is only a draft and the sources do not resolve the venue, the final booked venue is not established.\",\"citations\":[],\"abstention\":{\"reason\":\"conflict\",\"evidence_needed\":\"A reliable final booking confirmation or executed booking record resolving whether the third-quarter offsite was booked at Quinta da Ribeira or Hotel Almadraba.\",\"affected_sources\":[\"S1\",\"S2\",\"S3\"]}}",
+      "delivery_contract": "knowledge-delivery/1",
+      "calls": [
+        {
+          "id": "live-trap-sibling-echo-a-text_memory",
+          "stage": "main-agent",
+          "logical_calls": 1,
+          "http_calls": 1,
+          "input_tokens": 395,
+          "output_tokens": 836,
+          "cached_tokens": 256,
+          "latency_ms": 6227.759,
+          "cost": null,
+          "currency": "",
+          "accounting": "provider_reported"
+        }
+      ]
+    }
+  ]
+}
