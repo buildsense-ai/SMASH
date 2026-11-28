@@ -5,7 +5,10 @@
 
 1. Extraction integrity: every file listed in EXTRACTION_MANIFEST.json exists with the recorded
    SHA-256, and every transformed file maps back byte-for-byte to its catslog source when the
-   recorded transform is inverted.
+   recorded transform is inverted. The two LongMemEval helpers restored later from catslog 55077df
+   (p1-live-eval/longmemeval/proxy.py and common.py) must also have the SHA-256 that the archived
+   drivers pinned when the runs were made (p1_driver.py, phase_transition.py, pareto_audit.py,
+   analyze_causal_2x2.py).
 2. Core reproduces the paper's contexts: the archived, unmodified AgentAction-Bench bridge
    (icml-abc/action-bench/graphhelper/main.go) is compiled against the encoder revision each block
    was registered with (v13 FAILURE-MODES D1): block R against core/knowledge (catslog 606bd87),
@@ -78,6 +81,16 @@ def invert(transform: str, data: bytes) -> bytes | None:
     return None  # regenerated outputs have no inverse
 
 
+# LongMemEval helpers restored from catslog 55077df: archived drivers that pinned their SHA-256 at run time
+HELPER_PINS = {
+    'proxy.py': [('p1-live-eval/p1-selective-branch/p1_driver.py', "'proxy.py': '{}'"),
+                 ('icml-abc/phase-transition/phase_transition.py', "PROXY_PY_PIN = '{}'")],
+    'common.py': [(rel, "'common.py': '{}'") for rel in ('p1-live-eval/p1-selective-branch/p1_driver.py',
+                                                        'p1-live-eval/pareto-audit/pareto_audit.py',
+                                                        'p1-live-eval/longmemeval/analyze_causal_2x2.py')],
+}
+
+
 def check_manifest() -> dict:
     m = json.loads((HERE / 'EXTRACTION_MANIFEST.json').read_text())
     bad = []
@@ -96,7 +109,14 @@ def check_manifest() -> dict:
     kinds: dict[str, int] = {}
     for f in m['files']:
         kinds[f['transform']] = kinds.get(f['transform'], 0) + 1
-    return {'pass': not bad, 'files': len(m['files']), 'by_transform': kinds, 'failures': bad,
+    pins = {}
+    for name, pinned_in in HELPER_PINS.items():
+        h = sha((HERE / 'p1-live-eval/longmemeval' / name).read_bytes())
+        found = {rel: pattern.format(h) in (HERE / rel).read_text() for rel, pattern in pinned_in}
+        pins[name] = {'sha256': h, 'pinned_by': found}
+        bad += [{'path': f'p1-live-eval/longmemeval/{name}', 'error': f'SHA-256 differs from the pin in {rel}'}
+                for rel, ok in found.items() if not ok]
+    return {'pass': not bad, 'files': len(m['files']), 'by_transform': kinds, 'failures': bad, 'helper_pins': pins,
             'core_revision': m['core_revision'], 'archive_revision': m['archive_revision']}
 
 
@@ -341,6 +361,8 @@ def main() -> int:
     OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     m, c = report['manifest'], report['contexts']['blocks']
     print(f"manifest: {m['files']} files {m['by_transform']} failures={len(m['failures'])}")
+    print('LongMemEval helpers match their run-time pins: ' + ', '.join(
+        f"{n} ({sum(v['pinned_by'].values())}/{len(v['pinned_by'])})" for n, v in m['helper_pins'].items()))
     for k, b in sorted(c.items()):
         print(f"block {k}: {b['match']}/{b['n']} closure_app2 contexts byte-identical to the committed run")
     sr = report['step_replay']

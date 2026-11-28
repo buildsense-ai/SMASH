@@ -44,7 +44,7 @@ PostgreSQL. Step 8 needs your own provider keys.
 # 2. Every headline number in the paper reconciles with the archived artifacts (52 checks)
 python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py
 
-# 3. Every archived file matches its recorded provenance (478 files), core/ regenerates the
+# 3. Every archived file matches its recorded provenance (480 files), core/ regenerates the
 #    paper's closure contexts byte-for-byte (204 contexts), and the step-by-step guard replay
 #    reproduces its committed output; the archived LoCoMo harness matches its manifest, and the
 #    paper's LoCoMo table and the LoCoMo-Plus audit rows re-derive from per-question grades
@@ -91,8 +91,9 @@ Steps 2–6 write JSON reports (`verification_report.json`, `selfcheck_report.js
   [`pgstore/README.md`](pgstore/README.md) lists what is not carried over.
 - **LongMemEval and the other conversational QA studies** (`reproduction/p1-live-eval/`) are
   archived with their analyses and checked by step 2. Re-running their harnesses still needs a
-  catslog checkout and two helper files that were never committed (`longmemeval/proxy.py` and
-  `common.py`; see [`reproduction/README.md`](reproduction/README.md)).
+  catslog checkout. The held-out 100 LongMemEval study can be re-run; the 52-question diagnostic
+  studies cannot, because their question list (`longmemeval/subset.json`) is lost (see
+  [`reproduction/README.md`](reproduction/README.md)).
 
 ## Provenance
 

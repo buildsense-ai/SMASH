@@ -22,7 +22,7 @@ call's graded record, the analysis files, and checks that tie them together.
 | `gateway/` | `router.py`, the OpenAI-compatible model router that stands in for the private gateway: replay from the archive, or live with your own keys ([README](gateway/README.md)). |
 | `model-calls/` | The run state of v10–v13 that catslog never committed: one record per model call, the accounting ledgers and `prepared.json`, in deterministic archives with a manifest of every member's SHA-256. |
 | `tools/pack_model_calls.py` | Maintainer tool that packed `model-calls/` from a catslog checkout. |
-| `EXTRACTION_MANIFEST.json` | Source path, source revision, and SHA-256 before and after extraction for each of the 478 extracted files. |
+| `EXTRACTION_MANIFEST.json` | Source path, source revision, and SHA-256 before and after extraction for each of the 480 extracted files. |
 
 Every suite directory has a `README.md` (results and how to reproduce them) and a
 `FAILURE-MODES.md` (protocol, hypotheses, tests, and reading rules written before any model call,
@@ -34,7 +34,7 @@ one graded record per model call.
 | level | command | needs | checks |
 |---|---|---|---|
 | 1. Numbers | `python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py` | Python | 52 checks: 24 primary artifacts exist with recorded SHA-256, and every headline number in Tables 1–14 and Figure 3 reconciles. |
-| 2. Mechanism | `python3 -I reproduction/selfcheck.py` | Python, Go ≥ 1.25, git | The manifest holds (478 files). The archived bridge, compiled against `core/` at both registered encoder revisions, regenerates all 204 `closure_app2` contexts of the v13 protocol byte-for-byte. The archived `step_replay.py` replays every block-S plan through the unchanged guard code and reproduces `step_replay.json` byte-for-byte, which re-derives the step-by-step guard counts (25/48, 7/48). The `catslog-memory-bench/` archive matches its manifest (17,809 files), and its offline test passes. Its four analysis files the Pareto audit reads carry the SHA-256 the audit recorded. Each row of the paper's LoCoMo table is re-derived from its 1,986 per-question grades, and every cell (EN and ZH) equals the analysis. Every arm of the two LoCoMo-Plus n = 80 frontiers is re-derived from its 80 grades, and the audit's rows agree. |
+| 2. Mechanism | `python3 -I reproduction/selfcheck.py` | Python, Go ≥ 1.25, git | The manifest holds (480 files). The archived bridge, compiled against `core/` at both registered encoder revisions, regenerates all 204 `closure_app2` contexts of the v13 protocol byte-for-byte. The archived `step_replay.py` replays every block-S plan through the unchanged guard code and reproduces `step_replay.json` byte-for-byte, which re-derives the step-by-step guard counts (25/48, 7/48). The `catslog-memory-bench/` archive matches its manifest (17,809 files), and its offline test passes. Its four analysis files the Pareto audit reads carry the SHA-256 the audit recorded. Each row of the paper's LoCoMo table is re-derived from its 1,986 per-question grades, and every cell (EN and ZH) equals the analysis. Every arm of the two LoCoMo-Plus n = 80 frontiers is re-derived from its 80 grades, and the audit's rows agree. |
 | 3. Analyses | `python3 -I reproduction/run.py replay` | Python, Go ≥ 1.25 | Builds a catslog-shaped tree in a temporary directory, restores the archived model calls, and runs every analysis step of v10, v11, v12 and v13 with the unchanged harnesses. Every file a step writes equals the committed one, and the `prepared.json` of v10 and v11 is regenerated identically. Report: `replay_report.json`. |
 | 4. Wire | `python3 -I reproduction/run.py wire v13` | Python, Go ≥ 1.25, free port 3500 | A fresh `unified.py all` and `analyze` (Tables 1–2), sending all 2,175 requests over HTTP through the archived accounting proxy to `gateway/router.py` in replay mode. Every prompt must be in the archive, and the outputs must equal the committed ones. |
 | 5. Guards | `python3 -I reproduction/guard_parity.py` | Python, Go ≥ 1.25 | `core/guard` and the archived harness guard (`unified.guard_blocks`) agree on every blocked call and trigger, across 480 block-S cells and 60 gold plans for `g_any`, `g_local`, and `g_dep` over gold and authored edges. An extension (a task-scoped guard, outside the paper) is replayed post hoc. Report: `guard_parity_report.json`. |
@@ -91,10 +91,13 @@ accuracy from its 80 qwen4-max grades. Level 6 ties each grade to the answer it 
 
 **Other suites** (v8, v9, edge authoring, `p1-live-eval/`, `arch-hardening/`) are archived with
 their analyses, and the numbers the paper takes from them are checked at level 1. Re-running their harnesses still needs a checkout of
-`buildsense-ai/catslog` at `443fba3`. Two shared helpers were never committed to catslog and are
-not in this repository: `p1-live-eval/longmemeval/proxy.py` (the accounting proxy, SHA-256
-`22c553ed…`, which several suites pin) and `p1-live-eval/longmemeval/common.py` (imported by the
-LongMemEval, provenance-gate, human-audit and selective-Branch scripts). Live re-runs of those
-studies, and of corrects-gate, gate-generalization, held-out NL authoring, selective-3way and
-phase-transition, need them. Their archived outputs and analyses are complete. `arch-hardening/closure-aware-branch/run.sh` drives the full
+`buildsense-ai/catslog` at `443fba3`. The two shared LongMemEval helpers that
+443fba3 lacks, `p1-live-eval/longmemeval/proxy.py` (the accounting proxy) and `common.py` (shared
+settings and the proxy client), were restored in catslog `55077df` and are included here; level 2
+checks that they have the SHA-256 the archived drivers pinned at run time. One input is still
+missing: `p1-live-eval/longmemeval/subset.json`, the 52 diagnostic LongMemEval questions (SHA-256
+`13f1ad56…`, pinned by the Pareto audit). The held-out 100 (`heldout_subset.json`) is present, so
+that study can be re-run. The 52-question studies (`ag_runner.py`; `dual_v2.py` and `dual_v2p.py`
+unless given question IDs) and the analyses that read the subset cannot, although their archived
+outputs and analyses are complete. `arch-hardening/closure-aware-branch/run.sh` drives the full
 CatsLog service on PostgreSQL 17. Level 8 checks the same guarantees on `pgstore/`.
