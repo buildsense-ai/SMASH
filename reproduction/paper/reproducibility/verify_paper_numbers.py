@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-API-cost deterministic verification of EGM v9 paper claims against archived artifacts.
+"""Zero-API-cost deterministic verification of PledgeMem (formerly EGM) v9 paper claims against archived artifacts.
 
 Run from repository root:
     python3 reproduction/paper/reproducibility/verify_paper_numbers.py

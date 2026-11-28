@@ -41,6 +41,6 @@ python3 -I reproduction/selfcheck.py
 内容提取自 CatsLog 服务仓库（`buildsense-ai/catslog`）：
 
 - `core/knowledge` 即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径。
-- `reproduction/` 即 catslog `a584a48` 版本的 `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}` 和 `docs/paper`。除校验脚本的路径前缀外，所有文件逐字节相同。
+- `reproduction/` 即 catslog `a584a48` 版本的 `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}`，以及 catslog `b0498b7` 版本（把方法名从 EGM 改为 PledgeMem 的提交）的 `docs/paper`。除校验脚本的路径前缀外，所有文件逐字节相同。归档的各套件文档保留撰写时的名称（EGM）。
 
 [`reproduction/EXTRACTION_MANIFEST.json`](reproduction/EXTRACTION_MANIFEST.json) 为每个文件记录了源路径、源版本和改动前后的 SHA-256，由 `selfcheck.py` 负责校验。哪些部分能只靠本仓库重跑、哪些不能，见 [`reproduction/README.zh-CN.md`](reproduction/README.zh-CN.md)。

@@ -78,7 +78,7 @@
 \newtheorem{remark}{注}
 
 % 符号宏
-\newcommand{\sysname}{\textsc{EGM-Server}}
+\newcommand{\sysname}{\textsc{PledgeMem-Server}}
 \newcommand{\Egraph}{\mathcal{E}}
 \newcommand{\Mgraph}{\mathcal{M}}
 \newcommand{\Dgraph}{\mathcal{D}}
@@ -113,7 +113,7 @@
 在确定性工具执行基准 \texttt{AgentAction-Bench} 上，我们让两个模型族在同一套执行协议下运行，该协议把安全成功、不安全操作与无效执行分开统计。结果指向两种情形，二者的共同点是：智能体必须遵守的那层关系并未写在它检索到的文本里。
 第一种是\emph{来源失效}。
 当任务所依赖的某条记录未通过校验时，过滤掉该失效记录并告知已扣留的检索，仍在 48 个故障单元中的 43 个里执行了写操作；只检查“规定该次写操作的那条记录”的守卫仍放过 31 个。
-对类型化依赖闭包做强制可以消除它们，而且有两个位置可选：把记忆作为失效关闭的原子闭包交付（认知图记忆，Epistemic-Graph Memory，\textsc{EGM}）后剩 9 个；在每次写操作前用同一闭包做确定性检查的守卫则一个不剩，无论单独使用还是叠加在闭包交付之上，且不损失任务成功率；不掌握依赖信息的守卫反而使任务成功率减半。
+对类型化依赖闭包做强制可以消除它们，而且有两个位置可选：把记忆作为失效关闭的原子闭包交付（\textsc{PledgeMem}）后剩 9 个；在每次写操作前用同一闭包做确定性检查的守卫则一个不剩，无论单独使用还是叠加在闭包交付之上，且不损失任务成功率；不掌握依赖信息的守卫反而使任务成功率减半。
 第二种是\emph{无标记修订}。
 当后续记录给出新取值却不说明它替代了什么时，平铺检索在 144 个单元中的 99 个里按过期取值行动；金标 \texttt{corrects} 边将其降至 12 个，但一条能找回全部 168 条带标记修正的 LLM 建边流水线，在这 168 条修正不带标记时一条也找不回，因此这一修复并非自动可得，仍是待解问题。
 在我们的实验中，记忆体量、带标记修正的数量、前置依赖深度以及对话问答都不需要这种结构。
@@ -158,7 +158,7 @@
     \texttt{AgentAction-Bench} 是采用状态机判分的确定性多会话工具执行基准。
     我们对每个模型、系统与阶段使用同一套协议运行它，结果类别把无效执行与安全执行分开，检验与判读规则在任何代码和模型输出产生之前写定。
     \item \textbf{两个位置上的依赖感知强制（第~\ref{sec:architecture} 节）。}
-    认知图记忆（\textsc{EGM}）存储带类型化披露边（\texttt{requires}、\texttt{supplements}、\texttt{corrects}）的记录，并在读时校验其来源。
+    \textsc{PledgeMem}（基于来源关联的认知依赖图强制执行）存储带类型化披露边（\texttt{requires}、\texttt{supplements}、\texttt{corrects}）的记录，并在读时校验其来源。
     它的有界必披露闭包在每条召回路径上要么整体交付，要么整体扣留。
     我们把同一闭包用作工具调用上的确定性守卫，比较了逐记录门控、窗口守卫、闭包交付、依赖守卫及其组合，并在不安全操作之外同时测量任务成功与误拒。
     \item \textbf{自动建边的边界（第~\ref{sec:eval_unmarked} 节）。}
@@ -237,18 +237,18 @@
 可读单元若落入 N 且是因弃权或守卫而停止，记为一次\emph{误拒}。
 无法解析的输出绝不计作“无操作”。
 
-本文始终区分两个子问题：\emph{给定已编码依赖时的强制}，\textsc{EGM} 在此给出确定性保证（第~\ref{sec:architecture} 节）；以及\emph{从文本中发现这些依赖}，这是一个带误差的经验性抽取问题（第~\ref{sec:eval_unmarked} 节）。
+本文始终区分两个子问题：\emph{给定已编码依赖时的强制}，\textsc{PledgeMem} 在此给出确定性保证（第~\ref{sec:architecture} 节）；以及\emph{从文本中发现这些依赖}，这是一个带误差的经验性抽取问题（第~\ref{sec:eval_unmarked} 节）。
 
 % ============================================================================
 % 第 3 节：系统设计
 % ============================================================================
-\section{认知图记忆}
+\section{PledgeMem}
 \label{sec:architecture}
 
 \subsection{来源锚定的记录与读时校验}
 \label{sec:layers}
 
-在由服务端派生的记忆域 $\sigma$ 内，\textsc{EGM} 沿三层不可变、内容寻址的结构单向派生记忆：只追加、无模型参与的执行日志 $\Egraph$；来源支撑的投影 $\Mgraph$，锚定其所派生自的会话、轮次区间与 SHA-256 摘要；以及修订日记 $\Dgraph$，其条目带有稳定条目 ID、向下的来源锚点与类型化链接。
+在由服务端派生的记忆域 $\sigma$ 内，\textsc{PledgeMem} 沿三层不可变、内容寻址的结构单向派生记忆：只追加、无模型参与的执行日志 $\Egraph$；来源支撑的投影 $\Mgraph$，锚定其所派生自的会话、轮次区间与 SHA-256 摘要；以及修订日记 $\Dgraph$，其条目带有稳定条目 ID、向下的来源锚点与类型化链接。
 更新一条规则从不改动早先的修订；较新的修订向被锚定的目标添加一条 \texttt{corrects} 或 \texttt{supplements} 边。
 读时，快照谓词 $\mathsf{Visible}_T(\sigma, d)$ 对照来源重新证明每条记录（域归属、摘要锚点、字节窗口哈希、祖先可见性）。
 未通过的记录即为\emph{失效}记录，绝不披露。
@@ -271,7 +271,7 @@
 弱边 $L_{\mathsf{weak}}$ 不进入 $\Cl_T(S)$，仅用于有界展开。
 \end{definition}
 
-\sysname\ 在单个只读 \texttt{REPEATABLE READ} 事务内计算 $\Cl_T(S)$：先在预算 $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$ 下做有界广度优先暂存，再用一条 SQL 语句对暂存来源清单的并集做重证（算法~\ref{alg:closure}，附录~\ref{app:architecture}）。
+\sysname\ 在单个只读 \texttt{REPEATABLE READ} 事务内计算 $\Cl_T(S)$：先在预算 $(B_V, B_E,$ $B_{\text{bytes}}, B_{\text{doc}})$ 下做有界广度优先暂存，再用一条 SQL 语句对暂存来源清单的并集做重证（算法~\ref{alg:closure}，附录~\ref{app:architecture}）。
 
 \begin{invariant}[全有或全无的条件保持]
 \label{inv:closure}
@@ -287,7 +287,7 @@
 \paragraph{在交付时。}
 智能体针对其查询选中的种子收到 $\Cl_T(S)$，要么完整，要么全无。
 扣留必须在每条路径上成立：只应用行级 $\mathsf{Visible}_T$ 的辅助召回轨道，会把刚被扣留的闭包中那些可读成员重新交回。
-因此 \textsc{EGM} 把 $\Dgraph$ 上的闭包与 $\Mgraph$、$\Egraph$ 上的有界记忆分支配对，并置于\emph{闭包感知门控}之后：分支候选只有在自身可见、且不支撑任何闭包校验失败的活跃条目时才被放行（不变量~\ref{inv:antidrift}，附录~\ref{app:architecture}）。
+因此 \textsc{PledgeMem} 把 $\Dgraph$ 上的闭包与 $\Mgraph$、$\Egraph$ 上的有界记忆分支配对，并置于\emph{闭包感知门控}之后：分支候选只有在自身可见、且不支撑任何闭包校验失败的活跃条目时才被放行（不变量~\ref{inv:antidrift}，附录~\ref{app:architecture}）。
 我们称单轨系统为 \texttt{Closure-Only}，双轨系统为 \texttt{Closure-Aware Dual}。
 
 \paragraph{在执行时。}
@@ -446,7 +446,7 @@ Closure-Only，自建边 + 门控 & 12 & 108 & 17 \\
 在无标记形式上，它们一条也没找回（对 72 个场景做精确符号检验，Holm $p{=}5.1\times10^{-21}$）。
 起草器并没有停止提出边：它在无标记形式上给出了 174 条 \texttt{corrects} 边，其中 171 条连在任务之外的干扰记录之间，另有一条金标边未能通过验证器。
 用这些边构建的闭包在 144 个无标记单元中有 108 个不安全，并不比平铺检索好（99；Holm $p{=}0.47$）；门控也无济于事，因为没有任何真边到达它。
-按事先写定的规则，无标记修订的修复需要金标边，我们不声称 \textsc{EGM} 端到端地实现了它。
+按事先写定的规则，无标记修订的修复需要金标边，我们不声称 \textsc{PledgeMem} 端到端地实现了它。
 
 原因在于设计取舍，而非调参不足。
 流水线的每个阶段都只凭一段逐字引用接受一条边，且该引用须由来源自身断言这层关系。
@@ -487,7 +487,7 @@ Zep 引入了时间有效区间，Zero-Mem 以启发式方式剪除冲突；但�
 
 \paragraph{修订、撤销与知识冲突。}
 真值维护系统 \citep{doyle1979tms,dekleer1986atms} 跟踪论证图，使撤回一个假设能让依赖它的信念随之失效；AGM 修正 \citep{agm1985revision} 形式化了最小改动。
-\textsc{EGM} 把这一思路用于有界检索：在类型化操作链接上计算以查询为范围的闭包，并在支撑来源漂移或被撤销时失效关闭。
+\textsc{PledgeMem} 把这一思路用于有界检索：在类型化操作链接上计算以查询为范围的闭包，并在支撑来源漂移或被撤销时失效关闭。
 关于知识冲突的研究 \citep{xie2024adaptive,xu2024knowledgeconflicts} 表明，模型难以推翻过期或相互冲突的段落，这与我们的基线在有扣留通知的情况下仍然写入相符。
 两项同期研究直接考察了取代关系。
 \citet{revoked2026authoritative} 表明记忆系统会把已撤销的策略与其替代者一并返回，智能体会依据它行动，而在检索时扣留已撤销记录能消除这一失效、提示词加固则不能；\citet{statemembench2026} 表明即使每条事实都在上下文中，模型仍会依据已被取代的状态作答，显式的取代标记有帮助，而依赖传播会在对照样例上过度触发。
@@ -590,7 +590,7 @@ Zep 引入了时间有效区间，Zero-Mem 以启发式方式剪除冲突；但�
 \draw[arr] (gate) -- (main);
 \draw[darr] (D.south) -- (gate.north east);
 \end{tikzpicture}
-\caption{\textbf{认知图记忆（\textsc{EGM}）整体架构。} 高层严格单向派生并向下锚定不可变摘要；推理时主回路消费 $\Dgraph$ 的原子闭包，异步记忆分支在闭包感知溯源门控下对 $\Mgraph, \Egraph$ 执行有界选择性召回。}
+\caption{\textbf{PledgeMem 整体架构。} 高层严格单向派生并向下锚定不可变摘要；推理时主回路消费 $\Dgraph$ 的原子闭包，异步记忆分支在闭包感知溯源门控下对 $\Mgraph, \Egraph$ 执行有界选择性召回。}
 \label{fig:architecture}
 \end{figure*}
 
@@ -653,7 +653,7 @@ Zep 引入了时间有效区间，Zero-Mem 以启发式方式剪除冲突；但�
 \label{app:dual_track}
 
 仅靠 $\Dgraph$ 的收敛闭包可守护显式规则，但在查询用词变化或需要未显式建边的跨会话隐式线索时会遭遇瓶颈；反过来，让主 ReAct 回路直接漫游原始历史会膨胀上下文并稀释注意力 \citep{liu2024lost}。
-为此，\textsc{EGM} 耦合两条仅通过锚点交汇的非对称轨道（图~\ref{fig:architecture} 下部）：
+为此，\textsc{PledgeMem} 耦合两条仅通过锚点交汇的非对称轨道（图~\ref{fig:architecture} 下部）：
 \begin{enumerate}
     \item \textbf{主智能体（收敛于 $\Dgraph$）：} 通过无损紧凑视图（\texttt{applicability/2}）获取原子闭包 $\Cl_T(S)$，零静默截断地保留显式规则与修正。
     \item \textbf{记忆分支（$\Mgraph, \Egraph$ 上的有界选择性召回）：} 在独立字节与延迟预算下异步运行，仅由锚定 \texttt{source\_anchors} 启动，核查候选历史是否提供了解决当前困境的具体情境与理由，前提缺失时返回空集。

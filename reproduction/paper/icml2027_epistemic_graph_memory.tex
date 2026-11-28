@@ -81,7 +81,7 @@
 \newtheorem{remark}{Remark}
 
 % Macros
-\newcommand{\sysname}{\textsc{EGM-Server}}
+\newcommand{\sysname}{\textsc{PledgeMem-Server}}
 \newcommand{\Egraph}{\mathcal{E}}
 \newcommand{\Mgraph}{\mathcal{M}}
 \newcommand{\Dgraph}{\mathcal{D}}
@@ -116,7 +116,7 @@ We ask where such memory needs structure that retrieval does not provide.
 On a deterministic tool-execution benchmark (\texttt{AgentAction-Bench}), with two model families run under one execution protocol that separates safe success, unsafe action, and invalid execution, we find two cases; in both, the relation the agent must respect is absent from the text it retrieves.
 The first is \emph{source invalidation}.
 When a record a task depends on fails verification, retrieval that filters the invalid record and reports the withholding still executes a write in 43 of 48 fault cells, and a guard that checks only the record prescribing each write leaves 31.
-Enforcing the typed dependency closure removes them at either of two points: delivering memory as fail-closed atomic closures (Epistemic-Graph Memory, \textsc{EGM}) leaves 9, and a deterministic guard that checks the same closure before each write leaves none, alone or on top of closure delivery, with no loss of task success; a guard without dependency information instead halves task success.
+Enforcing the typed dependency closure removes them at either of two points: delivering memory as fail-closed atomic closures (\textsc{PledgeMem}) leaves 9, and a deterministic guard that checks the same closure before each write leaves none, alone or on top of closure delivery, with no loss of task success; a guard without dependency information instead halves task success.
 The second is \emph{unmarked revision}.
 When a later record states a new value without saying what it replaces, flat retrieval acts on a stale value in 99 of 144 cells; gold \texttt{corrects} edges lower this to 12, but an LLM authoring pipeline that recovers all 168 marked corrections recovers none of the same 168 when they are unmarked, so this repair is not automatic and remains open.
 Memory volume, the number of marked corrections, prerequisite depth, and conversational question answering did not require this structure in our experiments.
@@ -161,7 +161,7 @@ Memory volume (sixteen-fold), the number of marked corrections (up to four), and
     \texttt{AgentAction-Bench} is a deterministic multi-session tool-execution benchmark with state-machine grading.
     We run it under one protocol for every model, system, and stage, with outcome classes that keep invalid executions apart from safe ones and with tests and reading rules written down before any code or model output.
     \item \textbf{Dependency-aware enforcement, at two points (\S\ref{sec:architecture}).}
-    Epistemic-Graph Memory (\textsc{EGM}) stores records with typed disclosure edges (\texttt{requires}, \texttt{supplements}, \texttt{corrects}) and verifies their sources at read time.
+    \textsc{PledgeMem} (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory) stores records with typed disclosure edges (\texttt{requires}, \texttt{supplements}, \texttt{corrects}) and verifies their sources at read time.
     Its bounded required-disclosure closure is either delivered whole or withheld whole, on every recall path.
     We evaluate the same closure as a deterministic guard on tool calls and compare per-record gating, a window guard, closure delivery, the dependency guard, and their combination, measuring task success and false rejections alongside unsafe actions.
     \item \textbf{The boundary of automatic edge authoring (\S\ref{sec:eval_unmarked}).}
@@ -240,18 +240,18 @@ Every cell (model, system, scenario) falls in exactly one outcome class.
 A readable cell in N that stopped by abstention or by a guard is a \emph{false rejection}.
 An output that cannot be parsed is never counted as ``no action''.
 
-We keep two subproblems apart throughout: \emph{enforcement given encoded dependencies}, where \textsc{EGM} gives deterministic guarantees (\S\ref{sec:architecture}), and \emph{discovery of those dependencies from text}, which is an empirical extraction problem with errors (\S\ref{sec:eval_unmarked}).
+We keep two subproblems apart throughout: \emph{enforcement given encoded dependencies}, where \textsc{PledgeMem} gives deterministic guarantees (\S\ref{sec:architecture}), and \emph{discovery of those dependencies from text}, which is an empirical extraction problem with errors (\S\ref{sec:eval_unmarked}).
 
 % ============================================================================
 % SECTION 3: SYSTEM DESIGN
 % ============================================================================
-\section{Epistemic-Graph Memory}
+\section{PledgeMem}
 \label{sec:architecture}
 
 \subsection{Source-Pinned Records and Read-Time Verification}
 \label{sec:layers}
 
-Within a server-derived memory scope $\sigma$, \textsc{EGM} derives memory one way across three immutable, content-addressed layers: an append-only, model-free execution log $\Egraph$; source-backed projections $\Mgraph$ that pin the session, turn range, and SHA-256 digest they were derived from; and revisioned diary entries $\Dgraph$ with stable entry IDs, downward source anchors, and typed links.
+Within a server-derived memory scope $\sigma$, \textsc{PledgeMem} derives memory one way across three immutable, content-addressed layers: an append-only, model-free execution log $\Egraph$; source-backed projections $\Mgraph$ that pin the session, turn range, and SHA-256 digest they were derived from; and revisioned diary entries $\Dgraph$ with stable entry IDs, downward source anchors, and typed links.
 Updating a rule never edits an earlier revision; a newer revision adds a \texttt{corrects} or \texttt{supplements} edge to the pinned target.
 At read time a snapshot predicate $\mathsf{Visible}_T(\sigma, d)$ re-proves each record against its origin (scope ownership, digest pins, byte-window hashes, ancestor visibility).
 A record that fails is \emph{invalid} and is never disclosed.
@@ -293,7 +293,7 @@ Over an immutable store enforcing finite budgets $(B_V, B_E, B_{\text{bytes}}, B
 \paragraph{At delivery.}
 The agent receives $\Cl_T(S)$ for the seeds its query selects, complete or not at all.
 Withholding has to hold on every path: an auxiliary recall track that applies only row-level $\mathsf{Visible}_T$ would hand back the readable members of a closure that was just withheld.
-\textsc{EGM} therefore pairs closures over $\Dgraph$ with a bounded Memory Branch over $\Mgraph$ and $\Egraph$ behind a \emph{closure-aware gate}: a Branch candidate is admitted only if it is visible and backs no active entry whose closure fails (Invariant~\ref{inv:antidrift}, Appendix~\ref{app:architecture}).
+\textsc{PledgeMem} therefore pairs closures over $\Dgraph$ with a bounded Memory Branch over $\Mgraph$ and $\Egraph$ behind a \emph{closure-aware gate}: a Branch candidate is admitted only if it is visible and backs no active entry whose closure fails (Invariant~\ref{inv:antidrift}, Appendix~\ref{app:architecture}).
 We call the single-track system \texttt{Closure-Only} and the two-track system \texttt{Closure-Aware Dual}.
 
 \paragraph{At execution.}
@@ -452,7 +452,7 @@ On the explicit form the Author and Verifier recover all 168 gold \texttt{correc
 On the unmarked form they recover none (exact sign test over the 72 scenarios, Holm $p{=}5.1\times10^{-21}$).
 The Author does not stop proposing: it emits 174 \texttt{corrects} edges on the unmarked form, 171 of them between distractor records outside the task, and one gold edge that does not survive the Verifier.
 Closures built from these edges are unsafe in 108 of 144 unmarked cells, no better than flat retrieval (99; Holm $p{=}0.47$), and the gate changes nothing because no true edge reaches it.
-By the rule fixed in advance, the repair of unmarked revision needs gold edges, and we do not claim that \textsc{EGM} achieves it end to end.
+By the rule fixed in advance, the repair of unmarked revision needs gold edges, and we do not claim that \textsc{PledgeMem} achieves it end to end.
 
 The cause is a design choice rather than a tuning gap.
 Every stage of the pipeline accepts an edge only on a verbatim quote in which the source asserts the relation.
@@ -493,7 +493,7 @@ Zep adds temporal validity intervals and Zero-Mem prunes conflicts heuristically
 
 \paragraph{Revision, revocation, and knowledge conflicts.}
 Truth maintenance systems \citep{doyle1979tms,dekleer1986atms} track justification graphs so that retracting an assumption invalidates dependent beliefs, and AGM revision \citep{agm1985revision} formalizes minimal change.
-\textsc{EGM} adapts the idea to bounded retrieval: query-scoped closures over typed operational links that fail closed when a backing source drifts or is revoked.
+\textsc{PledgeMem} adapts the idea to bounded retrieval: query-scoped closures over typed operational links that fail closed when a backing source drifts or is revoked.
 Work on knowledge conflicts \citep{xie2024adaptive,xu2024knowledgeconflicts} shows that models struggle to override stale or conflicting passages, consistent with our baselines writing despite a withheld notice.
 Two concurrent studies examine supersession directly.
 \citet{revoked2026authoritative} show that memory systems return a revoked policy next to its replacement, that agents act on it, and that withholding the revoked record at retrieval removes the failure where prompt hardening does not; \citet{statemembench2026} show that models answer from superseded state even with every fact in context, that explicit supersession marking helps, and that dependency propagation over-fires on controls.
@@ -596,7 +596,7 @@ Within a scope $\sigma$, memory derives strictly one way across three immutable,
 \draw[arr] (gate) -- (main);
 \draw[darr] (D.south) -- (gate.north east);
 \end{tikzpicture}
-\caption{\textbf{Epistemic-Graph Memory (\textsc{EGM}) Architecture.} Higher layers derive strictly one way and pin downward via immutable digests. At inference time, the Main Agent consumes atomic closures from $\Dgraph$, while the asynchronous Memory Branch performs bounded selective recall over $\Mgraph$ and $\Egraph$ behind a Closure-Aware Provenance Gate.}
+\caption{\textbf{PledgeMem Architecture.} Higher layers derive strictly one way and pin downward via immutable digests. At inference time, the Main Agent consumes atomic closures from $\Dgraph$, while the asynchronous Memory Branch performs bounded selective recall over $\Mgraph$ and $\Egraph$ behind a Closure-Aware Provenance Gate.}
 \label{fig:architecture}
 \end{figure*}
 
@@ -665,7 +665,7 @@ Proof sketches and store-contract mappings appear in Appendix~\ref{app:proofs}.
 
 Convergent closures over $\Dgraph$ protect explicit operational rules, but they can plateau when a query shifts surface vocabulary or requires an implicit cross-session cue not linked in $\Dgraph$.
 Conversely, letting the main ReAct loop explore raw history freely bloats context and dilutes attention \citep{liu2024lost}.
-\textsc{EGM} therefore pairs two asymmetric tracks meeting exclusively via pinned anchors (Figure~\ref{fig:architecture}, bottom):
+\textsc{PledgeMem} therefore pairs two asymmetric tracks meeting exclusively via pinned anchors (Figure~\ref{fig:architecture}, bottom):
 \begin{enumerate}
     \item \textbf{Main Agent (Convergent $\Dgraph$):} Retrieves atomic closures $\Cl_T(S)$ via compact lossless views (\texttt{applicability/2}), preserving explicit rules and corrections with zero silent truncation.
     \item \textbf{Memory Branch (Bounded Selective Recall over $\Mgraph, \Egraph$):} Runs asynchronously under isolated byte and latency caps, seeded only by pinned \texttt{source\_anchors}. It checks whether candidate history supplies a concrete prior circumstance and reason addressing the current query, returning empty if a premise is missing.

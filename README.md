@@ -50,8 +50,9 @@ The contents were extracted from the CatsLog service repository (`buildsense-ai/
 
 - `core/knowledge` is `internal/knowledge` at catslog `606bd87`. The only edit is the Go import path.
 - `reproduction/` is `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}`
-  and `docs/paper` at catslog `a584a48`. Every file is byte-identical except the verifier's path
-  prefixes.
+  at catslog `a584a48`, and `docs/paper` at catslog `b0498b7` (the commit that renamed the method
+  from EGM to PledgeMem). Every file is byte-identical except the verifier's path prefixes. The
+  archived suite documents keep the name they were written with (EGM).
 
 [`reproduction/EXTRACTION_MANIFEST.json`](reproduction/EXTRACTION_MANIFEST.json) records the source
 path, the source revision, and both SHA-256 hashes for every file, and `selfcheck.py` checks it.
