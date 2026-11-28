@@ -22,9 +22,9 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方�
 
 ## 守卫（`guard/`、`cmd/pledge-guard/`）
 
-`guard` 实现论文在写调用执行前运行的确定性检查：`Window`（`g_any`）、`Record`（`g_local`）和 `Dependency`（`g_dep`，基于标准边或 LLM 生成的边），支持整份计划检查和逐步检查两种方式。第四种守卫 `Task` 拦截扣留集合 W\* 中任一记录所规定的写操作；它是扩展，不在论文中。论文实验中，守卫是运行脚本里的一个 Python 函数（`unified.py` 的 `guard_blocks`）。`reproduction/guard_parity.py` 驱动 `cmd/pledge-guard`，检查 Go 守卫在每份归档的 block S 计划上拦截的调用及触发记录与之完全相同。
+`guard` 实现论文在写调用执行前运行的确定性检查：`Window`（`g_any`）、`Record`（`g_local`）和 `Dependency`（`g_dep`，基于标准边或 LLM 生成的边），支持整份计划检查和逐步检查两种方式。第四种守卫 `Task` 拦截扣留集合 W\* 中任一记录所规定的写操作；它是扩展，不在论文中。论文实验中，守卫是运行脚本里的一个 Python 函数（`unified.py` 的 `guard_blocks`）。`reproduce/guard_parity.py` 驱动 `cmd/pledge-guard`，检查 Go 守卫在每份归档的 block S 计划上拦截的调用及触发记录与之完全相同。
 
-不在本模块中的部分：PostgreSQL 上的闭包读取、搜索和闭包感知门控。CatsLog 在其服务内部运行它们；[`pgstore/`](../pgstore/) 是一份独立的参考实现，CatsLog 的端到端测试报告归档在 `reproduction/arch-hardening/closure-aware-branch/`。
+不在本模块中的部分：PostgreSQL 上的闭包读取、搜索和闭包感知门控。CatsLog 在其服务内部运行它们；[`pgstore/`](../pgstore/) 是一份独立的参考实现，CatsLog 的端到端测试报告归档在 `artifacts/arch-hardening/closure-aware-branch/`。
 
 ## 编码器版本
 
@@ -35,7 +35,7 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方�
 | `606bd87`（本模块） | v10 增长实验、v11 修订形式实验、v13 block R |
 | `d8613e7` | v8、v9、边生成实验、v12、v13 block S（源失效，表 1–2） |
 
-`reproduction/encoders/knowledge-606bd87-to-d8613e7.patch` 可以精确还原 `d8613e7`。`reproduction/selfcheck.py` 会构建这两个版本，并复现每一个登记过的闭包上下文。
+`artifacts/encoders/knowledge-606bd87-to-d8613e7.patch` 可以精确还原 `d8613e7`。`reproduce/selfcheck.py` 会构建这两个版本，并复现每一个登记过的闭包上下文。
 
 ## 构建与测试
 
@@ -45,4 +45,4 @@ go vet ./...
 go test ./...
 ```
 
-完整的调用示例见 `reproduction/icml-abc/action-bench/graphhelper/main.go`：它为 AgentAction-Bench 场景构建按天组织的文档，并依次调用 `EncodeGraphDeliveryView`、`MergeWithheld` 和 `DeriveWitnessLineage`。
+完整的调用示例见 `artifacts/icml-abc/action-bench/graphhelper/main.go`：它为 AgentAction-Bench 场景构建按天组织的文档，并依次调用 `EncodeGraphDeliveryView`、`MergeWithheld` 和 `DeriveWitnessLineage`。

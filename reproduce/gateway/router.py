@@ -12,14 +12,14 @@ Backends
   live    each alias in the config maps to a provider base URL, the provider's model ID, and the
           environment variable that holds its key; request parameters the provider rejects can be
           dropped per route.
-  replay  answers from the archived call records in reproduction/model-calls/*.tar.gz, matched on
+  replay  answers from the archived call records in artifacts/model-calls/*.tar.gz, matched on
           (alias, SHA-256 of the canonical messages). A prompt that is not in the archive gets
           HTTP 404. This tests the whole live path at no cost, and it is how a fresh run can be
           checked against the original prompts.
 
 Usage
     python3 -I router.py --config my-router.json [--port 3510]
-    python3 -I router.py --replay ../model-calls/v13-unified.tar.gz [--port 3510]
+    python3 -I router.py --replay ../../artifacts/model-calls/v13-unified.tar.gz [--port 3510]
 
 Standard library only. Listens on 127.0.0.1. Request and response bodies are not logged.
 """
@@ -148,7 +148,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument('--config', help='live routes (see router.example.json)')
-    g.add_argument('--replay', nargs='+', metavar='ARCHIVE', help='reproduction/model-calls/*.tar.gz')
+    g.add_argument('--replay', nargs='+', metavar='ARCHIVE', help='artifacts/model-calls/*.tar.gz')
     ap.add_argument('--port', type=int, default=3510)
     a = ap.parse_args()
     backend = Live(json.load(open(a.config))) if a.config else Replay(a.replay)

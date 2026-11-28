@@ -3,10 +3,10 @@
 A byte-identical archive of `github.com/buildsense-ai/catslog-memory-bench` at
 `8500fb847fc49105613e34940540f56f65a0b061` (2026-11-28, "bench: drop links to local Pi credential
 and model config"). This file and `ARCHIVE_MANIFEST.json` were added here. Every other file is the
-source tree, with its SHA-256 recorded in the manifest. `reproduction/selfcheck.py` checks the
+source tree, with its SHA-256 recorded in the manifest. `reproduce/selfcheck.py` checks the
 manifest, runs the offline test below, and re-derives the paper's LoCoMo table and the Pareto
 audit's LoCoMo-Plus rows from the per-question grades in `results/`.
-`reproduction/locomo_rescore.py` checks those grades against the archived answers: it re-scores
+`reproduce/locomo_rescore.py` checks those grades against the archived answers: it re-scores
 every LoCoMo answer with the upstream F1 scorer, and ties every LoCoMo-Plus grade to the answer
 it judged through the judge-prompt digest, using the public datasets at the pinned revisions.
 

@@ -17,8 +17,8 @@ jobs:
         working-directory: core
         run: go vet ./... && go test ./...
       - name: paper numbers (zero API)
-        run: python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py
+        run: python3 -I paper/reproducibility/verify_paper_numbers.py
       - name: self-check (manifest + closure contexts)
-        run: python3 -I reproduction/selfcheck.py
+        run: python3 -I reproduce/selfcheck.py
       - name: reports are byte-stable
-        run: git diff --exit-code -- reproduction/selfcheck_report.json reproduction/paper/reproducibility/verification_report.json
+        run: git diff --exit-code -- reproduce/reports/selfcheck_report.json paper/reproducibility/verification_report.json

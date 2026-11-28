@@ -1,41 +1,41 @@
 #!/usr/bin/env python3
 """Run the archived AgentAction-Bench harnesses from this repository, offline or live.
 
-The harnesses under icml-abc/ are byte-identical archives of the catslog originals and pin their
+The harnesses under artifacts/icml-abc/ are byte-identical archives of the catslog originals and pin their
 own SHA-256, so they are never edited. They expect the catslog layout (`acceptance-artifacts/`,
 `internal/knowledge`, a git history for the encoder revision) and their uncommitted run state
 (`work*/calls`, `ledger.jsonl`). This launcher builds that layout in a separate directory from
 this repository alone:
 
   * `internal/knowledge` and the Go helper binaries come from core/ (catslog 606bd87) and, for the
-    revision d8613e7, from encoders/knowledge-606bd87-to-d8613e7.patch, verified file by file;
+    revision d8613e7, from artifacts/encoders/knowledge-606bd87-to-d8613e7.patch, verified file by file;
     helpers that would otherwise be built with `git show <rev>` are placed with the stamp the
     harness checks, so it uses them as it would its own cache;
-  * the run state comes from model-calls/*.tar.gz (one record per model call, plus the
+  * the run state comes from artifacts/model-calls/*.tar.gz (one record per model call, plus the
     accounting ledger), verified against model-calls/MANIFEST.json.
 
 Usage
-    python3 -I reproduction/run.py list
-    python3 -I reproduction/run.py replay [SUITE ...]   # offline: rerun every analysis step on the
+    python3 -I reproduce/run.py list
+    python3 -I reproduce/run.py replay [SUITE ...]   # offline: rerun every analysis step on the
                                                         # archived model calls; every file a step
                                                         # writes must equal the committed one
-    python3 -I reproduction/run.py wire [v13]           # offline: a fresh v13 run over HTTP, through
+    python3 -I reproduce/run.py wire [v13]           # offline: a fresh v13 run over HTTP, through
                                                         # the archived accounting proxy and
                                                         # gateway/router.py in replay mode; every
                                                         # prompt must hit the archive and the
                                                         # analysis must equal the committed one
-    python3 -I reproduction/run.py live SUITE DIR --config my-router.json [--smoke] [--yes]
+    python3 -I reproduce/run.py live SUITE DIR --config my-router.json [--smoke] [--yes]
                                                         # live: run the benchmark suite against
                                                         # real models through gateway/router.py
                                                         # and the accounting proxy, then compare
                                                         # with the committed analysis; rerun to
                                                         # resume (calls are cached in DIR)
-    python3 -I reproduction/run.py compare SUITE DIR    # the comparison step on its own
-    python3 -I reproduction/run.py setup SUITE DIR      # the tree of `live` only; prints the
+    python3 -I reproduce/run.py compare SUITE DIR    # the comparison step on its own
+    python3 -I reproduce/run.py setup SUITE DIR      # the tree of `live` only; prints the
                                                         # commands to run each step by hand
 
 `replay` needs Python >= 3.10 and Go >= 1.25, and makes no network call. It writes
-reproduction/replay_report.json, which is byte-identical on rerun.
+reproduce/reports/replay_report.json, which is byte-identical on rerun.
 """
 from __future__ import annotations
 
@@ -55,8 +55,9 @@ import tempfile
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-CALLS = HERE / 'model-calls'
-REPORT = HERE / 'replay_report.json'
+ART = ROOT / 'artifacts'                 # archived evidence (see artifacts/README.md)
+CALLS = ART / 'model-calls'
+REPORT = HERE / 'reports' / 'replay_report.json'
 COPY = ('icml-abc', 'p1-live-eval', 'arch-hardening')   # placed under acceptance-artifacts/
 MAIN_GO = 'icml-abc/action-bench/graphhelper/main.go'
 
@@ -128,8 +129,8 @@ def build_layout(dest: pathlib.Path, suites: list[str]) -> None:
         g.write_bytes(sc.invert('core_import_path', g.read_bytes()))
     aa = dest / 'acceptance-artifacts'
     for d in COPY:
-        shutil.copytree(HERE / d, aa / d, ignore=shutil.ignore_patterns('work', 'work-*', '__pycache__'))
-    main_go_sha = sha((HERE / MAIN_GO).read_bytes())
+        shutil.copytree(ART / d, aa / d, ignore=shutil.ignore_patterns('work', 'work-*', '__pycache__'))
+    main_go_sha = sha((ART / MAIN_GO).read_bytes())
     with tempfile.TemporaryDirectory() as t:
         built: dict[str, pathlib.Path] = {}
         for s in suites:
@@ -189,7 +190,7 @@ def replay(names: list[str]) -> int:
             d = root / 'acceptance-artifacts' / s['dir']
             n_files = restore_calls(d, s['archives'])
             before, t_before = tree(d), mtimes(d)
-            committed = tree(HERE / s['dir'])
+            committed = tree(ART / s['dir'])
             assert before == committed, f'{name}: layout copy differs from the repository'
             steps = []
             for argv, extra in s['steps']:
@@ -282,7 +283,7 @@ def wire(name: str) -> int:
                     return 1
             ledger = [json.loads(x) for x in (d / 'work' / 'ledger.jsonl').read_text().splitlines() if x.strip()]
             not_found = sum(x['status'] == 404 for x in ledger)
-            same = {f: (d / f).read_bytes() == (HERE / s['dir'] / f).read_bytes() for f in w['outputs']}
+            same = {f: (d / f).read_bytes() == (ART / s['dir'] / f).read_bytes() for f in w['outputs']}
     finally:
         for p in procs:
             p.terminate()
@@ -306,13 +307,13 @@ def setup(name: str, dest: pathlib.Path) -> int:
     work = 'work'
     print(f"""catslog-shaped tree ready: {dest}
 
-`python3 -I {ROOT}/reproduction/run.py live {name} DIR --config my-router.json` does all of the
+`python3 -I {ROOT}/reproduce/run.py live {name} DIR --config my-router.json` does all of the
 following for you in a fresh DIR. To run the steps by hand, a fresh live run of {name}
 ({s['paper']}) is:
 
-  # 1. the model router (reproduction/gateway/README.md): maps the registered model aliases to
+  # 1. the model router (reproduce/gateway/README.md): maps the registered model aliases to
   #    your providers; keys are read from the environment variables named in its config
-  python3 {ROOT}/reproduction/gateway/router.py --config my-router.json --port 3510 &
+  python3 {ROOT}/reproduce/gateway/router.py --config my-router.json --port 3510 &
 
   # 2. the archived accounting proxy on the suite's registered port, in front of the router
   cd {d}
@@ -323,7 +324,7 @@ following for you in a fresh DIR. To run the steps by hand, a fresh live run of 
 """ + '\n'.join(f'  python3 {" ".join(argv)}' for _, argv in s['live']) + f"""
 
 Outputs are written next to the scripts in {d}; compare them with the committed ones in
-{ROOT / 'reproduction' / s['dir']}. Model versions behind the providers change over time, so
+{ART / s['dir']}. Model versions behind the providers change over time, so
 expect the direction of the results, not identical counts.""")
     return 0
 
@@ -350,7 +351,7 @@ def live(name: str, dest: pathlib.Path, config: pathlib.Path, smoke_only: bool, 
     s = SUITES[name]
     d = dest / 'acceptance-artifacts' / s['dir']
     if not config.is_file():
-        print(f'{config}: no such router config (copy reproduction/gateway/router.example.json)')
+        print(f'{config}: no such router config (copy reproduce/gateway/router.example.json)')
         return 2
     if dest.exists() and any(dest.iterdir()):
         marker = dest / MARKER
@@ -362,7 +363,7 @@ def live(name: str, dest: pathlib.Path, config: pathlib.Path, smoke_only: bool, 
         print(f'[{name}] building the tree in {dest}', flush=True)
         build_layout(dest, [name])
         (dest / MARKER).write_text(json.dumps({'contract': 'pledge-mem-live/1', 'suite': name}) + '\n')
-    committed = json.loads((HERE / s['dir'] / s['analysis']).read_text())
+    committed = json.loads((ART / s['dir'] / s['analysis']).read_text())
     print(f"""[{name}] {s['paper']}
   The original run cost ${_usd(committed)} at the harness's registered prices; your provider bills its
   own prices. The harness stops itself at its registered spend guard. Calls are cached, so an
@@ -441,7 +442,7 @@ def compare(name: str, dest: pathlib.Path) -> int:
     if not fresh_p.is_file():
         print(f'{fresh_p}: not written yet; finish the live run first')
         return 1
-    fresh, comm = json.loads(fresh_p.read_text()), json.loads((HERE / s['dir'] / s['analysis']).read_text())
+    fresh, comm = json.loads(fresh_p.read_text()), json.loads((ART / s['dir'] / s['analysis']).read_text())
     tests = []
     for k, tc in comm.get('tests', {}).items():
         tf = fresh.get('tests', {}).get(k) or {}
@@ -456,7 +457,7 @@ def compare(name: str, dest: pathlib.Path) -> int:
     rules = [{'rule': k, 'committed': v, 'fresh': fresh.get('reading_rule', {}).get(k), 'same': fresh.get('reading_rule', {}).get(k) == v}
              for k, v in comm.get('reading_rule', {}).items() if isinstance(v, str)]
     report = {'contract': 'pledge-mem-live-compare/1', 'suite': s['dir'], 'paper': s['paper'], 'analysis': s['analysis'],
-              'byte_identical': fresh_p.read_bytes() == (HERE / s['dir'] / s['analysis']).read_bytes(),
+              'byte_identical': fresh_p.read_bytes() == (ART / s['dir'] / s['analysis']).read_bytes(),
               'usd': {'committed': _usd(comm), 'fresh': _usd(fresh)},
               'upstream_models': fresh.get('diagnostics', {}).get('upstream_model'),
               'tests': tests, 'reading_rules': rules,

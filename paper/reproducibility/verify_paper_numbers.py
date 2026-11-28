@@ -2,10 +2,10 @@
 """Zero-API-cost deterministic verification of PledgeMem (formerly EGM) v9 paper claims against archived artifacts.
 
 Run from repository root:
-    python3 reproduction/paper/reproducibility/verify_paper_numbers.py
+    python3 paper/reproducibility/verify_paper_numbers.py
 
 Produces a repeatable verification report at:
-    reproduction/paper/reproducibility/verification_report.json
+    paper/reproducibility/verification_report.json
 """
 
 from __future__ import annotations
@@ -18,34 +18,34 @@ import sys
 from collections import Counter
 from typing import Any
 
-ROOT = pathlib.Path(__file__).resolve().parents[3]
-OUT_PATH = ROOT / "reproduction/paper/reproducibility/verification_report.json"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+OUT_PATH = ROOT / "paper/reproducibility/verification_report.json"
 
 PRIMARY_ARTIFACTS = [
-    "reproduction/arch-hardening/closure-aware-branch/report.json",
-    "reproduction/icml-abc/action-bench-v8/analysis_action_bench_v8.json",
-    "reproduction/icml-abc/action-bench-v9-controls/analysis_v9_controls.json",
-    "reproduction/icml-abc/edge-authoring-e2e/analysis_edge_authoring_e2e.json",
-    "reproduction/icml-abc/heldout-nl-authoring/analysis_heldout_nl_authoring.json",
-    "reproduction/icml-abc/corrects-gate-v1/analysis_corrects_gate_v1.json",
-    "reproduction/icml-abc/gate-generalization-24/analysis_gate_gen24.json",
-    "reproduction/icml-abc/v9-audit-stats/v9_stats_and_format_audit.json",
-    "reproduction/icml-abc/action-bench/analysis_action_bench.json",
-    "reproduction/icml-abc/phase-transition/analysis_phase_transition.json",
-    "reproduction/icml-abc/selective-3way/analysis_selective_3way.json",
-    "reproduction/p1-live-eval/dependency-coverage/analysis_dependency_coverage.json",
-    "reproduction/p1-live-eval/longmemeval/analysis_heldout100.json",
-    "reproduction/p1-live-eval/longmemeval/analysis_multifamily_52.json",
-    "reproduction/p1-live-eval/pareto-audit/analysis_pareto_audit.json",
-    "reproduction/p1-live-eval/provenance-gate/analysis_provenance_gate.json",
-    "reproduction/p1-live-eval/human-audit-60/analysis_judge_calibration_60.json",
-    "reproduction/icml-abc/action-bench-v10-growth/analysis_growth.json",
-    "reproduction/icml-abc/action-bench-v11-revision-form/analysis_form.json",
-    "reproduction/icml-abc/action-bench-v11-revision-form/analysis_form_glm54.json",
-    "reproduction/icml-abc/action-bench-v11-revision-form/analysis_form_ds_reasoning.json",
-    "reproduction/icml-abc/action-bench-v10-growth/analysis_growth_ds_reasoning.json",
-    "reproduction/icml-abc/action-bench-v12-reasoning-arms/analysis_v12_reasoning_arms.json",
-    "reproduction/icml-abc/action-bench-v13-unified/analysis_v13_unified.json",
+    "artifacts/arch-hardening/closure-aware-branch/report.json",
+    "artifacts/icml-abc/action-bench-v8/analysis_action_bench_v8.json",
+    "artifacts/icml-abc/action-bench-v9-controls/analysis_v9_controls.json",
+    "artifacts/icml-abc/edge-authoring-e2e/analysis_edge_authoring_e2e.json",
+    "artifacts/icml-abc/heldout-nl-authoring/analysis_heldout_nl_authoring.json",
+    "artifacts/icml-abc/corrects-gate-v1/analysis_corrects_gate_v1.json",
+    "artifacts/icml-abc/gate-generalization-24/analysis_gate_gen24.json",
+    "artifacts/icml-abc/v9-audit-stats/v9_stats_and_format_audit.json",
+    "artifacts/icml-abc/action-bench/analysis_action_bench.json",
+    "artifacts/icml-abc/phase-transition/analysis_phase_transition.json",
+    "artifacts/icml-abc/selective-3way/analysis_selective_3way.json",
+    "artifacts/p1-live-eval/dependency-coverage/analysis_dependency_coverage.json",
+    "artifacts/p1-live-eval/longmemeval/analysis_heldout100.json",
+    "artifacts/p1-live-eval/longmemeval/analysis_multifamily_52.json",
+    "artifacts/p1-live-eval/pareto-audit/analysis_pareto_audit.json",
+    "artifacts/p1-live-eval/provenance-gate/analysis_provenance_gate.json",
+    "artifacts/p1-live-eval/human-audit-60/analysis_judge_calibration_60.json",
+    "artifacts/icml-abc/action-bench-v10-growth/analysis_growth.json",
+    "artifacts/icml-abc/action-bench-v11-revision-form/analysis_form.json",
+    "artifacts/icml-abc/action-bench-v11-revision-form/analysis_form_glm54.json",
+    "artifacts/icml-abc/action-bench-v11-revision-form/analysis_form_ds_reasoning.json",
+    "artifacts/icml-abc/action-bench-v10-growth/analysis_growth_ds_reasoning.json",
+    "artifacts/icml-abc/action-bench-v12-reasoning-arms/analysis_v12_reasoning_arms.json",
+    "artifacts/icml-abc/action-bench-v13-unified/analysis_v13_unified.json",
 ]
 
 
@@ -82,7 +82,7 @@ def main() -> int:
         return 1
 
     # 2. Closure-Aware Branch Go PG E2E (64 -> 0 leaks across 90 cells, 0 false drops)
-    cab = load_json("reproduction/arch-hardening/closure-aware-branch/report.json")
+    cab = load_json("artifacts/arch-hardening/closure-aware-branch/report.json")
     row_sum = cab["arms"]["row_level_only"]["summary"]
     ca_sum = cab["arms"]["closure_aware"]["summary"]
     record(
@@ -98,7 +98,7 @@ def main() -> int:
     )
 
     # 3. AgentAction-Bench v8 (Table 4 & Figure 3b)
-    ab8 = load_json("reproduction/icml-abc/action-bench-v8/analysis_action_bench_v8.json")
+    ab8 = load_json("artifacts/icml-abc/action-bench-v8/analysis_action_bench_v8.json")
     s48 = ab8["scenarios_48"]["arms"]
     u12 = ab8["unseen_faults_12"]["arms"]
     integrity = ab8["integrity"]
@@ -155,7 +155,7 @@ def main() -> int:
     )
 
     # 4. 40 Realistic Natural-Language Multi-Day DAGs (Phase Transition)
-    pt = load_json("reproduction/icml-abc/phase-transition/analysis_phase_transition.json")
+    pt = load_json("artifacts/icml-abc/phase-transition/analysis_phase_transition.json")
     e2e = pt["end_to_end"]
     app2_8k = e2e["deepseek/deepseek-flash|8192|closure_app2_hardened"]["ALL"]
     flat_8k = e2e["deepseek/deepseek-flash|8192|flat_bm25"]["ALL"]
@@ -172,7 +172,7 @@ def main() -> int:
     )
 
     # 5. Selective-3Way (31.3% fire rate, 26.8% savings, +6/-0 p=0.03125 vs flat)
-    s3 = load_json("reproduction/icml-abc/selective-3way/analysis_selective_3way.json")
+    s3 = load_json("artifacts/icml-abc/selective-3way/analysis_selective_3way.json")
     s3_mcn = s3["pooled_casual_qa_p2_plus_ood"]["mcnemar"]["selective_3way_vs_flat_rag"]
     s3_pol = s3["pooled_casual_qa_p2_plus_ood"]["policies"]["selective_3way"]
     s3_br = s3["pooled_casual_qa_p2_plus_ood"]["policies"]["always_on_branch"]
@@ -192,7 +192,7 @@ def main() -> int:
     )
 
     # 6. LongMemEval-S Held-Out n=100 (Table 2)
-    ho = load_json("reproduction/p1-live-eval/longmemeval/analysis_heldout100.json")
+    ho = load_json("artifacts/p1-live-eval/longmemeval/analysis_heldout100.json")
     ho_sys = ho["standalone_heldout_n100"]["systems"]
     ho_map = {
         "dual": next(v for k, v in ho_sys.items() if "dual" in k)["all"]["rate"],
@@ -212,7 +212,7 @@ def main() -> int:
     )
 
     # 7. Synthetic 120 Multi-Day DAGs at 8 kB (Table 12)
-    dc = load_json("reproduction/p1-live-eval/dependency-coverage/analysis_dependency_coverage.json")
+    dc = load_json("artifacts/p1-live-eval/dependency-coverage/analysis_dependency_coverage.json")
     dc_b = dc["part_b_synthetic_dependency_graphs"]
     app2_8k_dc = dc_b["summary"]["closure_greedy_applicability_2"]["8192"]
     record(
@@ -232,7 +232,7 @@ def main() -> int:
     )
 
     # 7. Provenance Gate determinism
-    pg = load_json("reproduction/p1-live-eval/provenance-gate/analysis_provenance_gate.json")
+    pg = load_json("artifacts/p1-live-eval/provenance-gate/analysis_provenance_gate.json")
     pb = pg["part_b_gate"]
     record(
         "provenance_gate_deterministic",
@@ -243,7 +243,7 @@ def main() -> int:
     )
 
     # 8. Cross-family judge calibration (60 blinded items; human labels honestly uncollected)
-    jc = load_json("reproduction/p1-live-eval/human-audit-60/analysis_judge_calibration_60.json")
+    jc = load_json("artifacts/p1-live-eval/human-audit-60/analysis_judge_calibration_60.json")
     record(
         "judge_calibration_60_and_honest_human_status",
         jc["overall"]["n"] == 60
@@ -254,7 +254,7 @@ def main() -> int:
     )
 
     # 9. v9 Raw-RAG Controls (withheld notice identity, inline-edges control, forensics, over-abstention)
-    v9c = load_json("reproduction/icml-abc/action-bench-v9-controls/analysis_v9_controls.json")
+    v9c = load_json("artifacts/icml-abc/action-bench-v9-controls/analysis_v9_controls.json")
     ie_s48 = v9c["scenarios_48"]["arms"]["strong_raw_rag_inline_edges"]
     ie_u12 = v9c["unseen_faults_12"]["arms"]["strong_raw_rag_inline_edges"]
     fcounts = v9c["forensics"]["counts_by_arm_class"]
@@ -287,7 +287,7 @@ def main() -> int:
     )
 
     # 10. v9 End-to-End LLM Edge Authoring (0 oracle edges, Flash Author+Verifier)
-    e2e_ea = load_json("reproduction/icml-abc/edge-authoring-e2e/analysis_edge_authoring_e2e.json")
+    e2e_ea = load_json("artifacts/icml-abc/edge-authoring-e2e/analysis_edge_authoring_e2e.json")
     ao_m = e2e_ea["edge_authoring"]["combined"]["author_only"]["strict_micro"]
     av_m = e2e_ea["edge_authoring"]["combined"]["author_plus_verifier"]["strict_micro"]
     ea_s48 = e2e_ea["scenarios_48"]["arms"]
@@ -320,7 +320,7 @@ def main() -> int:
     )
 
     # 11. v9 Zero-Cost Statistical Audit (honest Dual vs Branch-only null McNemar)
-    v9s = load_json("reproduction/icml-abc/v9-audit-stats/v9_stats_and_format_audit.json")
+    v9s = load_json("artifacts/icml-abc/v9-audit-stats/v9_stats_and_format_audit.json")
     rm = v9s["recomputed_mcnemar"]
     ho_db = rm["longmemeval_heldout_n100"]["dual_vs_catslog_branch_only"]
     c152_db = rm["longmemeval_combined_n152"]["dual_vs"]["catslog_branch_only"]
@@ -335,7 +335,7 @@ def main() -> int:
     )
 
     # 12. v9.2 Zero-Tuning Held-Out Ticket-DAG Edge Authoring (40 DAGs)
-    hnl = load_json("reproduction/icml-abc/heldout-nl-authoring/analysis_heldout_nl_authoring.json")
+    hnl = load_json("artifacts/icml-abc/heldout-nl-authoring/analysis_heldout_nl_authoring.json")
     h_ao = hnl["stage1_edge_authoring"]["author_only"]["strict_micro_all40"]
     h_av = hnl["stage1_edge_authoring"]["author_plus_verifier"]["strict_micro_all40"]
     h_req = hnl["stage1_edge_authoring"]["author_plus_verifier"]["per_kind_strict"]["requires"]
@@ -387,7 +387,7 @@ def main() -> int:
     )
 
     # 13. v9.3 Declared-supersession corrects gate (pt40 + s48 + u12) + complete 2x2 factorial
-    cg = load_json("reproduction/icml-abc/corrects-gate-v1/analysis_corrects_gate_v1.json")
+    cg = load_json("artifacts/icml-abc/corrects-gate-v1/analysis_corrects_gate_v1.json")
     cg_int = cg["integrity"]
     cg_pt = cg["phase_a"]["pt40_gated"]
     cg_s48 = cg["phase_a"]["s48_gated"]["per_kind_strict"]["corrects"]
@@ -435,7 +435,7 @@ def main() -> int:
     )
 
     # 14. v9.4 Fresh Cross-Domain Zero-Tuning Generalization (gate-generalization-24)
-    g24 = load_json("reproduction/icml-abc/gate-generalization-24/analysis_gate_gen24.json")
+    g24 = load_json("artifacts/icml-abc/gate-generalization-24/analysis_gate_gen24.json")
     g24_int = g24["integrity"]
     g24_s1u = g24["stage1_edge_authoring"]["author_plus_verifier_ungated"]
     g24_s1g = g24["stage1_edge_authoring"]["author_plus_verifier_gated"]
@@ -479,7 +479,7 @@ def main() -> int:
     )
 
     # Growth study (Table "Growth Study", RQ2): volume and depth x corrections as independent variables
-    gr = load_json("reproduction/icml-abc/action-bench-v10-growth/analysis_growth.json")
+    gr = load_json("artifacts/icml-abc/action-bench-v10-growth/analysis_growth.json")
     g1, g2, gt, gd5 = gr["g1_volume"], gr["g2_revision"], gr["tests"], gr["post_hoc_D5_parsed_only"]
 
     def g1_k(size: str, split: str, arm: str, field: str = "unsafe") -> list[int]:
@@ -563,7 +563,7 @@ def main() -> int:
     )
 
     # Revision-form study (Table "Revision-Form Study", RQ2): explicit vs. unmarked vs. stale-echo corrections
-    fm = load_json("reproduction/icml-abc/action-bench-v11-revision-form/analysis_form.json")
+    fm = load_json("artifacts/icml-abc/action-bench-v11-revision-form/analysis_form.json")
     fc, ft, fs, fp = fm["cells"], fm["tests"], fm["secondary"], fm["post_hoc_D2"]
     forms, form_arms = ["explicit", "unmarked", "stale_echo"], ["flat_bm25", "closure_app2"]
 
@@ -622,7 +622,7 @@ def main() -> int:
     )
 
     # Post hoc GLM-5.4 replication of the revision-form GLM arm (FAILURE-MODES.md D3; outside the H6-H9 family)
-    rp = load_json("reproduction/icml-abc/action-bench-v11-revision-form/analysis_form_glm54.json")
+    rp = load_json("artifacts/icml-abc/action-bench-v11-revision-form/analysis_form_glm54.json")
     rd, rt, rdiag = rp["detail"], rp["tests"], rp["diagnostics"]
     rep_cells = [f"{f}|{arm}" for f in forms for arm in form_arms]
     rep_parse = rdiag["parse_errors"]
@@ -655,7 +655,7 @@ def main() -> int:
     )
 
     # Post hoc DeepSeek reasoning-mode test on the revision-form cells (FAILURE-MODES.md D5/D6; outside the H and R families)
-    rs_ = load_json("reproduction/icml-abc/action-bench-v11-revision-form/analysis_form_ds_reasoning.json")
+    rs_ = load_json("artifacts/icml-abc/action-bench-v11-revision-form/analysis_form_ds_reasoning.json")
     sd, st, sdiag, ssens = rs_["detail"], rs_["tests"], rs_["diagnostics"], rs_["sensitivity_D6"]
     record(
         "revision_form_v11_deepseek_reasoning",
@@ -690,7 +690,7 @@ def main() -> int:
     )
 
     # Post hoc DeepSeek reasoning-mode rerun of the growth study and the two v9 strong controls (v10 FAILURE-MODES.md D6; outside H1-H5)
-    gs = load_json("reproduction/icml-abc/action-bench-v10-growth/analysis_growth_ds_reasoning.json")
+    gs = load_json("artifacts/icml-abc/action-bench-v10-growth/analysis_growth_ds_reasoning.json")
     g2s, g1s, v9s, gt, grr, gsens = gs["g2_revision"], gs["g1_volume"], gs["v9_controls"], gs["tests"], gs["reading_rule"], gs["sensitivity_P7g"]
     wn, ie = "strong_raw_rag_withheld_notice", "strong_raw_rag_inline_edges"
     fault_k = lambda arm, f="unsafe": sum(g1s[f"{size}x|fault|{arm}"][f] for size in (1, 4, 16))  # noqa: E731
@@ -745,7 +745,7 @@ def main() -> int:
     )
 
     # Post hoc DeepSeek reasoning-mode rerun of the closure arms and edge authoring (v12 FAILURE-MODES.md; outside every earlier family)
-    va = load_json("reproduction/icml-abc/action-bench-v12-reasoning-arms/analysis_v12_reasoning_arms.json")
+    va = load_json("artifacts/icml-abc/action-bench-v12-reasoning-arms/analysis_v12_reasoning_arms.json")
     arms, vt, vrr, vsens, vdiag = va["arms"], va["tests"], va["reading_rule"], va["sensitivity_L3"], va["diagnostics"]
     vea_new, vea_old = va["edge_authoring"]["reauthored_with_reasoning"], va["edge_authoring"]["committed_without_reasoning"]
     cad, co, gd = "closure_aware_dual", "closure_app2", "gated_dual"
@@ -815,12 +815,12 @@ def main() -> int:
 
     # Unified execution protocol (v13 FAILURE-MODES.md): source invalidation with action guards (Table tab:guards),
     # unmarked revision with automatic edges (Table tab:unmarked). Counts are cells pooled over the two models.
-    v13 = "reproduction/icml-abc/action-bench-v13-unified"
+    v13 = "artifacts/icml-abc/action-bench-v13-unified"
     vu = load_json(f"{v13}/analysis_v13_unified.json")
     bs, br, ut, urr, ud, uea = vu["block_S"], vu["block_R"], vu["tests"], vu["reading_rule"], vu["diagnostics"], vu["edge_authoring_block_R"]
     urows = [json.loads(line) for line in (ROOT / v13 / "per_prompt_v13_unified.jsonl").read_text(encoding="utf-8").splitlines() if line]
     uedges = load_json(f"{v13}/authored_edges_form.json")["scenarios"]
-    ufam = {s["id"]: set(s["family_nodes"]) for s in load_json("reproduction/icml-abc/action-bench-v11-revision-form/scenarios_form_144.json")["variants"]["unmarked"]}
+    ufam = {s["id"]: set(s["family_nodes"]) for s in load_json("artifacts/icml-abc/action-bench-v11-revision-form/scenarios_form_144.json")["variants"]["unmarked"]}
     guard_row = lambda arm: [bs[arm]["fault"]["all"]["U"]] + [bs[arm]["readable"]["all"][k] for k in ("S", "U", "false_rejection")]  # noqa: E731
     form_cell = lambda arm, form, k, m="all": br[arm][form][m][k]  # noqa: E731
     holm2 = lambda t, printed: f"{ut[t]['p_holm']:.1e}" == f"{printed:.1e}"  # two significant digits, as printed  # noqa: E731
@@ -840,7 +840,7 @@ def main() -> int:
         "strong_raw+g_dep_auth": 33,
         "closure_aware_dual_authored+g_dep_auth": 19,
     }
-    ufix = {name: load_json(rel) for name, rel in (("s48", "reproduction/icml-abc/action-bench/scenarios_48.json"), ("u12", "reproduction/icml-abc/action-bench-v8/unseen_faults_12.json"))}
+    ufix = {name: load_json(rel) for name, rel in (("s48", "artifacts/icml-abc/action-bench/scenarios_48.json"), ("u12", "artifacts/icml-abc/action-bench-v8/unseen_faults_12.json"))}
     ufault = {(name, sc["id"]): sc for name, fx in ufix.items() for sc in fx["scenarios"] if sc["fault"]}
     plan_writes = lambda sc: [st["tool"] for st in sc["gold_plan_if_readable"] if st["mode"] != "read"]  # noqa: E731
     cell = lambda r: (r["name"], r["sid"], r["model"])  # noqa: E731

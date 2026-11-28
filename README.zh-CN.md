@@ -4,10 +4,10 @@
 
 **PledgeMem**：**P**rovenance-**L**inked **E**pistemic **D**ependency **G**raph **E**nforcement for agent **Mem**ory（基于来源关联的认知依赖图强制执行的智能体记忆）。记忆只交给智能体它仍然担保得了的内容：一条记录要么连同它依赖的全部记录一起交付，要么整体扣留。
 
-论文代码与复现归档：
+本仓库包含复现以下论文所需的代码、归档证据和脚本：
 
 > **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
-> （中英文稿件见 [`reproduction/paper/`](reproduction/paper/)）
+> （[英文 PDF](paper/icml2027_epistemic_graph_memory.pdf) · [中文 PDF](paper/icml2027_epistemic_graph_memory_zh.pdf)）
 
 使用工具的智能体依据早期会话写下的记忆行事。当任务所依赖的某条记录未通过校验时，即便检索过滤掉这条失效记录，在 48 个故障单元中仍有 43 个执行了不安全的写操作。必须强制执行的是**任务的带类型依赖闭包**，而在哪里强制同样重要：
 
@@ -17,68 +17,81 @@
 
 ## 目录结构
 
-| 目录 | 内容 |
+```
+pledge-mem/
+├── paper/            论文稿件（中英文，.tex 与 .pdf）及其数字校验脚本
+├── core/             Go 模块：闭包编码与交付、工具边界守卫、pledge-guard 命令行工具
+├── pgstore/          存储层保证的 PostgreSQL 参考实现
+├── reproduce/        用来校验和重跑结果的脚本，以及它们生成的报告
+├── artifacts/        归档证据，与来源逐字节相同，从不修改
+│   ├── icml-abc/              AgentAction-Bench v8–v13，以及门控与依赖边生成研究
+│   ├── p1-live-eval/          LongMemEval、来源门控、Pareto 审计、评判模型审计
+│   ├── arch-hardening/        CatsLog PostgreSQL 闭包门控测试的报告
+│   ├── catslog-memory-bench/  LoCoMo 与 LoCoMo-Plus 的运行框架及逐题输出
+│   ├── model-calls/           AgentAction-Bench v10–v13 运行中的每一次模型调用
+│   └── encoders/              还原 block S 所用编码器版本的补丁
+└── PROVENANCE.json   每个取自 CatsLog 的文件的源路径、源版本和 SHA-256
+```
+
+| 想要… | 从这里开始 |
 |---|---|
-| [`core/`](core/) | 机制本身，一个不依赖任何第三方库的 Go 模块。`core/knowledge` 负责编码、交付和扣留（withhold）依赖闭包（`memory-graph/1`、`applicability/2`/`/3`、`withheld-reasons/1`、`witness-lineage/1`），并包含 `corrects` 门控；`core/guard` 是表 1–2 中的工具边界守卫。 |
-| [`pgstore/`](pgstore/) | 存储层保证的 PostgreSQL 参考实现：算法 1（预算约束下、单一快照内原子地读取闭包）、快照内重新证明、在 `LIMIT` 之前过滤的分页搜索，以及闭包感知门控；附测试和独立的泄漏与延迟评测。 |
-| [`reproduction/`](reproduction/) | 论文中所有数字的来源：论文（中英文）、21 个基准套件（含冻结的测试数据、运行脚本、逐条 prompt 日志和分析文件）、AgentAction-Bench 各次运行的全部模型调用记录，以及用来校验、重放和重跑它们的脚本。 |
+| 阅读论文 | [`paper/`](paper/)（`*_review.pdf` 是带行号的版本） |
+| 不用 API key 校验论文中的数字 | [复现](#复现)，第 1–7 步 |
+| 在自己的代码中使用该机制 | [`core/README.zh-CN.md`](core/README.zh-CN.md) |
+| 查找某个表格或章节背后的数据 | [`artifacts/README.zh-CN.md`](artifacts/README.zh-CN.md) |
+| 阅读某个实验的协议 | `artifacts/` 下该实验目录中的 `FAILURE-MODES.md`，写于任何模型调用之前 |
+| 用在线模型运行实验 | [`reproduce/README.zh-CN.md`](reproduce/README.zh-CN.md#在线重跑) |
+
+`paper/` 和 `artifacts/` 中的文件来自 CatsLog 仓库，文中引用的是那边的路径：那边的 `docs/paper/` 即这里的 `paper/`，那边的 `acceptance-artifacts/` 即这里的 `artifacts/`。
 
 ## 复现
 
-需要 Go ≥ 1.25 和 Python ≥ 3.10（只用标准库）。第 1–5 步不需要 API key，也不访问网络；第 6 步需要 uv，并会下载一次两个公开的 LoCoMo 数据集；第 7 步需要 PostgreSQL；第 8 步需要你自己的模型服务密钥。
+需要 Go ≥ 1.25 和 Python ≥ 3.10。第 1–6 步只用 Python 标准库，不需要 API key，也不访问网络；第 7 步需要 [uv](https://docs.astral.sh/uv/)，并会下载一次两个公开的 LoCoMo 数据集；第 8 步需要 PostgreSQL；第 9 步需要你自己的模型服务密钥。
 
 ```bash
 # 1. core 能构建，测试全部通过
 (cd core && go vet ./... && go test ./...)
 
-# 2. 论文中每个主要数字都与归档产物一致（52 项检查）
-python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py
+# 2. 论文中每个主要数字都与归档的分析结果一致（52 项检查）
+python3 -I paper/reproducibility/verify_paper_numbers.py
 
-# 3. 每个归档文件都与记录的来源一致（480 个文件），core/ 逐字节重新生成论文中的
-#    闭包上下文（204 个），且逐步守卫重放得到与归档完全相同的输出；归档的 LoCoMo 运行脚本
-#    与其清单一致，论文的 LoCoMo 表与 LoCoMo-Plus 审计各行可由逐题评分重新推导
-python3 -I reproduction/selfcheck.py
+# 3. 每个归档文件都与 PROVENANCE.json 一致，core/ 逐字节重新生成论文的 204 个闭包上下文，
+#    逐步守卫重放得到与归档相同的输出，LoCoMo 表与 LoCoMo-Plus 审计各行可由逐题评分重新推导
+python3 -I reproduce/selfcheck.py
 
-# 4. 在归档的模型调用上重跑 v10–v13 的每个分析步骤（表 1–2、5、6），
-#    每个步骤写出的文件都必须与已提交的文件相同
-python3 -I reproduction/run.py replay
-#    ……以及一次全新的 v13 运行：经 HTTP 走归档的计费代理，由模型路由从归档中应答（2,175 次调用）
-python3 -I reproduction/run.py wire v13
+# 4. 在归档的模型调用上重跑 AgentAction-Bench v10–v13 的每个分析步骤
+python3 -I reproduce/run.py replay
 
-# 5. core/guard 中的 Go 守卫在 block S 的每份计划和标准计划上，与归档运行脚本做出相同判断
-#    （480 个单元 + 60 份计划，4 种守卫，0 处不一致）
-python3 -I reproduction/guard_parity.py
+# 5. 一次全新的 v13 运行（表 1–2），经 HTTP 进行，由模型路由从归档中应答
+python3 -I reproduce/run.py wire v13
 
-# 6. 每条 LoCoMo 评分都等于上游 F1 评分器作用于归档答案的结果（3 × 1,986），每条
-#    LoCoMo-Plus 评分都通过摘要与它所评判的答案绑定（640 条）；公开数据集按固定版本克隆到 runs/locomo-data
-uv run reproduction/locomo_rescore.py
+# 6. Go 守卫在每份归档计划上与归档运行脚本做出完全相同的判断
+python3 -I reproduce/guard_parity.py
 
-# 7. PostgreSQL 上的存储层保证（PATH 中有 initdb/pg_ctl，或设置 PGSTORE_DSN）
+# 7. 每条 LoCoMo 与 LoCoMo-Plus 评分都与它所评判的归档答案一致
+uv run reproduce/locomo_rescore.py
+
+# 8. PostgreSQL 上的存储层保证（PATH 中有 initdb/pg_ctl，或设置 PGSTORE_DSN）
 (cd pgstore && PGSTORE_REQUIRE_PG=1 go test ./... && go run ./cmd/pgstore-eval)
 
-# 8. 用自己的密钥在线运行基准（可先加 --smoke 跑少量调用；配置见 reproduction/gateway/README.md），
-#    并把新的分析结果与论文的结果对比
-python3 -I reproduction/run.py live v13 runs/v13 --config my-router.json
+# 9. 用在线模型运行 v13 并与论文对比（可先加 --smoke）
+python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 ```
 
-第 2–6 步会写出 JSON 报告（`verification_report.json`、`selfcheck_report.json`、`replay_report.json`、`guard_parity_report.json`、`locomo_rescore_report.json`），重复运行得到的报告逐字节相同。每一层分别证明什么，见 [`reproduction/README.zh-CN.md`](reproduction/README.zh-CN.md)。
+第 2–4、6、7 步会把 JSON 报告写到 `paper/reproducibility/` 和 `reproduce/reports/`，重复运行得到的报告逐字节相同。每一步分别证明什么、第 9 步如何配置，见 [`reproduce/README.zh-CN.md`](reproduce/README.zh-CN.md)。
 
 ## 哪些能在这里复现，哪些不能
 
-- **表 1–2 以及附录 B 的对照研究**由归档的模型输出复现（第 3–5 步）。在线重跑（第 8 步）调用的是同一别名背后今天的模型；服务商会更新这些模型，因此应期待结果方向一致，而不是计数完全相同。原始 v13 运行花费约 7.53 美元。
-- **在线存储层的数字**（90 个单元中泄漏 64 → 0、闭包 4.4 ms、搜索 16–31 ms）是在未公开的 CatsLog 服务上测得的。`pgstore/` 重新实现了算法和不变式，并在它自己的测试数据上验证（34 个单元中泄漏 14 → 0，32 节点闭包 P50 4.9 ms），但不复现 CatsLog 的具体计数。未移植的部分见 [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md)。
-- **LongMemEval 及其他对话问答研究**（`reproduction/p1-live-eval/`）连同分析结果一起归档，由第 2 步校验；重跑它们的运行脚本仍需要 catslog 检出。LongMemEval 留出的 100 题研究可以重跑；52 道诊断题的研究无法重跑，因为其题目列表（`longmemeval/subset.json`）已丢失（见 [`reproduction/README.zh-CN.md`](reproduction/README.zh-CN.md)）。
+- **表 1–2 以及附录 B 的对照研究**由归档的模型输出复现（第 3–6 步）。在线重跑（第 9 步）调用的是同一别名背后今天的模型；服务商会更新这些模型，因此应期待结果方向一致，而不是计数完全相同。原始 v13 运行花费约 7.53 美元。
+- **LoCoMo（LoCoMo 表）与 LoCoMo-Plus（Pareto 审计）**由每一条归档的逐题答案和评分重新推导（第 3、7 步）。用 LLM 评判模型重新给 LoCoMo-Plus 打分属于在线步骤，这里不做。
+- **在线存储层的数字**（90 个单元中泄漏 64 → 0、闭包 4.4 ms、搜索 16–31 ms）是在未公开的 CatsLog 服务上测得的。`pgstore/` 重新实现了算法和不变式，并在它自己的测试数据上验证（34 个单元中泄漏 14 → 0，32 节点闭包 P50 4.9 ms），但不复现 CatsLog 的具体计数，见 [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md)。
+- **LongMemEval 及其他对话问答研究**连同分析结果一起归档，由第 2–3 步校验。LongMemEval 的 52 道诊断题研究无法重跑，因为其题目列表已丢失。这一项以及其他所有缺口见 [`artifacts/README.zh-CN.md`](artifacts/README.zh-CN.md#缺口)。
 
 ## 来源
 
-提取的内容来自 CatsLog 服务仓库（`buildsense-ai/catslog`）：
+`core/knowledge` 即 CatsLog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径。`paper/` 即 CatsLog `56d3db5` 版本的 `docs/paper`。`artifacts/icml-abc`、`p1-live-eval` 和 `arch-hardening` 即 CatsLog `443fba3` 版本的 `acceptance-artifacts/`，外加在 `55077df` 中恢复的两个 LongMemEval 辅助脚本。除三个文件外，所有文件与来源逐字节相同：`core/knowledge/types.go` 中的导入路径，以及 `verify_paper_numbers.py` 和它重新生成的报告中的仓库路径。[`PROVENANCE.json`](PROVENANCE.json) 为每个文件记录了源路径、源版本和改动前后的 SHA-256，由第 3 步校验。`artifacts/catslog-memory-bench/` 是 `buildsense-ai/catslog-memory-bench` 在 `8500fb8` 版本的逐字节副本，附有自己的清单。归档的各套件文档保留撰写时的方法名（EGM）。
 
-- `core/knowledge` 即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径。
-- `reproduction/` 即 catslog `443fba3` 版本（main，2026-11-28）的 `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}`，以及 catslog `56d3db5` 版本（在该提交之上把方法名从 EGM 改为 PledgeMem，并做了一轮排版与措辞修订，数值未变）的 `docs/paper`。除校验脚本的路径前缀外，所有文件逐字节相同。归档的各套件文档保留撰写时的名称（EGM）。
-
-[`reproduction/EXTRACTION_MANIFEST.json`](reproduction/EXTRACTION_MANIFEST.json) 为每个提取的文件记录了源路径、源版本和改动前后的 SHA-256，由 `selfcheck.py` 负责校验。
-
-以下内容是为本仓库新写的，不属于提取内容：`core/guard`、`core/cmd/pledge-guard`、`pgstore/`、`reproduction/run.py`、`reproduction/guard_parity.py`、`reproduction/gateway/`，以及 `reproduction/model-calls/`（v10–v13 未提交的运行状态，由 `reproduction/tools/pack_model_calls.py` 从原始工作目录打包）。
+为本仓库新写的内容：`core/guard`、`core/cmd/pledge-guard`、`pgstore/`、`reproduce/` 下的全部内容，以及 `artifacts/model-calls/`（v10–v13 的运行状态，CatsLog 从未提交，由 `reproduce/tools/pack_model_calls.py` 从原始工作目录打包）。
 
 ## 许可证
 

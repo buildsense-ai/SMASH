@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """End-to-end self-check of this repository (zero LLM calls, zero database; needs Go >= 1.25).
 
-    python3 -I reproduction/selfcheck.py
+    python3 -I reproduce/selfcheck.py
 
-1. Extraction integrity: every file listed in EXTRACTION_MANIFEST.json exists with the recorded
+1. Extraction integrity: every file listed in PROVENANCE.json exists with the recorded
    SHA-256, and every transformed file maps back byte-for-byte to its catslog source when the
    recorded transform is inverted. The two LongMemEval helpers restored later from catslog 55077df
    (p1-live-eval/longmemeval/proxy.py and common.py) must also have the SHA-256 that the archived
@@ -22,7 +22,7 @@
    in a temporary copy of icml-abc/, and its output must equal the committed step_replay.json
    byte for byte. This re-derives the paper's step-by-step guard counts (e.g. 25/48 for the
    dependency guard on raw retrieval, 7/48 on top of closure delivery).
-4. Archived LoCoMo harness: every file of catslog-memory-bench/ matches its ARCHIVE_MANIFEST.json
+4. Archived LoCoMo harness: every file of artifacts/catslog-memory-bench/ matches its ARCHIVE_MANIFEST.json
    SHA-256 (byte-identical to buildsense-ai/catslog-memory-bench at the recorded revision), and
    its own offline test (lab/check.py) passes in a temporary copy.
 5. LoCoMo numbers: the two LoCoMo analysis files in catslog-memory-bench/results/ have the SHA-256
@@ -37,7 +37,8 @@
    analysis files have the SHA-256 the audit recorded, every arm's accuracy and per-category
    accuracy is re-derived from its 80 per-cue qwen4-max grades, and the audit's rows agree.
 
-Writes reproduction/selfcheck_report.json and exits non-zero on any failure.
+Paths below without a top-level prefix are under artifacts/.
+Writes reproduce/reports/selfcheck_report.json and exits non-zero on any failure.
 """
 from __future__ import annotations
 
@@ -56,12 +57,13 @@ import tempfile
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-ABC = HERE / 'icml-abc'
-OUT = HERE / 'selfcheck_report.json'
+ART = ROOT / 'artifacts'                 # archived evidence (see artifacts/README.md)
+ABC = ART / 'icml-abc'
+OUT = HERE / 'reports' / 'selfcheck_report.json'
 OLD_MOD = 'github.com/buildsense-ai/catslog/internal/knowledge'
 NEW_MOD = 'github.com/buildsense-ai/pledge-mem/core/knowledge'
 REVS = {'S': 'd8613e7', 'R': '606bd87'}   # block -> registered encoder revision (v13 FAILURE-MODES D1)
-VERIFY_SUBS = [('acceptance-artifacts/', 'reproduction/'), ('docs/paper/', 'reproduction/paper/')]
+VERIFY_SUBS = [('acceptance-artifacts/', 'artifacts/'), ('docs/paper/', 'paper/'), ('parents[3]', 'parents[2]')]
 
 
 def sha(b: bytes | str) -> str:
@@ -92,7 +94,7 @@ HELPER_PINS = {
 
 
 def check_manifest() -> dict:
-    m = json.loads((HERE / 'EXTRACTION_MANIFEST.json').read_text())
+    m = json.loads((ROOT / 'PROVENANCE.json').read_text())
     bad = []
     for f in m['files']:
         p = ROOT / f['path']
@@ -111,8 +113,8 @@ def check_manifest() -> dict:
         kinds[f['transform']] = kinds.get(f['transform'], 0) + 1
     pins = {}
     for name, pinned_in in HELPER_PINS.items():
-        h = sha((HERE / 'p1-live-eval/longmemeval' / name).read_bytes())
-        found = {rel: pattern.format(h) in (HERE / rel).read_text() for rel, pattern in pinned_in}
+        h = sha((ART / 'p1-live-eval/longmemeval' / name).read_bytes())
+        found = {rel: pattern.format(h) in (ART / rel).read_text() for rel, pattern in pinned_in}
         pins[name] = {'sha256': h, 'pinned_by': found}
         bad += [{'path': f'p1-live-eval/longmemeval/{name}', 'error': f'SHA-256 differs from the pin in {rel}'}
                 for rel, ok in found.items() if not ok]
@@ -128,8 +130,8 @@ def build_bridge(tmp: pathlib.Path, rev: str) -> pathlib.Path:
     for g in kn.rglob('*.go'):
         g.write_bytes(invert('core_import_path', g.read_bytes()))
     if rev == 'd8613e7':
-        subprocess.run(['git', 'apply', '-p1', str(HERE / 'encoders/knowledge-606bd87-to-d8613e7.patch')], cwd=src, check=True)
-        want = json.loads((HERE / 'encoders/knowledge-d8613e7.sha256.json').read_text())['files']
+        subprocess.run(['git', 'apply', '-p1', str(ART / 'encoders/knowledge-606bd87-to-d8613e7.patch')], cwd=src, check=True)
+        want = json.loads((ART / 'encoders/knowledge-d8613e7.sha256.json').read_text())['files']
         got = {str(p.relative_to(src)): sha(p.read_bytes()) for p in kn.rglob('*') if p.is_file()}
         assert got == want, f'patched tree is not internal/knowledge@d8613e7: {sorted(set(got.items()) ^ set(want.items()))[:4]}'
     (src / 'go.mod').write_text('module github.com/buildsense-ai/catslog\n\ngo 1.25.0\n')
@@ -200,7 +202,7 @@ def check_step_replay() -> dict:
             'fault_step_U_of_48': arms}
 
 
-BENCH = HERE / 'catslog-memory-bench'
+BENCH = ART / 'catslog-memory-bench'
 
 
 def check_bench_archive() -> dict:
@@ -245,7 +247,7 @@ def f1_summary(grades: list[dict]) -> dict:
 
 
 def check_locomo() -> dict:
-    audit = json.loads((HERE / 'p1-live-eval/pareto-audit/analysis_pareto_audit.json').read_text())
+    audit = json.loads((ART / 'p1-live-eval/pareto-audit/analysis_pareto_audit.json').read_text())
     rows = {r['arm']: r for r in audit['unified_table'] if r.get('frontier') == 'locomo_1986'}
     fails = []
     # the archived analysis files are the ones the audit read (it pinned their SHA-256)
@@ -275,7 +277,7 @@ def check_locomo() -> dict:
                 d[f'cat{c}'] != {'n': a[f'cat{c}']['n'], 'meanF1': a[f'cat{c}']['meanF1']} for c in range(1, 6)):
             fails.append(f'{arm}: grades in {LOCOMO_FULL02} give {d}, analysis {a}')
     # the paper's table against the analysis (EN and ZH; the two *_review.tex builds \input these sources)
-    texs = [HERE / 'paper' / f'icml2027_epistemic_graph_memory{s}.tex' for s in ('', '_zh')]
+    texs = [ROOT / 'paper' / f'icml2027_epistemic_graph_memory{s}.tex' for s in ('', '_zh')]
     tables = {p.name: locomo_table(p.read_text()) for p in texs}
     paper = tables[texs[0].name]
     if any(t != paper for t in tables.values()):
@@ -324,7 +326,7 @@ PLUS_CATS = ('causal', 'goal', 'state', 'value')
 
 
 def check_locomo_plus() -> dict:
-    audit = json.loads((HERE / 'p1-live-eval/pareto-audit/analysis_pareto_audit.json').read_text())
+    audit = json.loads((ART / 'p1-live-eval/pareto-audit/analysis_pareto_audit.json').read_text())
     fails, out = [], {}
     for frontier, (rel, folders) in PLUS_FRONTIERS.items():
         pinned = sha((BENCH / rel).read_bytes()) == audit['inputs'][frontier]['sha256']

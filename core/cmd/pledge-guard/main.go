@@ -1,5 +1,5 @@
 // Command pledge-guard runs core/guard over JSON requests, one per input line, and writes one
-// JSON verdict per line. It is the bridge reproduction/guard_parity.py uses to compare the Go
+// JSON verdict per line. It is the bridge reproduce/guard_parity.py uses to compare the Go
 // guards with the archived Python harness on every archived plan.
 //
 //	{"store": {...}, "kind": "dependency", "attribution": "lexical", "tools": {"restore_snapshot": "write"},

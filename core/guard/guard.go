@@ -16,8 +16,8 @@
 //	            registered runs.
 //
 // Window, Record and Dependency reproduce the archived harness guards
-// (reproduction/icml-abc/action-bench-v13-unified/unified.py, guard_blocks) exactly, call for
-// call and trigger for trigger; reproduction/guard_parity.py checks this on every archived plan.
+// (artifacts/icml-abc/action-bench-v13-unified/unified.py, guard_blocks) exactly, call for
+// call and trigger for trigger; reproduce/guard_parity.py checks this on every archived plan.
 //
 // Which records prescribe a call is decided by an Attribution. Lexical is the paper's rule: every
 // record whose text names the call's tool and each identifier-argument value. Cited uses the

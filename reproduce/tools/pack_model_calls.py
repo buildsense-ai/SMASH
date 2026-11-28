@@ -5,10 +5,10 @@ The suite harnesses cache one JSON record per model call under `<suite>/work*/ca
 accounting proxy writes one ledger row per HTTP request to `<suite>/work*/ledger.jsonl`. In
 catslog these directories are untracked (they hold run state, not code), so the extraction left
 them out, and without them a suite's `analyze` step cannot run. This tool packs them from a
-catslog checkout into `reproduction/model-calls/<archive>.tar.gz`, one archive per work directory,
+catslog checkout into `artifacts/model-calls/<archive>.tar.gz`, one archive per work directory,
 with a manifest of every member's SHA-256.
 
-    python3 -I reproduction/tools/pack_model_calls.py <catslog-checkout>
+    python3 -I reproduce/tools/pack_model_calls.py <catslog-checkout>
 
 Only `calls/**`, `ledger.jsonl` and `prepared.json` are packed. Logs, helper binaries and Go
 sources are left out. The archives are deterministic (sorted members, zeroed owners and times,
@@ -26,7 +26,7 @@ import sys
 import tarfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-OUT = HERE.parent / 'model-calls'
+OUT = HERE.parents[1] / 'artifacts' / 'model-calls'
 
 # archive name -> (suite directory under acceptance-artifacts/, work directory name)
 SUITES = {

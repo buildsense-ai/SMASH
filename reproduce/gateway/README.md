@@ -14,11 +14,11 @@ Standard library only. It listens on 127.0.0.1 and logs no request or response b
 ## Replay (no key, no cost)
 
 ```bash
-python3 -I reproduction/gateway/router.py --replay reproduction/model-calls/v13-unified.tar.gz
+python3 -I reproduce/gateway/router.py --replay artifacts/model-calls/v13-unified.tar.gz
 ```
 
 It answers from the archived call records, matched on (alias, SHA-256 of the canonical messages).
-A prompt that is not in the archive gets HTTP 404. `python3 -I reproduction/run.py wire v13` runs
+A prompt that is not in the archive gets HTTP 404. `python3 -I reproduce/run.py wire v13` runs
 this end to end. It starts the router and the proxy, runs `unified.py all` and `analyze` over
 HTTP, and checks that all 2,175 requests hit the archive and that the analysis equals the
 committed one.
@@ -41,8 +41,8 @@ committed one.
 3. Run the suite:
 
    ```bash
-   python3 -I reproduction/run.py live v13 runs/v13 --config my-router.json --smoke   # a few calls first
-   python3 -I reproduction/run.py live v13 runs/v13 --config my-router.json           # the whole suite
+   python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json --smoke   # a few calls first
+   python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json           # the whole suite
    ```
 
    `live` builds a catslog-shaped tree in `runs/v13` and states the original cost before any call.
@@ -73,10 +73,10 @@ the suite's. Use `drop_params` only for fields your provider rejects.
 A replay router can stand in for the provider, so `live` runs end to end without a key:
 
 ```bash
-python3 -I reproduction/gateway/router.py --replay reproduction/model-calls/v13-unified.tar.gz --port 3581 &
+python3 -I reproduce/gateway/router.py --replay artifacts/model-calls/v13-unified.tar.gz --port 3581 &
 # my-router.json: every alias -> {"base_url": "http://127.0.0.1:3581/v1", "model": "<the alias>",
 #                                  "api_key_env": "ANY_SET_VARIABLE"}
-python3 -I reproduction/run.py live v13 runs/v13-replay --config my-router.json --yes
+python3 -I reproduce/run.py live v13 runs/v13-replay --config my-router.json --yes
 ```
 
 Serve one suite's archive at a time, since suites share prompts. This reproduces v13 and v11

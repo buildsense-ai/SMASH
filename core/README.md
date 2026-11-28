@@ -31,12 +31,12 @@ the package stays byte-identical to the revision the experiments ran.
 edges), under whole-plan or step-by-step checking. A fourth guard, `Task`, blocks writes
 prescribed by any record in the withheld set W\*. It is an extension, not in the paper. In the
 paper the guards ran as a Python function in the harness (`unified.py`, `guard_blocks`).
-`reproduction/guard_parity.py` drives `cmd/pledge-guard` and checks that the Go guards block the
+`reproduce/guard_parity.py` drives `cmd/pledge-guard` and checks that the Go guards block the
 same calls for the same triggering records on every archived block-S plan.
 
 Not in this module: the PostgreSQL closure read, search and closure-aware gate. CatsLog runs them
 inside its service; [`pgstore/`](../pgstore/) is a standalone reference implementation, and the
-archived CatsLog E2E report is in `reproduction/arch-hardening/closure-aware-branch/`.
+archived CatsLog E2E report is in `artifacts/arch-hardening/closure-aware-branch/`.
 
 ## Encoder revisions
 
@@ -49,8 +49,8 @@ witness identity.
 | `606bd87`, this module | v10 growth, v11 revision-form, v13 block R |
 | `d8613e7` | v8, v9, edge authoring, v12, v13 block S (source invalidation, Tables 1–2) |
 
-`reproduction/encoders/knowledge-606bd87-to-d8613e7.patch` restores `d8613e7` exactly.
-`reproduction/selfcheck.py` builds both revisions and reproduces every registered closure context.
+`artifacts/encoders/knowledge-606bd87-to-d8613e7.patch` restores `d8613e7` exactly.
+`reproduce/selfcheck.py` builds both revisions and reproduces every registered closure context.
 
 ## Build and test
 
@@ -60,6 +60,6 @@ go vet ./...
 go test ./...
 ```
 
-For a worked caller, see `reproduction/icml-abc/action-bench/graphhelper/main.go`. It builds day
+For a worked caller, see `artifacts/icml-abc/action-bench/graphhelper/main.go`. It builds day
 documents for AgentAction-Bench scenarios and runs them through `EncodeGraphDeliveryView`,
 `MergeWithheld`, and `DeriveWitnessLineage`.

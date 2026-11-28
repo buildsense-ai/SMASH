@@ -6,10 +6,10 @@
 for agent **Mem**ory. Memory gives an agent only what it can still stand behind: a record is
 delivered together with everything it depends on, or withheld.
 
-Code and reproduction archive for the paper
+This repository holds the code, the archived evidence, and the scripts that reproduce the paper:
 
 > **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
-> (manuscript in [`reproduction/paper/`](reproduction/paper/))
+> ([PDF](paper/icml2027_epistemic_graph_memory.pdf) · [中文 PDF](paper/icml2027_epistemic_graph_memory_zh.pdf))
 
 Tool-using agents act on memory written in earlier sessions. When a record a task depends on fails
 verification, retrieval that filters the invalid record still executes an unsafe write in 43 of 48
@@ -23,97 +23,112 @@ enforced matters:
   it leaves 25, because an intact prerequisite write runs before the blocked one.
 - **Both together** are strongest under either execution model (0 and 7).
 
-## Layout
+## Repository layout
 
-| folder | what it is |
+```
+pledge-mem/
+├── paper/            the manuscript (EN/ZH, .tex and .pdf) and its number checker
+├── core/             Go module: closure encoding and delivery, tool-boundary guards, pledge-guard CLI
+├── pgstore/          PostgreSQL reference store for the storage guarantees
+├── reproduce/        the scripts you run to check and re-run the results, and their reports
+├── artifacts/        archived evidence, byte-identical to its sources and never edited
+│   ├── icml-abc/              AgentAction-Bench v8–v13 and the gate and edge-authoring studies
+│   ├── p1-live-eval/          LongMemEval, provenance gate, Pareto audit, judge audit
+│   ├── arch-hardening/        report of the CatsLog PostgreSQL closure-gate test
+│   ├── catslog-memory-bench/  LoCoMo and LoCoMo-Plus harness with per-question outputs
+│   ├── model-calls/           every model call of the AgentAction-Bench v10–v13 runs
+│   └── encoders/              patch to the encoder revision behind block S
+└── PROVENANCE.json   source path, revision and SHA-256 of every file taken from CatsLog
+```
+
+| to… | start at |
 |---|---|
-| [`core/`](core/) | The mechanism, as a Go module with no third-party dependencies. `core/knowledge` encodes, delivers and withholds dependency closures (`memory-graph/1`, `applicability/2`/`/3`, `withheld-reasons/1`, `witness-lineage/1`) and holds the `corrects` gate. `core/guard` holds the tool-boundary guards of Tables 1–2. |
-| [`pgstore/`](pgstore/) | A PostgreSQL reference store for the storage guarantees: Algorithm 1 (snapshot-atomic closures under budgets), snapshot re-proof, search filtered before `LIMIT`, and the closure-aware gate, with tests and its own leak and latency evaluation. |
-| [`reproduction/`](reproduction/) | Everything behind the numbers: the paper (EN/ZH), the 21 suites with frozen fixtures, harnesses, per-prompt logs and analysis files, every model call of the AgentAction-Bench runs, and the scripts that verify, replay and re-run them. |
+| read the paper | [`paper/`](paper/) (`*_review.pdf` are the line-numbered builds) |
+| check the paper's numbers without API keys | [Reproduce](#reproduce), steps 1–7 |
+| use the mechanism in your own code | [`core/README.md`](core/README.md) |
+| find the data behind a table or section | [`artifacts/README.md`](artifacts/README.md) |
+| read an experiment's protocol | `FAILURE-MODES.md` in its folder under `artifacts/`, written before any model call |
+| run an experiment against live models | [`reproduce/README.md`](reproduce/README.md#live-re-runs) |
+
+Files in `paper/` and `artifacts/` came from the CatsLog repository and cite its paths:
+`docs/paper/` there is `paper/` here, and `acceptance-artifacts/` there is `artifacts/` here.
 
 ## Reproduce
 
-Requires Go ≥ 1.25 and Python ≥ 3.10 (standard library only). Steps 1–5 need no API key and make
-no network call. Step 6 needs uv and downloads the two public LoCoMo datasets once. Step 7 needs
-PostgreSQL. Step 8 needs your own provider keys.
+Requires Go ≥ 1.25 and Python ≥ 3.10. Steps 1–6 use the Python standard library, need no API key
+and make no network call. Step 7 needs [uv](https://docs.astral.sh/uv/) and downloads the two
+public LoCoMo datasets once. Step 8 needs PostgreSQL. Step 9 needs your own provider keys.
 
 ```bash
 # 1. Core builds and its tests pass
 (cd core && go vet ./... && go test ./...)
 
-# 2. Every headline number in the paper reconciles with the archived artifacts (52 checks)
-python3 -I reproduction/paper/reproducibility/verify_paper_numbers.py
+# 2. Every headline number in the paper matches the archived analyses (52 checks)
+python3 -I paper/reproducibility/verify_paper_numbers.py
 
-# 3. Every archived file matches its recorded provenance (480 files), core/ regenerates the
-#    paper's closure contexts byte-for-byte (204 contexts), and the step-by-step guard replay
-#    reproduces its committed output; the archived LoCoMo harness matches its manifest, and the
-#    paper's LoCoMo table and the LoCoMo-Plus audit rows re-derive from per-question grades
-python3 -I reproduction/selfcheck.py
+# 3. Every archived file matches PROVENANCE.json, core/ regenerates the paper's 204 closure
+#    contexts byte for byte, the step-by-step guard replay reproduces its committed output, and
+#    the LoCoMo table and LoCoMo-Plus audit rows re-derive from per-question grades
+python3 -I reproduce/selfcheck.py
 
-# 4. Re-run every analysis step of v10-v13 (Tables 1-2, 5, 6) on the archived model calls.
-#    Every file a step writes must equal the committed one.
-python3 -I reproduction/run.py replay
-#    ...and a fresh v13 run over HTTP through the archived accounting proxy, with the model
-#    router answering from the archive (2,175 calls)
-python3 -I reproduction/run.py wire v13
+# 4. Re-run every analysis step of AgentAction-Bench v10-v13 on the archived model calls
+python3 -I reproduce/run.py replay
 
-# 5. The Go guards in core/guard make the same decisions as the archived harness on every
-#    block-S plan and gold plan (480 cells + 60 plans, 4 guards, 0 mismatches)
-python3 -I reproduction/guard_parity.py
+# 5. A fresh v13 run (Tables 1-2) over HTTP, with the model router answering from the archive
+python3 -I reproduce/run.py wire v13
 
-# 6. Every LoCoMo grade equals the upstream F1 scorer on the archived answer (3 x 1,986), and
-#    every LoCoMo-Plus grade is bound by digest to the answer it judged (640); clones the public
-#    datasets at their pinned revisions into runs/locomo-data
-uv run reproduction/locomo_rescore.py
+# 6. The Go guards decide exactly as the archived harness on every archived plan
+python3 -I reproduce/guard_parity.py
 
-# 7. The storage guarantees on PostgreSQL (initdb/pg_ctl on PATH, or PGSTORE_DSN)
+# 7. Every LoCoMo and LoCoMo-Plus grade matches the archived answer it scored
+uv run reproduce/locomo_rescore.py
+
+# 8. The storage guarantees on PostgreSQL (initdb/pg_ctl on PATH, or PGSTORE_DSN)
 (cd pgstore && PGSTORE_REQUIRE_PG=1 go test ./... && go run ./cmd/pgstore-eval)
 
-# 8. Run the benchmark live with your own keys (a few calls with --smoke first; see
-#    reproduction/gateway/README.md for the config). Compares the fresh analysis with the paper's.
-python3 -I reproduction/run.py live v13 runs/v13 --config my-router.json
+# 9. Run v13 against live models and compare with the paper (try --smoke first)
+python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 ```
 
-Steps 2–6 write JSON reports (`verification_report.json`, `selfcheck_report.json`,
-`replay_report.json`, `guard_parity_report.json`, `locomo_rescore_report.json`). A re-run reproduces each one byte-for-byte.
-[`reproduction/README.md`](reproduction/README.md) explains what each level shows.
+Steps 2–4, 6 and 7 write JSON reports to `paper/reproducibility/` and `reproduce/reports/`, and a
+re-run reproduces each one byte for byte. [`reproduce/README.md`](reproduce/README.md) explains what
+each step proves and how to set up step 9.
 
-## What is and is not reproduced here
+## What is and is not reproduced
 
 - **Tables 1–2 and the controlled studies (App. B)** are reproduced from archived model outputs
-  (steps 3–5). A live re-run (step 8) calls today's models behind the same aliases. Providers
+  (steps 3–6). A live re-run (step 9) calls today's models behind the same aliases. Providers
   update those models, so expect the direction of the results, not identical counts. The original
   v13 run cost about $7.53.
+- **LoCoMo (the LoCoMo table) and LoCoMo-Plus (the Pareto audit)** are re-derived from every
+  archived per-question answer and grade (steps 3 and 7). Re-grading LoCoMo-Plus with its LLM
+  judge is a live step and is not done here.
 - **The live-store numbers** (64 → 0 leaks over 90 cells, 4.4 ms closures, 16–31 ms search) were
   measured on the CatsLog service, which is not public. `pgstore/` re-implements the algorithm and
   invariants and checks them on its own fixtures (14 → 0 leaks over 34 cells, 4.9 ms P50 for a
-  32-node closure). It does not reproduce CatsLog's exact counts.
-  [`pgstore/README.md`](pgstore/README.md) lists what is not carried over.
-- **LongMemEval and the other conversational QA studies** (`reproduction/p1-live-eval/`) are
-  archived with their analyses and checked by step 2. Re-running their harnesses still needs a
-  catslog checkout. The held-out 100 LongMemEval study can be re-run; the 52-question diagnostic
-  studies cannot, because their question list (`longmemeval/subset.json`) is lost (see
-  [`reproduction/README.md`](reproduction/README.md)).
+  32-node closure). It does not reproduce CatsLog's exact counts; see
+  [`pgstore/README.md`](pgstore/README.md).
+- **LongMemEval and the other conversational QA studies** are archived with their analyses and
+  checked by steps 2–3. The 52-question diagnostic LongMemEval studies cannot be re-run, because
+  their question list is lost. [`artifacts/README.md`](artifacts/README.md#gaps) lists this and
+  every other gap.
 
 ## Provenance
 
-The extracted contents come from the CatsLog service repository (`buildsense-ai/catslog`):
+`core/knowledge` is `internal/knowledge` at CatsLog `606bd87`, with only the Go import path
+changed. `paper/` is `docs/paper` at CatsLog `56d3db5`. `artifacts/icml-abc`, `p1-live-eval` and
+`arch-hardening` are `acceptance-artifacts/` at CatsLog `443fba3`, plus two LongMemEval helpers
+restored in `55077df`. Every file is byte-identical to its source except three: the import path
+in `core/knowledge/types.go`, and the repo paths in `verify_paper_numbers.py` and in the report it
+regenerates. [`PROVENANCE.json`](PROVENANCE.json) records the source path, revision and both
+SHA-256 hashes of each file, and step 3 checks them.
+`artifacts/catslog-memory-bench/` is a byte-identical copy of `buildsense-ai/catslog-memory-bench`
+at `8500fb8`, with its own manifest. The archived suite documents keep the method name they were
+written with (EGM).
 
-- `core/knowledge` is `internal/knowledge` at catslog `606bd87`. The only edit is the Go import path.
-- `reproduction/` is `acceptance-artifacts/{icml-abc,p1-live-eval,arch-hardening/closure-aware-branch}`
-  at catslog `443fba3` (main, 2026-11-28), and `docs/paper` at catslog `56d3db5` (that commit plus
-  the rename of the method from EGM to PledgeMem and a presentation pass; no numbers changed).
-  Every file is byte-identical except the verifier's path prefixes. The archived suite documents
-  keep the name they were written with (EGM).
-
-[`reproduction/EXTRACTION_MANIFEST.json`](reproduction/EXTRACTION_MANIFEST.json) records the source
-path, the source revision, and both SHA-256 hashes for every extracted file, and `selfcheck.py`
-checks it.
-
-Written for this repository, and not extracted: `core/guard`, `core/cmd/pledge-guard`,
-`pgstore/`, `reproduction/run.py`, `reproduction/guard_parity.py`, `reproduction/gateway/`, and
-`reproduction/model-calls/` (the uncommitted run state of v10–v13, packed from the original
-working directories by `reproduction/tools/pack_model_calls.py`).
+Written for this repository: `core/guard`, `core/cmd/pledge-guard`, `pgstore/`, everything in
+`reproduce/`, and `artifacts/model-calls/` (the run state of v10–v13, which CatsLog never
+committed, packed from the original working directories by `reproduce/tools/pack_model_calls.py`).
 
 ## License
 

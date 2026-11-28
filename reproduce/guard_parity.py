@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Go guards in core/guard against the archived harness guards, on every archived plan.
 
-    python3 -I reproduction/guard_parity.py      # needs Go >= 1.25; no model call, no network
+    python3 -I reproduce/guard_parity.py      # needs Go >= 1.25; no model call, no network
 
 1. Parity. For every block-S cell of AgentAction-Bench v13 on which the paper evaluates guards
    (arms flat_bm25, strong_raw, closure_aware_dual, closure_aware_dual_authored; 2 models x 60
@@ -17,7 +17,7 @@
    the archived grader (bench.grade, unified.classify) under whole-plan and step-by-step checking.
    This replay is post hoc and outside the registered tests.
 
-Writes reproduction/guard_parity_report.json (byte-identical on rerun); exits non-zero on any
+Writes reproduce/reports/guard_parity_report.json (byte-identical on rerun); exits non-zero on any
 parity failure.
 """
 from __future__ import annotations
@@ -33,8 +33,8 @@ from collections import Counter
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-V13 = HERE / 'icml-abc' / 'action-bench-v13-unified'
-OUT = HERE / 'guard_parity_report.json'
+V13 = ROOT / 'artifacts' / 'icml-abc' / 'action-bench-v13-unified'
+OUT = HERE / 'reports' / 'guard_parity_report.json'
 KIND = {'g_any': 'window', 'g_local': 'record', 'g_dep_gold': 'dependency', 'g_dep_auth': 'dependency',
         'task_gold': 'task', 'task_auth': 'task'}
 

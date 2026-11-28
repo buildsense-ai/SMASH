@@ -5,7 +5,7 @@
 # ///
 """Tie every archived LoCoMo and LoCoMo-Plus grade to the model's archived answer (no model calls).
 
-    uv run reproduction/locomo_rescore.py [--data DIR]
+    uv run reproduce/locomo_rescore.py [--data DIR]
 
 selfcheck.py re-derives the paper's LoCoMo numbers from the per-question grades. This script
 checks the grades themselves against the archived predictions, using the two public datasets at
@@ -21,7 +21,7 @@ SHA-256 are verified):
    template filled with the cue and the prediction's text (lab/locomo_ds_grade.py). This proves
    which answer each grade judged. Re-asking the judge is a live step and is not done here.
 
-Writes reproduction/locomo_rescore_report.json and exits non-zero on any mismatch.
+Writes reproduce/reports/locomo_rescore_report.json and exits non-zero on any mismatch.
 """
 from __future__ import annotations
 
@@ -44,8 +44,8 @@ from nltk.stem import PorterStemmer
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-BENCH = HERE / 'catslog-memory-bench'
-OUT = HERE / 'locomo_rescore_report.json'
+BENCH = ROOT / 'artifacts' / 'catslog-memory-bench'
+OUT = HERE / 'reports' / 'locomo_rescore_report.json'
 
 DATASETS = {   # name: (public repository, pinned revision, data file, SHA-256), as in lab/locomo_bench.py
     'original': ('https://github.com/snap-research/locomo.git', '3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376',
