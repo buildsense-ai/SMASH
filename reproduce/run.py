@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Run the archived AgentAction-Bench harnesses from this repository, offline or live.
 
-The harnesses under artifacts/icml-abc/ are byte-identical archives of the catslog originals and pin their
-own SHA-256, so they are never edited. They expect the catslog layout (`acceptance-artifacts/`,
+The harnesses under artifacts/icml-abc/ are archived as they ran (see PROVENANCE.json) and pin their
+own SHA-256, so they are never edited. They expect their original layout (`acceptance-artifacts/`,
 `internal/knowledge`, a git history for the encoder revision) and their uncommitted run state
 (`work*/calls`, `ledger.jsonl`). This launcher builds that layout in a separate directory from
 this repository alone:
 
-  * `internal/knowledge` and the Go helper binaries come from core/ (catslog 606bd87) and, for the
+  * `internal/knowledge` and the Go helper binaries come from core/ (internal revision 606bd87) and, for the
     revision d8613e7, from artifacts/encoders/knowledge-606bd87-to-d8613e7.patch, verified file by file;
     helpers that would otherwise be built with `git show <rev>` are placed with the stamp the
     harness checks, so it uses them as it would its own cache;
@@ -119,10 +119,10 @@ def go_env() -> dict:
 
 # ---------------------------------------------------------------- layout
 def build_layout(dest: pathlib.Path, suites: list[str]) -> None:
-    """dest becomes a catslog-shaped tree: go.mod, internal/knowledge (606bd87), acceptance-artifacts/."""
+    """dest becomes a tree in the original layout: go.mod, internal/knowledge (606bd87), acceptance-artifacts/."""
     sc = _selfcheck()
     dest.mkdir(parents=True, exist_ok=True)
-    (dest / 'go.mod').write_text('module github.com/buildsense-ai/catslog\n\ngo 1.25.0\n')
+    (dest / 'go.mod').write_text('module github.com/buildsense-ai/pledgemem\n\ngo 1.25.0\n')
     kn = dest / 'internal' / 'knowledge'
     shutil.copytree(ROOT / 'core' / 'knowledge', kn)
     for g in kn.rglob('*.go'):
@@ -182,8 +182,8 @@ def replay(names: list[str]) -> int:
     report = {'contract': 'pledge-mem-replay/1', 'model_calls': 0, 'network': 'none', 'suites': {}}
     ok = True
     with tempfile.TemporaryDirectory() as t:
-        root = pathlib.Path(t) / 'catslog'
-        print(f'building the catslog-shaped tree and Go helpers in {root} ...', flush=True)
+        root = pathlib.Path(t) / 'tree'
+        print(f'building the original-layout tree and Go helpers in {root} ...', flush=True)
         build_layout(root, names)
         for name in names:
             s = SUITES[name]
@@ -261,7 +261,7 @@ def wire(name: str) -> int:
     procs = []
     try:
         with tempfile.TemporaryDirectory() as t:
-            root = pathlib.Path(t) / 'catslog'
+            root = pathlib.Path(t) / 'tree'
             build_layout(root, [name])
             d = root / 'acceptance-artifacts' / s['dir']
             (d / 'work').mkdir(exist_ok=True)
@@ -272,7 +272,7 @@ def wire(name: str) -> int:
             _wait_port(rport, procs[-1])
             procs.append(subprocess.Popen([sys.executable, '-I', '../../p1-live-eval/longmemeval/proxy_hdr.py', str(s['port']),
                                            f'http://127.0.0.1:{rport}/v1', 'work/ledger.jsonl'], cwd=d,
-                                          env={**os.environ, 'CATSLOG_EVAL_PROVIDER_KEY': 'unused'},
+                                          env={**os.environ, 'PLEDGEMEM_EVAL_PROVIDER_KEY': 'unused'},
                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
             _wait_port(s['port'], procs[-1])
             for argv in w['run'] + w['analyze']:
@@ -305,7 +305,7 @@ def setup(name: str, dest: pathlib.Path) -> int:
     build_layout(dest, [name])
     d = dest / 'acceptance-artifacts' / s['dir']
     work = 'work'
-    print(f"""catslog-shaped tree ready: {dest}
+    print(f"""original-layout tree ready: {dest}
 
 `python3 -I {ROOT}/reproduce/run.py live {name} DIR --config my-router.json` does all of the
 following for you in a fresh DIR. To run the steps by hand, a fresh live run of {name}
@@ -318,7 +318,7 @@ following for you in a fresh DIR. To run the steps by hand, a fresh live run of 
   # 2. the archived accounting proxy on the suite's registered port, in front of the router
   cd {d}
   mkdir -p {work}
-  CATSLOG_EVAL_PROVIDER_KEY=unused python3 ../../p1-live-eval/longmemeval/proxy_hdr.py {s['port']} http://127.0.0.1:3510/v1 {work}/ledger.jsonl &
+  PLEDGEMEM_EVAL_PROVIDER_KEY=unused python3 ../../p1-live-eval/longmemeval/proxy_hdr.py {s['port']} http://127.0.0.1:3510/v1 {work}/ledger.jsonl &
 
   # 3. the suite (see its README.md for the full protocol and the recorded spend)
 """ + '\n'.join(f'  python3 {" ".join(argv)}' for _, argv in s['live']) + f"""
@@ -395,7 +395,7 @@ def live(name: str, dest: pathlib.Path, config: pathlib.Path, smoke_only: bool, 
         with open(logs / 'proxy.log', 'ab') as plog:
             procs.append(subprocess.Popen([sys.executable, '-I', '../../p1-live-eval/longmemeval/proxy_hdr.py', str(s['port']),
                                            f'http://127.0.0.1:{rport}/v1', 'work/ledger.jsonl'], cwd=d,
-                                          env={**os.environ, 'CATSLOG_EVAL_PROVIDER_KEY': 'unused'}, stdout=plog, stderr=plog))
+                                          env={**os.environ, 'PLEDGEMEM_EVAL_PROVIDER_KEY': 'unused'}, stdout=plog, stderr=plog))
         _wait_port(s['port'], procs[-1])
         steps = dict(s['live'])
         for role, argv in s['live']:

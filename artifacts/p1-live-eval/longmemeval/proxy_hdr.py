@@ -6,7 +6,7 @@ Accounting proxy: one measured ledger for every LLM/embedding call.
 
 Clients use base URL  http://127.0.0.1:<port>/t/<system>/<qid>/<stage>/v1
 The proxy strips the /t/<system>/<qid>/<stage> tag, forwards to the upstream
-OpenAI-compatible base, injects the key from CATSLOG_EVAL_PROVIDER_KEY (clients
+OpenAI-compatible base, injects the key from PLEDGEMEM_EVAL_PROVIDER_KEY (clients
 never hold it), and appends one JSONL row per request with provider-reported
 usage and locally measured latency. Request/response bodies are not logged.
 usage: python proxy.py <port> <upstream-base> <ledger.jsonl>
@@ -21,7 +21,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT, UPSTREAM, LEDGER = int(sys.argv[1]), sys.argv[2].rstrip('/'), sys.argv[3]
-KEY = os.environ['CATSLOG_EVAL_PROVIDER_KEY'].strip()
+KEY = os.environ['PLEDGEMEM_EVAL_PROVIDER_KEY'].strip()
 LOCK = threading.Lock()
 
 

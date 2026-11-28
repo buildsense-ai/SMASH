@@ -3,12 +3,13 @@
 [中文](README.zh-CN.md)
 
 The archived evidence behind the paper: fixtures, harnesses, per-call logs, analyses and run
-state. Apart from this README, every file is a byte-identical copy of its source and is never
-edited here. Many harnesses check their own SHA-256 before running, and
-[`../PROVENANCE.json`](../PROVENANCE.json) records the source of each file. To check or re-run anything, use the scripts in
+state, kept as it ran and never edited here. The only change from the sources is the naming
+edit in [`../PROVENANCE.json`](../PROVENANCE.json) (earlier names replaced by PledgeMem, SHA-256
+pins updated to match), which also records the source of each file. Many harnesses check their
+own SHA-256 before running. To check or re-run anything, use the scripts in
 [`../reproduce/`](../reproduce/).
 
-The files cite CatsLog paths: `acceptance-artifacts/` there is `artifacts/` here, and
+The files cite paths in the authors' internal repository: `acceptance-artifacts/` there is `artifacts/` here, and
 `docs/paper/` there is `paper/` here.
 
 ## Contents
@@ -36,10 +37,10 @@ The files cite CatsLog paths: `acceptance-artifacts/` there is `artifacts/` here
 | `p1-live-eval/pareto-audit/` | Cost–accuracy Pareto audit across benchmarks | Fig. 3a, Table 11 |
 | `p1-live-eval/p1-selective-branch/` | Selective Branch on a fresh slice | see its FAILURE-MODES |
 | `p1-live-eval/internal/` | Inputs of the causal 2×2 cells | |
-| `arch-hardening/closure-aware-branch/` | Report of the CatsLog PostgreSQL closure-gate test (64 → 0 leaks over 90 cells) | §4.4, App. B.5 |
-| `catslog-memory-bench/` | `buildsense-ai/catslog-memory-bench` at `8500fb8`: the Pi-agent harness, and per-question outputs behind every row of the LoCoMo table and the Pareto audit's LoCoMo-Plus rows ([ARCHIVE.md](catslog-memory-bench/ARCHIVE.md)) | LoCoMo table (App. D), Fig. 3a |
-| `model-calls/` | The run state of v10–v13, which CatsLog never committed: one record per model call, accounting ledgers and `prepared.json`, in deterministic archives with every member's SHA-256 in `MANIFEST.json` | inputs of steps 4–5 |
-| `encoders/` | Patch from `core/knowledge` (CatsLog `606bd87`) to the `d8613e7` encoder behind block S, with per-file SHA-256 | input of step 3 |
+| `arch-hardening/closure-aware-branch/` | Report of the PostgreSQL closure-gate test on the internal service (64 → 0 leaks over 90 cells) | §4.4, App. B.5 |
+| `pledgemem-bench/` | The internal benchmark repository at `8500fb8`: the Pi-agent harness, and per-question outputs behind every row of the LoCoMo table and the Pareto audit's LoCoMo-Plus rows ([ARCHIVE.md](pledgemem-bench/ARCHIVE.md)) | LoCoMo table (App. D), Fig. 3a |
+| `model-calls/` | The run state of v10–v13, never committed upstream: one record per model call, accounting ledgers and `prepared.json`, in deterministic archives with every member's SHA-256 in `MANIFEST.json` | inputs of steps 4–5 |
+| `encoders/` | Patch from `core/knowledge` (internal revision `606bd87`) to the `d8613e7` encoder behind block S, with per-file SHA-256 | input of step 3 |
 
 [`paper/reproducibility/README.md`](../paper/reproducibility/README.md) gives each suite's split,
 controls and scoring in detail.
@@ -55,7 +56,7 @@ controls and scoring in detail.
 | `*.py`, `run.sh` | The harness, as it ran |
 
 The `work*/` run state is not here. For v10–v13 it is in `model-calls/`. For the other suites it
-is published in `buildsense-ai/catslog` at `5141e42`.
+is not included.
 
 ## Gaps
 
@@ -68,12 +69,12 @@ is published in `buildsense-ai/catslog` at `5141e42`.
   `longmemeval/work/run/attempt_boundaries.json`, `work/heldout100/attempt_boundaries.json` and
   `work/heldout100/quarantine.json`. Its analysis is archived and checked; the script cannot be
   re-run from raw run state.
-- **LoCoMo Flat RAG runner.** `catslog-memory-bench/results/locomo/locomo-flat-rag-8k/runner/`
+- **LoCoMo Flat RAG runner.** `pledgemem-bench/results/locomo/locomo-flat-rag-8k/runner/`
   documents the method but expects its original run folder: pinned wheels, the LoCoMo-Plus
   `build_conv` data and a chunk-embedding index. Its predictions and grades are archived.
 - **LoCoMo frozen Plain and Obelisk arms.** Only their summary scores exist. Neither is a row of
   the LoCoMo table.
-- **The CatsLog service** is not public, so `arch-hardening/` is a report. `pgstore/` checks the
+- **The internal service** is not public, so `arch-hardening/` is a report. `pgstore/` checks the
   same guarantees on its own fixtures.
 - **Local paths.** Five LoCoMo-Plus config and analysis files contain a local path from the
-  original run machine. They are kept byte-identical because the Pareto audit pins their SHA-256.
+  original run machine. They are left as recorded.

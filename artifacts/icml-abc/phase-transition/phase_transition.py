@@ -29,7 +29,7 @@ REPO = HERE.parents[2]
 WORK = HERE / 'work'
 P1 = REPO / 'acceptance-artifacts' / 'p1-live-eval'
 PROXY_PY = P1 / 'longmemeval' / 'proxy.py'
-PROXY_PY_PIN = '22c553ed184486c693adf9c078d2a8cded8142aefbddd6a4068f0dad6906afd0'  # p1-selective-branch/p1_driver.py
+PROXY_PY_PIN = 'b6b592088a5bba0dfc37e34d80898c3bfeacc271b00bb14386107f420e4a8c27'  # p1-selective-branch/p1_driver.py
 FROZEN = [PROXY_PY, P1 / 'dependency-coverage' / 'dependency_coverage.py', P1 / 'dependency-coverage' / 'FAILURE-MODES.md',
           P1 / 'dependency-coverage' / 'closurebytes' / 'main.go', P1 / 'pareto-audit' / 'pareto_audit.py'] + \
          [REPO / 'internal' / 'knowledge' / f for f in ('applicability.go', 'graph.go', 'graph_delivery.go', 'withheld.go', 'ids.go')] + \

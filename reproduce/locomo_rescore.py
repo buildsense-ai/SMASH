@@ -44,7 +44,7 @@ from nltk.stem import PorterStemmer
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-BENCH = ROOT / 'artifacts' / 'catslog-memory-bench'
+BENCH = ROOT / 'artifacts' / 'pledgemem-bench'
 OUT = HERE / 'reports' / 'locomo_rescore_report.json'
 
 DATASETS = {   # name: (public repository, pinned revision, data file, SHA-256), as in lab/locomo_bench.py
@@ -54,8 +54,8 @@ DATASETS = {   # name: (public repository, pinned revision, data file, SHA-256),
              'data/locomo_plus.json', 'af2fc6e5e0e88735e28d8dd1ef474b718861a73beb21779809e3b9e1a4fe3d23'),
 }
 LOCOMO_RUNS = {'flat_rag_8k': ('results/locomo/flat-rag-8k', ''),          # one arm per run: no suffix
-               'diary_only': ('results/locomo/full-02', 'catslog_diary'),
-               'dual': ('results/locomo/full-02', 'catslog_dual')}
+               'diary_only': ('results/locomo/full-02', 'pledgemem_diary'),
+               'dual': ('results/locomo/full-02', 'pledgemem_dual')}
 PLUS_GRADES = ['results/locomo-plus/unified-80', 'results/locomo-plus/branch-only-80',
                'results/locomo-plus/branch-only-80-thinking']   # each holds grades-qwen4max/ and its predictions
 

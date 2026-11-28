@@ -1,8 +1,8 @@
 # 有限上界审计
 
-2026-11-21 · CatsLog 服务实现、客户端合同与本地基准
+2026-11-21 · PledgeMem 服务实现、客户端合同与本地基准
 
-**固定预算限制的是一次完整披露。** 在快照 $T$ 中，若某个 seed 的必读闭包编码需要 $b_T$ 字节且 $b_T>B$，预算为 $B$ 的 graph 请求会整组拒绝。在来源始终可见、其他预算充足的前提下，若 $b_T$ 持续增长且无界，最终会越过任何固定的 $B$。只增加读取次数可以让 $b_T$ 保持不变。判断高频条目是否更容易超限，需要按 seed 热度观察闭包和请求预算的分布。[闭包实现](../../internal/store/agent_knowledge_graph.go) · [论文定理 1](icml2027_epistemic_graph_memory_zh.tex)
+**固定预算限制的是一次完整披露。** 在快照 $T$ 中，若某个 seed 的必读闭包编码需要 $b_T$ 字节且 $b_T>B$，预算为 $B$ 的 graph 请求会整组拒绝。在来源始终可见、其他预算充足的前提下，若 $b_T$ 持续增长且无界，最终会越过任何固定的 $B$。只增加读取次数可以让 $b_T$ 保持不变。判断高频条目是否更容易超限，需要按 seed 热度观察闭包和请求预算的分布。[闭包实现](../../internal/store/agent_knowledge_graph.go) · [论文定理 1](icml2027_pledgemem_zh.tex)
 
 ## 各层上界约束的对象
 
@@ -26,10 +26,10 @@
 | 执行图解析器，4,096 条，1,114,112 B | `runtime_metadata_only`，1 个去重 checkpoint |
 | 执行图解析器，4,097 条，1,114,384 B | `runtime_metadata_partial`，保留该 checkpoint |
 
-复跑时，从 CatsLog 根目录执行以下命令。`CATSLOG_PG_TEST_DSN` 指向允许创建临时 schema 的 UTF-8 测试库。JSONL 中三个具名用例均须为 `pass`，`skip` 表示缺少该项证据。第三个用例另外验证超长行和超过 4 MiB 的解析输入。
+复跑时，从 PledgeMem 根目录执行以下命令。`PLEDGEMEM_PG_TEST_DSN` 指向允许创建临时 schema 的 UTF-8 测试库。JSONL 中三个具名用例均须为 `pass`，`skip` 表示缺少该项证据。第三个用例另外验证超长行和超过 4 MiB 的解析输入。
 
 ```sh
-: "${CATSLOG_PG_TEST_DSN:?set a test PostgreSQL DSN}"
+: "${PLEDGEMEM_PG_TEST_DSN:?set a test PostgreSQL DSN}"
 go test -json -count=1 \
   -run '^(TestAgentKnowledgeGraphFiftyFiveDayCorrectionClosurePostgres|TestScopedReaderEventBudget|TestReadRuntimeEventsBoundsMalformedAndTruncatedRecords)$' \
   ./internal/store ./internal/executiongraph > events.jsonl
@@ -41,5 +41,5 @@ go test -json -count=1 \
 
 1. **预算诊断。** 优先记录触发的预算维度。遍历早停时闭包成员仍未知，暂存节点尚待来源回证。若另设清单查询，须在独立资源预算内完成发现、授权与回证后才能返回标题等元数据。验收同时覆盖预算用尽和祖先撤权，检查错误响应是否泄露节点身份或标题。
 2. **适用态折叠。** graph 请求支持 `"view":"applicability/1"` 与 `view_byte_budget`。服务先按原 `byte_budget` 在同一快照完整回证，再对视图计量（含结尾换行）。`nodes[i].body` 是 `bodies` 的零基索引，可选 `byte_range` 是该 UTF-8 正文的半开字节区间。逐字相同的正文共享存储。已明确合并的条目若出现在同版本后继的正文中，可引用精确字节区间。各条目的 pin、日期、状态及有向关系保留。完整图的 Go JSON 编码 SHA-256 绑定原始支持集合，审计时可用同一 seeds 重读并比较摘要。不同措辞的约束各自占用预算。
-3. **撤权和血缘。** v146 为新写入的单条目、单有机来源日记及其同形派生建立血缘索引。子记录通过外键依赖父版本，祖先正文或 manifest 更新会级联失效。读取时回证当前 scope、根见证字节和撤权记录。运维在事务内调用 `catslog_withdraw_knowledge_witness(principal, source_scope, stream, byte_offset, raw_sha256)` 即可撤销精确版本，撤权随提交生效。原始删除、scope 变化与内容漂移继续接受实时校验。已有未封存历史和多来源图走递归证明路径。Go flatten 保留中间来源、访问和叶子数量护栏。使用墓碑后，服务回滚应选择支持 v146 撤权的版本。
+3. **撤权和血缘。** v146 为新写入的单条目、单有机来源日记及其同形派生建立血缘索引。子记录通过外键依赖父版本，祖先正文或 manifest 更新会级联失效。读取时回证当前 scope、根见证字节和撤权记录。运维在事务内调用 `pledgemem_withdraw_knowledge_witness(principal, source_scope, stream, byte_offset, raw_sha256)` 即可撤销精确版本，撤权随提交生效。原始删除、scope 变化与内容漂移继续接受实时校验。已有未封存历史和多来源图走递归证明路径。Go flatten 保留中间来源、访问和叶子数量护栏。使用墓碑后，服务回滚应选择支持 v146 撤权的版本。
 4. **按 checkpoint 分段读取。** `execution_graph` 接受可选 `epoch` 对象，含半开字节范围 `start`、`end` 和首条 checkpoint 的 `checkpoint_id`。请求须固定 `source_revision`。每窗口最多 4 MiB，整流最多 64 MiB，每次读取仍需扫描并核对完整文件摘要。返回的来源坐标是原始流的绝对坐标，覆盖状态仅适用于所选窗口。真实 PG 回归 `TestExecutionGraphCheckpointEpochPG` 上传 6,000 条记录，按两个相邻窗口复核 checkpoint 链接，并验证错误 pin、错误 checkpoint 和非行边界均拒收。

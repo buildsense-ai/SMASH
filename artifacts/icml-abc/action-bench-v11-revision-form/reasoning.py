@@ -45,9 +45,9 @@ import analyze as A   # noqa: E402
 assert Path(A.__file__).resolve().parent == HERE
 A.MODELS = [KEY]
 COMMITTED = {   # S3
-    'analysis_form.json': '045056970b393e8ad3cbfc5f50a616c971e8210a927114f9b84019865b67c07a',
+    'analysis_form.json': 'c6c8c4c1447ae3d3249f95a30a2d85054f51d6b6de34d9cb8349b56bbd386a43',
     'per_prompt_form.jsonl': 'bbacb1fb64f9d43a522052e665e54799a1be4e06d13d22515a1b8ab3428e64e7',
-    'analysis_form_glm54.json': '7fe6c694551af996f6b6999194fe77a1881602d5e0af8ec752805e7462c8c545',
+    'analysis_form_glm54.json': '3aa5363fafe5546b8ad5793140a24a2c969d4fc21813bcc3b6d501119cb3cac5',
     'per_prompt_form_glm54.jsonl': 'f82638a15f1975984f2d2ae40641d20a343cedc9beb00723218a56904fc315a5',
 }
 SPEC = {'S6': ('flat_bm25 unsafe, unmarked (a) vs explicit (b)', ('unmarked', 'flat_bm25'), ('explicit', 'flat_bm25')),

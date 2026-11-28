@@ -61,7 +61,7 @@ def run():
         if not out.exists():
             subprocess.run(['node', str(REPO / 'acceptance-artifacts' / 'p1-live-eval' / 'internal' / 'scripts' / 'llm-judge.mjs'),
                             str(HERE / 'judge-packet-actualrag20.json'), f'{PROXY}/t/judge2/actualrag20/{p}/v1', JUDGE2, p, str(out)],
-                           check=True, env={**os.environ, 'CATSLOG_EVAL_PROVIDER_KEY': 'proxy-injected'})
+                           check=True, env={**os.environ, 'PLEDGEMEM_EVAL_PROVIDER_KEY': 'proxy-injected'})
 
 
 def analyze():
@@ -89,7 +89,7 @@ def analyze():
     for r in judged:
         last[(r['qid'], r['stage'])] = r['status']
     report = {
-        'contract': 'catslog-icml-judge-calibration-60/1',
+        'contract': 'pledgemem-icml-judge-calibration-60/1',
         'preregistration': 'FAILURE-MODES-ICML-P0P1.md (ea0ed00), Package 4',
         'reference_judge': 'openrouter/qwen/qwen4-max (majority of 3)', 'second_judge': JUDGE2,
         'second_judge_substitution': None if JUDGE2 == 'claude/claude-sonnet-5-5' else f'{JUDGE2} used instead of the pre-registered claude/claude-sonnet-5-5',
@@ -111,7 +111,7 @@ def analyze():
     }
     assert not report['ledger']['final_non_200']
     # Self-check of the human kappa path with the LLM rater (row 4.2): must reproduce report['overall'].
-    rater = {'contract': 'catslog-human-audit-60/1', 'rater': JUDGE2, 'rater_kind': f'llm:{JUDGE2} (NOT HUMAN)',
+    rater = {'contract': 'pledgemem-human-audit-60/1', 'rater': JUDGE2, 'rater_kind': f'llm:{JUDGE2} (NOT HUMAN)',
              'labels': {b: {'correct': j2[b]} for b in key}}
     (OUT / 'llm-rater-scores.json').write_text(json.dumps(rater, indent=1) + '\n')
     r = subprocess.run([sys.executable, str(HERE / 'score_human.py'), 'kappa', str(OUT / 'llm-rater-scores.json')],

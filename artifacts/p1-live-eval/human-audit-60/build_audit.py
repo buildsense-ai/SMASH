@@ -23,9 +23,9 @@ from analyze_causal_2x2 import CX, INT, WR, majority_cases  # noqa: E402
 
 SEED = 20261123
 W = LME / 'work' / 'heldout100'
-LME_ARMS = {'catslog_dual_v2p': 'Dual', 'topic_wiki': 'topic_wiki', 'catslog_branch_only': 'Branch-only', 'catslog_graph': 'Diary-only'}
+LME_ARMS = {'pledgemem_dual_v2p': 'Dual', 'topic_wiki': 'topic_wiki', 'pledgemem_branch_only': 'Branch-only', 'pledgemem_graph': 'Diary-only'}
 CATS = ('knowledge-update', 'temporal-reasoning', 'multi-session', 'abstention')
-LEAK_TERMS = ('catslog', 'branch', 'diary', 'closure', 'premise', 'wiki', 'verified_quote', 'pin=', 'execution log', 'flat_rag', 'graph_memory', 'text_memory')
+LEAK_TERMS = ('pledgemem', 'branch', 'diary', 'closure', 'premise', 'wiki', 'verified_quote', 'pin=', 'execution log', 'flat_rag', 'graph_memory', 'text_memory')
 LME_INSTR = ('Decide whether the delivered answer is correct. It is correct if it contains or is equivalent to the gold answer '
              '(for a count, the same number; for a changed fact, the most recent value). If the gold answer says the question '
              'cannot be answered from the conversation history, the delivered answer is correct only if it says so. Extra '

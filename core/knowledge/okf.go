@@ -17,7 +17,7 @@ const (
 	OKFTypeAgentDailyKnowledge = "Agent Daily Knowledge"
 	// OKFRendererContractVersion identifies this renderer's deterministic
 	// output contract; it changes only when output shape changes.
-	OKFRendererContractVersion = "catslog-okf-0.2/1"
+	OKFRendererContractVersion = "pledgemem-okf-0.2/1"
 	okfReservedBacklinkNote    = "Inbound links are derived at export time from the stored relation graph; they are not part of this document revision's content."
 )
 
@@ -27,7 +27,7 @@ const (
 // claimed by emitting it.
 func AnchorURI(a Anchor) string {
 	var b strings.Builder
-	b.WriteString("catslog-knowledge:/")
+	b.WriteString("pledgemem-knowledge:/")
 	b.WriteString(string(a.Kind))
 	b.WriteString("/")
 	b.WriteString(a.ID)
@@ -93,7 +93,7 @@ func RenderOKF(d Document) (string, error) {
 	fmt.Fprintf(&b, "type: %s\n", yamlString(OKFTypeAgentDailyKnowledge))
 	fmt.Fprintf(&b, "title: %s\n", yamlString(fmt.Sprintf("Agent daily knowledge — %s (%s)", d.DayKey.Date, d.DayKey.Timezone)))
 	fmt.Fprintf(&b, "description: %s\n", yamlString(fmt.Sprintf("Per-day knowledge record for subject %s on %s; revision %s.", d.DayKey.Scope.AgentSubjectID, d.DayKey.Date, d.Revision)))
-	fmt.Fprintf(&b, "resource: %s\n", yamlString("catslog-knowledge:/document/"+d.ID+"@"+d.Revision))
+	fmt.Fprintf(&b, "resource: %s\n", yamlString("pledgemem-knowledge:/document/"+d.ID+"@"+d.Revision))
 	fmt.Fprintf(&b, "status: %s\n", okfStatus(d))
 	fmt.Fprintf(&b, "tags: [%s]\n", strings.Join(yamlStringList(okfTags(d)), ", "))
 	fmt.Fprintf(&b, "generated: { by: %s, at: %s }\n", yamlString(d.GeneratedBy), d.GeneratedAt.UTC().Format("2006-01-02T15:04:05Z"))
@@ -110,10 +110,10 @@ func RenderOKF(d Document) (string, error) {
 	}
 	// producer-defined keys (OKF allows extensions): identity and coverage
 	// stay inspectable without claiming OKF semantics for them.
-	fmt.Fprintf(&b, "x-catslog-contract: %s\n", yamlString(d.ContractVersion))
-	fmt.Fprintf(&b, "x-catslog-document-id: %s\n", yamlString(d.ID))
-	fmt.Fprintf(&b, "x-catslog-previous-revision: %s\n", yamlString(d.PreviousRevision))
-	fmt.Fprintf(&b, "x-catslog-manifest-contract: %s\n", yamlString(d.Manifest.ContractVersion))
+	fmt.Fprintf(&b, "x-pledgemem-contract: %s\n", yamlString(d.ContractVersion))
+	fmt.Fprintf(&b, "x-pledgemem-document-id: %s\n", yamlString(d.ID))
+	fmt.Fprintf(&b, "x-pledgemem-previous-revision: %s\n", yamlString(d.PreviousRevision))
+	fmt.Fprintf(&b, "x-pledgemem-manifest-contract: %s\n", yamlString(d.Manifest.ContractVersion))
 	b.WriteString("---\n\n")
 
 	fmt.Fprintf(&b, "# Agent daily knowledge — %s (%s)\n\n", d.DayKey.Date, d.DayKey.Timezone)

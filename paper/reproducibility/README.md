@@ -1,6 +1,6 @@
 # Reproducibility & Data Protocol Index (`PledgeMem` v9)
 
-This directory provides a self-contained, double-blind-safe index of every benchmark suite, frozen fixture hash, protocol definition, and zero-API-cost verification command backing the claims in *Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation* (v9), whose method is PledgeMem (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory; called EGM, Epistemic-Graph Memory, in earlier drafts and in the archived suite documents).
+This directory provides a self-contained, double-blind-safe index of every benchmark suite, frozen fixture hash, protocol definition, and zero-API-cost verification command backing the claims in *Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation* (v9), whose method is PledgeMem (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory; called PledgeMem, PledgeMem, in earlier drafts and in the archived suite documents).
 
 ---
 

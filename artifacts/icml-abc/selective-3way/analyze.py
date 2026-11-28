@@ -30,7 +30,7 @@ from analyze_causal_2x2 import mcnemar  # noqa: E402
 from dual_branch import BRANCH_BUDGET  # noqa: E402
 from p1_driver import PINNED  # noqa: E402
 
-FLAT, BO, V2, V2P = 'flat_rag', 'catslog_branch_only', 'catslog_dual_v2', 'catslog_dual_v2p'
+FLAT, BO, V2, V2P = 'flat_rag', 'pledgemem_branch_only', 'pledgemem_dual_v2', 'pledgemem_dual_v2p'
 R1, S3, AO = 'selective_r1', 'selective_3way', 'always_on_branch'
 POLICIES = (FLAT, R1, S3, AO)
 DISCARDED = (V2, 'branch_select')
@@ -44,7 +44,7 @@ BUDGET = 1.20
 PRE_DEV_SHA = '0366793aea2af9a343237811e83cda35f21d4e853308641dbd599cc035de21d1'
 P2_SHA = '3e29c113c4ce6c2efc3e4023044f2f4d139dab5a8b9ac5426cdbb01b22d2602f'
 OOD_SHA = 'b5b57bc7ccde88f8bd9cb664b0ef1fe573ec1963a2c95a8fd45c3ea159c68af4'
-# Always-On Dual (catslog_dual_v2p) per-question basis: heldout100 primary row of analysis_pareto_audit.json (projected for P2/OOD)
+# Always-On Dual (pledgemem_dual_v2p) per-question basis: heldout100 primary row of analysis_pareto_audit.json (projected for P2/OOD)
 DUAL_BASIS_FRONTIER = 'lme_heldout100_primary'
 
 
@@ -353,7 +353,7 @@ def main():
     drow = next(r for r in ua if r['frontier'] == DUAL_BASIS_FRONTIER and r['arm'] == V2P)
     dual = {'write_usd_per_q': drow['write_time']['usd_per_q'], 'query_usd_per_q': drow['query_time']['usd_per_q'],
             'total_usd_per_q': drow['total_deployable_usd_per_q'], 'p95_ms': drow['latency_ms']['p95'],
-            'basis': f'analysis_pareto_audit.json unified_table {DUAL_BASIS_FRONTIER} catslog_dual_v2p (projected; accuracy on P2/OOD not measured)'}
+            'basis': f'analysis_pareto_audit.json unified_table {DUAL_BASIS_FRONTIER} pledgemem_dual_v2p (projected; accuracy on P2/OOD not measured)'}
     # ---- features -------------------------------------------------------------------------------------------------
     feats = {q: read(WORK / 'stage_a' / f'{q}.json') for q in fresh}
     assert all(feats[q]['split'] == ('p2_50' if q in set(splits['p2_50']) else 'ood100') for q in fresh)
@@ -422,7 +422,7 @@ def main():
                               'all_variants': [{**v['params'], 'correct': v['correct'], 'fire_rate': v['fire_rate']} for v in dev['variants']]},
             'selective_r1_spec_sha256': policy.R1_SPEC_SHA},
         'arms': {FLAT: 'Route 2 only (Gated Raw = flat_rag on LME, Visible_T gate is identity there), 16,384 B, qwen3-embedding-8b, deepseek-flash',
-                 AO: 'catslog_branch_only: pinned dual_v2 + dual_v2p build_context, strip, 9,216 B Branch cap (P1 code path)',
+                 AO: 'pledgemem_branch_only: pinned dual_v2 + dual_v2p build_context, strip, 9,216 B Branch cap (P1 code path)',
                  R1: 'frozen P1 TEMPORAL_AGG on question text; fired -> Always-On Branch answer, else flat_rag',
                  S3: 'frozen Selective-3Way (§6): Route 1 Closure | Route 3 Branch (Stage-A gated) | Route 2 Gated Raw; zero extra LLM calls'},
         'cost_definitions': {

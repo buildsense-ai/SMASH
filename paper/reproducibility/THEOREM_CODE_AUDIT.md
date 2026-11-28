@@ -1,4 +1,4 @@
-# Formal-to-Code Guarantee Audit (`PledgeMem` v9; EGM in earlier drafts)
+# Formal-to-Code Guarantee Audit (`PledgeMem` v9)
 
 This audit maps every formal statement in the paper (**Definition 1**, **Proposition 1**, **Algorithm 1**, **Invariant 1**, and **Invariant 2(a, b, c)** — explicitly named *Invariants* in v9 to accurately reflect executable storage contracts rather than abstract theorems) directly to the production Go implementation and its executable PostgreSQL verification suites. Every boundary, precondition, and residual caveat is recorded explicitly to eliminate over-claiming.
 

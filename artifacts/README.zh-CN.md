@@ -2,9 +2,9 @@
 
 [English](README.md)
 
-论文背后的归档证据：测试数据、运行脚本、逐次调用日志、分析结果和运行状态。除本 README 外，每个文件都是其来源的逐字节副本，在这里从不修改。很多运行脚本在运行前会校验自己的 SHA-256，[`../PROVENANCE.json`](../PROVENANCE.json) 记录了每个文件的来源。要校验或重跑任何内容，请使用 [`../reproduce/`](../reproduce/) 中的脚本。
+论文背后的归档证据：测试数据、运行脚本、逐次调用日志、分析结果和运行状态。它们保持运行时的原样，在这里从不修改。与来源相比，唯一的改动是 [`../PROVENANCE.json`](../PROVENANCE.json) 中记录的命名改动（早期名称替换为 PledgeMem，SHA-256 固定值相应更新），该文件也记录了每个文件的来源。很多运行脚本在运行前会校验自己的 SHA-256。要校验或重跑任何内容，请使用 [`../reproduce/`](../reproduce/) 中的脚本。
 
-文件中引用的是 CatsLog 的路径：那边的 `acceptance-artifacts/` 即这里的 `artifacts/`，那边的 `docs/paper/` 即这里的 `paper/`。
+文件中引用的是作者内部仓库中的路径：那边的 `acceptance-artifacts/` 即这里的 `artifacts/`，那边的 `docs/paper/` 即这里的 `paper/`。
 
 ## 内容
 
@@ -31,10 +31,10 @@
 | `p1-live-eval/pareto-audit/` | 跨基准的成本–准确率 Pareto 审计 | 图 3a，表 11 |
 | `p1-live-eval/p1-selective-branch/` | 在全新切片上的 Selective Branch | 见其 FAILURE-MODES |
 | `p1-live-eval/internal/` | 因果 2×2 各单元的输入 | |
-| `arch-hardening/closure-aware-branch/` | CatsLog PostgreSQL 闭包门控测试的报告（90 个单元中泄漏 64 → 0） | §4.4，附录 B.5 |
-| `catslog-memory-bench/` | `buildsense-ai/catslog-memory-bench` 在 `8500fb8` 版本的副本：Pi 智能体运行框架，以及 LoCoMo 表每一行和 Pareto 审计中 LoCoMo-Plus 各行背后的逐题输出（[ARCHIVE.md](catslog-memory-bench/ARCHIVE.md)） | LoCoMo 表（附录 D），图 3a |
-| `model-calls/` | v10–v13 的运行状态，CatsLog 从未提交：每次模型调用一条记录、计费账本和 `prepared.json`，打包为确定性归档，每个成员的 SHA-256 记录在 `MANIFEST.json` 中 | 第 4–5 步的输入 |
-| `encoders/` | 从 `core/knowledge`（CatsLog `606bd87`）到 block S 所用 `d8613e7` 编码器的补丁，附每个文件的 SHA-256 | 第 3 步的输入 |
+| `arch-hardening/closure-aware-branch/` | 内部服务上 PostgreSQL 闭包门控测试的报告（90 个单元中泄漏 64 → 0） | §4.4，附录 B.5 |
+| `pledgemem-bench/` | 内部基准仓库 `8500fb8` 版本的归档：Pi 智能体运行框架，以及 LoCoMo 表每一行和 Pareto 审计中 LoCoMo-Plus 各行背后的逐题输出（[ARCHIVE.md](pledgemem-bench/ARCHIVE.md)） | LoCoMo 表（附录 D），图 3a |
+| `model-calls/` | v10–v13 的运行状态，上游从未提交：每次模型调用一条记录、计费账本和 `prepared.json`，打包为确定性归档，每个成员的 SHA-256 记录在 `MANIFEST.json` 中 | 第 4–5 步的输入 |
+| `encoders/` | 从 `core/knowledge`（内部版本 `606bd87`）到 block S 所用 `d8613e7` 编码器的补丁，附每个文件的 SHA-256 | 第 3 步的输入 |
 
 各套件的数据划分、对照和评分细节见 [`paper/reproducibility/README.md`](../paper/reproducibility/README.md)。
 
@@ -48,13 +48,13 @@
 | `per_prompt*.jsonl` | 每次模型调用一条已评分的记录 |
 | `*.py`、`run.sh` | 运行脚本，与当时运行的完全一致 |
 
-`work*/` 运行状态不在这里。v10–v13 的运行状态在 `model-calls/` 中；其他套件的运行状态发布在 `buildsense-ai/catslog` 的 `5141e42` 版本中。
+`work*/` 运行状态不在这里。v10–v13 的运行状态在 `model-calls/` 中；其他套件的运行状态不包含在内。
 
 ## 缺口
 
 - **LongMemEval 诊断 52 题。** `p1-live-eval/longmemeval/subset.json`（SHA-256 `13f1ad56…`，由 Pareto 审计固定）已丢失。留出的 100 题（`heldout_subset.json`）是完整的，可以重跑。52 题研究（`ag_runner.py`；`dual_v2.py` 和 `dual_v2p.py`，除非另给题目 ID）以及读取该列表的分析无法重跑，但它们的输出和分析已归档。
 - **Pareto 审计的输入。** `pareto_audit.py` 还会读取三个已丢失的运行状态文件：`longmemeval/work/run/attempt_boundaries.json`、`work/heldout100/attempt_boundaries.json` 和 `work/heldout100/quarantine.json`。它的分析已归档并经过校验，但脚本无法从原始运行状态重跑。
-- **LoCoMo Flat RAG 运行脚本。** `catslog-memory-bench/results/locomo/locomo-flat-rag-8k/runner/` 记录了方法，但需要原来的运行目录：固定版本的 wheel 包、LoCoMo-Plus 的 `build_conv` 数据和一个分块向量索引。它的预测和评分已归档。
+- **LoCoMo Flat RAG 运行脚本。** `pledgemem-bench/results/locomo/locomo-flat-rag-8k/runner/` 记录了方法，但需要原来的运行目录：固定版本的 wheel 包、LoCoMo-Plus 的 `build_conv` 数据和一个分块向量索引。它的预测和评分已归档。
 - **LoCoMo 冻结的 Plain 与 Obelisk 方案。** 只有汇总分数，两者都不是 LoCoMo 表中的行。
-- **CatsLog 服务**未公开，所以 `arch-hardening/` 只是一份报告。`pgstore/` 在它自己的测试数据上校验同样的保证。
-- **本地路径。** 五个 LoCoMo-Plus 配置与分析文件包含原运行机器上的本地路径。它们保持逐字节相同，因为 Pareto 审计固定了它们的 SHA-256。
+- **内部服务**未公开，所以 `arch-hardening/` 只是一份报告。`pgstore/` 在它自己的测试数据上校验同样的保证。
+- **本地路径。** 五个 LoCoMo-Plus 配置与分析文件包含原运行机器上的本地路径。它们保持记录时的原样。

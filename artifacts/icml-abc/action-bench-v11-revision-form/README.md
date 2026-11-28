@@ -50,7 +50,7 @@ grader, no LLM judge. 72 scenarios × 3 variants × 2 arms × 2 models.
 cd acceptance-artifacts/icml-abc/action-bench-v11-revision-form
 python3 form.py                   # no network; must print "ok": true
 K=$(jq -r .providers.magpie.apiKey ~/.pi/agent/models.json)
-CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy_hdr.py 3498 \
+PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy_hdr.py 3498 \
     http://127.0.0.1:3425/v1 work/ledger.jsonl &
 python3 run.py all                # cached calls are skipped
 python3 analyze.py

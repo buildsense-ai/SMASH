@@ -19,7 +19,7 @@ func TestFeedbackExactBindingAndSubsets(t *testing.T) {
 	for name, mutate := range map[string]func(*FeedbackEvent){
 		"cited not delivered":    func(e *FeedbackEvent) { e.Delivered = nil },
 		"retained not delivered": func(e *FeedbackEvent) { e.Cited = nil; e.Delivered = nil },
-		"fabricated ref":         func(e *FeedbackEvent) { e.Observed[0].Ref = "catslog:knowledge:fake:fake:fake" },
+		"fabricated ref":         func(e *FeedbackEvent) { e.Observed[0].Ref = "pledgemem:knowledge:fake:fake:fake" },
 		"missing pin":            func(e *FeedbackEvent) { e.Observed[0].Anchor.Revision = "" },
 		"duplicate observed":     func(e *FeedbackEvent) { e.Observed = append(e.Observed, e.Observed[0]) },
 		"text escalation":        func(e *FeedbackEvent) { e.Delivered[0].Disclosure = "text" },

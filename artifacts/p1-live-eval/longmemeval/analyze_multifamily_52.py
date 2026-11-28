@@ -13,9 +13,9 @@ from common import HERE, load_case, subset_ids
 from grade import QUALIFIER_RE
 
 MF = HERE / 'work' / 'multifamily_52'
-ARMS = ('flat_rag', 'topic_wiki', 'catslog_graph', 'catslog_branch_only', 'catslog_dual_v2p')
-DUAL = 'catslog_dual_v2p'
-SRC = {'flat_rag': 'run', 'topic_wiki': 'run', 'catslog_graph': 'run', 'catslog_branch_only': 'branch_only_52', DUAL: 'dual_v2p'}
+ARMS = ('flat_rag', 'topic_wiki', 'pledgemem_graph', 'pledgemem_branch_only', 'pledgemem_dual_v2p')
+DUAL = 'pledgemem_dual_v2p'
+SRC = {'flat_rag': 'run', 'topic_wiki': 'run', 'pledgemem_graph': 'run', 'pledgemem_branch_only': 'branch_only_52', DUAL: 'dual_v2p'}
 FAMILIES = {
     'deepseek': {'model': 'deepseek/deepseek-flash', 'roots': {a: HERE / 'work' / SRC[a] for a in ARMS}, 'ledgers': None},
     'glm': {'model': 'auto/glm-5.3', 'roots': {a: MF / 'glm-5.3' for a in ARMS}, 'ledgers': MF / 'glm-5.3' / 'ledger.jsonl'},
@@ -65,7 +65,7 @@ def main():
     copy_bad = [f'{a}/{q}' for a in ARMS for q in qids
                 if (MF / 'contexts' / a / f'{q}.json').read_bytes() != (HERE / 'work' / SRC[a] / 'contexts' / a / f'{q}.json').read_bytes()]
     assert not copy_bad, copy_bad
-    out = {'contract': 'catslog-icml-multifamily-52/1', 'preregistration': 'FAILURE-MODES-ICML-P0P1.md (ea0ed00), Package 2',
+    out = {'contract': 'pledgemem-icml-multifamily-52/1', 'preregistration': 'FAILURE-MODES-ICML-P0P1.md (ea0ed00), Package 2',
            'questions': len(qids), 'budget_bytes': 16384, 'judge_model': 'openrouter/qwen/qwen4-max', 'judge_passes': 3,
            'families': {}, 'checks': {'context_copies_byte_identical': {'files': len(ARMS) * len(qids), 'mismatch': copy_bad}}}
     pooled = {a: [] for a in ARMS}

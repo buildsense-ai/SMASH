@@ -1,5 +1,5 @@
 """P1 live run driver (FAILURE-MODES.md here; spec pareto-audit/P1-SELECTIVE-BRANCH-SPEC.md §5, pre-registered at 31d8f11).
-Two live arms only: flat_rag and catslog_branch_only (Always-On Branch). Selective-R1 is derived offline (analyze_p1.py).
+Two live arms only: flat_rag and pledgemem_branch_only (Always-On Branch). Selective-R1 is derived offline (analyze_p1.py).
 usage: longmemeval/.venv/bin/python p1_driver.py [prep|contexts|answers|grades|all] [qid ...]
 Needs proxies: system ledger on :3488 (work/ledger.jsonl), judge ledger on :3487 (work/ledger-judge.jsonl).
 """
@@ -22,20 +22,20 @@ SLICE = HERE.parent / 'pareto-audit' / 'p1_fresh_slice_n100.json'
 SLICE_SHA = 'b5b57bc7ccde88f8bd9cb664b0ef1fe573ec1963a2c95a8fd45c3ea159c68af4'
 SYS_PROXY, JUDGE_PROXY = 'http://127.0.0.1:3488', 'http://127.0.0.1:3487'
 LEDGER, JLEDGER = WORK / 'ledger.jsonl', WORK / 'ledger-judge.jsonl'
-ARMS = ('flat_rag', 'catslog_branch_only')
-V2, V2P, BO = 'catslog_dual_v2', 'catslog_dual_v2p', 'catslog_branch_only'
+ARMS = ('flat_rag', 'pledgemem_branch_only')
+V2, V2P, BO = 'pledgemem_dual_v2', 'pledgemem_dual_v2p', 'pledgemem_branch_only'
 CTX_KEYS = {'flat_rag': [('flat_rag', 'index'), ('flat_rag', 'retrieve')],
             BO: [(V2, 'index'), (V2, 'retrieve'), (V2, 'facet_plan'), (V2, 'branch_select'), (V2P, 'branch_select')]}
 DISCARDED_STAGE = (V2, 'branch_select')   # output replaced by dual_v2p (as executed, not deployable)
 PINNED = {'answer.py': '7420e50218c29ff3a489c825e4b2f6270d397ed75bd437ee0de25abb1f8c4180',
           'grade.py': '8fc245a8e70e9d1789c181c8e9efc1356c14010fceccb392ea84b95c4888d681',
-          'common.py': '1c2cc3d793490b671e2bbd469e97c867ac75aa085233d719822be2a3213c17be',
+          'common.py': '4d7def4034196e1fd5db8019d9a0b512393965dfacd83d21d50d9368e2919727',
           'dual_branch.py': 'c2513a67397d662169f770d7e0aa09fc752aceca648ff28affd0645f14b6231b',
-          'dual_v2.py': '81210938326a81e650fec2109d73a9f0862b59d3f18004441aa3c751d9dd6697',
-          'dual_v2p.py': '737617b510dad0ec71f85856d2e3ff3ae85f5420f12f75636e6ad2788fbf73b2',
+          'dual_v2.py': '30a63b21f62ca800ac7cd5dbd63824b2cbda9d04aabbe806927dad19f23dc352',
+          'dual_v2p.py': '6ef198b0708a91a9b50746888a1db4239096d2cbc1702d2e6e888b6d54735e5e',
           'systems.py': '732db4a886a8e7f6fe4143e27e9a33df478716a8e39b7057feb5c848b6cf47ab',
-          'proxy.py': '22c553ed184486c693adf9c078d2a8cded8142aefbddd6a4068f0dad6906afd0',
-          'branch_strip.py': 'f72801a28ce374e680f7ab8f05a1150bf9450f5c8cd3ca014ec63b549b80c03f',
+          'proxy.py': 'b6b592088a5bba0dfc37e34d80898c3bfeacc271b00bb14386107f420e4a8c27',
+          'branch_strip.py': '249dfba33c2e1a102f2ece5e8e68f49e70727fc0d9e821c6c50a4c9567833859',
           'data/evaluate_qa.py': 'ecce9c4c79dc89d99534ac17b383a5cbb5b9f0c69ee98adaf0684742e3d95251'}
 HALT = threading.Event()
 QLOCK = threading.Lock()
@@ -87,7 +87,7 @@ def env(proxy):
     for v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS', 'NUMEXPR_NUM_THREADS'):
         e[v] = '1'
     e.update(LME_WORK=str(WORK), LME_PROXY=proxy, PYTHONDONTWRITEBYTECODE='1', TOKENIZERS_PARALLELISM='false')
-    e.pop('CATSLOG_EVAL_PROVIDER_KEY', None)   # clients never hold the key; only the proxies do
+    e.pop('PLEDGEMEM_EVAL_PROVIDER_KEY', None)   # clients never hold the key; only the proxies do
     return e
 
 

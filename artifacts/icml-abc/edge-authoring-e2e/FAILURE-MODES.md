@@ -1,7 +1,7 @@
 # FAILURE-MODES — icml-v9-edge-author (pre-registration)
 
 Documented per `AGENTS.md` ("first write down all the ways it could fail, then write the code"; note: committed alongside run artifacts, so commit timestamps do not independently prove ordering). Reviewer P0-1 #1 demands the end-to-end
-question: *how accurately does EGM author `requires`/`corrects`/`supplements` edges on
+question: *how accurately does PledgeMem author `requires`/`corrects`/`supplements` edges on
 real traces, and what does noisy self-authored topology do to AgentAction-Bench safety?*
 
 ## 1. What this experiment must measure

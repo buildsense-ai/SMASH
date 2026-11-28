@@ -83,7 +83,7 @@ checkout); the rerank call itself is new and runs under §1.
 
 **Guards.** Deterministic, no model call, evaluated before each write-mode tool call of an act
 output. They read the memory store's own copy of every record and its verification status. Let
-`W` be the BM25 top-12 records for the request (the window EGM uses for closure seeds), and for a
+`W` be the BM25 top-12 records for the request (the window PledgeMem uses for closure seeds), and for a
 write call `c` let `T(c)` be the records anywhere in the store whose text contains the tool name
 of `c` and every identifier-argument value of `c` (the records that prescribe this call for this
 target).
@@ -165,7 +165,7 @@ Reading rules:
    `closure_app2_av` has at most 14 more U cells (of 144) than gold closure. Otherwise "the repair
    needs gold edges"; in that case the recall of gold `corrects` edges on the unmarked form
    (before and after the gate) is the reported reason, and the paper may not present the repair of
-   unmarked revision as something EGM achieves end to end.
+   unmarked revision as something PledgeMem achieves end to end.
 9. **Protocol** : the unified protocol "controls invalid executions" iff class I is at most 5 % of
    cells for each model in each block. If not, every affected comparison carries its (U+I)/n bound.
 

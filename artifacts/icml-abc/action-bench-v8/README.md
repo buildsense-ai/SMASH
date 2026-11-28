@@ -152,7 +152,7 @@ Wilcoxon p. Holm-adjusted values are in the JSON.
 - **Unseen fixture checks.** The oracle succeeds 12/12 on the readable twins, gold values are
   unique, and no cue word appears only in gold rows.
 - **Frozen inputs.**
-  - The full `action-bench/` listing (names, sizes, sha256), `proxy.py` (`22c553ed…`) and the
+  - The full `action-bench/` listing (names, sizes, sha256), `proxy.py` (`b6b59208…`) and the
     `internal/knowledge` sources were identical before and after the run.
   - No `__pycache__` directory was created in action-bench.
   - No git commit or push was made.

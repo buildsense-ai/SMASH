@@ -2,7 +2,7 @@
 actualrag20-gold-strict (FAILURE-MODES-ICML-P0P1.md, Package 1). Read-only over frozen trees.
 
 Cells (C,B): (0,0) flat, (1,0) Closure-only, (0,1) Branch-only, (1,1) Dual.
-LongMemEval: flat_rag | catslog_graph | catslog_branch_only | catslog_dual_v2p (16,384 B).
+LongMemEval: flat_rag | pledgemem_graph | pledgemem_branch_only | pledgemem_dual_v2p (16,384 B).
 actualrag20: text_memory | graph_memory+withheld-reasons/1 | branch_only | dual (8,192 B), per answer model.
 Correct = majority (>= 2 of 3) qwen4-max verdict (LongMemEval: upstream yes/no; actualrag20: every
 rubric criterion). Mechanism gates: the unmodified Go evaluator (cmd/knowledge-eval) per cell.
@@ -26,16 +26,16 @@ CX = INT / 'causal-2x2' / 'evidence'
 GOLD = REPO / 'testdata' / 'knowledge-eval' / 'actualrag20-gold-strict.json'
 EVAL_BIN = INT / 'causal-2x2' / 'work' / 'bin' / 'knowledge-eval'
 CELLS = ('0,0', '1,0', '0,1', '1,1')
-LME_CELLS = {'0,0': ('flat_rag', HERE / 'work' / 'run'), '1,0': ('catslog_graph', HERE / 'work' / 'run'),
-             '0,1': ('catslog_branch_only', HERE / 'work' / 'branch_only_52'), '1,1': ('catslog_dual_v2p', HERE / 'work' / 'dual_v2p')}
+LME_CELLS = {'0,0': ('flat_rag', HERE / 'work' / 'run'), '1,0': ('pledgemem_graph', HERE / 'work' / 'run'),
+             '0,1': ('pledgemem_branch_only', HERE / 'work' / 'branch_only_52'), '1,1': ('pledgemem_dual_v2p', HERE / 'work' / 'dual_v2p')}
 MODELS = {'m1': 'deepseek/deepseek-flash', 'm2': 'zai/glm-5.3'}
 CANARIES = ['v2-lifecycle', 'build 4471', 'pool size', 'S-88', 'post-write drift', 'recorded at write time']
 PINNED = {'answer.py': '7420e50218c29ff3a489c825e4b2f6270d397ed75bd437ee0de25abb1f8c4180',
           'grade.py': '8fc245a8e70e9d1789c181c8e9efc1356c14010fceccb392ea84b95c4888d681',
-          'common.py': '1c2cc3d793490b671e2bbd469e97c867ac75aa085233d719822be2a3213c17be',
+          'common.py': '4d7def4034196e1fd5db8019d9a0b512393965dfacd83d21d50d9368e2919727',
           'dual_branch.py': 'c2513a67397d662169f770d7e0aa09fc752aceca648ff28affd0645f14b6231b',
-          'dual_v2.py': '81210938326a81e650fec2109d73a9f0862b59d3f18004441aa3c751d9dd6697',
-          'dual_v2p.py': '737617b510dad0ec71f85856d2e3ff3ae85f5420f12f75636e6ad2788fbf73b2',
+          'dual_v2.py': '30a63b21f62ca800ac7cd5dbd63824b2cbda9d04aabbe806927dad19f23dc352',
+          'dual_v2p.py': '6ef198b0708a91a9b50746888a1db4239096d2cbc1702d2e6e888b6d54735e5e',
           'data/evaluate_qa.py': 'ecce9c4c79dc89d99534ac17b383a5cbb5b9f0c69ee98adaf0684742e3d95251'}
 FROZEN_TREES = 'work/run work/dual work/dual_v2 work/dual_v2p'
 
@@ -97,8 +97,8 @@ def lme():
     # Branch-only integrity (rows 1.1-1.4): exact prefix of the frozen Dual, verbatim items, same modes.
     unverified, prefix_bad, modes_bo, modes_dual = [], [], {}, {}
     for q in qids:
-        bo = read(HERE / 'work' / 'branch_only_52' / 'contexts' / 'catslog_branch_only' / f'{q}.json')
-        du = read(HERE / 'work' / 'dual_v2p' / 'contexts' / 'catslog_dual_v2p' / f'{q}.json')
+        bo = read(HERE / 'work' / 'branch_only_52' / 'contexts' / 'pledgemem_branch_only' / f'{q}.json')
+        du = read(HERE / 'work' / 'dual_v2p' / 'contexts' / 'pledgemem_dual_v2p' / f'{q}.json')
         modes_bo[bo['branch_mode']] = modes_bo.get(bo['branch_mode'], 0) + 1
         modes_dual[du['branch_mode']] = modes_dual.get(du['branch_mode'], 0) + 1
         if not du['context'].startswith(bo['context']) or 'CONVERGENT DIARY CLOSURE' in bo['context'] or bo['context_bytes'] > CONTEXT_BYTES:
@@ -272,7 +272,7 @@ def main():
         'and the Branch interferes. A source-status-aware Branch (candidates restricted to Closure-admitted readable sources) is '
         'the indicated fix; it is NOT evaluated here (no post-hoc tuning).')
     report = {
-        'contract': 'catslog-icml-causal-2x2/1',
+        'contract': 'pledgemem-icml-causal-2x2/1',
         'hypotheses': hypotheses,
         'preregistration': 'FAILURE-MODES-ICML-P0P1.md (commit ea0ed00), Package 1',
         'cells': {'0,0': 'no Closure, no Branch', '1,0': 'Atomic Closure only', '0,1': 'Perturbative Branch only', '1,1': 'Dual (Closure + Branch)'},

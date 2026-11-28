@@ -1,7 +1,7 @@
 # End-to-End LLM Edge Authoring — Precision/Recall & Noisy-Edge AgentAction-Bench (icml-v9-edge-author)
 
 This experiment removes the "oracle edge" assumption completely (reviewer P0-1 #1): instead of
-feeding `scenarios_48`/`unseen_faults_12` gold `links` to the graph encoders, EGM **authors its own
+feeding `scenarios_48`/`unseen_faults_12` gold `links` to the graph encoders, PledgeMem **authors its own
 `requires`/`corrects`/`supplements` edges** from the raw edge-stripped records — exactly what a
 deployment sees when logs arrive — and we measure both (a) how accurate those edges are, and
 (b) what the noisy topology does to downstream action safety.

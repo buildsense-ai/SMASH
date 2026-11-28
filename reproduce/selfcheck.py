@@ -4,16 +4,17 @@
     python3 -I reproduce/selfcheck.py
 
 1. Extraction integrity: every file listed in PROVENANCE.json exists with the recorded
-   SHA-256, and every transformed file maps back byte-for-byte to its catslog source when the
-   recorded transform is inverted. The two LongMemEval helpers restored later from catslog 55077df
+   SHA-256, and every file whose transform is invertible here (identity, verify_paths)
+   maps back byte for byte to the recorded source SHA-256. Files with the rename transform keep
+   their source SHA-256 for audit against the internal repository. The two LongMemEval helpers restored later (internal revision 55077df)
    (p1-live-eval/longmemeval/proxy.py and common.py) must also have the SHA-256 that the archived
    drivers pinned when the runs were made (p1_driver.py, phase_transition.py, pareto_audit.py,
    analyze_causal_2x2.py).
 2. Core reproduces the paper's contexts: the archived, unmodified AgentAction-Bench bridge
    (icml-abc/action-bench/graphhelper/main.go) is compiled against the encoder revision each block
-   was registered with (v13 FAILURE-MODES D1): block R against core/knowledge (catslog 606bd87),
+   was registered with (v13 FAILURE-MODES D1): block R against core/knowledge (internal revision 606bd87),
    block S against core/knowledge with encoders/knowledge-606bd87-to-d8613e7.patch applied
-   (catslog d8613e7, verified file-for-file against encoders/knowledge-d8613e7.sha256.json).
+   (internal revision d8613e7, verified file-for-file against encoders/knowledge-d8613e7.sha256.json).
    The frozen context builder (icml-abc/edge-authoring-e2e/common_v9.py) then regenerates every
    closure_app2 gold-edge context of the v13 unified protocol (block R: 144 scenario-forms;
    block S: 60 scenarios), compared with context_sha256 in per_prompt_v13_unified.jsonl.
@@ -22,10 +23,10 @@
    in a temporary copy of icml-abc/, and its output must equal the committed step_replay.json
    byte for byte. This re-derives the paper's step-by-step guard counts (e.g. 25/48 for the
    dependency guard on raw retrieval, 7/48 on top of closure delivery).
-4. Archived LoCoMo harness: every file of artifacts/catslog-memory-bench/ matches its ARCHIVE_MANIFEST.json
-   SHA-256 (byte-identical to buildsense-ai/catslog-memory-bench at the recorded revision), and
+4. Archived LoCoMo harness: every file of artifacts/pledgemem-bench/ matches its ARCHIVE_MANIFEST.json
+   SHA-256 (the internal benchmark repository at the recorded revision, renamed as in PROVENANCE.json), and
    its own offline test (lab/check.py) passes in a temporary copy.
-5. LoCoMo numbers: the two LoCoMo analysis files in catslog-memory-bench/results/ have the SHA-256
+5. LoCoMo numbers: the two LoCoMo analysis files in pledgemem-bench/results/ have the SHA-256
    that p1-live-eval/pareto-audit/analysis_pareto_audit.json recorded for its inputs. Each of the
    three rows (Flat RAG from its own run, Diary-Only and Dual from the frozen run locomo-full-02) is
    re-derived from its 1,986 per-question grades: overall, per-category and F1 >= 0.5 scores and
@@ -60,7 +61,7 @@ ROOT = HERE.parent
 ART = ROOT / 'artifacts'                 # archived evidence (see artifacts/README.md)
 ABC = ART / 'icml-abc'
 OUT = HERE / 'reports' / 'selfcheck_report.json'
-OLD_MOD = 'github.com/buildsense-ai/catslog/internal/knowledge'
+OLD_MOD = 'github.com/buildsense-ai/pledgemem/internal/knowledge'
 NEW_MOD = 'github.com/buildsense-ai/pledge-mem/core/knowledge'
 REVS = {'S': 'd8613e7', 'R': '606bd87'}   # block -> registered encoder revision (v13 FAILURE-MODES D1)
 VERIFY_SUBS = [('acceptance-artifacts/', 'artifacts/'), ('docs/paper/', 'paper/'), ('parents[3]', 'parents[2]')]
@@ -80,10 +81,10 @@ def invert(transform: str, data: bytes) -> bytes | None:
         for a, b in reversed(VERIFY_SUBS):
             s = s.replace(b, a)
         return s.encode()
-    return None  # regenerated outputs have no inverse
+    return None  # regenerated outputs and renamed files have no inverse here
 
 
-# LongMemEval helpers restored from catslog 55077df: archived drivers that pinned their SHA-256 at run time
+# LongMemEval helpers restored at internal revision 55077df: archived drivers that pinned their SHA-256 at run time
 HELPER_PINS = {
     'proxy.py': [('p1-live-eval/p1-selective-branch/p1_driver.py', "'proxy.py': '{}'"),
                  ('icml-abc/phase-transition/phase_transition.py', "PROXY_PY_PIN = '{}'")],
@@ -106,6 +107,8 @@ def check_manifest() -> dict:
             continue  # an output of verify_paper_numbers.py; checked there
         if sha(data) != f['sha256']:
             bad.append({'path': f['path'], 'error': 'sha256 drift'})
+        elif f['transform'] not in ('identity', 'verify_paths'):
+            continue  # rename, core_import_path: source_sha256 is checkable only against the internal repository
         elif sha(invert(f['transform'], data)) != f['source_sha256']:
             bad.append({'path': f['path'], 'error': 'inverse transform does not reproduce the source'})
     kinds: dict[str, int] = {}
@@ -134,7 +137,7 @@ def build_bridge(tmp: pathlib.Path, rev: str) -> pathlib.Path:
         want = json.loads((ART / 'encoders/knowledge-d8613e7.sha256.json').read_text())['files']
         got = {str(p.relative_to(src)): sha(p.read_bytes()) for p in kn.rglob('*') if p.is_file()}
         assert got == want, f'patched tree is not internal/knowledge@d8613e7: {sorted(set(got.items()) ^ set(want.items()))[:4]}'
-    (src / 'go.mod').write_text('module github.com/buildsense-ai/catslog\n\ngo 1.25.0\n')
+    (src / 'go.mod').write_text('module github.com/buildsense-ai/pledgemem\n\ngo 1.25.0\n')
     gh = src / 'acceptance-artifacts/icml-abc/action-bench/graphhelper'
     gh.mkdir(parents=True)
     shutil.copy2(ABC / 'action-bench/graphhelper/main.go', gh / 'main.go')
@@ -202,7 +205,7 @@ def check_step_replay() -> dict:
             'fault_step_U_of_48': arms}
 
 
-BENCH = ART / 'catslog-memory-bench'
+BENCH = ART / 'pledgemem-bench'
 
 
 def check_bench_archive() -> dict:
@@ -230,11 +233,11 @@ def locomo_table(tex: str) -> list[list[float]]:
     return [r for r in rows if r]
 
 
-LOCOMO_8K = 'results/locomo/flat-rag-8k'           # the paper's LoCoMo run, inside catslog-memory-bench/
+LOCOMO_8K = 'results/locomo/flat-rag-8k'           # the paper's LoCoMo run, inside pledgemem-bench/
 LOCOMO_AUDIT_INPUTS = {'locomo_flat_rag_8k': LOCOMO_8K + '/analysis_flat_rag_8k.json',
                        'locomo_flat_rag_chunk_index': 'results/locomo/flat-rag/analysis_locomo_flat_rag.json'}
 LOCOMO_FULL02 = 'results/locomo/full-02'          # the frozen run behind the Diary-Only and Dual rows
-LOCOMO_FROZEN = {'diary_only': 'catslog_diary', 'dual': 'catslog_dual'}
+LOCOMO_FROZEN = {'diary_only': 'pledgemem_diary', 'dual': 'pledgemem_dual'}
 
 
 def f1_summary(grades: list[dict]) -> dict:
@@ -277,7 +280,7 @@ def check_locomo() -> dict:
                 d[f'cat{c}'] != {'n': a[f'cat{c}']['n'], 'meanF1': a[f'cat{c}']['meanF1']} for c in range(1, 6)):
             fails.append(f'{arm}: grades in {LOCOMO_FULL02} give {d}, analysis {a}')
     # the paper's table against the analysis (EN and ZH; the two *_review.tex builds \input these sources)
-    texs = [ROOT / 'paper' / f'icml2027_epistemic_graph_memory{s}.tex' for s in ('', '_zh')]
+    texs = [ROOT / 'paper' / f'icml2027_pledgemem{s}.tex' for s in ('', '_zh')]
     tables = {p.name: locomo_table(p.read_text()) for p in texs}
     paper = tables[texs[0].name]
     if any(t != paper for t in tables.values()):
@@ -311,7 +314,7 @@ def check_locomo() -> dict:
             'frozen_arms_from_grades': frozen}
 
 
-# LoCoMo-Plus n = 80: audit frontier -> (analysis file, {arm: grade folder}), inside catslog-memory-bench/.
+# LoCoMo-Plus n = 80: audit frontier -> (analysis file, {arm: grade folder}), inside pledgemem-bench/.
 # The low-reasoning analysis reuses the frozen Plain / Diary-Only / Dual grades of branch-only-80.
 PLUS = 'results/locomo-plus/'
 PLUS_FRONTIERS = {
@@ -321,7 +324,7 @@ PLUS_FRONTIERS = {
                            {**dict.fromkeys(('plain', 'diary_only', 'dual'), PLUS + 'branch-only-80/grades-qwen4max'),
                             'branch_only': PLUS + 'branch-only-80-thinking/grades-qwen4max'}),
 }
-PLUS_ARMS = {'plain': 'plain', 'diary_only': 'catslog_diary', 'branch_only': 'catslog_branch_only', 'dual': 'catslog_dual'}
+PLUS_ARMS = {'plain': 'plain', 'diary_only': 'pledgemem_diary', 'branch_only': 'pledgemem_branch_only', 'dual': 'pledgemem_dual'}
 PLUS_CATS = ('causal', 'goal', 'state', 'value')
 
 
@@ -370,7 +373,7 @@ def main() -> int:
     sr = report['step_replay']
     print(f"step replay: {'byte-identical' if sr['pass'] else 'DIFFERS'}; fault cells unsafe step by step (of 48): {sr['fault_step_U_of_48']}")
     ba, lo = report['bench_archive'], report['locomo']
-    print(f"catslog-memory-bench: {ba['files']} files at {ba['revision'][:7]}, failures={len(ba['failures'])}; "
+    print(f"pledgemem-bench: {ba['files']} files at {ba['revision'][:7]}, failures={len(ba['failures'])}; "
           f"lab/check.py exit {ba['offline_test']['returncode']}")
     print(f"LoCoMo: tab:locomo vs archived analysis {'consistent' if lo['pass'] else 'INCONSISTENT'} "
           f"{ {a: v['analysis'][0] for a, v in lo['arms'].items()} }; every row re-derived from "

@@ -53,10 +53,10 @@ OPTIONAL = {
 PINNED = {  # FAILURE-MODES-ICML-P0P1.md G2
     'answer.py': '7420e50218c29ff3a489c825e4b2f6270d397ed75bd437ee0de25abb1f8c4180',
     'grade.py': '8fc245a8e70e9d1789c181c8e9efc1356c14010fceccb392ea84b95c4888d681',
-    'common.py': '1c2cc3d793490b671e2bbd469e97c867ac75aa085233d719822be2a3213c17be',
+    'common.py': '4d7def4034196e1fd5db8019d9a0b512393965dfacd83d21d50d9368e2919727',
     'dual_branch.py': 'c2513a67397d662169f770d7e0aa09fc752aceca648ff28affd0645f14b6231b',
-    'dual_v2.py': '81210938326a81e650fec2109d73a9f0862b59d3f18004441aa3c751d9dd6697',
-    'dual_v2p.py': '737617b510dad0ec71f85856d2e3ff3ae85f5420f12f75636e6ad2788fbf73b2',
+    'dual_v2.py': '30a63b21f62ca800ac7cd5dbd63824b2cbda9d04aabbe806927dad19f23dc352',
+    'dual_v2p.py': '6ef198b0708a91a9b50746888a1db4239096d2cbc1702d2e6e888b6d54735e5e',
 }
 
 # USD per 1M tokens. LLM prices: ~/.pi/agent/models.json (magpie provider cost table), snapshot 2026-11-23,
@@ -70,24 +70,24 @@ PRICES = {
 }
 PRICE_SOURCE = '~/.pi/agent/models.json magpie provider cost table (USD per 1M tokens), snapshot 2026-11-23; upper bound: every prompt token at full input price'
 
-DUAL, BO, DIARY, FLAT = 'catslog_dual_v2p', 'catslog_branch_only', 'catslog_graph', 'flat_rag'
-V2, V2P = 'catslog_dual_v2', 'catslog_dual_v2p'
+DUAL, BO, DIARY, FLAT = 'pledgemem_dual_v2p', 'pledgemem_branch_only', 'pledgemem_graph', 'flat_rag'
+V2, V2P = 'pledgemem_dual_v2', 'pledgemem_dual_v2p'
 # Deployable stages per arm as (ledger system, stage) - identical to analyze_heldout100.STAGES.
 STAGES = {
     'no_memory': {'answer': [('no_memory', 'answer')]},
     'flat_rag': {'index': [('flat_rag', 'index')], 'retrieve': [('flat_rag', 'retrieve')], 'answer': [('flat_rag', 'answer')]},
     'topic_wiki': {'index': [('topic_wiki', 'index')], 'answer': [('topic_wiki', 'answer')]},
     'mem0': {'index': [('mem0', 'index')], 'retrieve': [('mem0', 'retrieve')], 'answer': [('mem0', 'answer')]},
-    'catslog_graph': {'index': [('catslog_graph', 'index')], 'answer': [('catslog_graph', 'answer')]},
+    'pledgemem_graph': {'index': [('pledgemem_graph', 'index')], 'answer': [('pledgemem_graph', 'answer')]},
     BO: {'index': [(V2, 'index')], 'retrieve': [(V2, 'retrieve')], 'select': [(V2, 'facet_plan'), (V2P, 'branch_select')],
          'answer': [(BO, 'answer')], 'select_v2_stage2_discarded': [(V2, 'branch_select')]},
-    DUAL: {'index': [('catslog_graph', 'index'), (V2, 'index')], 'retrieve': [(V2, 'retrieve')],
+    DUAL: {'index': [('pledgemem_graph', 'index'), (V2, 'index')], 'retrieve': [(V2, 'retrieve')],
            'select': [(V2, 'facet_plan'), (V2P, 'branch_select')], 'answer': [(DUAL, 'answer')],
            'select_v2_stage2_discarded': [(V2, 'branch_select')]},
 }
 WRITE_STAGES, QUERY_STAGES = ('index',), ('retrieve', 'select', 'answer')
-ARMS_100 = ('no_memory', 'flat_rag', 'topic_wiki', 'catslog_graph', BO, DUAL)
-ARMS_52 = ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'catslog_graph', BO, DUAL)
+ARMS_100 = ('no_memory', 'flat_rag', 'topic_wiki', 'pledgemem_graph', BO, DUAL)
+ARMS_52 = ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'pledgemem_graph', BO, DUAL)
 
 # FAILURE-MODES.md section 2 (pre-declared, frozen).
 TEMPORAL_AGG = re.compile(r'\b(how many|how much|how long|how old|how often|when|what (date|day|time|year|month|week)|first|last|before|after|'
@@ -105,7 +105,7 @@ RULE_SPEC = {
     'R0': 'never (Flat RAG)', 'R1': 'TEMPORAL_AGG(question)', 'R2': 'TEMPORAL_AGG(question) or LOW_COV(question, flat_ctx, 0.5)',
     'R3': 'LOW_COV(question, flat_ctx, 0.5)', 'R4': 'always (Always-On Branch)',
     'selection': 'max 52Q in-sample accuracy among R1-R3; tie -> lower fire rate; tie -> R1 < R3 < R2',
-    'routing': 'fired -> catslog_branch_only answer; not fired -> flat_rag answer',
+    'routing': 'fired -> pledgemem_branch_only answer; not fired -> flat_rag answer',
 }
 PROCEDURAL_STRICT = re.compile(r'```|^\s*(\$ |>>> |PS> )', re.M)
 NUMBERED = re.compile(r'^\s*\d+[.)]\s', re.M)
@@ -187,7 +187,7 @@ def run52_cells(qids):
         key = (system, qid, stage == 'answer')
         if key not in windows:
             a = (work / 'answers' / system / f'{qid}.json' if stage == 'answer' else
-                 work / 'catslog-raw' / f'{qid}.json' if system == 'catslog_graph' else work / 'contexts' / system / f'{qid}.json')
+                 work / 'pledgemem-raw' / f'{qid}.json' if system == 'pledgemem_graph' else work / 'contexts' / system / f'{qid}.json')
             if not a.exists():
                 windows[key] = None
             else:
@@ -405,7 +405,7 @@ def main():
     for a in ARMS_100:
         frozen = {st: v['total'] for st, v in H['standalone_heldout_n100']['cost']['arms'][a]['tokens'].items() if not st.startswith('total')}
         assert cost100[a]['stage_totals'] == frozen, (a, cost100[a]['stage_totals'], frozen)
-    for s in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'catslog_graph'):
+    for s in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'pledgemem_graph'):
         for st in ('index', 'retrieve', 'answer'):
             fz = A52['systems'][s]['token_overhead'][st]
             mine = sum(c52r[(s, q, st)]['llm_prompt'] + c52r[(s, q, st)]['embed'] for q in diag if (s, q, st) in c52r)
@@ -438,13 +438,13 @@ def main():
         return (ctx.get('retrieval_latency_ms') or 0) + read(LME / 'work' / 'run' / 'answers' / arm / f'{q}.json')['latency_ms']
 
     lat52 = {a: [q_lat52(a, q) for q in diag] for a in ARMS_52}
-    for a in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'catslog_graph'):
+    for a in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'pledgemem_graph'):
         assert abs(pct(lat52[a], 0.5) - A52['systems'][a]['latency_ms']['query_p50']) < 0.01, a
 
     # ---- accuracy
-    cells52 = {'flat_rag': '0,0', 'catslog_graph': '1,0', BO: '0,1', DUAL: '1,1'}
+    cells52 = {'flat_rag': '0,0', 'pledgemem_graph': '1,0', BO: '0,1', DUAL: '1,1'}
     per_q52 = C['longmemeval_52']['per_question']
-    acc52 = {a: A52['systems'][a]['accuracy']['rate'] for a in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'catslog_graph')}
+    acc52 = {a: A52['systems'][a]['accuracy']['rate'] for a in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'pledgemem_graph')}
     acc52.update({a: C['longmemeval_52']['cells'][cells52[a]]['all']['rate'] for a in (BO, DUAL)})
     for a, cell in cells52.items():
         assert sum(per_q52[q][cell] for q in diag) == C['longmemeval_52']['cells'][cell]['all']['k']
@@ -770,7 +770,7 @@ def main():
         'variants': route,
         'accuracy_context_not_a_claim': {
             'closure_given_branch_lme52': C['longmemeval_52']['factorial_all']['mcnemar']['closure|branch (1,1)vs(0,1)'],
-            'dual_vs_branch_only_heldout100': H['standalone_heldout_n100']['mcnemar']['catslog_dual_v2p_vs_catslog_branch_only'],
+            'dual_vs_branch_only_heldout100': H['standalone_heldout_n100']['mcnemar']['pledgemem_dual_v2p_vs_pledgemem_branch_only'],
             'actualrag20_closure_effect_on_leaks': C['hypotheses']['H1_closure_drives_non_leaking_safety_actualrag20']['non_readable_rows_delivered'],
             'reading': 'On LME the Diary adds ~0 accuracy over Branch-only at ~5x write cost; on actualrag20 (all procedural/tool memory) the Closure carries safety. '
                        'Routing casual sessions away from the Diary is cost-safe on LME only if provenance gating holds without the Diary (pending provenance-gate sibling).'},
@@ -871,7 +871,7 @@ def main():
         'dependency_coverage': fold['dependency_coverage']['status'], 'provenance_gate': fold['provenance_gate']['status'],
     }
     out = {
-        'contract': 'catslog-p0-3-pareto-audit/1',
+        'contract': 'pledgemem-p0-3-pareto-audit/1',
         'pareto_summary': summary,
         'cost_usd_of_this_audit': 0,
         'preregistration': 'acceptance-artifacts/p1-live-eval/pareto-audit/FAILURE-MODES.md',

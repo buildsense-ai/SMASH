@@ -14,7 +14,7 @@ or in a directory you name.
 | `guard_parity.py` | Compares the Go guards in `core/guard` with the archived harness guards (step 6) | `reports/guard_parity_report.json` |
 | `locomo_rescore.py` | Checks every LoCoMo and LoCoMo-Plus grade against the archived answer (step 7) | `reports/locomo_rescore_report.json` |
 | `gateway/` | `router.py`, an OpenAI-compatible model router that stands in for the original private gateway: replays the archive, or forwards to your providers ([README](gateway/README.md)) | |
-| `tools/pack_model_calls.py` | Maintainer tool that packed `artifacts/model-calls/` from a CatsLog checkout | |
+| `tools/pack_model_calls.py` | Maintainer tool that packed `artifacts/model-calls/` from a checkout of the internal repository | |
 
 ## What each step proves
 
@@ -24,7 +24,7 @@ The step numbers are those of the [top-level README](../README.md#reproduce).
 |---|---|---|---|
 | 1. Core | `(cd core && go vet ./... && go test ./...)` | Go ≥ 1.25 | The mechanism and guard unit tests, built around the paper's running example. |
 | 2. Numbers | `python3 -I paper/reproducibility/verify_paper_numbers.py` | Python | 52 checks: 24 primary artifacts exist with their recorded SHA-256, and every headline number in Tables 1–14 and Figure 3 matches them. Report: `paper/reproducibility/verification_report.json`. |
-| 3. Mechanism | `python3 -I reproduce/selfcheck.py` | Python, Go ≥ 1.25, git | All 480 files in `PROVENANCE.json` match, and the two restored LongMemEval helpers match the SHA-256 the archived drivers pinned. The archived bridge, compiled against `core/` at both registered encoder revisions, regenerates all 204 `closure_app2` contexts of the v13 protocol byte for byte. The archived `step_replay.py` replays every block-S plan through the unchanged guard code and reproduces `step_replay.json`, which re-derives the step-by-step guard counts (25/48, 7/48). `catslog-memory-bench/` matches its own manifest (17,809 files) and its offline test passes. Each row of the paper's LoCoMo table is re-derived from its 1,986 per-question grades and equals the analysis in every cell (EN and ZH). Every arm of the two LoCoMo-Plus n = 80 frontiers of the Pareto audit is re-derived from its 80 grades. |
+| 3. Mechanism | `python3 -I reproduce/selfcheck.py` | Python, Go ≥ 1.25, git | All 480 files in `PROVENANCE.json` match, and the two restored LongMemEval helpers match the SHA-256 the archived drivers pinned. The archived bridge, compiled against `core/` at both registered encoder revisions, regenerates all 204 `closure_app2` contexts of the v13 protocol byte for byte. The archived `step_replay.py` replays every block-S plan through the unchanged guard code and reproduces `step_replay.json`, which re-derives the step-by-step guard counts (25/48, 7/48). `pledgemem-bench/` matches its own manifest (17,809 files) and its offline test passes. Each row of the paper's LoCoMo table is re-derived from its 1,986 per-question grades and equals the analysis in every cell (EN and ZH). Every arm of the two LoCoMo-Plus n = 80 frontiers of the Pareto audit is re-derived from its 80 grades. |
 | 4. Analyses | `python3 -I reproduce/run.py replay` | Python, Go ≥ 1.25 | Restores the archived model calls and runs every analysis step of v10, v11, v12 and v13 with the unchanged harnesses. Every file a step writes equals the committed one, and the `prepared.json` of v10 and v11 is regenerated identically. |
 | 5. Wire | `python3 -I reproduce/run.py wire v13` | Python, Go ≥ 1.25, free port 3500 | A fresh `unified.py all` and `analyze` (Tables 1–2): all 2,175 requests go over HTTP through the archived accounting proxy to `gateway/router.py` in replay mode. Every prompt must be in the archive, and the outputs must equal the committed ones. |
 | 6. Guards | `python3 -I reproduce/guard_parity.py` | Python, Go ≥ 1.25 | `core/guard` and the archived harness guard (`unified.guard_blocks`) block the same calls with the same triggers, across 480 block-S cells and 60 gold plans, for `g_any`, `g_local`, and `g_dep` over gold and authored edges. A task-scoped guard, outside the paper, is replayed as an extension. |
@@ -38,9 +38,9 @@ PDFs are committed.
 
 ## How the archived harnesses run unchanged
 
-The harnesses under `artifacts/` (`*.py`, `run.sh`) are byte-identical copies of the CatsLog
-originals. Many check their own and their neighbours' SHA-256 before doing anything, so they are
-never edited. They expect the CatsLog layout: `artifacts/` as `acceptance-artifacts/`, the encoder
+The harnesses under `artifacts/` (`*.py`, `run.sh`) are archived as they ran. Many check their
+own and their neighbours' SHA-256 before doing anything, so they are never edited. They expect
+their original layout: `artifacts/` as `acceptance-artifacts/`, the encoder
 as `internal/knowledge`, built with `git show <rev>`, and their uncommitted `work*/` run state.
 `run.py` builds that layout from this repository alone: the encoder from `core/` (and, for
 revision `d8613e7`, from `artifacts/encoders/`), and the run state from `artifacts/model-calls/`.
@@ -67,15 +67,15 @@ models behind an ID. To benchmark another model, or to try the whole live path a
 replay router, see [`gateway/README.md`](gateway/README.md).
 
 **LoCoMo and LoCoMo-Plus.** The memory arms run from
-`artifacts/catslog-memory-bench/lab/` with Pi 1.5.2, Obelisk 0.3.2 and your own keys; see its
-[`lab/README.md`](../artifacts/catslog-memory-bench/lab/README.md). Each LoCoMo-Plus run in
+`artifacts/pledgemem-bench/lab/` with Pi 1.5.2, Obelisk 0.3.2 and your own keys; see its
+[`lab/README.md`](../artifacts/pledgemem-bench/lab/README.md). Each LoCoMo-Plus run in
 `results/locomo-plus/` also keeps a copy of the exact `lab/` it ran with.
 
 **Other suites** (v8, v9, edge authoring, the gate studies, `p1-live-eval/`, `arch-hardening/`)
-still need a checkout of `buildsense-ai/catslog` at `443fba3`. Their archived outputs and analyses
-are complete, and steps 2–3 check the numbers the paper takes from them.
-`arch-hardening/closure-aware-branch/run.sh` drives the full CatsLog service on PostgreSQL 17;
-step 8 checks the same guarantees on `pgstore/`.
+cannot be re-run from this repository: their run state and the service they drive are internal.
+Their archived outputs and analyses are complete, and steps 2–3 check the numbers the paper takes
+from them. `arch-hardening/closure-aware-branch/run.sh` drives the internal service on
+PostgreSQL 17; step 8 checks the same guarantees on `pgstore/`.
 
 What cannot be re-run, and why, is listed under
 [Gaps](../artifacts/README.md#gaps) in `artifacts/README.md`.

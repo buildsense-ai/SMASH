@@ -1,8 +1,8 @@
 """Held-out 100Q driver (judge calls go through a separate proxy/ledger: LME_PROXY for grades = ledger-judge.jsonl) (FAILURE-MODES-ICML-P0P1.md, Package 3). Zero tuning: the Dual is the
 unmodified dual_v2.build_context + dual_v2p.build_context, called with held-out paths only.
-Arms: no_memory, flat_rag, topic_wiki (systems.py), catslog_graph (frozen catslog-arm binary),
-catslog_dual_v2p (Dual), catslog_branch_only (branch_strip.py). Resumable; skips finished work.
-usage: LME_WORK=$PWD/work/heldout100 LME_PROXY=http://127.0.0.1:3494 CATSLOG_PG_TEST_DSN=... \
+Arms: no_memory, flat_rag, topic_wiki (systems.py), pledgemem_graph (frozen pledgemem-arm binary),
+pledgemem_dual_v2p (Dual), pledgemem_branch_only (branch_strip.py). Resumable; skips finished work.
+usage: LME_WORK=$PWD/work/heldout100 LME_PROXY=http://127.0.0.1:3494 PLEDGEMEM_PG_TEST_DSN=... \
        .venv/bin/python heldout_driver.py [contexts|answers|grades|all]
 """
 import hashlib
@@ -24,10 +24,10 @@ if WORK.resolve() in FROZEN or WORK.resolve() != (HERE / 'work' / 'heldout100').
 SUBSET = HERE / 'heldout_subset.json'
 SUBSET_SHA = 'e97e555113b7299d93402b81145adb2469b6b13a070acccbbd540260ddb7b609'
 ARM_SHA = '20b0eaee7116a1029408cf7d9f2f1ee355a804d0548f4af75ea204267bf6ab5e'
-ARMS = ('no_memory', 'flat_rag', 'topic_wiki', 'catslog_graph', 'catslog_dual_v2p', 'catslog_branch_only')
-PAR = {'no_memory': 2, 'flat_rag': 4, 'topic_wiki': 8, 'catslog_graph': int(os.environ.get('HO_CATSLOG', '14'))}
-ARM_BIN = WORK / 'bin' / 'catslog-arm'
-ARM_PATTERN = '[w]ork/heldout100/bin/catslog-arm'
+ARMS = ('no_memory', 'flat_rag', 'topic_wiki', 'pledgemem_graph', 'pledgemem_dual_v2p', 'pledgemem_branch_only')
+PAR = {'no_memory': 2, 'flat_rag': 4, 'topic_wiki': 8, 'pledgemem_graph': int(os.environ.get('HO_PLEDGEMEM', '14'))}
+ARM_BIN = WORK / 'bin' / 'pledgemem-arm'
+ARM_PATTERN = '[w]ork/heldout100/bin/pledgemem-arm'
 LOG = WORK / 'logs'
 HALT = threading.Event()
 GATE = threading.Lock()
@@ -62,9 +62,9 @@ def monitor():
     """Resource log + auth/billing halt (>= 5 of the last 50 ledger rows after start are 401/402/403)."""
     start, ledger = time.time(), WORK / 'ledger.jsonl'
     while not HALT.is_set():
-        pg = subprocess.run(['psql', os.environ['CATSLOG_PG_TEST_DSN'], '-Atc', 'select count(*) from pg_stat_activity'],
+        pg = subprocess.run(['psql', os.environ['PLEDGEMEM_PG_TEST_DSN'], '-Atc', 'select count(*) from pg_stat_activity'],
                             capture_output=True, text=True).stdout.strip()
-        row = {'ts': time.time(), 'free_ratio': round(free_ratio(), 3), 'pg_conns': pg, 'catslog_arms': running(ARM_PATTERN)}
+        row = {'ts': time.time(), 'free_ratio': round(free_ratio(), 3), 'pg_conns': pg, 'pledgemem_arms': running(ARM_PATTERN)}
         with open(WORK / 'resources.jsonl', 'a') as f:
             f.write(json.dumps(row) + '\n')
         if ledger.exists():
@@ -93,46 +93,46 @@ def python_arm(system, q):
     return system, q, run([sys.executable, 'systems.py', system, q], LOG / f'{system}-{q}.log')
 
 
-def catslog_then_dual(q):
+def pledgemem_then_dual(q):
     import dual_v2
     import dual_v2p
     import branch_strip
     status = 'cached'
-    if not ctx_path('catslog_graph', q).exists():
-        raw = WORK / 'catslog-raw' / f'{q}.json'
+    if not ctx_path('pledgemem_graph', q).exists():
+        raw = WORK / 'pledgemem-raw' / f'{q}.json'
         for attempt in range(3):
             if raw.exists() or HALT.is_set():
                 break
             with GATE:
-                while running(ARM_PATTERN) >= PAR['catslog_graph'] or free_ratio() < 0.15:
+                while running(ARM_PATTERN) >= PAR['pledgemem_graph'] or free_ratio() < 0.15:
                     time.sleep(5)
-                p = subprocess.Popen([str(ARM_BIN), '-dsn', os.environ['CATSLOG_PG_TEST_DSN'], '-data', str(CASES_DIR / f'{q}.json'),
+                p = subprocess.Popen([str(ARM_BIN), '-dsn', os.environ['PLEDGEMEM_PG_TEST_DSN'], '-data', str(CASES_DIR / f'{q}.json'),
                                       '-qid', q, '-proxy', PROXY, '-model', BASE_MODEL, '-budget', str(CONTEXT_BYTES), '-out', str(raw)],
-                                     stdout=open(LOG / f'catslog_graph-{q}.log', 'a'), stderr=subprocess.STDOUT, cwd=HERE, env=env())
+                                     stdout=open(LOG / f'pledgemem_graph-{q}.log', 'a'), stderr=subprocess.STDOUT, cwd=HERE, env=env())
                 time.sleep(0.5)
             rc = p.wait()
             status = f'rc={rc},attempt={attempt + 1}'
         if not raw.exists():
-            return 'catslog_graph', q, f'failed({status})'
+            return 'pledgemem_graph', q, f'failed({status})'
         r = json.loads(raw.read_text())
-        save_context('catslog_graph', q, r['context'], {'index': {k: v for k, v in r['index'].items() if k != 'jobs'},
+        save_context('pledgemem_graph', q, r['context'], {'index': {k: v for k, v in r['index'].items() if k != 'jobs'},
                                                         'retrieval': r['retrieval'], 'retrieval_latency_ms': r['retrieval']['latency_ms'],
                                                         'index_elapsed_ms': r['index']['elapsed_ms']})
     if HALT.is_set():
-        return 'catslog_graph', q, 'halted'
+        return 'pledgemem_graph', q, 'halted'
     s1 = dual_v2.build_context(q, WORK, WORK)[1]
     s2 = dual_v2p.build_context(q, WORK, WORK, WORK)[1]
     s3 = branch_strip.build(q, WORK)
-    return 'catslog_dual_v2p', q, f'{status}|v2:{s1}|v2p:{s2}|bo:{s3}'
+    return 'pledgemem_dual_v2p', q, f'{status}|v2:{s1}|v2p:{s2}|bo:{s3}'
 
 
-ARM_PROXY = 'http://127.0.0.1:3494'   # catslog-arm talks to the accounting proxy directly (never the replay proxy)
+ARM_PROXY = 'http://127.0.0.1:3494'   # pledgemem-arm talks to the accounting proxy directly (never the replay proxy)
 LAUNCH = threading.Lock()
 QLOCK = threading.Lock()
 
 
 def pg_conns():
-    out = subprocess.run(['psql', os.environ['CATSLOG_PG_TEST_DSN'], '-Atc', 'select count(*) from pg_stat_activity'],
+    out = subprocess.run(['psql', os.environ['PLEDGEMEM_PG_TEST_DSN'], '-Atc', 'select count(*) from pg_stat_activity'],
                          capture_output=True, text=True).stdout.strip()
     return int(out) if out.isdigit() else 999
 
@@ -148,53 +148,53 @@ def quarantine(system, q, ts, why):
             f.write(json.dumps({'ts': ts, 'key': f'{system}/{q}', 'why': why}) + '\n')
 
 
-def catslog_v2(q):
-    """contexts2: same frozen arm binary/flags; cross-process cap PAR['catslog_graph'] over ALL catslog-arm
+def pledgemem_v2(q):
+    """contexts2: same frozen arm binary/flags; cross-process cap PAR['pledgemem_graph'] over ALL pledgemem-arm
     processes (adopts arms orphaned by the first driver); Dual = pinned build_context via replay_proxy."""
     import branch_stage
     import branch_strip
     import dual_v2
     import dual_v2p
     status = 'cached'
-    if not ctx_path('catslog_graph', q).exists():
-        raw = WORK / 'catslog-raw' / f'{q}.json'
-        while running(f'[w]ork/heldout100/bin/catslog-arm .*-qid {q} '):
+    if not ctx_path('pledgemem_graph', q).exists():
+        raw = WORK / 'pledgemem-raw' / f'{q}.json'
+        while running(f'[w]ork/heldout100/bin/pledgemem-arm .*-qid {q} '):
             status = 'adopted'
             time.sleep(10)
         for attempt in range(3):
             if raw.exists() or HALT.is_set():
                 break
             with LAUNCH:
-                while running(ARM_PATTERN) >= PAR['catslog_graph'] or free_ratio() < 0.15 or pg_conns() > int(os.environ.get('HO_PG_MAX', '80')):
+                while running(ARM_PATTERN) >= PAR['pledgemem_graph'] or free_ratio() < 0.15 or pg_conns() > int(os.environ.get('HO_PG_MAX', '80')):
                     time.sleep(5)
-                p = subprocess.Popen([str(ARM_BIN), '-dsn', os.environ['CATSLOG_PG_TEST_DSN'], '-data', str(CASES_DIR / f'{q}.json'),
+                p = subprocess.Popen([str(ARM_BIN), '-dsn', os.environ['PLEDGEMEM_PG_TEST_DSN'], '-data', str(CASES_DIR / f'{q}.json'),
                                       '-qid', q, '-proxy', ARM_PROXY, '-model', BASE_MODEL, '-budget', str(CONTEXT_BYTES), '-out', str(raw)],
-                                     stdout=open(LOG / f'catslog_graph-{q}.log', 'a'), stderr=subprocess.STDOUT, cwd=HERE, env=env())
+                                     stdout=open(LOG / f'pledgemem_graph-{q}.log', 'a'), stderr=subprocess.STDOUT, cwd=HERE, env=env())
                 time.sleep(float(os.environ.get('HO_LAUNCH_SPACING_S', '20')))  # let the new arm's PG conns show up before the next check
             rc = p.wait()
             status = f'rc={rc},attempt={attempt + 1}'
             if not raw.exists():
-                quarantine('catslog_graph', q, time.time(), f'arm attempt {attempt + 1} rc={rc} wrote no output')
+                quarantine('pledgemem_graph', q, time.time(), f'arm attempt {attempt + 1} rc={rc} wrote no output')
         if not raw.exists():
-            return 'catslog_graph', q, f'failed({status})'
+            return 'pledgemem_graph', q, f'failed({status})'
         r = json.loads(raw.read_text())
-        save_context('catslog_graph', q, r['context'], {'index': {k: v for k, v in r['index'].items() if k != 'jobs'},
+        save_context('pledgemem_graph', q, r['context'], {'index': {k: v for k, v in r['index'].items() if k != 'jobs'},
                                                         'retrieval': r['retrieval'], 'retrieval_latency_ms': r['retrieval']['latency_ms'],
                                                         'index_elapsed_ms': r['index']['elapsed_ms']})
     if HALT.is_set():
-        return 'catslog_graph', q, 'halted'
-    st = branch_stage.ensure_staged(q) if not ctx_path('catslog_dual_v2', q).exists() else 'real-v2-exists'
+        return 'pledgemem_graph', q, 'halted'
+    st = branch_stage.ensure_staged(q) if not ctx_path('pledgemem_dual_v2', q).exists() else 'real-v2-exists'
     s1 = dual_v2.build_context(q, WORK, WORK)[1]
     s2 = dual_v2p.build_context(q, WORK, WORK, WORK)[1]
     reuse = 'none'
-    if not ctx_path('catslog_branch_only', q).exists():
-        final_bo = branch_strip.strip(json.loads(ctx_path('catslog_dual_v2p', q).read_text()))
-        staged = branch_stage.STAGE / 'contexts' / 'catslog_branch_only' / f'{q}.json'
+    if not ctx_path('pledgemem_branch_only', q).exists():
+        final_bo = branch_strip.strip(json.loads(ctx_path('pledgemem_dual_v2p', q).read_text()))
+        staged = branch_stage.STAGE / 'contexts' / 'pledgemem_branch_only' / f'{q}.json'
         if staged.exists():
             if json.loads(staged.read_text())['context'] == final_bo:
                 copied = []
-                for rel in [Path('answers') / 'catslog_branch_only' / f'{q}.json'] + \
-                           [Path('grades') / p / 'catslog_branch_only' / f'{q}.json' for p in ('pass1', 'pass2', 'pass3')]:
+                for rel in [Path('answers') / 'pledgemem_branch_only' / f'{q}.json'] + \
+                           [Path('grades') / p / 'pledgemem_branch_only' / f'{q}.json' for p in ('pass1', 'pass2', 'pass3')]:
                     src, dst = branch_stage.STAGE / rel, WORK / rel
                     if src.exists() and not dst.exists():
                         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -207,16 +207,16 @@ def catslog_v2(q):
     s3 = branch_strip.build(q, WORK)
     with QLOCK, open(WORK / 'finalize.jsonl', 'a') as f:
         f.write(json.dumps({'ts': time.time(), 'qid': q, 'diary': status, 'stage': st, 'v2': s1, 'v2p': s2, 'bo': s3, 'bo_reuse': reuse}) + '\n')
-    return 'catslog_dual_v2p', q, f'{status}|stage:{st}|v2:{s1}|v2p:{s2}|bo:{s3}|reuse:{reuse}'
+    return 'pledgemem_dual_v2p', q, f'{status}|stage:{st}|v2:{s1}|v2p:{s2}|bo:{s3}|reuse:{reuse}'
 
 
 def contexts2(qs):
     from concurrent.futures import as_completed
     assert PROXY.endswith(':3491'), 'contexts2 must route Branch stages through replay_proxy.py'
     assert hashlib.sha256(ARM_BIN.read_bytes()).hexdigest() == ARM_SHA
-    todo = [q for q in qs if not ctx_path('catslog_branch_only', q).exists()]
+    todo = [q for q in qs if not ctx_path('pledgemem_branch_only', q).exists()]
     with ThreadPoolExecutor(max(1, len(todo))) as ex:
-        for f in as_completed([ex.submit(catslog_v2, q) for q in todo]):
+        for f in as_completed([ex.submit(pledgemem_v2, q) for q in todo]):
             try:
                 print(json.dumps(f.result()), flush=True)
             except Exception as e:
@@ -226,11 +226,11 @@ def contexts2(qs):
 def contexts(qs):
     ARM_BIN.parent.mkdir(parents=True, exist_ok=True)
     if not ARM_BIN.exists():
-        shutil.copy2(HERE / 'work' / 'run' / 'bin' / 'catslog-arm', ARM_BIN)
+        shutil.copy2(HERE / 'work' / 'run' / 'bin' / 'pledgemem-arm', ARM_BIN)
     assert hashlib.sha256(ARM_BIN.read_bytes()).hexdigest() == ARM_SHA
     pools = {s: ThreadPoolExecutor(PAR[s]) for s in ('no_memory', 'flat_rag', 'topic_wiki')}
-    dual_pool = ThreadPoolExecutor(PAR['catslog_graph'] + 2)
-    futs = [dual_pool.submit(catslog_then_dual, q) for q in qs]
+    dual_pool = ThreadPoolExecutor(PAR['pledgemem_graph'] + 2)
+    futs = [dual_pool.submit(pledgemem_then_dual, q) for q in qs]
     futs += [pools[s].submit(python_arm, s, q) for s in pools for q in qs]
     for f in futs:
         try:

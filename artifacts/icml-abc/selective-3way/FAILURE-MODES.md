@@ -24,7 +24,7 @@ or P2-50 (`p2_unseen_50`) question text, haystack, embedding, answer or label is
 - Output root: `acceptance-artifacts/icml-abc/selective-3way/` only. `work/` and `__pycache__/` are git-ignored.
   No edit under `acceptance-artifacts/p1-live-eval/`, `internal/`, `docs/paper/`, or other workers' directories.
   No `git commit` and no `git push`.
-- One accounting proxy: unmodified `longmemeval/proxy.py` (sha256 pinned, `22c553ed…`) on **port 3492**, upstream
+- One accounting proxy: unmodified `longmemeval/proxy.py` (sha256 pinned, `b6b59208…`) on **port 3492**, upstream
   `http://127.0.0.1:3425/v1`, ledger `work/ledger.jsonl`. Judge rows are identified by `system == "judge"` (the
   pinned `grade.py` tag), so one ledger serves both. Each job runs in a subprocess with
   `LME_WORK=<here>/work`, and `common.CASES_DIR` is rebound to `work/cases`.
@@ -108,7 +108,7 @@ there. That is disclosed.
 ## 3. Development-only selection criterion (fixed now)
 
 Dev = diag52 (`subset.json`) ∪ heldout100 (`heldout_subset.json`), n = 152, with frozen 3-pass majority labels of
-`flat_rag` (diag52: `work/run`, heldout100: `work/heldout100`) and `catslog_branch_only` (diag52:
+`flat_rag` (diag52: `work/run`, heldout100: `work/heldout100`) and `pledgemem_branch_only` (diag52:
 `work/branch_only_52`, heldout100: `work/heldout100`). Routed accuracy = Branch label if fired, else Flat label.
 
 1. Feasible: `acc_dev(P) ≥ acc_dev(Always-On Branch) − 3/152` (at most 3 net questions lost to Always-On).
@@ -150,7 +150,7 @@ sha256 and the frozen `rule_spec_sha256`.
 |---|---|---|
 | F-R1 | Closure forced on casual chat | Route-1 false-positive count on P2-50 / OOD-100 is reported. Each FP is charged the Always-On Dual cost and scored as Branch (§2.1). Code fences are not a trigger |
 | F-R2 | Route 1 misses a high-risk task, so leaks become possible | Route-1 recall on actualrag20 + unseen_traps_12 is reported. A miss is routed by Stage A and scored with the measured **ungated** cell (`0,0` / `0,1`), leaks included |
-| F-R3 | Selective-3Way "uses" an answer that was never produced | Route 2 / 3 answers are exactly the live `flat_rag` / `catslog_branch_only` answers. No new arm is run |
+| F-R3 | Selective-3Way "uses" an answer that was never produced | Route 2 / 3 answers are exactly the live `flat_rag` / `pledgemem_branch_only` answers. No new arm is run |
 | F-R4 | Fire rate reported on the wrong denominator | Route-3 fire rate = Route-3 count / all LongMemEval questions in the split. Targets < 0.40 and < 0.35 are checked on P2-50 and OOD-100 separately and pooled |
 
 ### C. Cost accounting

@@ -3,7 +3,7 @@
 
 Correct = majority (>= 2 of 3) qwen4-max upstream yes/no. Qualifier = grade.py QUALIFIER_RE rubric.
 Tokens = provider-reported prompt + completion tokens from work/heldout100/ledger.jsonl, final
-attempt only (catslog_graph rows before attempt_boundaries.json are reported as discarded).
+attempt only (pledgemem_graph rows before attempt_boundaries.json are reported as discarded).
 """
 import hashlib
 import json
@@ -22,21 +22,21 @@ W = HERE / 'work' / 'heldout100'
 STAGED = W / 'branch-stage'
 SUBSET_SHA = 'e97e555113b7299d93402b81145adb2469b6b13a070acccbbd540260ddb7b609'
 PREREG_COMMIT = 'ea0ed00'
-ARMS = ('no_memory', 'flat_rag', 'topic_wiki', 'catslog_graph', 'catslog_branch_only', 'catslog_dual_v2p')
-DUAL, BO, DIARY = 'catslog_dual_v2p', 'catslog_branch_only', 'catslog_graph'
+ARMS = ('no_memory', 'flat_rag', 'topic_wiki', 'pledgemem_graph', 'pledgemem_branch_only', 'pledgemem_dual_v2p')
+DUAL, BO, DIARY = 'pledgemem_dual_v2p', 'pledgemem_branch_only', 'pledgemem_graph'
 CATS = ('knowledge_update', 'temporal_reasoning', 'multi_session', 'abstention')
-DIAG_ROOTS = {'flat_rag': 'run', 'topic_wiki': 'run', 'catslog_graph': 'run', BO: 'branch_only_52', DUAL: 'dual_v2p', 'no_memory': 'run'}
+DIAG_ROOTS = {'flat_rag': 'run', 'topic_wiki': 'run', 'pledgemem_graph': 'run', BO: 'branch_only_52', DUAL: 'dual_v2p', 'no_memory': 'run'}
 # Query-time and offline stages per arm, as (ledger system, stage). Dual/Branch-only reuse the Stage-1 calls
-# made under system catslog_dual_v2 and the Premise-Match select made under catslog_dual_v2p.
-V2, V2P = 'catslog_dual_v2', 'catslog_dual_v2p'
+# made under system pledgemem_dual_v2 and the Premise-Match select made under pledgemem_dual_v2p.
+V2, V2P = 'pledgemem_dual_v2', 'pledgemem_dual_v2p'
 STAGES = {
     'no_memory': {'answer': [('no_memory', 'answer')]},
     'flat_rag': {'index': [('flat_rag', 'index')], 'retrieve': [('flat_rag', 'retrieve')], 'answer': [('flat_rag', 'answer')]},
     'topic_wiki': {'index': [('topic_wiki', 'index')], 'answer': [('topic_wiki', 'answer')]},
-    'catslog_graph': {'index': [('catslog_graph', 'index')], 'answer': [('catslog_graph', 'answer')]},
+    'pledgemem_graph': {'index': [('pledgemem_graph', 'index')], 'answer': [('pledgemem_graph', 'answer')]},
     BO: {'index': [(V2, 'index')], 'retrieve': [(V2, 'retrieve')], 'select': [(V2, 'facet_plan'), (V2P, 'branch_select')],
          'answer': [(BO, 'answer')], 'select_v2_stage2_discarded': [(V2, 'branch_select')]},
-    DUAL: {'index': [('catslog_graph', 'index'), (V2, 'index')], 'retrieve': [(V2, 'retrieve')],
+    DUAL: {'index': [('pledgemem_graph', 'index'), (V2, 'index')], 'retrieve': [(V2, 'retrieve')],
            'select': [(V2, 'facet_plan'), (V2P, 'branch_select')], 'answer': [(DUAL, 'answer')],
            'select_v2_stage2_discarded': [(V2, 'branch_select')]},
 }
@@ -81,13 +81,13 @@ def main():
     first_ts = min(r['ts'] for r in rows)
     assert first_ts > commit_ts, 'held-out call before pre-registration commit'
 
-    out = {'contract': 'catslog-icml-heldout100/1',
+    out = {'contract': 'pledgemem-icml-heldout100/1',
            'preregistration': {'commit': PREREG_COMMIT, 'commit_unix': commit_ts, 'first_heldout_call_unix': first_ts,
                                'heldout_subset_sha256': SUBSET_SHA, 'seed': meta['seed'], 'overlap_with_diagnostic_52': 0,
                                'strata': dict(Counter(q['stratum'] for q in meta['questions']))},
            'protocol': {'budget_bytes': CONTEXT_BYTES, 'base_model': 'deepseek/deepseek-flash', 'embed_model': 'openrouter/qwen/qwen3-embedding-8b',
                         'judge_model': 'openrouter/qwen/qwen4-max', 'judge_passes': 3, 'zero_tuning': 'dual_v2.build_context + dual_v2p.build_context unmodified (pinned sha256)',
-                        'catslog_arm_binary_sha256': hashlib.sha256((W / 'bin' / 'catslog-arm').read_bytes()).hexdigest()},
+                        'pledgemem_arm_binary_sha256': hashlib.sha256((W / 'bin' / 'pledgemem-arm').read_bytes()).hexdigest()},
            'standalone_heldout_n100': {}, 'combined_n152': {}, 'checks': {}}
     correct, systems = {}, {}
     for s in ARMS:
@@ -140,9 +140,9 @@ def main():
     }
     assert not unverified
 
-    # catslog_graph index health (as in the frozen run: deferred jobs kept and counted).
+    # pledgemem_graph index health (as in the frozen run: deferred jobs kept and counted).
     gctx = {q: read(W / 'contexts' / DIARY / f'{q}.json') for q in qids}
-    std['catslog_graph_index'] = {
+    std['pledgemem_graph_index'] = {
         'cases_with_deferred_day_jobs': sum(any(p['deferred'] for p in g['index']['passes']) for g in gctx.values()),
         'empty_contexts': sum(not g['context'] for g in gctx.values()),
         'entries_median': statistics.median(g['index']['entries'] for g in gctx.values()),
@@ -181,7 +181,7 @@ def main():
     # dual_v2 Stage-2 select whose output dual_v2p replaces: DeepSeek 502 "empty reply ... whole output spent on
     # reasoning" at the pinned 4,096-token cap persisted on every attempt (staged, finalize, and one recompute via
     # the replay proxy with identical candidate_pins). Not used by the Dual or Branch-only contexts.
-    allowed = {('catslog_dual_v2', q, 'branch_select') for q in ('gpt4_f420262c', '88432d0a')}
+    allowed = {('pledgemem_dual_v2', q, 'branch_select') for q in ('gpt4_f420262c', '88432d0a')}
     final_bad = sorted('/'.join(k) for k, v in last.items() if v != 200 and k not in allowed)
     final_allowed = sorted('/'.join(k) for k, v in last.items() if v != 200 and k in allowed)
     out['checks']['ledger'] = {'rows': len(rows), 'non_200_attempts': dict(nonok), 'final_non_200': final_bad,
@@ -229,7 +229,7 @@ def main():
             extra = {'query_latency_ms_prereg_incl_diary_retrieval': {'p50': round(pct(pre, 0.5), 1), 'p95': round(pct(pre, 0.95), 1)}}
         table[s] = {'tokens': per, 'query_latency_ms': {'p50': round(pct(query, 0.5), 1), 'p95': round(pct(query, 0.95), 1)}, **extra,
                     'index_wall_ms': {'p50': pct(idx, 0.5), 'p95': pct(idx, 0.95)}}
-    std['cost'] = {'note': 'tokens = provider prompt+completion; Dual index includes the catslog_graph Diary index it consumes; '
+    std['cost'] = {'note': 'tokens = provider prompt+completion; Dual index includes the pledgemem_graph Diary index it consumes; '
                            'select = facet plan + Premise-Match select; select_v2_stage2_discarded = dual_v2 Stage-2 select whose '
                            'output dual_v2p replaces (as executed, not needed by the deployed pipeline). Query latency = local '
                            'retrieval + model calls on the query path + answer, measured from the ledger rows of the calls actually made '
@@ -278,7 +278,7 @@ def main():
         'latency': {s: t['query_latency_ms'] for s, t in table.items()},
         'combined': {s: v['k'] for s, v in out['combined_n152']['systems'].items()},
         'combined_mcnemar': {k: (v['win'], v['loss'], v['p_value']) for k, v in out['combined_n152']['mcnemar_dual_vs'].items()},
-        'graph_index': std['catslog_graph_index'], 'ledger': {k: v for k, v in out['checks']['ledger'].items() if k != 'attempt_boundaries'},
+        'graph_index': std['pledgemem_graph_index'], 'ledger': {k: v for k, v in out['checks']['ledger'].items() if k != 'attempt_boundaries'},
     }, indent=1))
 
 

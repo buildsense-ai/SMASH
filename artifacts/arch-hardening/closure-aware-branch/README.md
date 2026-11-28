@@ -72,7 +72,7 @@ All of these suites pass with 0 failures:
 The non-PG `runtime/service/httpapi/store/knowledge` packages also pass.
 
 The full httpapi PG package has 220 passing tests and 1 failure: `TestExecutionGraphArtifactHTTPPG`.
-It is pre-existing and environmental (a missing `/tmp/catslog-three-layer-luna` fixture
+It is pre-existing and environmental (a missing `/tmp/pledgemem-three-layer-luna` fixture
 file), and unrelated to this change.
 
 ## Cost observation (not in the report; wall clock is nondeterministic)

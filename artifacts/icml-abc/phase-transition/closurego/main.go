@@ -1,9 +1,9 @@
-// Command closurego builds real CatsLog day documents from the phase-transition
+// Command closurego builds real PledgeMem day documents from the phase-transition
 // fixture and delivers greedy closures under a byte budget with the production
 // encoders in internal/knowledge:
 //
 //   - closure_json:          json.Marshal(knowledge.Graph) (memory-graph/1), stage() rule len <= B,
-//     withheld or over-budget candidates skipped silently (catslog-arm retrieve()).
+//     withheld or over-budget candidates skipped silently (pledgemem-arm retrieve()).
 //   - closure_app2_plain:    knowledge.EncodeApplicabilityCompact, same silent greedy admission.
 //   - closure_app2_hardened: partial_withheld + witness-lineage/1 through
 //     knowledge.EncodeGraphDeliveryView(EncodeApplicabilityCompact), with
@@ -26,8 +26,8 @@ import (
 	"os"
 	"sort"
 
-	"github.com/buildsense-ai/catslog/internal/knowledge"
-	"github.com/buildsense-ai/catslog/internal/store"
+	"github.com/buildsense-ai/pledgemem/internal/knowledge"
+	"github.com/buildsense-ai/pledgemem/internal/store"
 )
 
 type inNode struct {

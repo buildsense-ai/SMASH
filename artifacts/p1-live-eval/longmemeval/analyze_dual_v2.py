@@ -1,4 +1,4 @@
-"""analysis_dual_v2.json: catslog_dual_v2 against the frozen arms on all 52.
+"""analysis_dual_v2.json: pledgemem_dual_v2 against the frozen arms on all 52.
 
 Every number is recomputed from grade/answer/context files; the frozen arms
 must reproduce analysis_6arm.json exactly before anything is reported.
@@ -17,12 +17,12 @@ from common import CONTEXT_BYTES, HERE, load_case, subset_ids
 from dual_branch import build_rounds, plain
 from grade import QUALIFIER_RE
 
-V2 = 'catslog_dual_v2'
+V2 = 'pledgemem_dual_v2'
 WORK = Path(os.environ.get('LME_WORK', HERE / 'work' / 'dual_v2'))
-ROOTS = {s: HERE / 'work' / 'run' for s in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'catslog_graph')}
-ROOTS['catslog_dual'] = HERE / 'work' / 'dual'
+ROOTS = {s: HERE / 'work' / 'run' for s in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'pledgemem_graph')}
+ROOTS['pledgemem_dual'] = HERE / 'work' / 'dual'
 ROOTS[V2] = WORK
-BASELINES = ('catslog_dual', 'topic_wiki', 'mem0', 'flat_rag', 'catslog_graph', 'no_memory')
+BASELINES = ('pledgemem_dual', 'topic_wiki', 'mem0', 'flat_rag', 'pledgemem_graph', 'no_memory')
 
 
 def mcnemar(a, b):
@@ -57,7 +57,7 @@ def tree_manifest():
 def main():
     qids = subset_ids()
     cases = {q: load_case(q) for q in qids}
-    out = {'contract': 'catslog-p1-longmemeval-dual-v2-analysis/1', 'questions': len(qids), 'budget_bytes': CONTEXT_BYTES,
+    out = {'contract': 'pledgemem-p1-longmemeval-dual-v2-analysis/1', 'questions': len(qids), 'budget_bytes': CONTEXT_BYTES,
            'base_model': 'deepseek/deepseek-flash', 'embed_model': 'openrouter/qwen/qwen3-embedding-8b',
            'judge_model': 'openrouter/qwen/qwen4-max', 'judge_passes': 3, 'systems': {}, 'checks': {}}
     correct = {}
@@ -94,13 +94,13 @@ def main():
     assert not mismatch, mismatch
 
     out['mcnemar_dual_v2'] = {f'{V2}_vs_{b}': mcnemar([correct[V2][q] for q in qids], [correct[b][q] for q in qids]) for b in BASELINES}
-    out['per_question_vs_catslog_dual'] = {
-        'gained': sorted(q for q in qids if correct[V2][q] and not correct['catslog_dual'][q]),
-        'lost': sorted(q for q in qids if correct['catslog_dual'][q] and not correct[V2][q])}
+    out['per_question_vs_pledgemem_dual'] = {
+        'gained': sorted(q for q in qids if correct[V2][q] and not correct['pledgemem_dual'][q]),
+        'lost': sorted(q for q in qids if correct['pledgemem_dual'][q] and not correct[V2][q])}
 
     # Context, Branch and Diary statistics; offline gate re-verification (FM1, FM2, FM6, FM7).
     ctx = {q: json.loads((WORK / 'contexts' / V2 / f'{q}.json').read_text()) for q in qids}
-    base = {q: json.loads((ROOTS['catslog_dual'] / 'contexts' / 'catslog_dual' / f'{q}.json').read_text()) for q in qids}
+    base = {q: json.loads((ROOTS['pledgemem_dual'] / 'contexts' / 'pledgemem_dual' / f'{q}.json').read_text()) for q in qids}
     unverified, header_missing = [], []
     for q in qids:
         chunks = {r['pin']: r['text'] for r in build_rounds(cases[q])}
@@ -152,14 +152,14 @@ def main():
                                                'after_sha256': hashlib.sha256(after.encode()).hexdigest(), 'ok': before == after}
     assert before == after, 'work/run or work/dual changed'
     out['checks']['abstention_12_of_12'] = out['systems'][V2]['abstention']['k'] == 12 and out['systems'][V2]['abstention']['n'] == 12
-    out['caveat'] = ('Stage-1/2 changes were designed from the catslog_dual misses on these same 52 questions; '
+    out['caveat'] = ('Stage-1/2 changes were designed from the pledgemem_dual misses on these same 52 questions; '
                      'parameters were pre-registered before the first full run and not tuned afterwards, but no '
                      'held-out LongMemEval questions were evaluated (no Diary contexts exist outside the 52).')
     (HERE / 'analysis_dual_v2.json').write_text(json.dumps(out, indent=2) + '\n')
     s = out['systems'][V2]
     print(json.dumps({'all': s['all'], 'ku': s['knowledge_update'], 'tr': s['temporal_reasoning'], 'abs': s['abstention'],
                       'mcnemar': {k: (v['win'], v['loss'], round(v['p_value'], 5)) for k, v in out['mcnemar_dual_v2'].items()},
-                      **out['per_question_vs_catslog_dual']}))
+                      **out['per_question_vs_pledgemem_dual']}))
 
 
 if __name__ == '__main__':

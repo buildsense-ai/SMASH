@@ -17,8 +17,8 @@ LME = P1 / 'longmemeval'
 sys.path.insert(0, str(HERE))
 import policy  # noqa: E402
 
-LAB = {'diag52': {'flat_rag': LME / 'work' / 'run', 'catslog_branch_only': LME / 'work' / 'branch_only_52'},
-       'heldout100': {'flat_rag': LME / 'work' / 'heldout100', 'catslog_branch_only': LME / 'work' / 'heldout100'}}
+LAB = {'diag52': {'flat_rag': LME / 'work' / 'run', 'pledgemem_branch_only': LME / 'work' / 'branch_only_52'},
+       'heldout100': {'flat_rag': LME / 'work' / 'heldout100', 'pledgemem_branch_only': LME / 'work' / 'heldout100'}}
 ALLOWED = 3   # net questions lost to Always-On (§3.1)
 
 
@@ -47,7 +47,7 @@ def main():
     cases = {q: read(HERE / 'work' / 'cases' / f'{q}.json') for q in qs}
     feats = {q: read(HERE / 'work' / 'stage_a' / f'{q}.json') for q in qs}
     assert all(feats[q]['split'] == split[q] for q in qs)
-    lab = {a: {q: majority(LAB[split[q]][a], a, q) for q in qs} for a in ('flat_rag', 'catslog_branch_only')}
+    lab = {a: {q: majority(LAB[split[q]][a], a, q) for q in qs} for a in ('flat_rag', 'pledgemem_branch_only')}
     c = {q: policy.cues(cases[q]['question']) for q in qs}
     f = {q: feats[q]['features'] for q in qs}
     zg = [f[q]['zgap13'] for q in qs]
@@ -56,7 +56,7 @@ def main():
 
     def evaluate(params):
         rt = {q: policy.route(cases[q]['question'], corpus[q], f[q], params) for q in qs}
-        acc = sum(lab['catslog_branch_only'][q] if rt[q] in ('branch', 'closure') else lab['flat_rag'][q] for q in qs)
+        acc = sum(lab['pledgemem_branch_only'][q] if rt[q] in ('branch', 'closure') else lab['flat_rag'][q] for q in qs)
         fires = sum(rt[q] == 'branch' for q in qs)
         return {'params': {k: v for k, v in params.items()}, 'correct': acc, 'accuracy': round(acc / 152, 6),
                 'branch_fires': fires, 'fire_rate': round(fires / 152, 6), 'closure_routes': sum(rt[q] == 'closure' for q in qs),
@@ -69,9 +69,9 @@ def main():
                 grid.append({'variant': v, 'delta': d, 'gamma': g, 'gamma_value': gam[g]})
     res = [evaluate(p) for p in grid]
     flat = sum(lab['flat_rag'].values())
-    ao = sum(lab['catslog_branch_only'].values())
-    r1 = sum(lab['catslog_branch_only'][q] if c[q]['r1'] else lab['flat_rag'][q] for q in qs)
-    oracle = sum(lab['flat_rag'][q] or lab['catslog_branch_only'][q] for q in qs)
+    ao = sum(lab['pledgemem_branch_only'].values())
+    r1 = sum(lab['pledgemem_branch_only'][q] if c[q]['r1'] else lab['flat_rag'][q] for q in qs)
+    oracle = sum(lab['flat_rag'][q] or lab['pledgemem_branch_only'][q] for q in qs)
     feas = [(i, r) for i, r in enumerate(res) if r['correct'] >= ao - ALLOWED]
     pool = feas or list(enumerate(res))
     i, best = min(pool, key=lambda ir: (ir[1]['fire_rate'] if feas else -ir[1]['correct'],

@@ -124,7 +124,7 @@ faulted ones.
 cd acceptance-artifacts/icml-abc/action-bench-v9-controls
 python3 prepare.py            # no network; asserts frozen inputs + arm-1 identity
 K=$(jq -r .providers.magpie.apiKey ~/.pi/agent/models.json)
-CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3495 \
+PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3495 \
     http://127.0.0.1:3425/v1 work/ledger.jsonl &   # port 3495 only
 python3 run.py all
 python3 analyze.py

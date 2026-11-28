@@ -3,12 +3,12 @@
 
 The suite harnesses cache one JSON record per model call under `<suite>/work*/calls/` and the
 accounting proxy writes one ledger row per HTTP request to `<suite>/work*/ledger.jsonl`. In
-catslog these directories are untracked (they hold run state, not code), so the extraction left
+the internal repository these directories are untracked (they hold run state, not code), so the extraction left
 them out, and without them a suite's `analyze` step cannot run. This tool packs them from a
-catslog checkout into `artifacts/model-calls/<archive>.tar.gz`, one archive per work directory,
+checkout of the internal repository into `artifacts/model-calls/<archive>.tar.gz`, one archive per work directory,
 with a manifest of every member's SHA-256.
 
-    python3 -I reproduce/tools/pack_model_calls.py <catslog-checkout>
+    python3 -I reproduce/tools/pack_model_calls.py <internal-checkout>
 
 Only `calls/**`, `ledger.jsonl` and `prepared.json` are packed. Logs, helper binaries and Go
 sources are left out. The archives are deterministic (sorted members, zeroed owners and times,
@@ -74,13 +74,13 @@ def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
         return 2
-    catslog = pathlib.Path(sys.argv[1]).resolve()
-    head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=catslog, capture_output=True, text=True, check=True).stdout.strip()
+    src = pathlib.Path(sys.argv[1]).resolve()
+    head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=src, capture_output=True, text=True, check=True).stdout.strip()
     OUT.mkdir(exist_ok=True)
-    manifest = {'contract': 'pledge-mem-model-calls/1', 'source': 'buildsense-ai/catslog, untracked acceptance-artifacts work directories',
+    manifest = {'contract': 'pledge-mem-model-calls/1', 'source': 'internal repository, untracked acceptance-artifacts work directories',
                 'source_checkout_head': head, 'archives': {}}
     for name, (suite, work_name) in SUITES.items():
-        work = catslog / 'acceptance-artifacts' / suite / work_name
+        work = src / 'acceptance-artifacts' / suite / work_name
         blob, listing = pack(work, work_name)
         (OUT / f'{name}.tar.gz').write_bytes(blob)
         n_calls = sum(m['path'].startswith(f'{work_name}/calls/') for m in listing)

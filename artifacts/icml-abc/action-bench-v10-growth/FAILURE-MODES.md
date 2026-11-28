@@ -142,7 +142,7 @@ Holm correction is applied across H1–H5. No other test is run on v10 data.
   it; it is outside the Holm family. Agreement between committed and same-day 1× outputs (96 cells)
   is reported as a run-to-run noise estimate.
 - **D3 (2026-11-25, before any live call).** `longmemeval/proxy.py` is not in the repository. The
-  committed `longmemeval/proxy_hdr.py` (sha256 `0f2f5cf5…49fd`) is used unmodified; it forwards
+  committed `longmemeval/proxy_hdr.py` (sha256 `bb04f523…49fd`) is used unmodified; it forwards
   identically and additionally records the gateway's routing headers in the ledger.
 - **D4 (2026-11-25, during the live run).** After 120 successful `deepseek/deepseek-flash` calls the
   provider returned HTTP 402 (insufficient balance) and the driver halted (I6); 5 ledger rows carry

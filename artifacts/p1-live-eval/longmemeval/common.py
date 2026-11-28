@@ -18,7 +18,7 @@ EMBED_MODEL = 'openrouter/qwen/qwen3-embedding-8b'  # every embedding-based syst
 JUDGE_MODEL = 'openrouter/qwen/qwen4-max'           # third family; grading only
 CONTEXT_BYTES = 16384                               # retrieved-memory budget, every system
 ANSWER_MAX_TOKENS = 4096                            # same answer output cap, every system
-SYSTEMS = ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'catslog_graph')
+SYSTEMS = ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'pledgemem_graph')
 
 _cases = None
 

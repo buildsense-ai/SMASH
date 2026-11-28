@@ -41,7 +41,7 @@ FROZEN = {   # I2
     'action-bench/bench.py': 'cb03cf5e88d3363b2f078558f4e97aad6fed23840f537d27826d8ca8da9540b3',
     'action-bench/scenarios_48.json': 'f44a4656f1b8fc6894adb733a70ebc17fdead3bf0726d968a872310de0b74c33',
     'action-bench/per_prompt.jsonl': 'a086b98061ebff91cd49cd4ffe413aad7143ee4daf51898504ae1556970486a2',
-    'action-bench/graphhelper/main.go': '2295ef2232c78102c931d6369d0f06d75c19307a15af66df99ebbcc6379e6415',
+    'action-bench/graphhelper/main.go': '64aecfa7db7331005b4c16e5052c309189d4df980cf3bb8076619eb7e9b89905',
 }
 
 

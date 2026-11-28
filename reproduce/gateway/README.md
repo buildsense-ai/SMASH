@@ -45,7 +45,7 @@ committed one.
    python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json           # the whole suite
    ```
 
-   `live` builds a catslog-shaped tree in `runs/v13` and states the original cost before any call.
+   `live` builds the harness's original directory layout in `runs/v13` and states the original cost before any call.
    It then starts this router and the archived accounting proxy, runs the suite's steps (for v13:
    `unified.py selfcheck`, `smoke`, `all`, `analyze`), and compares the fresh analysis with the
    committed one. The comparison covers every registered test's counts, its Holm-adjusted p and its

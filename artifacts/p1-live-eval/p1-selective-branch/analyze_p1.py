@@ -1,6 +1,6 @@
 """P1 Selective Branch live-run analysis (spec pareto-audit/P1-SELECTIVE-BRANCH-SPEC.md §5, pre-registered at 31d8f11).
 Deterministic, zero model calls. Selective-R1 = frozen R1 (imported from the committed pareto_audit.py) applied to
-the question text: fired -> catslog_branch_only answer/tokens/latency, not fired -> flat_rag.
+the question text: fired -> pledgemem_branch_only answer/tokens/latency, not fired -> flat_rag.
 usage: longmemeval/.venv/bin/python analyze_p1.py   -> analysis_p1_selective_branch.json
 """
 import hashlib

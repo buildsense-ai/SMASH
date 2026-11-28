@@ -1,4 +1,4 @@
-"""catslog_dual_v2: catslog_dual with facet/anchor Stage-1 discovery, a
+"""pledgemem_dual_v2: pledgemem_dual with facet/anchor Stage-1 discovery, a
 multi-evidence selection addendum, and quote-window packing.
 
 Everything that defines the epistemic contract is imported verbatim from
@@ -36,7 +36,7 @@ from common import CONTEXT_BYTES, HERE, atomic_write_text, chat, embed, load_cas
 from dual_branch import (BRANCH_BUDGET, QUOTES, SELECTION, bm25, build_rounds, pack_diary_within, plain,  # noqa: E402
                          verify_selections)
 
-SYSTEM = 'catslog_dual_v2'
+SYSTEM = 'pledgemem_dual_v2'
 MAX_FACETS = 6
 FACET_DENSE, FACET_BM25, PER_SESSION = 4, 3, 2
 HOP_K = 4
@@ -111,7 +111,7 @@ def build_context(qid, run_work, work):
     if out_path.exists():
         return qid, 'cached'
     case = load_case(qid)
-    diary_ctx = json.loads((run_work / 'contexts' / 'catslog_graph' / f'{qid}.json').read_text())['context']
+    diary_ctx = json.loads((run_work / 'contexts' / 'pledgemem_graph' / f'{qid}.json').read_text())['context']
 
     t0 = time.monotonic()
     rounds = build_rounds(case)

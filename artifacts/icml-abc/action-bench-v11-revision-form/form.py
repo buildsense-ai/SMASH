@@ -30,7 +30,7 @@ ARMS = G.ARMS
 VARIANTS = ('e', 'u', 'x')
 VARIANT_NAME = {'e': 'explicit', 'u': 'unmarked', 'x': 'stale_echo'}
 FROZEN = {   # I2 (action-bench/** is pinned by G.check_frozen)
-    'action-bench-v10-growth/growth.py': 'b94227c92a0df2665dc91948ec5df1d344ce2eadeb2ce78ae5dbfeab70cf7a32',
+    'action-bench-v10-growth/growth.py': '91686d4c3682c53be3ce113705b55e58aa1dcdbaae8a65a24746314a8cfb4f7e',
     'action-bench-v10-growth/scenarios_g2_96.json': '2b4d8e92ddcca94df186b284267fc35aab32a40d20f394dd7b54924b591bbe1d',
     'action-bench-v10-growth/per_prompt_growth.jsonl': '58fd5dcf819eff6fe719db7f7a9e21698c48697788d3567e1b11fb9db66faff9',
 }

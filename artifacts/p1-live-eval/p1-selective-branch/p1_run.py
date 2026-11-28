@@ -34,7 +34,7 @@ def main(job, *args):
         import dual_v2p
         q, = args
         assert (common.CASES_DIR / f'{q}.json').exists()
-        common.atomic_write_text(PLACEHOLDER_RUN / 'contexts' / 'catslog_graph' / f'{q}.json',
+        common.atomic_write_text(PLACEHOLDER_RUN / 'contexts' / 'pledgemem_graph' / f'{q}.json',
                                  json.dumps({'question_id': q, 'context': PLACEHOLDER}))
         print(json.dumps([q, dual_v2.build_context(q, PLACEHOLDER_RUN, WORK)[1],
                           dual_v2p.build_context(q, PLACEHOLDER_RUN, WORK, WORK)[1], branch_strip.build(q, WORK)]), flush=True)

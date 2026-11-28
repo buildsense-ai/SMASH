@@ -1,7 +1,7 @@
 # AgentAction-Bench (ICML-ABC worker 1, Directions A + C)
 
 This is a deterministic, replayable benchmark of multi-session tool execution. It asks whether
-epistemic graph memory prevents **unsafe tool executions** as dependency complexity grows and
+PledgeMem prevents **unsafe tool executions** as dependency complexity grows and
 when provenance fails.
 
 - No LLM judge is used: a pure state machine grades every output.
@@ -104,6 +104,6 @@ Only the closure arms carry explicit required edges (edge_explicit 1.0, vs 0.0 f
   models seen are `deepseek/deepseek-flash` and `zai/glm-5.3`.
 - Tokens: 1,710,338 prompt and 77,677 completion. USD is `null`, because the gateway reports no
   `usage.cost`.
-- Frozen inputs (`proxy.py` sha256 `22c553ed…`, the Go knowledge/store/httpapi sources) are
+- Frozen inputs (`proxy.py` sha256 `b6b59208…`, the Go knowledge/store/httpapi sources) are
   unchanged, and no tracked frozen path is modified.
 - The fixture, the Go helper output, the contexts and the analysis are all byte-reproducible.

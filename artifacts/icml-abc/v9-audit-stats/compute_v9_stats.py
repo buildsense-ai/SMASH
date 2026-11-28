@@ -18,15 +18,15 @@ from collections import Counter, defaultdict
 from datetime import datetime, UTC
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]          # catslog repo root
+ROOT = Path(__file__).resolve().parents[3]          # pledgemem repo root
 AA = ROOT / 'acceptance-artifacts'
 LME = AA / 'p1-live-eval' / 'longmemeval'
 OUT = Path(__file__).resolve().parent / 'v9_stats_and_format_audit.json'
 
-DUAL, BO, DIARY = 'catslog_dual_v2p', 'catslog_branch_only', 'catslog_graph'
-ARMS = ('no_memory', 'flat_rag', 'topic_wiki', 'catslog_graph', 'catslog_branch_only', 'catslog_dual_v2p')
-ARMS52 = ('flat_rag', 'topic_wiki', 'catslog_graph', 'catslog_branch_only', 'catslog_dual_v2p')
-DIAG_ROOTS = {'flat_rag': 'run', 'topic_wiki': 'run', 'catslog_graph': 'run',
+DUAL, BO, DIARY = 'pledgemem_dual_v2p', 'pledgemem_branch_only', 'pledgemem_graph'
+ARMS = ('no_memory', 'flat_rag', 'topic_wiki', 'pledgemem_graph', 'pledgemem_branch_only', 'pledgemem_dual_v2p')
+ARMS52 = ('flat_rag', 'topic_wiki', 'pledgemem_graph', 'pledgemem_branch_only', 'pledgemem_dual_v2p')
+DIAG_ROOTS = {'flat_rag': 'run', 'topic_wiki': 'run', 'pledgemem_graph': 'run',
               'no_memory': 'run', BO: 'branch_only_52', DUAL: 'dual_v2p'}
 
 
@@ -160,7 +160,7 @@ def main():
     ver = {}
     for b in ARMS:
         if b != DUAL:
-            k = f'catslog_dual_v2p_vs_{b}'
+            k = f'pledgemem_dual_v2p_vs_{b}'
             a = arch_ho['standalone_heldout_n100']['mcnemar'][k]
             r = ho[f'dual_vs_{b}']
             ver[f'heldout100/{k}'] = (a['win'], a['loss'], a['p_value']) == (r['win'], r['loss'], r['p_value'])
@@ -205,13 +205,13 @@ def main():
     add('LME OOD-100: Selective-3Way vs Always-On Branch (McNemar)', mc3['selective_3way_vs_always_on_branch']['p_value'], 'paired exact McNemar', True)
     add('LME OOD-100: Selective-R1 vs Always-On Branch (McNemar)', mc3['selective_r1_vs_always_on_branch']['p_value'], 'paired exact McNemar', True)
     # Exploratory/secondary
-    add('LME held-out n=100: Dual vs Diary-only (McNemar)', ho['dual_vs_catslog_graph']['p_value'], 'paired exact McNemar', False)
+    add('LME held-out n=100: Dual vs Diary-only (McNemar)', ho['dual_vs_pledgemem_graph']['p_value'], 'paired exact McNemar', False)
     add('LME held-out n=100: Dual vs no_memory (McNemar)', ho['dual_vs_no_memory']['p_value'], 'paired exact McNemar', False)
     add('LME held-out n=100: Branch-only vs topic_wiki (McNemar)', ho['branch_only_vs_topic_wiki']['p_value'], 'paired exact McNemar', False)
     add('LME held-out n=100: Branch-only vs flat_rag (McNemar)', ho['branch_only_vs_flat_rag']['p_value'], 'paired exact McNemar', False)
-    add('LME combined n=152: Dual vs Branch-only (McNemar)', comb['catslog_branch_only']['p_value'], 'paired exact McNemar', False)
+    add('LME combined n=152: Dual vs Branch-only (McNemar)', comb['pledgemem_branch_only']['p_value'], 'paired exact McNemar', False)
     add('LME combined n=152: Dual vs topic_wiki (McNemar)', comb['topic_wiki']['p_value'], 'paired exact McNemar', False)
-    add('LME pooled n=156: Dual vs Branch-only (McNemar)', dg['pooled_n156_stacked_3x52']['dual_vs_catslog_branch_only']['p_value'], 'paired exact McNemar (stacked strata)', False)
+    add('LME pooled n=156: Dual vs Branch-only (McNemar)', dg['pooled_n156_stacked_3x52']['dual_vs_pledgemem_branch_only']['p_value'], 'paired exact McNemar (stacked strata)', False)
     add('LME pooled n=156: Dual vs topic_wiki (McNemar)', dg['pooled_n156_stacked_3x52']['dual_vs_topic_wiki']['p_value'], 'paired exact McNemar (stacked strata)', False)
     for fam in ('deepseek', 'glm', 'gemini'):
         add(f'LME diag n=52 [{fam}]: Dual vs flat_rag (McNemar)', dg['per_family_n52'][fam]['dual_vs_flat_rag']['p_value'], 'paired exact McNemar', False)
@@ -374,7 +374,7 @@ def main():
                       'heldout_dual_vs_branch_only': ho[f'dual_vs_{BO}'],
                       'heldout_dual_vs_topic_wiki': ho['dual_vs_topic_wiki'],
                       'heldout_dual_vs_flat_rag': ho['dual_vs_flat_rag'],
-                      'combined_dual_vs_branch_only': comb['catslog_branch_only'],
+                      'combined_dual_vs_branch_only': comb['pledgemem_branch_only'],
                       'combined_dual_vs_topic_wiki': comb['topic_wiki'],
                       'pooled156_dual_vs_flat': dg['pooled_n156_stacked_3x52']['dual_vs_flat_rag'],
                       'applicability_half_crossing': out['closure_scaling_16k']['applicability_half_crosses_16000']['verdict'],

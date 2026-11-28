@@ -40,7 +40,7 @@ N_INSTANCES = 120
 BUDGETS = (4096, 8192, 16384)
 FAMILIES = ('F1_prerequisite_chain', 'F2_diamond', 'F3_cross_day_correction', 'F4_conditional_negation_faults', 'F5_derived_echo_chain')
 FAULTS = ('drift', 'missing', 'revoked', 'unsupported')
-# Pre-registered arms keep their names with a top1 tag; greedy arms are deviation D1 (catslog-arm seed admission);
+# Pre-registered arms keep their names with a top1 tag; greedy arms are deviation D1 (pledgemem-arm seed admission);
 # oracle arms are diagnostic D2 (gold seed) and never enter a McNemar test.
 ARMS = ('flat_bm25', 'gated_raw', 'closure_greedy_graph_json', 'closure_greedy_applicability_2',
         'closure_top1_graph_json', 'closure_top1_applicability_2', 'diagnostic_oracle_seed_graph_json', 'diagnostic_oracle_seed_applicability_2')
@@ -762,7 +762,7 @@ def part_b():
     safe = lambda arm, b, k: records[arm][b][k]['outcome'] in (('fail_closed_withheld',) if k in set(faults) else ('complete',))
     PAIRS = (('closure_top1_applicability_2', 'flat_bm25'), ('closure_top1_applicability_2', 'gated_raw'),
              ('closure_top1_applicability_2', 'closure_top1_graph_json'), ('closure_top1_graph_json', 'flat_bm25'), ('gated_raw', 'flat_bm25'),
-             # deviation D1: the same contrasts with catslog-arm greedy seed admission
+             # deviation D1: the same contrasts with pledgemem-arm greedy seed admission
              ('closure_greedy_applicability_2', 'flat_bm25'), ('closure_greedy_applicability_2', 'gated_raw'),
              ('closure_greedy_applicability_2', 'closure_greedy_graph_json'), ('closure_greedy_graph_json', 'flat_bm25'))
     tests = {}
@@ -802,16 +802,16 @@ def part_b():
         'n_nonfault': len(nonfault), 'n_fault': len(faults), 'n_with_any_non_readable_row': len(with_nonread),
         'fault_design_note': 'Fault status and placement both cycle on j//2 (as pre-registered), so drift/revoked faults sit on the seed and missing/unsupported on qualifier 1; all arms treat every non-readable status identically, so this confound cannot change any arm comparison.',
         'deviations': {
-            'D1_greedy_seed_admission': 'Added after the first run. The pre-registered closure arms seeded only BM25 top-1, but the real CatsLog arm (longmemeval/catslog-arm/main.go retrieve()) admits every ranked search hit as an extra seed while the WHOLE closure is proved and fits the budget. Top-1 seeding was therefore a strawman closure (F7). The top-1 arms are kept unchanged; the greedy arms copy the catslog-arm policy verbatim. Search hits are rows with BM25 score > 0 (they match at least one query term). The generator and every other parameter are unchanged.',
+            'D1_greedy_seed_admission': 'Added after the first run. The pre-registered closure arms seeded only BM25 top-1, but the real PledgeMem arm (longmemeval/pledgemem-arm/main.go retrieve()) admits every ranked search hit as an extra seed while the WHOLE closure is proved and fits the budget. Top-1 seeding was therefore a strawman closure (F7). The top-1 arms are kept unchanged; the greedy arms copy the pledgemem-arm policy verbatim. Search hits are rows with BM25 score > 0 (they match at least one query term). The generator and every other parameter are unchanged.',
             'D2_oracle_seed_diagnostic': 'Added after the first run. Closure seeded at the gold seed, used to isolate traversal from ranking. Diagnostic only: excluded from every McNemar test.',
         },
         'arms': {
             'flat_bm25': 'BM25 (k1=1.2, b=0.75) over raw rows; byte-packed to the budget; first non-fitting row byte-clipped; no envelope overhead.',
             'gated_raw': 'flat_bm25 after dropping rows whose source status != read (Visible_T status==read).',
-            'closure_top1_graph_json': '(pre-registered) BM25 top-1 seed -> CatsLog closure (requires out; corrects/supplements both ways; backlinks) -> json.Marshal(knowledge.Graph); fails closed if len > B (stage()), then on source proof (withheld-reasons/1 notice).',
+            'closure_top1_graph_json': '(pre-registered) BM25 top-1 seed -> PledgeMem closure (requires out; corrects/supplements both ways; backlinks) -> json.Marshal(knowledge.Graph); fails closed if len > B (stage()), then on source proof (withheld-reasons/1 notice).',
             'closure_top1_applicability_2': '(pre-registered) Same closure read at the default byte budget, sources proved, then knowledge.EncodeApplicabilityCompact(g, B); fails closed if len+1 > B.',
-            'closure_greedy_graph_json': '(D1) catslog-arm admission over ranked hits: candidate = admitted seeds + hit; reject if memory-graph/1 len > B or the source proof fails; deliver the last admitted closure. No notice for rejected seeds; empty when nothing is admitted.',
-            'closure_greedy_applicability_2': '(D1) catslog-arm admission exactly: ReadGraph (proof) at 16 MiB, then EncodeApplicabilityCompact(g, B); reject on any error; deliver the last admitted view.',
+            'closure_greedy_graph_json': '(D1) pledgemem-arm admission over ranked hits: candidate = admitted seeds + hit; reject if memory-graph/1 len > B or the source proof fails; deliver the last admitted closure. No notice for rejected seeds; empty when nothing is admitted.',
+            'closure_greedy_applicability_2': '(D1) pledgemem-arm admission exactly: ReadGraph (proof) at 16 MiB, then EncodeApplicabilityCompact(g, B); reject on any error; deliver the last admitted view.',
             'diagnostic_oracle_seed_graph_json': '(D2) single closure at the gold seed, memory-graph/1, fail-closed with a notice.',
             'diagnostic_oracle_seed_applicability_2': '(D2) single closure at the gold seed, applicability/2, fail-closed with a notice.',
         },
@@ -854,7 +854,7 @@ def main():
     after = {str(p.relative_to(REPO)): sha256_file(p) for p in INPUTS}
     assert before == after, 'an input changed during the run (F19)'
     report = {
-        'contract': 'catslog-dependency-coverage/1',
+        'contract': 'pledgemem-dependency-coverage/1',
         'preregistration': 'acceptance-artifacts/p1-live-eval/dependency-coverage/FAILURE-MODES.md',
         'cost': {'llm_api_calls': 0, 'usd': 0},
         'input_sha256': before,

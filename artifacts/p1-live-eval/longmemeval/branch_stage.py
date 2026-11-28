@@ -18,7 +18,7 @@ from common import HERE, PROXY, atomic_write_text
 
 W = HERE / 'work' / 'heldout100'
 STAGE = W / 'branch-stage'
-BO = 'catslog_branch_only'
+BO = 'pledgemem_branch_only'
 PLACEHOLDER = '[branch-stage placeholder: non-empty Diary => branch_cap = BRANCH_BUDGET; the real Diary is applied at finalize]'
 assert PROXY.endswith(':3491'), 'Branch stages must go through the record/replay proxy'
 
@@ -53,7 +53,7 @@ def ensure_staged(q):
         os.write(fd, str(os.getpid()).encode())
         os.close(fd)
         try:
-            g = STAGE / 'contexts' / 'catslog_graph' / f'{q}.json'
+            g = STAGE / 'contexts' / 'pledgemem_graph' / f'{q}.json'
             if not g.exists():
                 atomic_write_text(g, json.dumps({'question_id': q, 'context': PLACEHOLDER}))
             dual_v2.build_context(q, STAGE, STAGE)
@@ -70,7 +70,7 @@ def qids():
 
 
 def pending(q):
-    return not (W / 'contexts' / 'catslog_dual_v2' / f'{q}.json').exists()
+    return not (W / 'contexts' / 'pledgemem_dual_v2' / f'{q}.json').exists()
 
 
 def run(args, env_extra, log):

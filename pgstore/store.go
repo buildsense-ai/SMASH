@@ -10,7 +10,7 @@
 //   - the closure-aware gate for auxiliary recall candidates, W*_T (Invariant 2c).
 //
 // It is written for the public release of the paper. The numbers in the paper's live-store
-// experiments were measured on the CatsLog service, whose store this package re-implements in
+// experiments were measured on the authors' internal service, whose store this package re-implements in
 // about a tenth of the code; see README.md for what is and is not carried over.
 package pgstore
 

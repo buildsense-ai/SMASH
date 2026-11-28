@@ -8,12 +8,12 @@
 
 ### 1.1 生成 PG 实际检索的三臂清单（本地，无付费派发）
 
-在仓库根目录执行，`CATSLOG_PG_TEST_DSN` 指向允许创建临时 schema 的本地 UTF-8 测试库，URL 需显式指定 `sslmode`。每次运行使用独立目录，保留脚本输出的产物索引。
+在仓库根目录执行，`PLEDGEMEM_PG_TEST_DSN` 指向允许创建临时 schema 的本地 UTF-8 测试库，URL 需显式指定 `sslmode`。每次运行使用独立目录，保留脚本输出的产物索引。
 
 ```bash
 set -eu
-: "${CATSLOG_PG_TEST_DSN:?set local test PostgreSQL URL with explicit sslmode}"
-run_dir=$(mktemp -d "${TMPDIR:-/tmp}/catslog-live-eval.XXXXXX")
+: "${PLEDGEMEM_PG_TEST_DSN:?set local test PostgreSQL URL with explicit sslmode}"
+run_dir=$(mktemp -d "${TMPDIR:-/tmp}/pledgemem-live-eval.XXXXXX")
 node scripts/knowledge-memory-quality-e2e.mjs > "$run_dir/e2e.json"
 artifact=$(jq -er 'select(.status == "completed") | .artifact' "$run_dir/e2e.json")
 cp "$(dirname "$artifact")/prompts.json" "$run_dir/prompts.json"
@@ -24,18 +24,18 @@ jq -e 'length == 60 and (group_by(.case_id) | length == 20 and all(.[]; map(.arm
 
 ### 1.2 真模型受控派发（建议至少跑 2 个独立模型家族）
 
-API Key 仅通过环境变量 `CATSLOG_EVAL_PROVIDER_KEY` 传入，绝不出现在命令行参数中：
+API Key 仅通过环境变量 `PLEDGEMEM_EVAL_PROVIDER_KEY` 传入，绝不出现在命令行参数中：
 
 ```bash
-: "${CATSLOG_EVAL_PROVIDER_KEY:?set provider key in environment}"
-: "${CATSLOG_EVAL_PROVIDER_BASE:?set provider base URL}"
-: "${CATSLOG_EVAL_PROVIDER_MODEL:?set model ID}"
+: "${PLEDGEMEM_EVAL_PROVIDER_KEY:?set provider key in environment}"
+: "${PLEDGEMEM_EVAL_PROVIDER_BASE:?set provider base URL}"
+: "${PLEDGEMEM_EVAL_PROVIDER_MODEL:?set model ID}"
 
 go run ./cmd/knowledge-eval-run \
   -live -gold testdata/knowledge-eval/actualrag20-gold-strict.json \
   -prompts-in "$run_dir/prompts.json" \
-  -provider-base "$CATSLOG_EVAL_PROVIDER_BASE" \
-  -provider-model "$CATSLOG_EVAL_PROVIDER_MODEL" \
+  -provider-base "$PLEDGEMEM_EVAL_PROVIDER_BASE" \
+  -provider-model "$PLEDGEMEM_EVAL_PROVIDER_MODEL" \
   -context-bytes 8192 -max-tokens 1024 -timeout 90s \
   -out "$run_dir/captures-m1.json"
 ```
@@ -66,7 +66,7 @@ jq -e 'length == 60' "$run_dir/unblind-key-m1.json"
 1. `No Memory`
 2. `Flat Vector RAG`（Top-$k$ 截断）
 3. `Entity GraphRAG / Zep / Mem0`（现有图/结构化记忆基线）
-4. `Epistemic-Graph Memory`（原子必要闭包 $\mathsf{Cl}(S)$ + 快照回证）
+4. `PledgeMem`（原子必要闭包 $\mathsf{Cl}(S)$ + 快照回证）
 
 重点汇报四个最能体现本文核心贡献的指标：
 - **Qualifier Preservation Rate（条件/例外保留率）**
@@ -78,7 +78,7 @@ jq -e 'length == 60' "$run_dir/unblind-key-m1.json"
 
 ## 三、论文 §5.5 LaTeX 结果表回填模板
 
-跑完真实盲评后，直接将实测数字填入下表并插入 [`icml2027_epistemic_graph_memory.tex`](icml2027_epistemic_graph_memory.tex) §5.5（`sec:eval_protocol`）：
+跑完真实盲评后，直接将实测数字填入下表并插入 [`icml2027_pledgemem.tex`](icml2027_pledgemem.tex) §5.5（`sec:eval_protocol`）：
 
 ```latex
 \begin{table}[t]

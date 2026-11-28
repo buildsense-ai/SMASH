@@ -1,7 +1,7 @@
 # PATCH_SPEC — ICML v9 Mechanical / Terminology / Consistency / Blind Audit
 
-**Target files:** `docs/paper/icml2027_epistemic_graph_memory.tex` (EN, 1,168 lines) and
-`docs/paper/icml2027_epistemic_graph_memory_zh.tex` (ZH, line numbers noted where located).
+**Target files:** `docs/paper/icml2027_pledgemem.tex` (EN, 1,168 lines) and
+`docs/paper/icml2027_pledgemem_zh.tex` (ZH, line numbers noted where located).
 **Basis:** deterministic audit (`compute_v9_stats.py` → `v9_stats_and_format_audit.json`),
 PyMuPDF font walk, and three scratch compile variants in `work/` (never touch `docs/paper/` directly).
 **Severity legend:** P0 = must fix before submission; P1 = strongly recommended; P2 = polish.
@@ -15,7 +15,7 @@ PyMuPDF font walk, and three scratch compile variants in `work/` (never touch `d
 | A1 | P0 | EN:147 | `\section{Introduction}` — anonymization placeholder never expanded; renders literally | `\section{Introduction}` |
 | A2 | P0 | EN:154 | `experiential learning` — placeholder word left in intro | `experiential learning` (or intended term) |
 | A3 | P0 | EN:665, 977 | `conservative` placeholder used as adjective ("conservative full-input upper bounds") | replace with `conservative` (or delete) in both places |
-| A4 | P0 | EN:70, 84 | `\texttt{anonymous@submission.org}`, `\texttt{catslog@buildsense.ai}` — placeholder tokens in author block | set real anonymized/non-anonymized contact before camera-ready |
+| A4 | P0 | EN:70, 84 | `\texttt{anonymous@submission.org}`, `\texttt{pledgemem@buildsense.ai}` — placeholder tokens in author block | set real anonymized/non-anonymized contact before camera-ready |
 | A5 | P1 | EN:965 | `\texttt{31d8f11}` — raw internal commit hash for the OOD slice preregistration | replace with "pre-registered at the archived commit (see Reproducibility Statement)" or an artifact DOI/hash appendix ref |
 | A6 | P1 | ZH:924 | same `\texttt{31d8f11}` | mirror A5 |
 | A7 | P1 | EN:980, ZH:929 | internal question id `\texttt{852ce960}` readable as infrastructure detail | keep only if Reproducibility lists the frozen subset sha256; otherwise "one held-out question" |

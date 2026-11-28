@@ -1,4 +1,4 @@
-// Command closurebytes turns synthetic multi-day instances into real CatsLog
+// Command closurebytes turns synthetic multi-day instances into real PledgeMem
 // day documents and computes the Atomic Closure with the store's traversal
 // rule. It encodes the closure with the production encoders, so every byte the
 // benchmark charges is authentic:
@@ -23,7 +23,7 @@ import (
 	"os"
 	"sort"
 
-	"github.com/buildsense-ai/catslog/internal/knowledge"
+	"github.com/buildsense-ai/pledgemem/internal/knowledge"
 )
 
 type inNode struct {
@@ -348,7 +348,7 @@ func runSingle(b built, seeds []string, budgets []int) single {
 	return o
 }
 
-// runGreedy mirrors longmemeval/catslog-arm retrieve(): walk the ranked hits and
+// runGreedy mirrors longmemeval/pledgemem-arm retrieve(): walk the ranked hits and
 // admit a hit as an extra seed only while the WHOLE closure is proved and still
 // encodes inside the budget. A rejected candidate is skipped without a notice,
 // and a closure is never truncated.

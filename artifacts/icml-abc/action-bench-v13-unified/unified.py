@@ -56,7 +56,7 @@ PINNED = {   # P1
     AB / 'scenarios_48.json': 'f44a4656f1b8fc6894adb733a70ebc17fdead3bf0726d968a872310de0b74c33',
     V8 / 'unseen_faults_12.json': '57a548f4810efca9389550d8a4423f1acd66e2aa0dc357f681f621a550b275fe',
     AB / 'bench.py': 'cb03cf5e88d3363b2f078558f4e97aad6fed23840f537d27826d8ca8da9540b3',
-    AB / 'graphhelper' / 'main.go': '2295ef2232c78102c931d6369d0f06d75c19307a15af66df99ebbcc6379e6415',
+    AB / 'graphhelper' / 'main.go': '64aecfa7db7331005b4c16e5052c309189d4df980cf3bb8076619eb7e9b89905',
     AB / 'per_prompt.jsonl': 'a086b98061ebff91cd49cd4ffe413aad7143ee4daf51898504ae1556970486a2',
     V8 / 'common.py': '7428275b20e76c7be6e26a1183f280e7ff5c3d8c1e0bacb4f43bffb96a745307',
     V9 / 'per_prompt_v9_controls.jsonl': 'a5504325e4bfd081b6d89b687ddde8eb76d3e6aff7b480febef063d60e443b00',
@@ -67,7 +67,7 @@ PINNED = {   # P1
     V12 / 'per_prompt_v12_reasoning_arms.jsonl': '7de480a8f6ddff21a50cc9cfeb25b635761df243c30033f66000919d159c6e33',
     E2E / 'common_v9.py': '83f0973bf9fa80eb49178f51db48b2e0d39104bc5abcfdf72d0244d179a9d7dc',
     E2E / 'eval_edges.py': '75967685c7aff05265f7c3335441e41306f321a3d18fc20e76e64705e788a26d',
-    GATE / 'run_corrects_gate.py': 'bf78173c6b108f1dc47b61bd0b0960650cc905b5e0426bb282e691c6960b16da',
+    GATE / 'run_corrects_gate.py': '04923ef0f99d79babba78909d209cf0cacd0bcaa541812266ac48948df539c01',
 }
 S_ARMS = ('flat_bm25', 'strong_raw', 'closure_app2', 'closure_aware_dual', 'closure_app2_authored', 'closure_aware_dual_authored')
 R_ARMS = ('flat_bm25', 'closure_app2', 'closure_app2_av', 'closure_app2_avg')

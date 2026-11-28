@@ -4,7 +4,7 @@
 
 Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方库（`go test ./...` 可离线运行）。包含两个包：
 
-- `knowledge/` 即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径，因此其余每个字节都与生成论文 block R 上下文的编码器相同。
+- `knowledge/` 即作者内部仓库 `606bd87` 版本的 `internal/knowledge`。改动只有 Go 导入路径，以及少数输出字符串（OKF 渲染器和反馈引用）中的项目名。两者都不会进入闭包上下文：`reproduce/selfcheck.py` 会逐字节重建论文中的每个上下文。
 - `guard/` 是表 1–2 中的工具边界守卫，为本仓库新写（见下文）。
 
 ## 论文用到的部分（`knowledge/`）
@@ -18,17 +18,17 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方�
 | `corrects_gate.go` | `EvaluateCorrectsGate`：对生成的 `corrects` 边做确定性的声明式取代门控（附录 B.4，`corrects-gate-v1`）。 |
 | `validate.go`、`types.go`、`ids.go`、`daykey.go`、`okf*.go`、`vocab/` | 文档、链接和锚点校验；带类型的链接词表（`requires`、`corrects`、`supplements`、`derived_from` 等）。 |
 
-其余文件（`delivery.go`、`feedback.go`、`session_*.go`、`source*.go`、`skill_source.go`、`runtime_observation.go` 等）是同一个包里 CatsLog 的其他契约。保留它们是为了让这个包与实验实际运行的版本逐字节一致。
+其余文件（`delivery.go`、`feedback.go`、`session_*.go`、`source*.go`、`skill_source.go`、`runtime_observation.go` 等）是同一个包里的其他契约。保留它们是为了让这个包保持实验实际运行的版本。
 
 ## 守卫（`guard/`、`cmd/pledge-guard/`）
 
 `guard` 实现论文在写调用执行前运行的确定性检查：`Window`（`g_any`）、`Record`（`g_local`）和 `Dependency`（`g_dep`，基于标准边或 LLM 生成的边），支持整份计划检查和逐步检查两种方式。第四种守卫 `Task` 拦截扣留集合 W\* 中任一记录所规定的写操作；它是扩展，不在论文中。论文实验中，守卫是运行脚本里的一个 Python 函数（`unified.py` 的 `guard_blocks`）。`reproduce/guard_parity.py` 驱动 `cmd/pledge-guard`，检查 Go 守卫在每份归档的 block S 计划上拦截的调用及触发记录与之完全相同。
 
-不在本模块中的部分：PostgreSQL 上的闭包读取、搜索和闭包感知门控。CatsLog 在其服务内部运行它们；[`pgstore/`](../pgstore/) 是一份独立的参考实现，CatsLog 的端到端测试报告归档在 `artifacts/arch-hardening/closure-aware-branch/`。
+不在本模块中的部分：PostgreSQL 上的闭包读取、搜索和闭包感知门控。内部服务运行它们；[`pgstore/`](../pgstore/) 是一份独立的参考实现，内部服务的端到端测试报告归档在 `artifacts/arch-hardening/closure-aware-branch/`。
 
 ## 编码器版本
 
-实验用到了这个包的两个版本（见 v13 `FAILURE-MODES.md` 偏差 D1）。两者的输出只在 `lineageKey` 上不同：catslog `1735038` 把会话坐标纳入了见证（witness）标识。
+实验用到了这个包的两个版本（见 v13 `FAILURE-MODES.md` 偏差 D1）。两者的输出只在 `lineageKey` 上不同：`1735038` 版本 把会话坐标纳入了见证（witness）标识。
 
 | 版本 | 用于 |
 |---|---|

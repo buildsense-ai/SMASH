@@ -49,7 +49,7 @@ when the trigger family, the selection criterion and the session classifier belo
 ## 2. Pre-declared Selective Branch trigger family (zero-LLM, pre-answer)
 
 The trigger sees only the question text and the Flat RAG context, both of which exist before any
-answer call. Routing: fired → `catslog_branch_only` (Perturbative Branch, no Diary); not fired →
+answer call. Routing: fired → `pledgemem_branch_only` (Perturbative Branch, no Diary); not fired →
 `flat_rag` answer.
 
 - `TEMPORAL_AGG(q)`: case-insensitive regex on the question
@@ -98,7 +98,7 @@ dataset.
 | A4 | The dual_v2 Stage-2 select, discarded by v2p, counted as deployable | excluded from deployable. Reported as `as_executed` only |
 | A5 | Judge tokens counted as system cost | judge/evaluation cost goes on its own line and is never part of an arm's cost |
 | A6 | Per-haystack and per-conversation amortisation confused | each row carries `write_unit`. LME index is per question (own haystack). LoCoMo chunk index is per conversation, amortised over its questions |
-| A7 | Dual given a free Diary | Dual write-time includes the catslog_graph Diary index it consumes. Branch-only excludes it |
+| A7 | Dual given a free Diary | Dual write-time includes the pledgemem_graph Diary index it consumes. Branch-only excludes it |
 | A8 | `cost_total = null` read as $0 | USD only from the disclosed price snapshot. Provider-reported embedding cost is used where present |
 | A9 | Unrecorded metric reported as 0 (LoCoMo latency, actualrag20 write-time, LoCoMo-Plus write-time) | stored as `null` with a reason. Frontiers use only objectives defined for every arm |
 | A10 | Cache-hit pricing understates or overstates cost | upper bound at the full input price. Cache-hit share reported |

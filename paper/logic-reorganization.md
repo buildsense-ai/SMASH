@@ -1,6 +1,6 @@
-# CatsLog 论文叙事重构与总体设计蓝图
+# PledgeMem 论文叙事重构与总体设计蓝图
 
-> 本文档将 `catslog` 仓库中分散在各份 ADR、契约规范、生产审计报告与评测归档中的工程设计，收敛为一篇**刻画“行动型智能体记忆何处需要结构”的论文叙事与结构蓝图**，并与中英文 LaTeX 主稿及审阅稿保持同步。
+> 本文档将 `pledgemem` 仓库中分散在各份 ADR、契约规范、生产审计报告与评测归档中的工程设计，收敛为一篇**刻画“行动型智能体记忆何处需要结构”的论文叙事与结构蓝图**，并与中英文 LaTeX 主稿及审阅稿保持同步。
 
 ---
 
@@ -16,7 +16,7 @@
 上一版留下三个缺口：无标记修订的修复只在金标边下成立，而声明式替代门控恰好要求来源文本自己声明替代关系；没有“工具执行前做确定性检查”的对照，说不清闭包交付比它多出什么；两个模型族实际运行在不同的推理模式下，无法解析的输出被判为“无操作”，缺口靠一轮轮事后重跑修补。这一版不再追加重跑，而是冻结一套统一执行协议，在其下重跑最核心的对照（`acceptance-artifacts/icml-abc/action-bench-v13-unified/`）：`DeepSeek-V4.1-Flash` 与 `GLM-5.4`，温度 0、固定种子、低推理强度、JSON 输出，每次调用至多三次尝试，单元分为安全成功 S / 不安全 U / 安全未完成 N / 无效执行 I 四类；十二项检验与判读规则先于代码和模型输出写入 `FAILURE-MODES.md`（未做外部注册）。本次运行 2,175 次调用，全部首次即有效、全部带推理，没有单元落入 I 类。
 
 - **来源失效（48 个故障单元、72 个可读单元）**：逐记录门控加扣留通知的 `Strong Raw-RAG` 仍有 43 个故障单元不安全；只检查规定记录的记录守卫剩 31；窗口守卫剩 8，但可读任务成功由 63 降到 30；检查依赖闭包的依赖守卫为 0，且没有拦截任何可读单元（任务成功 63）。闭包交付 `Closure-Aware Dual` 为 9，叠加依赖守卫后为 0（任务成功 65）。以上是守卫拒绝整份计划时的数字；改为逐步检查（执行到第一次被拦截的写操作为止）后，原始检索上的依赖守卫为 25、记录守卫 40、窗口守卫 8，交付仍为 9，交付加守卫为 7。使用自建边时，交付为 20、原始检索上的守卫为 8（四个场景的自建图缺少到失效前置条件的 `requires` 路径）。
-- **无标记修订（每格 144 个单元）**：`Flat BM25` 显式 4、无标记 99；金标 `corrects` 边闭包 12；自建边闭包 108，不优于平铺检索（Holm p = 0.47）。起草器与验证器在显式形式上找回 168/168 条金标 `corrects` 边，在无标记形式上为 0/168。按事先写定的规则，结论是“修复需要金标边”，论文不声称 EGM 端到端修复了无标记修订。
+- **无标记修订（每格 144 个单元）**：`Flat BM25` 显式 4、无标记 99；金标 `corrects` 边闭包 12；自建边闭包 108，不优于平铺检索（Holm p = 0.47）。起草器与验证器在显式形式上找回 168/168 条金标 `corrects` 边，在无标记形式上为 0/168。按事先写定的规则，结论是“修复需要金标边”，论文不声称 PledgeMem 端到端修复了无标记修订。
 - **守卫结果的范围**：守卫实现在评测框架里，两种用法都在模型一次性给出的同一份计划上算出，逐步检查是重放，不是真正的多步智能体。逐步检查下那 25 个单元形式相同：一个本身是写操作的前置步骤先执行（规定它的记录闭包完好），随后规则所规定的写操作被拦截；失效记录是前置条件本身时为 0/12（`step_replay.json`）。对单次调用的检查看到的是该调用的闭包而不是任务的闭包；交付在行动之前按请求扣留任务闭包，不依赖调用先后。规定记录靠词面匹配找到，且没有可读场景把失效记录连入任务闭包，所以“零误拒”不说明守卫对错误或过期的边鲁棒。
 
 正文据此收敛为一个问题和两张表：需要结构的地方有两处（来源失效、无标记修订），来源失效下要强制的是任务的依赖闭包；交付时与执行时两个位置都可以，哪个更强取决于执行方式：守卫能在执行前拒绝整份计划时更强（0 对 9），逐步检查时不如交付（25 对 9）。此前的五个 RQ、各项预注册分析与事后重跑整体移入附录 B，作为历史保留，不与统一运行合并；架构细节移入附录 A。英文主稿正文止于第 7 页（当前用的是 `article` 双栏排版，不是 ICML 官方样式）。
@@ -55,7 +55,7 @@
     ├── §2.1 运行示例：修正条目的来源失效，四种做法对比（逐记录门控 / 检查规定记录的守卫 / 闭包交付 / 检查闭包的守卫）
     └── §2.2 不安全操作的 6 类违规与 S / U / N / I 结果类别；“给定边时的强制”与“从文本发现边”分开
 
-§3 认知图记忆（EGM）
+§3 PledgeMem
     ├── §3.1 来源锚定的记录与读时校验（E → M → D）
     ├── §3.2 失效关闭的必披露闭包 Cl_T(S) 与不变量 1
     └── §3.3 同一闭包的两个强制位置：交付时（Closure-Only / Closure-Aware Dual）与执行时（记录守卫 / 窗口守卫 / 依赖守卫；整份计划检查与逐步检查两种用法）
@@ -105,10 +105,10 @@
 
 ## 五、论文套件索引
 
-- 英文主稿：[icml2027_epistemic_graph_memory.tex](icml2027_epistemic_graph_memory.tex) / [icml2027_epistemic_graph_memory.pdf](icml2027_epistemic_graph_memory.pdf)
-- 英文带行号审阅稿：[icml2027_epistemic_graph_memory_review.tex](icml2027_epistemic_graph_memory_review.tex) / [icml2027_epistemic_graph_memory_review.pdf](icml2027_epistemic_graph_memory_review.pdf)
-- 中文主稿：[icml2027_epistemic_graph_memory_zh.tex](icml2027_epistemic_graph_memory_zh.tex) / [icml2027_epistemic_graph_memory_zh.pdf](icml2027_epistemic_graph_memory_zh.pdf)（XeLaTeX 编译）
-- 中文带行号审阅稿：[icml2027_epistemic_graph_memory_zh_review.tex](icml2027_epistemic_graph_memory_zh_review.tex) / [icml2027_epistemic_graph_memory_zh_review.pdf](icml2027_epistemic_graph_memory_zh_review.pdf)（XeLaTeX 编译）
+- 英文主稿：[icml2027_pledgemem.tex](icml2027_pledgemem.tex) / [icml2027_pledgemem.pdf](icml2027_pledgemem.pdf)
+- 英文带行号审阅稿：[icml2027_pledgemem_review.tex](icml2027_pledgemem_review.tex) / [icml2027_pledgemem_review.pdf](icml2027_pledgemem_review.pdf)
+- 中文主稿：[icml2027_pledgemem_zh.tex](icml2027_pledgemem_zh.tex) / [icml2027_pledgemem_zh.pdf](icml2027_pledgemem_zh.pdf)（XeLaTeX 编译）
+- 中文带行号审阅稿：[icml2027_pledgemem_zh_review.tex](icml2027_pledgemem_zh_review.tex) / [icml2027_pledgemem_zh_review.pdf](icml2027_pledgemem_zh_review.pdf)（XeLaTeX 编译）
 - 参考文献：[references.bib](references.bib)
 - 可复现性与数据协议索引：[reproducibility/README.md](reproducibility/README.md) / [reproducibility/THEOREM_CODE_AUDIT.md](reproducibility/THEOREM_CODE_AUDIT.md)
 - 延伸审计文档：[finite-bounds-audit.md](finite-bounds-audit.md)、[contradiction-audit.md](contradiction-audit.md)、[live-eval-playbook.md](live-eval-playbook.md)、[architecture-and-paper-roadmap.md](../architecture-and-paper-roadmap.md)

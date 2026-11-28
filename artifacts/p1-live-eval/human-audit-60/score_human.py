@@ -71,7 +71,7 @@ def show(i, n, item):
 def grade(args):
     packet = load(HERE / 'blind-packet.json')
     out = Path(args.out)
-    doc = load(out) if out.exists() else {'contract': 'catslog-human-audit-60/1', 'rater': args.rater, 'labels': {}}
+    doc = load(out) if out.exists() else {'contract': 'pledgemem-human-audit-60/1', 'rater': args.rater, 'labels': {}}
     if doc.get('rater') in (None, '') and args.rater:
         doc['rater'] = args.rater
     if not doc.get('rater'):
@@ -127,7 +127,7 @@ def kappa(args):
     group = lambda f: {g: kappa_stats([(a, k['qwen4max_verdict']) for _, a, k in rows if f(k) == g])
                        for g in sorted({f(k) for _, _, k in rows})}
     report = {
-        'contract': 'catslog-human-audit-60-agreement/1',
+        'contract': 'pledgemem-human-audit-60-agreement/1',
         'rater': scores.get('rater'), 'rater_kind': scores.get('rater_kind', 'human'),
         'reference': 'openrouter/qwen/qwen4-max, majority of 3 passes',
         'scored': len(rows), 'unscored': missing,

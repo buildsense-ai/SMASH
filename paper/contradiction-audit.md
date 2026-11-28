@@ -1,7 +1,7 @@
 # 论文一致性与矛盾点审计
 
 > 记录日期：2026-11-21
-> 审计对象：`docs/paper/icml2027_epistemic_graph_memory.tex`、`icml2027_epistemic_graph_memory_zh.tex`、`icml2027_epistemic_graph_memory_zh.md`（2026-11-21 由 2026 前缀更名；下文章节号与行号对应审计时版本） 与 `references.bib`，逐条核对 CatsLog 真实实现与设计合同。
+> 审计对象：`docs/paper/icml2027_pledgemem.tex`、`icml2027_pledgemem_zh.tex`、`icml2027_pledgemem_zh.md`（2026-11-21 由 2026 前缀更名；下文章节号与行号对应审计时版本） 与 `references.bib`，逐条核对 PledgeMem 真实实现与设计合同。
 >
 > **目标**：消除论文中“已实现 vs. 提案混写”“同名组件错接”“算法/定理与真实代码执行序偏差”“时间线归因越界”与“绝对化措辞”等审稿高风险点，确保每一句声明均可回溯到确切代码或合同状态。
 
@@ -29,7 +29,7 @@
 ### M1（P0）：已实现主干 vs. 获批待实现提案（C1–C4）混写
 
 - **论文现状**：
-  - §2.3（`icml2027_epistemic_graph_memory.tex` 审计时版本第 267–271 行）：用现在时态陈述 *"Each Diary entry therefore partitions its immutable `source_anchors` into disjoint support groups..."*、*"cross-stream relations (C3) are adjudicated inside $\mathcal{M}$ and projected onto $\mathcal{D}$ (C4)"*；
+  - §2.3（`icml2027_pledgemem.tex` 审计时版本第 267–271 行）：用现在时态陈述 *"Each Diary entry therefore partitions its immutable `source_anchors` into disjoint support groups..."*、*"cross-stream relations (C3) are adjudicated inside $\mathcal{M}$ and projected onto $\mathcal{D}$ (C4)"*；
   - §3.2（`tex:378-414`）：用实现口吻陈述 *"At write time, `PutDocument` classifies each citation site..."* 以及 Table 1（Link Eligibility Overlay）；
   - 图 1 将 C1 / C2 / C3 / C4 画作与服务端三层主干同级实线流程。
 - **真实状态**：
@@ -82,7 +82,7 @@
 - **论文现状**：
   - Abstract、§1 与 §5.2 将 `bot-3332`（4.6% 纠正率 vs. `uid2` 18.1%）放在“评估认知图记忆架构”的实证小节中，未说明其所处版本阶段。
 - **真实状态**：
-  - [analysis-bot-3332-vs-peers.md:5-12](../analysis-bot-3332-vs-peers.md#L5-L12) 观测窗口为 **2026-07-29 至 2026-08-31**，彼时上线运行的是 CatsLog 的 **Runtime Learning（Skill 蒸馏）+ Branch memory 注入 + Reviewer 子代理门禁**，尚未启用 2026-10/11 才落地的 `memory-graph/1` 日记闭包与三层投影。
+  - [analysis-bot-3332-vs-peers.md:5-12](../analysis-bot-3332-vs-peers.md#L5-L12) 观测窗口为 **2026-07-29 至 2026-08-31**，彼时上线运行的是 PledgeMem 的 **Runtime Learning（Skill 蒸馏）+ Branch memory 注入 + Reviewer 子代理门禁**，尚未启用 2026-10/11 才落地的 `memory-graph/1` 日记闭包与三层投影。
 - **修订建议**：
   - 保留早期队列作为研究动机。流级汇总与纠正率的时间窗分列；纠正率指 08-24 至 08-31 后续人类消息命中纠正关键词的轮次占比。工作负载、审查配置等差异限制了归因。
 
@@ -135,4 +135,4 @@
 - [三层路径及两个 Branch](../adr/0023-three-layer-memory-and-recall-layering.md) 与 [客户端版本及扩展授权范围](../diary-memory-projection-proposal.md)。
 - [图读取与提交](../../internal/store/agent_knowledge_graph.go)、[清单回证](../../internal/store/agent_knowledge_graph_proof.go) 与 [有界递归](../../internal/store/agent_knowledge_learning_node_visibility.go)。
 - [回填实验报告](../../acceptance-artifacts/graph-backfill-performance/results.md) 分开记录了生产水位查询 54.835 ms 和本地 193 流脏键夹具约 17 ms。生产原查询在六秒处取消。
-- [中文稿](icml2027_epistemic_graph_memory_zh.md)、[英文 PDF](icml2027_epistemic_graph_memory.pdf)、[中文 PDF](icml2027_epistemic_graph_memory_zh.pdf)。
+- [中文稿](icml2027_pledgemem_zh.md)、[英文 PDF](icml2027_pledgemem.pdf)、[中文 PDF](icml2027_pledgemem_zh.pdf)。

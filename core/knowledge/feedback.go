@@ -67,7 +67,7 @@ type FeedbackReader interface {
 func FeedbackRef(src FeedbackSource) (string, error) {
 	a := src.Anchor
 	if a.Kind == AnchorKindKnowledgeEntry {
-		return "catslog:knowledge:" + a.DocumentID + ":" + a.Revision + ":" + a.ID, nil
+		return "pledgemem:knowledge:" + a.DocumentID + ":" + a.Revision + ":" + a.ID, nil
 	}
 	raw, err := json.Marshal(a)
 	if err != nil {
@@ -88,7 +88,7 @@ func FeedbackRef(src FeedbackSource) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "catslog:source:" + strings.TrimPrefix(HashText(string(b)), "sha256:"), nil
+	return "pledgemem:source:" + strings.TrimPrefix(HashText(string(b)), "sha256:"), nil
 }
 func canonicalFeedbackJSON(v any) ([]byte, error) {
 	var b strings.Builder

@@ -1,0 +1,97 @@
+{
+  "sessionId": "01a1f891-3b9f-74f6-8157-f2fd7371b543",
+  "status": "answered",
+  "provider": "magpie",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "stop": "stop",
+  "calls": [
+    {
+      "tool": "search_memory",
+      "args": {
+        "query": "John"
+      },
+      "error": false,
+      "records": [
+        {
+          "anchor": "M-433eeb0890bf75b1d526",
+          "day": "2023-08-03 18:20",
+          "id": "a71a31c2",
+          "role": "assistant",
+          "session": "ae03bcd9-f6f0-55ff-bc62-e3a48f744713",
+          "text": "Yeah John, it's super important to teach kids about veterans and what they did for us."
+        }
+      ]
+    },
+    {
+      "tool": "search_memory",
+      "args": {
+        "query": "John attributes describe"
+      },
+      "error": false,
+      "records": [
+        {
+          "anchor": "M-433eeb0890bf75b1d526",
+          "day": "2023-08-03 18:20",
+          "id": "a71a31c2",
+          "role": "assistant",
+          "session": "ae03bcd9-f6f0-55ff-bc62-e3a48f744713",
+          "text": "Yeah John, it's super important to teach kids about veterans and what they did for us."
+        }
+      ]
+    },
+    {
+      "tool": "context_diary",
+      "args": {
+        "query": "What attributes describe John?"
+      },
+      "records": [
+        {
+          "anchor": "M-433eeb0890bf75b1d526",
+          "day": "2023-08-03 18:20",
+          "id": "a71a31c2",
+          "role": "assistant",
+          "session": "ae03bcd9-f6f0-55ff-bc62-e3a48f744713",
+          "text": "Yeah John, it's super important to teach kids about veterans and what they did for us."
+        }
+      ],
+      "error": false
+    },
+    {
+      "branch": {
+        "calls": [],
+        "input": {
+          "question": "What attributes describe John?",
+          "seeds": [
+            "M-433eeb0890bf75b1d526"
+          ]
+        },
+        "ms": 35022,
+        "status": "timeout",
+        "text": "",
+        "tokens": null
+      },
+      "records": [],
+      "handoff": {
+        "sessionId": "01a1f891-3b9f-74f6-8157-f2fd7371b543",
+        "event": "context",
+        "seeds": [
+          "M-433eeb0890bf75b1d526"
+        ]
+      },
+      "tool": "context_branch",
+      "args": {},
+      "error": true,
+      "optional": true
+    }
+  ],
+  "text": "No information available.",
+  "ms": 55816,
+  "mainTokens": 1873,
+  "tokens": 1873,
+  "prompt": {
+    "question": "What attributes describe John?",
+    "instruction": "Give the shortest supported answer. If unsupported, answer No information available."
+  },
+  "task": "original-conv-41-50",
+  "arm": "pledgemem_dual"
+}

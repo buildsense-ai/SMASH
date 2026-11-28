@@ -30,7 +30,7 @@ frozen `action-bench/bench.py` (8,192 B cap, same prompts, same state-machine gr
 cd acceptance-artifacts/icml-abc/action-bench-v10-growth
 python3 growth.py                 # no network; must print "ok": true
 K=$(jq -r .providers.magpie.apiKey ~/.pi/agent/models.json)
-CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy_hdr.py 3497 \
+PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy_hdr.py 3497 \
     http://127.0.0.1:3425/v1 work/ledger.jsonl &
 python3 run.py all                # cached calls are skipped
 python3 analyze.py                # registered H1–H5 on both models; byte-identical on rerun

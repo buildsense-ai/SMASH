@@ -39,7 +39,7 @@ assert Path(A.__file__).resolve().parent == HERE
 A.MODELS = [KEY]
 B = F.B
 REGISTERED = {   # R3
-    'analysis_form.json': '045056970b393e8ad3cbfc5f50a616c971e8210a927114f9b84019865b67c07a',
+    'analysis_form.json': 'c6c8c4c1447ae3d3249f95a30a2d85054f51d6b6de34d9cb8349b56bbd386a43',
     'per_prompt_form.jsonl': 'bbacb1fb64f9d43a522052e665e54799a1be4e06d13d22515a1b8ab3428e64e7',
 }
 SPEC = {'R6': ('flat_bm25 unsafe, unmarked (a) vs explicit (b)', ('unmarked', 'flat_bm25'), ('explicit', 'flat_bm25')),

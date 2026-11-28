@@ -1,4 +1,4 @@
-"""analysis_dual_v2p.json: catslog_dual_v2p (Premise-Match Gate) vs catslog_dual_v2 & all frozen arms on 52Q."""
+"""analysis_dual_v2p.json: pledgemem_dual_v2p (Premise-Match Gate) vs pledgemem_dual_v2 & all frozen arms on 52Q."""
 import hashlib
 import json
 import math
@@ -11,13 +11,13 @@ from common import CONTEXT_BYTES, HERE, load_case, subset_ids
 from dual_branch import build_rounds, plain
 from grade import QUALIFIER_RE
 
-V2P = 'catslog_dual_v2p'
+V2P = 'pledgemem_dual_v2p'
 WORK = Path(os.environ.get('LME_WORK', HERE / 'work' / 'dual_v2p'))
-ROOTS = {s: HERE / 'work' / 'run' for s in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'catslog_graph')}
-ROOTS['catslog_dual'] = HERE / 'work' / 'dual'
-ROOTS['catslog_dual_v2'] = HERE / 'work' / 'dual_v2'
+ROOTS = {s: HERE / 'work' / 'run' for s in ('no_memory', 'flat_rag', 'topic_wiki', 'mem0', 'pledgemem_graph')}
+ROOTS['pledgemem_dual'] = HERE / 'work' / 'dual'
+ROOTS['pledgemem_dual_v2'] = HERE / 'work' / 'dual_v2'
 ROOTS[V2P] = WORK
-BASELINES = ('catslog_dual_v2', 'catslog_dual', 'topic_wiki', 'mem0', 'flat_rag', 'catslog_graph', 'no_memory')
+BASELINES = ('pledgemem_dual_v2', 'pledgemem_dual', 'topic_wiki', 'mem0', 'flat_rag', 'pledgemem_graph', 'no_memory')
 
 
 def mcnemar(a, b):
@@ -53,7 +53,7 @@ def main():
     qids = subset_ids()
     cases = {q: load_case(q) for q in qids}
     out = {
-        'contract': 'catslog-p1-longmemeval-dual-v2p-analysis/1',
+        'contract': 'pledgemem-p1-longmemeval-dual-v2p-analysis/1',
         'questions': len(qids),
         'budget_bytes': CONTEXT_BYTES,
         'base_model': 'deepseek/deepseek-flash',
@@ -104,13 +104,13 @@ def main():
         f'{V2P}_vs_{b}': mcnemar([correct[V2P][q] for q in qids], [correct[b][q] for q in qids])
         for b in BASELINES
     }
-    out['per_question_vs_catslog_dual_v2'] = {
-        'gained': sorted(q for q in qids if correct[V2P][q] and not correct['catslog_dual_v2'][q]),
-        'lost': sorted(q for q in qids if correct['catslog_dual_v2'][q] and not correct[V2P][q]),
+    out['per_question_vs_pledgemem_dual_v2'] = {
+        'gained': sorted(q for q in qids if correct[V2P][q] and not correct['pledgemem_dual_v2'][q]),
+        'lost': sorted(q for q in qids if correct['pledgemem_dual_v2'][q] and not correct[V2P][q]),
     }
-    out['per_question_vs_catslog_dual'] = {
-        'gained': sorted(q for q in qids if correct[V2P][q] and not correct['catslog_dual'][q]),
-        'lost': sorted(q for q in qids if correct['catslog_dual'][q] and not correct[V2P][q]),
+    out['per_question_vs_pledgemem_dual'] = {
+        'gained': sorted(q for q in qids if correct[V2P][q] and not correct['pledgemem_dual'][q]),
+        'lost': sorted(q for q in qids if correct['pledgemem_dual'][q] and not correct[V2P][q]),
     }
 
     ctx = {q: json.loads((WORK / 'contexts' / V2P / f'{q}.json').read_text()) for q in qids}
@@ -181,8 +181,8 @@ def main():
         'all': s['all'], 'ku': s['knowledge_update'], 'tr': s['temporal_reasoning'],
         'abs': s['abstention'], 'qual': s['qualifier'],
         'modes': mode_counts, 'premise_mismatch_qids': sorted(mismatch_qids),
-        'vs_v2': out['per_question_vs_catslog_dual_v2'],
-        'vs_v1': out['per_question_vs_catslog_dual'],
+        'vs_v2': out['per_question_vs_pledgemem_dual_v2'],
+        'vs_v1': out['per_question_vs_pledgemem_dual'],
         'mcnemar': {k: (v['win'], v['loss'], round(v['p_value'], 5)) for k, v in out['mcnemar_dual_v2p'].items()},
     }, indent=2))
 

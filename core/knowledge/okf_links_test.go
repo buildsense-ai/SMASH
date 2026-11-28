@@ -36,7 +36,7 @@ func TestOKFLinkViewCanonicalBacklinkAtTargetWithoutRevisionChange(t *testing.T)
 	}
 	for _, want := range []string{
 		"- ← supplemented by [" + entry.Title + "](#" + entry.ID + ")",
-		fmt.Sprintf("`entry %s` <catslog-knowledge:/knowledge_entry/%s@%s?doc=%s> (doc %s rev %s)",
+		fmt.Sprintf("`entry %s` <pledgemem-knowledge:/knowledge_entry/%s@%s?doc=%s> (doc %s rev %s)",
 			remoteB.ID, remoteB.ID, remoteB.Revision, remoteB.DocumentID, remoteB.DocumentID, remoteB.Revision),
 	} {
 		if !strings.Contains(out, want) {

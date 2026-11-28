@@ -19,7 +19,7 @@ deepseek/deepseek-flash calls only for changed payloads -> deterministic
 score_answer grading -> exact two-sided McNemar vs all baselines.
 
 Usage:
-  CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3498 \
+  PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3498 \
       http://127.0.0.1:3425/v1 work/ledger.jsonl &
   python3 run_corrects_gate.py all
 """

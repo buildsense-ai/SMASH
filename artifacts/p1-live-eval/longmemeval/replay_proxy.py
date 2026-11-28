@@ -5,7 +5,7 @@ The pinned dual_v2/dual_v2p build_context issue every model call before reading 
 Branch staging (branch_stage.py) runs them early through this proxy: a cache miss is forwarded
 to the accounting proxy (ledger.jsonl, counted once) and a 200 response is recorded. The
 authoritative pinned run with the real Diary then sends byte-identical requests and is answered
-from the record with no upstream call. Only systems catslog_dual_v2 / catslog_dual_v2p are recorded.
+from the record with no upstream call. Only systems pledgemem_dual_v2 / pledgemem_dual_v2p are recorded.
 usage: python replay_proxy.py <port> <accounting-proxy-base> <cache-dir> <replay-ledger.jsonl>
 """
 import gzip
@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 PORT, UPSTREAM, CACHE, LEDGER = int(sys.argv[1]), sys.argv[2].rstrip('/'), Path(sys.argv[3]), Path(sys.argv[4])
-RECORDED = {'catslog_dual_v2', 'catslog_dual_v2p'}
+RECORDED = {'pledgemem_dual_v2', 'pledgemem_dual_v2p'}
 LOCK = threading.Lock()
 
 

@@ -59,9 +59,9 @@ script never opens those files. Nothing was derived from the 348 untouched quest
 (full pattern in `analysis_pareto_audit.json → headroom.b_query_time_selective_branch.rule_spec`).
 It matches temporal, ordering and aggregation cues: `how many|how long|when|first|last|before|after|ago|since|between|order|total|days?|…`.
 
-- Routing: fired → `catslog_branch_only` (pinned `dual_v2` + `dual_v2p` build_context, Package 1
+- Routing: fired → `pledgemem_branch_only` (pinned `dual_v2` + `dual_v2p` build_context, Package 1
   strip, run with the `branch_stage.py` non-empty placeholder Diary so that `branch_cap =
-  BRANCH_BUDGET = 9,216 B`, exactly as Branch-only was built on heldout100; no catslog_graph index).
+  BRANCH_BUDGET = 9,216 B`, exactly as Branch-only was built on heldout100; no pledgemem_graph index).
   Not fired → `flat_rag` answer. Both use the same 16,384 B cap, `answer.py`, and the
   `deepseek/deepseek-flash` / `qwen3-embedding-8b` models.
 - Why R1 was selected: R1 and R2 tied on 52Q at 46/52 with 48 fires each, so the tie-break picked
@@ -105,7 +105,7 @@ at $0.15 / $0.60 per 1M input/output, upper bound with every prompt token at ful
   fires on fewer than ~35 % of questions: 0.003393 + 0.001953·p < 0.004074. With a shared haystack
   index, Selective would be cheaper at any p < 1. That is a disclosed what-if and is not measured.
 - Absolute scale: every LME query-path difference is below $0.003/q. The dominant costs are the
-  **Diary write-time index** (~660k LLM tokens, ~$0.24 per question for catslog_graph/Dual, ~190×
+  **Diary write-time index** (~660k LLM tokens, ~$0.24 per question for pledgemem_graph/Dual, ~190×
   Flat's write cost) and **latency** (Branch P50 ~14 s vs Flat ~4–5 s). Selective Branch is
   therefore mainly a latency lever.
 - **Experiment cost (recommended design): $1.02 total.** Run Flat RAG ($0.205) and Always-On Branch

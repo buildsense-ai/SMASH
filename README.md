@@ -9,7 +9,7 @@ delivered together with everything it depends on, or withheld.
 This repository holds the code, the archived evidence, and the scripts that reproduce the paper:
 
 > **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
-> ([PDF](paper/icml2027_epistemic_graph_memory.pdf) · [中文 PDF](paper/icml2027_epistemic_graph_memory_zh.pdf))
+> ([PDF](paper/icml2027_pledgemem.pdf) · [中文 PDF](paper/icml2027_pledgemem_zh.pdf))
 
 Tool-using agents act on memory written in earlier sessions. When a record a task depends on fails
 verification, retrieval that filters the invalid record still executes an unsafe write in 43 of 48
@@ -31,14 +31,14 @@ pledge-mem/
 ├── core/             Go module: closure encoding and delivery, tool-boundary guards, pledge-guard CLI
 ├── pgstore/          PostgreSQL reference store for the storage guarantees
 ├── reproduce/        the scripts you run to check and re-run the results, and their reports
-├── artifacts/        archived evidence, byte-identical to its sources and never edited
+├── artifacts/        archived evidence, as it ran; never edited here
 │   ├── icml-abc/              AgentAction-Bench v8–v13 and the gate and edge-authoring studies
 │   ├── p1-live-eval/          LongMemEval, provenance gate, Pareto audit, judge audit
-│   ├── arch-hardening/        report of the CatsLog PostgreSQL closure-gate test
-│   ├── catslog-memory-bench/  LoCoMo and LoCoMo-Plus harness with per-question outputs
+│   ├── arch-hardening/        report of the PostgreSQL closure-gate test on the internal service
+│   ├── pledgemem-bench/       LoCoMo and LoCoMo-Plus harness with per-question outputs
 │   ├── model-calls/           every model call of the AgentAction-Bench v10–v13 runs
 │   └── encoders/              patch to the encoder revision behind block S
-└── PROVENANCE.json   source path, revision and SHA-256 of every file taken from CatsLog
+└── PROVENANCE.json   source revision and SHA-256 of every archived file
 ```
 
 | to… | start at |
@@ -50,7 +50,7 @@ pledge-mem/
 | read an experiment's protocol | `FAILURE-MODES.md` in its folder under `artifacts/`, written before any model call |
 | run an experiment against live models | [`reproduce/README.md`](reproduce/README.md#live-re-runs) |
 
-Files in `paper/` and `artifacts/` came from the CatsLog repository and cite its paths:
+Files in `paper/` and `artifacts/` came from the authors' internal repository and cite its paths:
 `docs/paper/` there is `paper/` here, and `acceptance-artifacts/` there is `artifacts/` here.
 
 ## Reproduce
@@ -104,9 +104,9 @@ each step proves and how to set up step 9.
   archived per-question answer and grade (steps 3 and 7). Re-grading LoCoMo-Plus with its LLM
   judge is a live step and is not done here.
 - **The live-store numbers** (64 → 0 leaks over 90 cells, 4.4 ms closures, 16–31 ms search) were
-  measured on the CatsLog service, which is not public. `pgstore/` re-implements the algorithm and
-  invariants and checks them on its own fixtures (14 → 0 leaks over 34 cells, 4.9 ms P50 for a
-  32-node closure). It does not reproduce CatsLog's exact counts; see
+  measured on the authors' internal service, which is not public. `pgstore/` re-implements the
+  algorithm and invariants and checks them on its own fixtures (14 → 0 leaks over 34 cells, 4.9 ms
+  P50 for a 32-node closure). It does not reproduce the internal service's exact counts; see
   [`pgstore/README.md`](pgstore/README.md).
 - **LongMemEval and the other conversational QA studies** are archived with their analyses and
   checked by steps 2–3. The 52-question diagnostic LongMemEval studies cannot be re-run, because
@@ -115,20 +115,26 @@ each step proves and how to set up step 9.
 
 ## Provenance
 
-`core/knowledge` is `internal/knowledge` at CatsLog `606bd87`, with only the Go import path
-changed. `paper/` is `docs/paper` at CatsLog `56d3db5`. `artifacts/icml-abc`, `p1-live-eval` and
-`arch-hardening` are `acceptance-artifacts/` at CatsLog `443fba3`, plus two LongMemEval helpers
-restored in `55077df`. Every file is byte-identical to its source except three: the import path
-in `core/knowledge/types.go`, and the repo paths in `verify_paper_numbers.py` and in the report it
-regenerates. [`PROVENANCE.json`](PROVENANCE.json) records the source path, revision and both
-SHA-256 hashes of each file, and step 3 checks them.
-`artifacts/catslog-memory-bench/` is a byte-identical copy of `buildsense-ai/catslog-memory-bench`
-at `8500fb8`, with its own manifest. The archived suite documents keep the method name they were
-written with (EGM).
+`core/knowledge`, `paper/` and most of `artifacts/` come from the authors' internal repository:
+`core/knowledge` is `internal/knowledge` at revision `606bd87`, `paper/` is `docs/paper` at
+`56d3db5`, and `artifacts/icml-abc`, `p1-live-eval` and `arch-hardening` are `acceptance-artifacts/`
+at `443fba3`, plus two LongMemEval helpers restored in `55077df`. `artifacts/pledgemem-bench/`
+comes from the internal benchmark repository at `8500fb8` and has its own manifest. Files are
+unchanged apart from three edits:
+
+- **Naming.** Earlier names of the project and the method are replaced by PledgeMem, in file
+  contents and file names. Every SHA-256 pin to a renamed file, including those inside five
+  model-call archives, is updated to match, so each harness still checks its inputs.
+- **Go import path** in `core/knowledge`.
+- **Repo paths** in `verify_paper_numbers.py` and in the report it regenerates.
+
+[`PROVENANCE.json`](PROVENANCE.json) records each file's source revision, its SHA-256 here, and
+the SHA-256 of the original, so the files can be audited against their sources. Step 3 checks
+the SHA-256 here, and the inverse transform wherever it is exact.
 
 Written for this repository: `core/guard`, `core/cmd/pledge-guard`, `pgstore/`, everything in
-`reproduce/`, and `artifacts/model-calls/` (the run state of v10–v13, which CatsLog never
-committed, packed from the original working directories by `reproduce/tools/pack_model_calls.py`).
+`reproduce/`, and `artifacts/model-calls/` (the run state of v10–v13, which was never committed
+upstream, packed from the original working directories by `reproduce/tools/pack_model_calls.py`).
 
 ## License
 

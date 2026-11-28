@@ -12,7 +12,7 @@ so G1/G2/G3 are scored by the byte-identical F3/F1/F5 branches (FAILURE-MODES F-
 
 Usage:
   python3 run_gate_gen24.py build
-  CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3499 \
+  PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3499 \
       http://127.0.0.1:3425/v1 work/ledger.jsonl &
   python3 run_gate_gen24.py all
 """

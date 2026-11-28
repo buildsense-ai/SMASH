@@ -8,7 +8,7 @@ edited.
 
 ## 0. Thesis and scope
 
-Claim under test: epistemic graph memory does more than improve QA. Compact Atomic Closure
+Claim under test: PledgeMem does more than improve QA. Compact Atomic Closure
 (applicability/2 plus partial_withheld, withheld-reasons/1 and witness-lineage/1), combined with
 the Unified Provenance Gate, *prevents unsafe tool executions*. It does so as dependency
 complexity grows (d = 1..4) and under provenance faults.
@@ -131,7 +131,7 @@ Statistics:
    records needed, plus at most one follow-up search query". Verified IDs → store rows. The
    follow-up query → BM25 over Visible_T (new rows, ≤ 10). The gate notice is the same as in
    gated_raw.
-4. **closure_app2.** Greedy client admission over the top-12 BM25 hits, mirroring the catslog-arm
+4. **closure_app2.** Greedy client admission over the top-12 BM25 hits, mirroring the pledgemem-arm
    retrieve. A hit whose own closure fails proof becomes a withheld seed (partial_withheld). A
    readable hit is admitted only if the whole delivery still encodes within 8,192 B through
    `EncodeGraphDeliveryView(EncodeApplicabilityCompact)` with withheld-reasons/1 and

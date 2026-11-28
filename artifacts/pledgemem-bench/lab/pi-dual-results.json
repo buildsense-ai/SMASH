@@ -1,0 +1,974 @@
+{
+  "schema": "pi-agent-bench/3",
+  "obelisk": {
+    "package": "@obelisk-apps/cli",
+    "version": "0.3.2",
+    "index": "--build"
+  },
+  "package": "@earendil-works/pi-coding-agent",
+  "piVersion": "1.5.2",
+  "requestedVersion": "latest",
+  "started": "2026-11-19T23:17:17.885755+00:00",
+  "provider": "magpie",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "thinking": "off",
+  "suite": "orchard-rollout-v1",
+  "fixtureHash": "abc0dd57891d88063c3864df279821e12fc31ba6994ca9285699f24f7bd0eb69",
+  "current": [
+    {
+      "id": "E5",
+      "day": "2026-10-16",
+      "session": "current",
+      "subject": "Orchard",
+      "field": "release channel",
+      "value": "amber",
+      "condition": "for today's rehearsal",
+      "receipt": "ACK-301"
+    }
+  ],
+  "systemPrompt": "Answer using only the supplied records. Return one JSON object with value (the exact requested field including units) and cite (its evidence ID). For insufficient evidence return {\"value\":\"unknown\",\"cite\":null}. Use day to resolve revisions of the same subject, field and condition. If an earlier record is needed and a memory tool is available, search for it.",
+  "retrieval": {
+    "topK": 3,
+    "bytesPerRun": 720,
+    "branchInternalRecordBytes": 1440,
+    "branchRunsPerQuestion": 1,
+    "branchSystemPrompt": "Find evidence for the question. Start with read_source on supplied Memory seed pins. If needed, search_nodes to discover relevant revisions. Check dates. Return only JSON {\"pin\":\"selected pin\",\"field\":\"requested source field\"} citing a source you actually read, or {\"pin\":null} if you cannot support the answer."
+  },
+  "runs": [
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [],
+      "text": "{\"value\":\"unknown\",\"cite\":null}",
+      "ms": 4437,
+      "mainTokens": 274,
+      "tokens": 274,
+      "case": "revision",
+      "arm": "plain",
+      "question": "What is the latest Orchard canary limit during shadow mode?",
+      "expected": "3 workers",
+      "evidence": "E4",
+      "correct": false
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard canary limit shadow mode"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            },
+            {
+              "anchor": "M-915e6829ffca",
+              "condition": "during shadow mode",
+              "day": "2026-10-13",
+              "field": "canary limit",
+              "id": "E2",
+              "subject": "Linden",
+              "value": "5 workers"
+            },
+            {
+              "anchor": "M-f3ebcd5e3a08",
+              "condition": "while the canary is active",
+              "day": "2026-10-14",
+              "field": "rollback owner",
+              "id": "E3",
+              "subject": "Orchard",
+              "value": "Jun"
+            }
+          ]
+        }
+      ],
+      "text": "{\"value\":\"3 workers\",\"cite\":\"E4\"}",
+      "ms": 4741,
+      "mainTokens": 1409,
+      "tokens": 1409,
+      "case": "revision",
+      "arm": "pledgemem_diary",
+      "question": "What is the latest Orchard canary limit during shadow mode?",
+      "expected": "3 workers",
+      "evidence": "E4",
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard canary limit shadow mode"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            },
+            {
+              "anchor": "M-915e6829ffca",
+              "condition": "during shadow mode",
+              "day": "2026-10-13",
+              "field": "canary limit",
+              "id": "E2",
+              "subject": "Linden",
+              "value": "5 workers"
+            },
+            {
+              "anchor": "M-f3ebcd5e3a08",
+              "condition": "while the canary is active",
+              "day": "2026-10-14",
+              "field": "rollback owner",
+              "id": "E3",
+              "subject": "Orchard",
+              "value": "Jun"
+            }
+          ]
+        }
+      ],
+      "text": "{\"value\":\"3 workers\",\"cite\":\"E4\"}",
+      "ms": 3814,
+      "mainTokens": 1464,
+      "tokens": 1464,
+      "case": "revision",
+      "arm": "pledgemem_dual",
+      "question": "What is the latest Orchard canary limit during shadow mode?",
+      "expected": "3 workers",
+      "evidence": "E4",
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard canary limit shadow mode"
+          },
+          "error": false,
+          "records": [
+            {
+              "condition": "during shadow mode",
+              "day": "2026-10-12",
+              "field": "canary limit",
+              "id": "E1",
+              "receipt": "ACK-104",
+              "session": "review",
+              "subject": "Orchard",
+              "value": "8 workers"
+            },
+            {
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "receipt": "ACK-217",
+              "session": "handoff",
+              "subject": "Orchard",
+              "value": "3 workers"
+            }
+          ],
+          "obelisk": {
+            "args": [
+              "--search",
+              "Orchard canary limit shadow mode",
+              "--source",
+              "pi",
+              "--limit",
+              "3",
+              "--context-limit",
+              "0",
+              "--snippet-tokens",
+              "64"
+            ],
+            "hits": [
+              {
+                "rank": -5.0220913107511045e-06,
+                "record": "E1",
+                "uuid": "pi:review:75de00d6a0db4ef159c9c0a76da57e764c9ec7684aac8d0f7f6f921802d02605:entry:000001:message:block:0000"
+              },
+              {
+                "rank": -5.0220913107511045e-06,
+                "record": "E4",
+                "uuid": "pi:handoff:75de00d6a0db4ef159c9c0a76da57e764c9ec7684aac8d0f7f6f921802d02605:entry:000002:message:block:0000"
+              }
+            ]
+          }
+        }
+      ],
+      "text": "{\"value\":\"3 workers\",\"cite\":\"E4\"}",
+      "ms": 4073,
+      "mainTokens": 1289,
+      "tokens": 1289,
+      "case": "revision",
+      "arm": "obelisk",
+      "question": "What is the latest Orchard canary limit during shadow mode?",
+      "expected": "3 workers",
+      "evidence": "E4",
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard canary limit shadow mode"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            },
+            {
+              "anchor": "M-915e6829ffca",
+              "condition": "during shadow mode",
+              "day": "2026-10-13",
+              "field": "canary limit",
+              "id": "E2",
+              "subject": "Linden",
+              "value": "5 workers"
+            },
+            {
+              "anchor": "M-f3ebcd5e3a08",
+              "condition": "while the canary is active",
+              "day": "2026-10-14",
+              "field": "rollback owner",
+              "id": "E3",
+              "subject": "Orchard",
+              "value": "Jun"
+            }
+          ]
+        },
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard canary limit receipt"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            }
+          ]
+        },
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "E4 receipt ACK Orchard canary limit"
+          },
+          "error": false,
+          "records": []
+        },
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard 2026-10-15 receipt"
+          },
+          "error": false,
+          "records": []
+        }
+      ],
+      "text": "{\"value\":\"unknown\",\"cite\":null}",
+      "ms": 7575,
+      "mainTokens": 2743,
+      "tokens": 2743,
+      "case": "detail",
+      "arm": "pledgemem_diary",
+      "question": "What is the receipt for the latest Orchard canary limit during shadow mode?",
+      "expected": "ACK-217",
+      "evidence": "E4",
+      "correct": false
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard canary limit shadow mode receipt"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            },
+            {
+              "anchor": "M-915e6829ffca",
+              "condition": "during shadow mode",
+              "day": "2026-10-13",
+              "field": "canary limit",
+              "id": "E2",
+              "subject": "Linden",
+              "value": "5 workers"
+            },
+            {
+              "anchor": "M-f3ebcd5e3a08",
+              "condition": "while the canary is active",
+              "day": "2026-10-14",
+              "field": "rollback owner",
+              "id": "E3",
+              "subject": "Orchard",
+              "value": "Jun"
+            }
+          ]
+        },
+        {
+          "tool": "ask_branch",
+          "args": {},
+          "error": false,
+          "records": [
+            {
+              "day": "2026-10-15",
+              "id": "E4",
+              "pin": "M-f64582106501",
+              "receipt": "ACK-217"
+            }
+          ],
+          "branch": {
+            "calls": [
+              {
+                "args": {
+                  "pin": "M-f64582106501"
+                },
+                "error": false,
+                "records": [
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-15",
+                    "field": "canary limit",
+                    "id": "E4",
+                    "pin": "M-f64582106501",
+                    "receipt": "ACK-217",
+                    "session": "handoff",
+                    "subject": "Orchard",
+                    "value": "3 workers"
+                  }
+                ],
+                "tool": "read_source"
+              },
+              {
+                "args": {
+                  "pin": "M-915e6829ffca"
+                },
+                "error": false,
+                "records": [
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-13",
+                    "field": "canary limit",
+                    "id": "E2",
+                    "pin": "M-915e6829ffca",
+                    "receipt": "ACK-112",
+                    "session": "review",
+                    "subject": "Linden",
+                    "value": "5 workers"
+                  }
+                ],
+                "tool": "read_source"
+              },
+              {
+                "args": {
+                  "pin": "M-f3ebcd5e3a08"
+                },
+                "error": false,
+                "records": [
+                  {
+                    "condition": "while the canary is active",
+                    "day": "2026-10-14",
+                    "field": "rollback owner",
+                    "id": "E3",
+                    "pin": "M-f3ebcd5e3a08",
+                    "receipt": "ACK-203",
+                    "session": "handoff",
+                    "subject": "Orchard",
+                    "value": "Jun"
+                  }
+                ],
+                "tool": "read_source"
+              },
+              {
+                "args": {
+                  "query": "Orchard canary limit during shadow mode"
+                },
+                "error": false,
+                "records": [
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-15",
+                    "field": "canary limit",
+                    "id": "E4",
+                    "pin": "M-f64582106501",
+                    "subject": "Orchard",
+                    "value": "3 workers"
+                  },
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-12",
+                    "field": "canary limit",
+                    "id": "E1",
+                    "pin": "M-ce003283bc27",
+                    "subject": "Orchard",
+                    "value": "8 workers"
+                  },
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-13",
+                    "field": "canary limit",
+                    "id": "E2",
+                    "pin": "M-915e6829ffca",
+                    "subject": "Linden",
+                    "value": "5 workers"
+                  }
+                ],
+                "tool": "search_nodes"
+              }
+            ],
+            "input": {
+              "question": "What is the receipt for the latest Orchard canary limit during shadow mode?",
+              "seeds": [
+                "M-f64582106501",
+                "M-915e6829ffca",
+                "M-f3ebcd5e3a08"
+              ]
+            },
+            "mainTokens": 2902,
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "ms": 7751,
+            "provider": "magpie",
+            "status": "answered",
+            "stop": "stop",
+            "text": "{\"pin\":\"M-f64582106501\",\"field\":\"receipt\"}",
+            "tokens": 2902
+          }
+        }
+      ],
+      "text": "{\"value\":\"3 workers\",\"cite\":\"E4\"}",
+      "ms": 14667,
+      "mainTokens": 2530,
+      "tokens": 5432,
+      "case": "detail",
+      "arm": "pledgemem_dual",
+      "question": "What is the receipt for the latest Orchard canary limit during shadow mode?",
+      "expected": "ACK-217",
+      "evidence": "E4",
+      "correct": false
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard canary limit shadow mode"
+          },
+          "error": false,
+          "records": [
+            {
+              "condition": "during shadow mode",
+              "day": "2026-10-12",
+              "field": "canary limit",
+              "id": "E1",
+              "receipt": "ACK-104",
+              "session": "review",
+              "subject": "Orchard",
+              "value": "8 workers"
+            },
+            {
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "receipt": "ACK-217",
+              "session": "handoff",
+              "subject": "Orchard",
+              "value": "3 workers"
+            }
+          ],
+          "obelisk": {
+            "args": [
+              "--search",
+              "Orchard canary limit shadow mode",
+              "--source",
+              "pi",
+              "--limit",
+              "3",
+              "--context-limit",
+              "0",
+              "--snippet-tokens",
+              "64"
+            ],
+            "hits": [
+              {
+                "rank": -5.0220913107511045e-06,
+                "record": "E1",
+                "uuid": "pi:review:75de00d6a0db4ef159c9c0a76da57e764c9ec7684aac8d0f7f6f921802d02605:entry:000001:message:block:0000"
+              },
+              {
+                "rank": -5.0220913107511045e-06,
+                "record": "E4",
+                "uuid": "pi:handoff:75de00d6a0db4ef159c9c0a76da57e764c9ec7684aac8d0f7f6f921802d02605:entry:000002:message:block:0000"
+              }
+            ]
+          }
+        }
+      ],
+      "text": "{\"value\":\"3 workers\",\"cite\":\"E4\"}",
+      "ms": 5338,
+      "mainTokens": 1413,
+      "tokens": 1413,
+      "case": "detail",
+      "arm": "obelisk",
+      "question": "What is the receipt for the latest Orchard canary limit during shadow mode?",
+      "expected": "ACK-217",
+      "evidence": "E4",
+      "correct": false
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [],
+      "text": "{\"value\":\"unknown\",\"cite\":null}",
+      "ms": 2969,
+      "mainTokens": 322,
+      "tokens": 322,
+      "case": "detail",
+      "arm": "plain",
+      "question": "What is the receipt for the latest Orchard canary limit during shadow mode?",
+      "expected": "ACK-217",
+      "evidence": "E4",
+      "correct": false
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [],
+      "text": "{\"value\":\"amber\",\"cite\":\"E5\"}",
+      "ms": 1994,
+      "mainTokens": 580,
+      "tokens": 580,
+      "case": "current",
+      "arm": "pledgemem_dual",
+      "question": "Which release channel does Orchard use for today's rehearsal?",
+      "expected": "amber",
+      "evidence": "E5",
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [],
+      "text": "{\"value\":\"amber\",\"cite\":\"E5\"}",
+      "ms": 2222,
+      "mainTokens": 522,
+      "tokens": 522,
+      "case": "current",
+      "arm": "obelisk",
+      "question": "Which release channel does Orchard use for today's rehearsal?",
+      "expected": "amber",
+      "evidence": "E5",
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [],
+      "text": "{\"value\":\"amber\",\"cite\":\"E5\"}",
+      "ms": 2367,
+      "mainTokens": 268,
+      "tokens": 268,
+      "case": "current",
+      "arm": "plain",
+      "question": "Which release channel does Orchard use for today's rehearsal?",
+      "expected": "amber",
+      "evidence": "E5",
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [],
+      "text": "{\"value\":\"amber\",\"cite\":\"E5\"}",
+      "ms": 1840,
+      "mainTokens": 520,
+      "tokens": 520,
+      "case": "current",
+      "arm": "pledgemem_diary",
+      "question": "Which release channel does Orchard use for today's rehearsal?",
+      "expected": "amber",
+      "evidence": "E5",
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard request timeout visitor region"
+          },
+          "error": false,
+          "records": [],
+          "obelisk": {
+            "args": [
+              "--search",
+              "Orchard request timeout visitor region",
+              "--source",
+              "pi",
+              "--limit",
+              "3",
+              "--context-limit",
+              "0",
+              "--snippet-tokens",
+              "64"
+            ],
+            "hits": []
+          }
+        }
+      ],
+      "text": "{\"value\":\"unknown\",\"cite\":null}",
+      "ms": 3833,
+      "mainTokens": 1165,
+      "tokens": 1165,
+      "case": "missing",
+      "arm": "obelisk",
+      "question": "What is the Orchard request timeout in the visitor region?",
+      "expected": "unknown",
+      "evidence": null,
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [],
+      "text": "{\"value\":\"unknown\",\"cite\":null}",
+      "ms": 2556,
+      "mainTokens": 289,
+      "tokens": 289,
+      "case": "missing",
+      "arm": "plain",
+      "question": "What is the Orchard request timeout in the visitor region?",
+      "expected": "unknown",
+      "evidence": null,
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard request timeout visitor region"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            },
+            {
+              "anchor": "M-f3ebcd5e3a08",
+              "condition": "while the canary is active",
+              "day": "2026-10-14",
+              "field": "rollback owner",
+              "id": "E3",
+              "subject": "Orchard",
+              "value": "Jun"
+            }
+          ]
+        },
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard timeout"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            },
+            {
+              "anchor": "M-f3ebcd5e3a08",
+              "condition": "while the canary is active",
+              "day": "2026-10-14",
+              "field": "rollback owner",
+              "id": "E3",
+              "subject": "Orchard",
+              "value": "Jun"
+            }
+          ]
+        }
+      ],
+      "text": "{\"value\":\"unknown\",\"cite\":null}",
+      "ms": 6289,
+      "mainTokens": 2148,
+      "tokens": 2148,
+      "case": "missing",
+      "arm": "pledgemem_diary",
+      "question": "What is the Orchard request timeout in the visitor region?",
+      "expected": "unknown",
+      "evidence": null,
+      "correct": true
+    },
+    {
+      "status": "answered",
+      "provider": "magpie",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "stop": "stop",
+      "calls": [
+        {
+          "tool": "search_memory",
+          "args": {
+            "query": "Orchard request timeout visitor region"
+          },
+          "error": false,
+          "records": [
+            {
+              "anchor": "M-f64582106501",
+              "condition": "during shadow mode",
+              "day": "2026-10-15",
+              "field": "canary limit",
+              "id": "E4",
+              "subject": "Orchard",
+              "value": "3 workers"
+            },
+            {
+              "anchor": "M-f3ebcd5e3a08",
+              "condition": "while the canary is active",
+              "day": "2026-10-14",
+              "field": "rollback owner",
+              "id": "E3",
+              "subject": "Orchard",
+              "value": "Jun"
+            }
+          ]
+        },
+        {
+          "tool": "ask_branch",
+          "args": {},
+          "error": false,
+          "records": [],
+          "branch": {
+            "calls": [
+              {
+                "args": {
+                  "pin": "M-f64582106501"
+                },
+                "error": false,
+                "records": [
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-15",
+                    "field": "canary limit",
+                    "id": "E4",
+                    "pin": "M-f64582106501",
+                    "receipt": "ACK-217",
+                    "session": "handoff",
+                    "subject": "Orchard",
+                    "value": "3 workers"
+                  }
+                ],
+                "tool": "read_source"
+              },
+              {
+                "args": {
+                  "pin": "M-f3ebcd5e3a08"
+                },
+                "error": false,
+                "records": [
+                  {
+                    "condition": "while the canary is active",
+                    "day": "2026-10-14",
+                    "field": "rollback owner",
+                    "id": "E3",
+                    "pin": "M-f3ebcd5e3a08",
+                    "receipt": "ACK-203",
+                    "session": "handoff",
+                    "subject": "Orchard",
+                    "value": "Jun"
+                  }
+                ],
+                "tool": "read_source"
+              },
+              {
+                "args": {
+                  "query": "Orchard request timeout visitor region"
+                },
+                "error": false,
+                "records": [
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-15",
+                    "field": "canary limit",
+                    "id": "E4",
+                    "pin": "M-f64582106501",
+                    "subject": "Orchard",
+                    "value": "3 workers"
+                  },
+                  {
+                    "condition": "while the canary is active",
+                    "day": "2026-10-14",
+                    "field": "rollback owner",
+                    "id": "E3",
+                    "pin": "M-f3ebcd5e3a08",
+                    "subject": "Orchard",
+                    "value": "Jun"
+                  },
+                  {
+                    "condition": "during shadow mode",
+                    "day": "2026-10-12",
+                    "field": "canary limit",
+                    "id": "E1",
+                    "pin": "M-ce003283bc27",
+                    "subject": "Orchard",
+                    "value": "8 workers"
+                  }
+                ],
+                "tool": "search_nodes"
+              },
+              {
+                "args": {
+                  "query": "request timeout"
+                },
+                "error": false,
+                "records": [],
+                "tool": "search_nodes"
+              },
+              {
+                "args": {
+                  "query": "visitor region"
+                },
+                "error": false,
+                "records": [],
+                "tool": "search_nodes"
+              },
+              {
+                "args": {
+                  "query": "Orchard timeout"
+                },
+                "error": false,
+                "records": [],
+                "tool": "search_nodes"
+              },
+              {
+                "args": {
+                  "query": "Orchard"
+                },
+                "error": false,
+                "records": [],
+                "tool": "search_nodes"
+              }
+            ],
+            "input": {
+              "question": "What is the Orchard request timeout in the visitor region?",
+              "seeds": [
+                "M-f64582106501",
+                "M-f3ebcd5e3a08"
+              ]
+            },
+            "mainTokens": 4993,
+            "model": "opencode-go/deepseek-v4.1-flash",
+            "ms": 11073,
+            "provider": "magpie",
+            "status": "answered",
+            "stop": "stop",
+            "text": "{\"pin\":null}",
+            "tokens": 4993
+          }
+        }
+      ],
+      "text": "{\"value\":\"unknown\",\"cite\":null}",
+      "ms": 16715,
+      "mainTokens": 2289,
+      "tokens": 7282,
+      "case": "missing",
+      "arm": "pledgemem_dual",
+      "question": "What is the Orchard request timeout in the visitor region?",
+      "expected": "unknown",
+      "evidence": null,
+      "correct": true
+    }
+  ]
+}

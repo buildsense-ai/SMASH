@@ -8,9 +8,9 @@ read path on PostgreSQL, written so that outsiders can run and test every storag
 the paper states.
 
 The paper's live-store numbers (64 → 0 leaks in 90 cells, 4.4 ms P50 closures, 16–31 ms search)
-were measured on the CatsLog service, which is not public. This module re-implements the same
+were measured on the authors' internal service, which is not public. This module re-implements the same
 algorithm and invariants in about 1.2k lines (2.4k with tests and evaluation) and reports
-**its own** numbers on **its own** fixtures. Use it to check the guarantees, not to reproduce CatsLog's exact counts.
+**its own** numbers on **its own** fixtures. Use it to check the guarantees, not to reproduce the internal service's exact counts.
 
 ## What is here
 
@@ -61,14 +61,14 @@ search pagination and cursors. Two tests guard the mechanisms themselves:
 | 32-node / 31-hop `requires` chain | `ReadClosure` 4.9 / 5.2 ms (P50 / P95, 20 runs) |
 | Search over 12,000 entries, 10 % of documents drifted, 1,543 visible matches, pages of 20 | `Visible_T` before `LIMIT`: all 1,543 returned over 78 full pages, 0 invisible rows, first page 32 ms P50; after `LIMIT`: stops after one page of 17 |
 
-## What is not carried over from CatsLog
+## What is not carried over from the internal service
 
 - **Service layer.** There is no HTTP API, authentication or scope resolution: callers pass the
   scope (Algorithm 1 lines 1 and 11 belong to the embedding service). An empty scope fails closed.
-- **The Memory Branch itself.** Only its gate is here. CatsLog runs the gate at three injection
+- **The Memory Branch itself.** Only its gate is here. The internal service runs the gate at three injection
   seams (enumerated, pinned and note pages); this module has one entry point, so its fixture has
   34 cells, not 90.
-- **Richer `Visible_T`.** CatsLog also checks session identity, role and rendered UTF-8 windows
+- **Richer `Visible_T`.** The internal service also checks session identity, role and rendered UTF-8 windows
   against raw digests. Here a projection pins a raw byte window of its source.
 - **Encoding.** Closures are returned as plain sorted JSON. The compact `applicability/2`
   encoding the paper measures is in `core/knowledge` (`EncodeApplicabilityCompact`).

@@ -123,8 +123,8 @@ table.sources td { overflow-wrap: anywhere; }
 <script id="packet" type="application/json">__PACKET_JSON__</script>
 <script>
 const PACKET = JSON.parse(document.getElementById('packet').textContent);
-const STORE = 'catslog-human-audit-60:' + PACKET.length + ':' + PACKET[0].blind_id;
-let state = JSON.parse(localStorage.getItem(STORE) || 'null') || { contract: 'catslog-human-audit-60/1', rater: '', labels: {} };
+const STORE = 'pledgemem-human-audit-60:' + PACKET.length + ':' + PACKET[0].blind_id;
+let state = JSON.parse(localStorage.getItem(STORE) || 'null') || { contract: 'pledgemem-human-audit-60/1', rater: '', labels: {} };
 let cur = 0, filter = 'all';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -198,7 +198,7 @@ $('#export').onclick = () => {
 };
 $('#import').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  try { const doc = JSON.parse(await f.text()); if (!doc.labels) throw new Error('no labels field'); state = { contract: 'catslog-human-audit-60/1', rater: doc.rater || state.rater, labels: { ...state.labels, ...doc.labels } }; save(); $('#rater').value = state.rater; renderList(); renderItem(); toast('Scores imported'); }
+  try { const doc = JSON.parse(await f.text()); if (!doc.labels) throw new Error('no labels field'); state = { contract: 'pledgemem-human-audit-60/1', rater: doc.rater || state.rater, labels: { ...state.labels, ...doc.labels } }; save(); $('#rater').value = state.rater; renderList(); renderItem(); toast('Scores imported'); }
   catch (err) { toast('Could not import: ' + err.message); }
 };
 go(Math.max(0, PACKET.findIndex((x) => !complete(x))));

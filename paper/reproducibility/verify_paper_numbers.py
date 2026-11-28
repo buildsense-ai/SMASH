@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-API-cost deterministic verification of PledgeMem (formerly EGM) v9 paper claims against archived artifacts.
+"""Zero-API-cost deterministic verification of PledgeMem v9 paper claims against archived artifacts.
 
 Run from repository root:
     python3 paper/reproducibility/verify_paper_numbers.py
@@ -322,8 +322,8 @@ def main() -> int:
     # 11. v9 Zero-Cost Statistical Audit (honest Dual vs Branch-only null McNemar)
     v9s = load_json("artifacts/icml-abc/v9-audit-stats/v9_stats_and_format_audit.json")
     rm = v9s["recomputed_mcnemar"]
-    ho_db = rm["longmemeval_heldout_n100"]["dual_vs_catslog_branch_only"]
-    c152_db = rm["longmemeval_combined_n152"]["dual_vs"]["catslog_branch_only"]
+    ho_db = rm["longmemeval_heldout_n100"]["dual_vs_pledgemem_branch_only"]
+    c152_db = rm["longmemeval_combined_n152"]["dual_vs"]["pledgemem_branch_only"]
     ho_df = rm["longmemeval_heldout_n100"]["dual_vs_flat_rag"]
     record(
         "v9_honest_mcnemar_dual_vs_branch_null",
@@ -950,7 +950,7 @@ def main() -> int:
 
     all_ok = all(c["pass"] for c in checks)
     report = {
-        "contract": "egm-v9-reproducibility-verify/1",
+        "contract": "pledgemem-v9-reproducibility-verify/1",
         "ok": all_ok,
         "checks_passed": sum(1 for c in checks if c["pass"]),
         "checks_total": len(checks),

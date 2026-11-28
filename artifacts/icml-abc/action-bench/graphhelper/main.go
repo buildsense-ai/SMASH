@@ -1,4 +1,4 @@
-// Command graphhelper builds real CatsLog day documents for AgentAction-Bench
+// Command graphhelper builds real PledgeMem day documents for AgentAction-Bench
 // scenarios and delivers closures through the production encoders:
 //
 //   - applicability/2: knowledge.EncodeGraphDeliveryView(d, knowledge.EncodeApplicabilityCompact, budget)
@@ -24,7 +24,7 @@ import (
 	"os"
 	"sort"
 
-	"github.com/buildsense-ai/catslog/internal/knowledge"
+	"github.com/buildsense-ai/pledgemem/internal/knowledge"
 )
 
 type inNode struct {

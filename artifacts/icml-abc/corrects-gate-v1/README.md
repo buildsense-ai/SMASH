@@ -128,7 +128,7 @@ p=0.125; vs authored ungated +5/−1 p=0.219; vs hardened −1/0 p=1.0.
 
 - `FAILURE-MODES.md` — failure modes G1–G16 + pre-registered 2×2 hypotheses H-A/B/C.
 - `run_corrects_gate.py` — single entry point (`python3 run_corrects_gate.py all`,
-  requires proxy on :3498 and `CATSLOG_EVAL_PROVIDER_KEY`).
+  requires proxy on :3498 and `PLEDGEMEM_EVAL_PROVIDER_KEY`).
 - `analysis_corrects_gate_v1.json` — complete P/R/F1 + E2E + 2×2 factorial
   McNemar + per-case forensics + cost audit.
 - `gated_edges_pt40.json` — per-case ungated vs gated edge sets + gate prompt SHA.

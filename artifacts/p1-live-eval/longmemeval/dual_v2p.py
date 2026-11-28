@@ -1,6 +1,6 @@
-"""catslog_dual_v2p: Controlled Stage-2 Epistemic Premise-Match Gate ablation on top of catslog_dual_v2.
+"""pledgemem_dual_v2p: Controlled Stage-2 Epistemic Premise-Match Gate ablation on top of pledgemem_dual_v2.
 
-Holds Stage-1 discovery 100% identical to catslog_dual_v2 (deterministically reconstructing the
+Holds Stage-1 discovery 100% identical to pledgemem_dual_v2 (deterministically reconstructing the
 exact same candidate chunks from build_rounds(case) via frozen work/dual_v2 candidate_pins,
 read-only), keeps the exact same plain(quote) in plain(source) deterministic verification gate,
 exact same 16,384 B total context budget, exact same answer.py and 3-pass grade.py.
@@ -22,7 +22,7 @@ from common import CONTEXT_BYTES, HERE, atomic_write_text, chat, load_case, subs
 from dual_branch import BRANCH_BUDGET, SELECTION, build_rounds, pack_diary_within, plain  # noqa: E402
 from dual_v2 import ADDENDUM, quote_window  # noqa: E402
 
-SYSTEM = 'catslog_dual_v2p'
+SYSTEM = 'pledgemem_dual_v2p'
 
 PREMISE_GATE = (
     ' PREMISE-MATCH AUDIT: Before selecting any record as supporting evidence, verify that every specific named '
@@ -97,8 +97,8 @@ def build_context(qid, run_work, v2_work, work):
         return qid, 'cached'
 
     case = load_case(qid)
-    diary_ctx = json.loads((run_work / 'contexts' / 'catslog_graph' / f'{qid}.json').read_text())['context']
-    v2_meta = json.loads((v2_work / 'contexts' / 'catslog_dual_v2' / f'{qid}.json').read_text())
+    diary_ctx = json.loads((run_work / 'contexts' / 'pledgemem_graph' / f'{qid}.json').read_text())['context']
+    v2_meta = json.loads((v2_work / 'contexts' / 'pledgemem_dual_v2' / f'{qid}.json').read_text())
 
     # Deterministically reconstruct exact frozen Stage-1 candidates from build_rounds(case).
     rounds = build_rounds(case)

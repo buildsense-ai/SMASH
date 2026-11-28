@@ -7,7 +7,7 @@ Protocol & failure modes: `FAILURE-MODES.md` (committed alongside run artifacts)
 ```sh
 python3 phase_transition.py build      # 40 cases, real Go encoders (closurego/), built twice, byte-identical
 K=$(jq -r .providers.magpie.apiKey ~/.pi/agent/models.json)
-CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3493 http://127.0.0.1:3425/v1 work/ledger.jsonl &
+PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3493 http://127.0.0.1:3425/v1 work/ledger.jsonl &
 python3 phase_transition.py run deepseek/deepseek-flash                       # 400 cells
 python3 phase_transition.py run zai/glm-5.3 8192 flat_bm25,gated_raw,closure_json,closure_app2_hardened,closure_app2_plain F4,F5
 python3 phase_transition.py analyze    # computed twice, byte-identical; re-scores from per_call_responses.jsonl

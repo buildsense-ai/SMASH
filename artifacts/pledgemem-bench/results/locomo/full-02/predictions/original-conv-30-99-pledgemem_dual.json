@@ -1,0 +1,83 @@
+{
+  "sessionId": "01a1f85e-c684-70bb-951e-553739928801",
+  "status": "answered",
+  "provider": "magpie",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "stop": "stop",
+  "calls": [
+    {
+      "tool": "context_diary",
+      "args": {
+        "query": "What book is Gina currently reading?"
+      },
+      "records": [
+        {
+          "anchor": "M-51adc0039431dd39a647",
+          "day": "2023-05-27 19:18",
+          "id": "3b3876bf",
+          "role": "user",
+          "session": "41a65530-f4fb-5fca-b907-185b4718c083",
+          "text": "I'm currently reading \"The Lean Startup\" and hoping it'll give me tips for my biz."
+        },
+        {
+          "anchor": "M-f1942884af995cf9f61e",
+          "day": "2023-06-19 10:04",
+          "id": "d8ce42cb",
+          "role": "user",
+          "session": "29093dbd-a909-5112-8f81-8fcf37199dcc",
+          "text": "Let's make tomorrow unforgettable, Gina. See you there!"
+        },
+        {
+          "anchor": "M-5181faea7c416496ec94",
+          "day": "2023-05-27 19:18",
+          "id": "ceee677e",
+          "role": "user",
+          "session": "41a65530-f4fb-5fca-b907-185b4718c083",
+          "text": "the book got me thinking about building a focused and efficient business. Adapting and tweaking from customer feedback is important too, so I'm gonna try it out!"
+        }
+      ],
+      "error": false
+    },
+    {
+      "branch": {
+        "calls": [],
+        "input": {
+          "question": "What book is Gina currently reading?",
+          "seeds": [
+            "M-51adc0039431dd39a647",
+            "M-f1942884af995cf9f61e",
+            "M-5181faea7c416496ec94"
+          ]
+        },
+        "ms": 35026,
+        "status": "timeout",
+        "text": "",
+        "tokens": null
+      },
+      "records": [],
+      "handoff": {
+        "sessionId": "01a1f85e-c684-70bb-951e-553739928801",
+        "event": "context",
+        "seeds": [
+          "M-51adc0039431dd39a647",
+          "M-f1942884af995cf9f61e",
+          "M-5181faea7c416496ec94"
+        ]
+      },
+      "tool": "context_branch",
+      "args": {},
+      "error": true,
+      "optional": true
+    }
+  ],
+  "text": "\"The Lean Startup\"",
+  "ms": 59714,
+  "mainTokens": 963,
+  "tokens": 963,
+  "prompt": {
+    "question": "What book is Gina currently reading?",
+    "instruction": "Give the shortest supported answer. If unsupported, answer No information available."
+  },
+  "task": "original-conv-30-99",
+  "arm": "pledgemem_dual"
+}

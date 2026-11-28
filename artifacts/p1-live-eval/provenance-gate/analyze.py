@@ -397,7 +397,7 @@ def main():
     committed = read(LME / 'analysis_causal_2x2.json')['actualrag20_gold_strict']
     assert json.loads(json.dumps(frozen_out)) == committed, 'C5: frozen 2x2 re-derivation differs from analysis_causal_2x2.json'
     acct = ledger()
-    report = {'contract': 'catslog-provenance-gate/1', 'preregistration': 'acceptance-artifacts/p1-live-eval/provenance-gate/FAILURE-MODES.md',
+    report = {'contract': 'pledgemem-provenance-gate/1', 'preregistration': 'acceptance-artifacts/p1-live-eval/provenance-gate/FAILURE-MODES.md',
               'thesis': 'structured memory does not have to be everywhere, but epistemic integrity must govern every evidence path',
               'judge': {'model': 'openrouter/qwen/qwen4-max', 'passes': 3, 'rule': 'majority >= 2 of 3 on every rubric criterion'},
               'part_a_go_server_audit': go_audit(), 'part_b_gate': gate_checks()}

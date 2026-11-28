@@ -1,6 +1,6 @@
 """Selective-3Way live driver (FAILURE-MODES.md). One accounting proxy on :3492 (unmodified proxy.py, ledger work/ledger.jsonl).
 usage: longmemeval/.venv/bin/python driver.py stage_a <dev|ood100|p2_50> | p2 [contexts|answers|grades|all]
-Two live arms on P2-50 only: flat_rag and catslog_branch_only (Always-On Branch, P1 code path). Stage-A re-embeds for dev / OOD-100.
+Two live arms on P2-50 only: flat_rag and pledgemem_branch_only (Always-On Branch, P1 code path). Stage-A re-embeds for dev / OOD-100.
 """
 import hashlib
 import json
@@ -25,8 +25,8 @@ sys.path.insert(0, str(P1 / 'p1-selective-branch'))
 from p1_driver import PINNED  # noqa: E402  (read-only import of P1's pinned-hash table)
 from pareto_audit import PRICES  # noqa: E402
 
-ARMS = ('flat_rag', 'catslog_branch_only')
-V2, V2P, BO = 'catslog_dual_v2', 'catslog_dual_v2p', 'catslog_branch_only'
+ARMS = ('flat_rag', 'pledgemem_branch_only')
+V2, V2P, BO = 'pledgemem_dual_v2', 'pledgemem_dual_v2p', 'pledgemem_branch_only'
 CTX_KEYS = {'flat_rag': [('flat_rag', 'index'), ('flat_rag', 'retrieve')],
             BO: [(V2, 'index'), (V2, 'retrieve'), (V2, 'facet_plan'), (V2, 'branch_select'), (V2P, 'branch_select')]}
 DISCARDED_STAGE = (V2, 'branch_select')
@@ -102,7 +102,7 @@ def env():
     for v in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS', 'NUMEXPR_NUM_THREADS'):
         e[v] = '1'
     e.update(LME_WORK=str(WORK), LME_PROXY=PROXY, PYTHONDONTWRITEBYTECODE='1', TOKENIZERS_PARALLELISM='false')
-    e.pop('CATSLOG_EVAL_PROVIDER_KEY', None)
+    e.pop('PLEDGEMEM_EVAL_PROVIDER_KEY', None)
     return e
 
 

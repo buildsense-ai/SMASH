@@ -27,7 +27,7 @@ incident ops (`incident-hub`), TLS/DNS (`edge-cert`, `dns-zone`), audit export
 cd acceptance-artifacts/icml-abc/gate-generalization-24
 python3 run_gate_gen24.py build                      # fixture only, no API
 K=$(jq -r .providers.magpie.apiKey ~/.pi/agent/models.json)
-CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py \
+PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py \
     3499 http://127.0.0.1:3425/v1 work/ledger.jsonl &
 python3 run_gate_gen24.py all                        # Stage 1 + Stage 2
 kill %1                                              # stop proxy

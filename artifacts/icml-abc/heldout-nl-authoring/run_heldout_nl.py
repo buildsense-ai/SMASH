@@ -9,7 +9,7 @@ deterministic phase_transition.score_answer JSON grader.
 
 Usage:
   1. Start dedicated proxy on port 3497:
-       CATSLOG_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3497 http://127.0.0.1:3425/v1 work/ledger.jsonl &
+       PLEDGEMEM_EVAL_PROVIDER_KEY="$K" python3 ../../p1-live-eval/longmemeval/proxy.py 3497 http://127.0.0.1:3425/v1 work/ledger.jsonl &
   2. python3 run_heldout_nl.py all
 """
 import collections

@@ -20,7 +20,7 @@ re-derivation from already-archived JSON/JSONL artifacts plus LaTeX/PDF inspecti
      16,000 B in `a1-closure-scaling.jsonl`.
    - Exact model version IDs, upstream concrete model strings, and execution
      date ranges from archived ledgers.
-2. Type 3 font inventory of `docs/paper/icml2027_epistemic_graph_memory.pdf`
+2. Type 3 font inventory of `docs/paper/icml2027_pledgemem.pdf`
    + scratch rebuild in `work/` with (a) `\DeclareTextSymbolDefault{\textdollar}{OT1}`
    or `lmodern`+`fontenc` → target 0 Type 3 fonts; (b) official ICML geometry
    (6.75in×9.0in text block, 0.25in columnsep) → measure exact page overflow.

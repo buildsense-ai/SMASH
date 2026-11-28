@@ -5,8 +5,10 @@
 Go module `github.com/buildsense-ai/pledge-mem/core`. It has no third-party
 dependencies (`go test ./...` runs offline). It has two packages:
 
-- `knowledge/` is catslog `internal/knowledge` at `606bd87`. The only edit is the Go import path,
-  so every other byte is identical to the encoder that produced the paper's block R contexts.
+- `knowledge/` is `internal/knowledge` at revision `606bd87` of the authors' internal repository.
+  The edits are the Go import path and the project name in a few output strings (the OKF renderer
+  and feedback references). Neither reaches a closure context: `reproduce/selfcheck.py` rebuilds
+  every context of the paper byte for byte.
 - `guard/` holds the tool-boundary guards of Tables 1–2, written for this repository (below).
 
 ## What the paper uses (`knowledge/`)
@@ -21,8 +23,8 @@ dependencies (`go test ./...` runs offline). It has two packages:
 | `validate.go`, `types.go`, `ids.go`, `daykey.go`, `okf*.go`, `vocab/` | Document, link, and anchor validation. Typed link vocabulary (`requires`, `corrects`, `supplements`, `derived_from`, …). |
 
 The remaining files (`delivery.go`, `feedback.go`, `session_*.go`, `source*.go`, `skill_source.go`,
-`runtime_observation.go`, …) are other CatsLog contracts in the same package. They are kept so that
-the package stays byte-identical to the revision the experiments ran.
+`runtime_observation.go`, …) are other contracts in the same package. They are kept so that the
+package stays the revision the experiments ran.
 
 ## Guards (`guard/`, `cmd/pledge-guard/`)
 
@@ -34,14 +36,14 @@ paper the guards ran as a Python function in the harness (`unified.py`, `guard_b
 `reproduce/guard_parity.py` drives `cmd/pledge-guard` and checks that the Go guards block the
 same calls for the same triggering records on every archived block-S plan.
 
-Not in this module: the PostgreSQL closure read, search and closure-aware gate. CatsLog runs them
-inside its service; [`pgstore/`](../pgstore/) is a standalone reference implementation, and the
-archived CatsLog E2E report is in `artifacts/arch-hardening/closure-aware-branch/`.
+Not in this module: the PostgreSQL closure read, search and closure-aware gate. The internal service runs
+them; [`pgstore/`](../pgstore/) is a standalone reference implementation, and the
+archived end-to-end report of the internal service is in `artifacts/arch-hardening/closure-aware-branch/`.
 
 ## Encoder revisions
 
 The experiments used two revisions of this package (v13 `FAILURE-MODES.md`, deviation D1).
-The two differ in output only through `lineageKey`: catslog `1735038` bound session coordinates into the
+The two differ in output only through `lineageKey`: revision `1735038` bound session coordinates into the
 witness identity.
 
 | revision | used for |

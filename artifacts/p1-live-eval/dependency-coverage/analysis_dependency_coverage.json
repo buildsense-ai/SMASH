@@ -1,20 +1,20 @@
 {
- "contract": "catslog-dependency-coverage/1",
+ "contract": "pledgemem-dependency-coverage/1",
  "cost": {
   "llm_api_calls": 0,
   "usd": 0
  },
  "input_sha256": {
-  "acceptance-artifacts/p1-live-eval/dependency-coverage/FAILURE-MODES.md": "2c5236420d5a8fdfbc79ef17812593f9013fe838dda5dbd484d9536cdf35faba",
-  "acceptance-artifacts/p1-live-eval/dependency-coverage/closurebytes/main.go": "2093cb7b9708c4dce826b5ee20f599362027c7dd64245bc58f32919335aadd2d",
-  "acceptance-artifacts/p1-live-eval/dependency-coverage/dependency_coverage.py": "7e13e02e0355ff2be50607c8865584ba02351ced9873fb987e4ffafb3fcd97f6",
+  "acceptance-artifacts/p1-live-eval/dependency-coverage/FAILURE-MODES.md": "774a0884fa753c81fe357c17b66e47a7c2eff8fa34235f773f0409a605f966d6",
+  "acceptance-artifacts/p1-live-eval/dependency-coverage/closurebytes/main.go": "7d58a5d86ada8e7ca333a81085157936843b46f8943e8a1bfb9bdcabd56c9caa",
+  "acceptance-artifacts/p1-live-eval/dependency-coverage/dependency_coverage.py": "7eaf3f399cb319a3c71f00644a3bbef161b593c67d50ff9a1220bcdbe534453b",
   "acceptance-artifacts/p1-live-eval/internal/captures-m1.json": "488aa4ce72dc23939097ad1a6f5290589b3835421140e4d0fd68885ac7f64098",
   "acceptance-artifacts/p1-live-eval/internal/captures-m2.json": "6c705fbb3283d48341b086ad81d0c9226b1ac3e0646546477c49ba5c9729cb38",
   "acceptance-artifacts/p1-live-eval/internal/causal-2x2/evidence/captures-branch_only-m1.json": "aff24626c87cf6007b5f41d02ac981b769b2687d4c5582c5bdcc30af4b4fb276",
   "acceptance-artifacts/p1-live-eval/internal/causal-2x2/evidence/captures-branch_only-m2.json": "05f30e01f1b3843ad51aeeb9acd27c371d16a5f369cfae13a9d5a354f3164f8c",
   "acceptance-artifacts/p1-live-eval/internal/causal-2x2/evidence/captures-dual-m1.json": "e568c38075f299a810660fc6105ae2c80ac5d64c7e52238586811a81a5348ead",
   "acceptance-artifacts/p1-live-eval/internal/causal-2x2/evidence/captures-dual-m2.json": "baced6b900b39caf179b7ce194dafb0e4461152a2d06653560eca0b6b7e10f2b",
-  "acceptance-artifacts/p1-live-eval/longmemeval/analysis_causal_2x2.json": "a7e598d878a45b86ab69d0009328c023522077c0d3931e2bd2d05bed41818e64",
+  "acceptance-artifacts/p1-live-eval/longmemeval/analysis_causal_2x2.json": "397f66d768671a80c653d47434ff9f11eff8b24a5a6a4b3923ab9733918b3d70",
   "acceptance-artifacts/withheld-reasons-v1/actualrag20-v2/captures-gap-m1.json": "cbda436c5ecb5999a457a7e535699de689b0445851e413b07675730184a70c95",
   "acceptance-artifacts/withheld-reasons-v1/actualrag20-v2/captures-gap-m2.json": "f2e5f8a38256da3c3efc0b9ead0f32ad94bbdd60722cfbf13aeab656f64a625b",
   "internal/knowledge/applicability.go": "580601a98b3a805be9061aaf76ede4fe1699da35b6cb18be0c88a2bffa86ec87",
@@ -7944,10 +7944,10 @@
  },
  "part_b_synthetic_dependency_graphs": {
   "arms": {
-   "closure_greedy_applicability_2": "(D1) catslog-arm admission exactly: ReadGraph (proof) at 16 MiB, then EncodeApplicabilityCompact(g, B); reject on any error; deliver the last admitted view.",
-   "closure_greedy_graph_json": "(D1) catslog-arm admission over ranked hits: candidate = admitted seeds + hit; reject if memory-graph/1 len > B or the source proof fails; deliver the last admitted closure. No notice for rejected seeds; empty when nothing is admitted.",
+   "closure_greedy_applicability_2": "(D1) pledgemem-arm admission exactly: ReadGraph (proof) at 16 MiB, then EncodeApplicabilityCompact(g, B); reject on any error; deliver the last admitted view.",
+   "closure_greedy_graph_json": "(D1) pledgemem-arm admission over ranked hits: candidate = admitted seeds + hit; reject if memory-graph/1 len > B or the source proof fails; deliver the last admitted closure. No notice for rejected seeds; empty when nothing is admitted.",
    "closure_top1_applicability_2": "(pre-registered) Same closure read at the default byte budget, sources proved, then knowledge.EncodeApplicabilityCompact(g, B); fails closed if len+1 > B.",
-   "closure_top1_graph_json": "(pre-registered) BM25 top-1 seed -> CatsLog closure (requires out; corrects/supplements both ways; backlinks) -> json.Marshal(knowledge.Graph); fails closed if len > B (stage()), then on source proof (withheld-reasons/1 notice).",
+   "closure_top1_graph_json": "(pre-registered) BM25 top-1 seed -> PledgeMem closure (requires out; corrects/supplements both ways; backlinks) -> json.Marshal(knowledge.Graph); fails closed if len > B (stage()), then on source proof (withheld-reasons/1 notice).",
    "diagnostic_oracle_seed_applicability_2": "(D2) single closure at the gold seed, applicability/2, fail-closed with a notice.",
    "diagnostic_oracle_seed_graph_json": "(D2) single closure at the gold seed, memory-graph/1, fail-closed with a notice.",
    "flat_bm25": "BM25 (k1=1.2, b=0.75) over raw rows; byte-packed to the budget; first non-fitting row byte-clipped; no envelope overhead.",
@@ -14589,7 +14589,7 @@
    }
   },
   "deviations": {
-   "D1_greedy_seed_admission": "Added after the first run. The pre-registered closure arms seeded only BM25 top-1, but the real CatsLog arm (longmemeval/catslog-arm/main.go retrieve()) admits every ranked search hit as an extra seed while the WHOLE closure is proved and fits the budget. Top-1 seeding was therefore a strawman closure (F7). The top-1 arms are kept unchanged; the greedy arms copy the catslog-arm policy verbatim. Search hits are rows with BM25 score > 0 (they match at least one query term). The generator and every other parameter are unchanged.",
+   "D1_greedy_seed_admission": "Added after the first run. The pre-registered closure arms seeded only BM25 top-1, but the real PledgeMem arm (longmemeval/pledgemem-arm/main.go retrieve()) admits every ranked search hit as an extra seed while the WHOLE closure is proved and fits the budget. Top-1 seeding was therefore a strawman closure (F7). The top-1 arms are kept unchanged; the greedy arms copy the pledgemem-arm policy verbatim. Search hits are rows with BM25 score > 0 (they match at least one query term). The generator and every other parameter are unchanged.",
    "D2_oracle_seed_diagnostic": "Added after the first run. Closure seeded at the gold seed, used to isolate traversal from ranking. Diagnostic only: excluded from every McNemar test."
   },
   "families": {

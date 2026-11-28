@@ -7,7 +7,7 @@
 本仓库包含复现以下论文所需的代码、归档证据和脚本：
 
 > **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
-> （[英文 PDF](paper/icml2027_epistemic_graph_memory.pdf) · [中文 PDF](paper/icml2027_epistemic_graph_memory_zh.pdf)）
+> （[英文 PDF](paper/icml2027_pledgemem.pdf) · [中文 PDF](paper/icml2027_pledgemem_zh.pdf)）
 
 使用工具的智能体依据早期会话写下的记忆行事。当任务所依赖的某条记录未通过校验时，即便检索过滤掉这条失效记录，在 48 个故障单元中仍有 43 个执行了不安全的写操作。必须强制执行的是**任务的带类型依赖闭包**，而在哪里强制同样重要：
 
@@ -23,14 +23,14 @@ pledge-mem/
 ├── core/             Go 模块：闭包编码与交付、工具边界守卫、pledge-guard 命令行工具
 ├── pgstore/          存储层保证的 PostgreSQL 参考实现
 ├── reproduce/        用来校验和重跑结果的脚本，以及它们生成的报告
-├── artifacts/        归档证据，与来源逐字节相同，从不修改
+├── artifacts/        归档证据，保持运行时的原样，在这里从不修改
 │   ├── icml-abc/              AgentAction-Bench v8–v13，以及门控与依赖边生成研究
 │   ├── p1-live-eval/          LongMemEval、来源门控、Pareto 审计、评判模型审计
-│   ├── arch-hardening/        CatsLog PostgreSQL 闭包门控测试的报告
-│   ├── catslog-memory-bench/  LoCoMo 与 LoCoMo-Plus 的运行框架及逐题输出
+│   ├── arch-hardening/        内部服务上 PostgreSQL 闭包门控测试的报告
+│   ├── pledgemem-bench/       LoCoMo 与 LoCoMo-Plus 的运行框架及逐题输出
 │   ├── model-calls/           AgentAction-Bench v10–v13 运行中的每一次模型调用
 │   └── encoders/              还原 block S 所用编码器版本的补丁
-└── PROVENANCE.json   每个取自 CatsLog 的文件的源路径、源版本和 SHA-256
+└── PROVENANCE.json   每个归档文件的源版本和 SHA-256
 ```
 
 | 想要… | 从这里开始 |
@@ -42,7 +42,7 @@ pledge-mem/
 | 阅读某个实验的协议 | `artifacts/` 下该实验目录中的 `FAILURE-MODES.md`，写于任何模型调用之前 |
 | 用在线模型运行实验 | [`reproduce/README.zh-CN.md`](reproduce/README.zh-CN.md#在线重跑) |
 
-`paper/` 和 `artifacts/` 中的文件来自 CatsLog 仓库，文中引用的是那边的路径：那边的 `docs/paper/` 即这里的 `paper/`，那边的 `acceptance-artifacts/` 即这里的 `artifacts/`。
+`paper/` 和 `artifacts/` 中的文件来自作者的内部仓库，文中引用的是那边的路径：那边的 `docs/paper/` 即这里的 `paper/`，那边的 `acceptance-artifacts/` 即这里的 `artifacts/`。
 
 ## 复现
 
@@ -84,14 +84,20 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 
 - **表 1–2 以及附录 B 的对照研究**由归档的模型输出复现（第 3–6 步）。在线重跑（第 9 步）调用的是同一别名背后今天的模型；服务商会更新这些模型，因此应期待结果方向一致，而不是计数完全相同。原始 v13 运行花费约 7.53 美元。
 - **LoCoMo（LoCoMo 表）与 LoCoMo-Plus（Pareto 审计）**由每一条归档的逐题答案和评分重新推导（第 3、7 步）。用 LLM 评判模型重新给 LoCoMo-Plus 打分属于在线步骤，这里不做。
-- **在线存储层的数字**（90 个单元中泄漏 64 → 0、闭包 4.4 ms、搜索 16–31 ms）是在未公开的 CatsLog 服务上测得的。`pgstore/` 重新实现了算法和不变式，并在它自己的测试数据上验证（34 个单元中泄漏 14 → 0，32 节点闭包 P50 4.9 ms），但不复现 CatsLog 的具体计数，见 [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md)。
+- **在线存储层的数字**（90 个单元中泄漏 64 → 0、闭包 4.4 ms、搜索 16–31 ms）是在作者未公开的内部服务上测得的。`pgstore/` 重新实现了算法和不变式，并在它自己的测试数据上验证（34 个单元中泄漏 14 → 0，32 节点闭包 P50 4.9 ms），但不复现内部服务的具体计数，见 [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md)。
 - **LongMemEval 及其他对话问答研究**连同分析结果一起归档，由第 2–3 步校验。LongMemEval 的 52 道诊断题研究无法重跑，因为其题目列表已丢失。这一项以及其他所有缺口见 [`artifacts/README.zh-CN.md`](artifacts/README.zh-CN.md#缺口)。
 
 ## 来源
 
-`core/knowledge` 即 CatsLog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径。`paper/` 即 CatsLog `56d3db5` 版本的 `docs/paper`。`artifacts/icml-abc`、`p1-live-eval` 和 `arch-hardening` 即 CatsLog `443fba3` 版本的 `acceptance-artifacts/`，外加在 `55077df` 中恢复的两个 LongMemEval 辅助脚本。除三个文件外，所有文件与来源逐字节相同：`core/knowledge/types.go` 中的导入路径，以及 `verify_paper_numbers.py` 和它重新生成的报告中的仓库路径。[`PROVENANCE.json`](PROVENANCE.json) 为每个文件记录了源路径、源版本和改动前后的 SHA-256，由第 3 步校验。`artifacts/catslog-memory-bench/` 是 `buildsense-ai/catslog-memory-bench` 在 `8500fb8` 版本的逐字节副本，附有自己的清单。归档的各套件文档保留撰写时的方法名（EGM）。
+`core/knowledge`、`paper/` 和 `artifacts/` 的大部分内容来自作者的内部仓库：`core/knowledge` 即 `606bd87` 版本的 `internal/knowledge`，`paper/` 即 `56d3db5` 版本的 `docs/paper`，`artifacts/icml-abc`、`p1-live-eval` 和 `arch-hardening` 即 `443fba3` 版本的 `acceptance-artifacts/`，外加在 `55077df` 中恢复的两个 LongMemEval 辅助脚本。`artifacts/pledgemem-bench/` 来自内部基准仓库的 `8500fb8` 版本，附有自己的清单。除以下三类改动外，文件均保持原样：
 
-为本仓库新写的内容：`core/guard`、`core/cmd/pledge-guard`、`pgstore/`、`reproduce/` 下的全部内容，以及 `artifacts/model-calls/`（v10–v13 的运行状态，CatsLog 从未提交，由 `reproduce/tools/pack_model_calls.py` 从原始工作目录打包）。
+- **命名。** 项目和方法的早期名称在文件内容和文件名中统一替换为 PledgeMem。所有指向被改名文件的 SHA-256 固定值（包括五个模型调用归档中的）都已相应更新，因此每个运行脚本仍会校验它的输入。
+- `core/knowledge` 中的 **Go 导入路径**。
+- `verify_paper_numbers.py` 及其重新生成的报告中的**仓库路径**。
+
+[`PROVENANCE.json`](PROVENANCE.json) 为每个文件记录了源版本、它在这里的 SHA-256 以及原文件的 SHA-256，因此可以对照来源审计这些文件。第 3 步校验这里的 SHA-256，并在逆变换精确的地方校验逆变换。
+
+为本仓库新写的内容：`core/guard`、`core/cmd/pledge-guard`、`pgstore/`、`reproduce/` 下的全部内容，以及 `artifacts/model-calls/`（v10–v13 的运行状态，上游从未提交，由 `reproduce/tools/pack_model_calls.py` 从原始工作目录打包）。
 
 ## 许可证
 

@@ -1,6 +1,6 @@
-"""catslog_branch_only: the Dual's verified Branch (Support or Premise-Mismatch Audit) with the
+"""pledgemem_branch_only: the Dual's verified Branch (Support or Premise-Mismatch Audit) with the
 Convergent Diary Closure section removed (FAILURE-MODES-ICML-P0P1.md, Package 1, rows 1.1-1.4).
-No model call: the items, order and bytes are exactly the catslog_dual_v2p Branch.
+No model call: the items, order and bytes are exactly the pledgemem_dual_v2p Branch.
 usage: LME_WORK=<dir> python branch_strip.py <dual_v2p-work> [qid ...]
 """
 import json
@@ -11,12 +11,12 @@ from common import WORK, atomic_write_text, load_case, save_context, subset_ids
 from dual_branch import build_rounds, plain
 from dual_v2p import MISMATCH_HEADER, SUPPORT_HEADER
 
-SYSTEM = 'catslog_branch_only'
+SYSTEM = 'pledgemem_branch_only'
 DIARY_HEADER = '\n\n=== CONVERGENT DIARY CLOSURE ===\n'
 
 
 def strip(dual):
-    """Return the Branch-only context for one frozen catslog_dual_v2p context record."""
+    """Return the Branch-only context for one frozen pledgemem_dual_v2p context record."""
     ctx, mode = dual['context'], dual['branch_mode']
     if mode == 'empty' or not dual['branch_items']:
         return ''
@@ -49,11 +49,11 @@ def build(qid, dual_work):
     out = WORK / 'contexts' / SYSTEM / f'{qid}.json'
     if out.exists():
         return 'cached'
-    dual = json.loads((Path(dual_work) / 'contexts' / 'catslog_dual_v2p' / f'{qid}.json').read_text())
+    dual = json.loads((Path(dual_work) / 'contexts' / 'pledgemem_dual_v2p' / f'{qid}.json').read_text())
     branch = strip(dual)
     n = verify(qid, branch, dual)
     save_context(SYSTEM, qid, branch, {
-        'derived_from': 'catslog_dual_v2p', 'branch_mode': dual['branch_mode'], 'branch_items_verified': n,
+        'derived_from': 'pledgemem_dual_v2p', 'branch_mode': dual['branch_mode'], 'branch_items_verified': n,
         'dual_context_bytes': dual['context_bytes'], 'dual_diary_bytes': dual['diary_bytes'],
         'retrieval_latency_ms': dual['retrieval_latency_ms'], 'index_elapsed_ms': dual['index_elapsed_ms']})
     return f'ok(mode={dual["branch_mode"]},items={n},bytes={len(branch.encode())})'
