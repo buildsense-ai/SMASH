@@ -57,4 +57,4 @@
 - **LoCoMo Flat RAG 运行脚本。** `pledgemem-bench/results/locomo/locomo-flat-rag-8k/runner/` 记录了方法，但需要原来的运行目录：固定版本的 wheel 包、LoCoMo-Plus 的 `build_conv` 数据和一个分块向量索引。它的预测和评分已归档。
 - **LoCoMo 冻结的 Plain 与 Obelisk 方案。** 只有汇总分数，两者都不是 LoCoMo 表中的行。
 - **内部服务**未公开，所以 `arch-hardening/` 只是一份报告。`pgstore/` 在它自己的测试数据上校验同样的保证。
-- **本地路径。** 五个 LoCoMo-Plus 配置与分析文件包含原运行机器上的本地路径。它们保持记录时的原样。
+- **本地路径。** 六个配置与分析文件（LoCoMo-Plus 和 LongMemEval）包含原运行机器上的本地路径，其中用户名已替换为 `<user>`。这些路径在其他机器上并不存在。

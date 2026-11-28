@@ -57,8 +57,8 @@ numbers come from `../p1-live-eval/longmemeval/`.
   grades stand in for a rerun.
 
 The analysis and config files of the LoCoMo-Plus runs contain a local path from the original run
-machine (`/Users/<user>/Developer/buildsense-ai/benchmark-runs/...`). The paths are
-left as they were recorded.
+machine (`/Users/<user>/Developer/buildsense-ai/benchmark-runs/...`). The username is replaced by
+`<user>` (the `redact` transform in `PROVENANCE.json`); the rest of each path is as recorded.
 
 ## Running
 

@@ -76,5 +76,6 @@ is not included.
   the LoCoMo table.
 - **The internal service** is not public, so `arch-hardening/` is a report. `pgstore/` checks the
   same guarantees on its own fixtures.
-- **Local paths.** Five LoCoMo-Plus config and analysis files contain a local path from the
-  original run machine. They are left as recorded.
+- **Local paths.** Six config and analysis files (LoCoMo-Plus and LongMemEval) contain a local
+  path from the original run machine, with the username replaced by `<user>`. These paths do not
+  exist on other machines.

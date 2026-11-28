@@ -120,11 +120,13 @@ each step proves and how to set up step 9.
 `56d3db5`, and `artifacts/icml-abc`, `p1-live-eval` and `arch-hardening` are `acceptance-artifacts/`
 at `443fba3`, plus two LongMemEval helpers restored in `55077df`. `artifacts/pledgemem-bench/`
 comes from the internal benchmark repository at `8500fb8` and has its own manifest. Files are
-unchanged apart from three edits:
+unchanged apart from four edits:
 
 - **Naming.** Earlier names of the project and the method are replaced by PledgeMem, in file
   contents and file names. Every SHA-256 pin to a renamed file, including those inside five
   model-call archives, is updated to match, so each harness still checks its inputs.
+- **Local username.** In six archived paths from the original run machine, the username is
+  replaced by `<user>`, with pins updated the same way.
 - **Go import path** in `core/knowledge`.
 - **Repo paths** in `verify_paper_numbers.py` and in the report it regenerates.
 
