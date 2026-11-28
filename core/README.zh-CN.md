@@ -1,8 +1,8 @@
-# core：依赖闭包编码器
+# core：PledgeMem 依赖闭包编码器
 
 [English](README.md)
 
-Go 模块 `github.com/buildsense-ai/dependency-closure-memory/core`，不依赖任何第三方库（`go test ./...` 可离线运行）。这个包即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径，因此其余每个字节都与生成论文 block R 上下文的编码器相同。
+Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方库（`go test ./...` 可离线运行）。这个包即 catslog `606bd87` 版本的 `internal/knowledge`，唯一改动是 Go 导入路径，因此其余每个字节都与生成论文 block R 上下文的编码器相同。
 
 ## 论文用到的部分
 

@@ -1,6 +1,8 @@
-# dependency-closure-memory
+# PledgeMem
 
 [English](README.md)
+
+**PledgeMem**：**P**rovenance-**L**inked **E**pistemic **D**ependency **G**raph **E**nforcement for agent **Mem**ory（基于来源关联的认知依赖图强制执行的智能体记忆）。记忆只交给智能体它仍然担保得了的内容：一条记录要么连同它依赖的全部记录一起交付，要么整体扣留。
 
 论文代码与复现归档：
 

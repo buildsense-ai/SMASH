@@ -1,8 +1,8 @@
-# core: dependency-closure encoders
+# core: PledgeMem dependency-closure encoders
 
 [中文](README.zh-CN.md)
 
-Go module `github.com/buildsense-ai/dependency-closure-memory/core`. It has no third-party
+Go module `github.com/buildsense-ai/pledge-mem/core`. It has no third-party
 dependencies (`go test ./...` runs offline). The package is catslog `internal/knowledge` at
 `606bd87`. The only edit is the Go import path, so every other byte is identical to the encoder
 that produced the paper's block R contexts.

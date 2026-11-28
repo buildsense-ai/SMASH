@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/buildsense-ai/dependency-closure-memory/core/knowledge/vocab"
+	"github.com/buildsense-ai/pledge-mem/core/knowledge/vocab"
 )
 
 // TypesContractVersion identifies this shared type/hash/cursor contract.

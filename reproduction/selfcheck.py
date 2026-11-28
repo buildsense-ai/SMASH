@@ -35,7 +35,7 @@ ROOT = HERE.parent
 ABC = HERE / 'icml-abc'
 OUT = HERE / 'selfcheck_report.json'
 OLD_MOD = 'github.com/buildsense-ai/catslog/internal/knowledge'
-NEW_MOD = 'github.com/buildsense-ai/dependency-closure-memory/core/knowledge'
+NEW_MOD = 'github.com/buildsense-ai/pledge-mem/core/knowledge'
 REVS = {'S': 'd8613e7', 'R': '606bd87'}   # block -> registered encoder revision (v13 FAILURE-MODES D1)
 VERIFY_SUBS = [('acceptance-artifacts/', 'reproduction/'), ('docs/paper/', 'reproduction/paper/')]
 
@@ -145,7 +145,7 @@ def check_contexts(exes: dict[str, pathlib.Path]) -> dict:
 
 
 def main() -> int:
-    report = {'contract': 'dependency-closure-memory-selfcheck/1', 'manifest': check_manifest()}
+    report = {'contract': 'pledge-mem-selfcheck/1', 'manifest': check_manifest()}
     with tempfile.TemporaryDirectory() as t:
         report['contexts'] = check_contexts({b: build_bridge(pathlib.Path(t), r) for b, r in REVS.items()})
     report['ok'] = report['manifest']['pass'] and report['contexts']['pass']

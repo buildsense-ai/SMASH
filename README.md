@@ -1,6 +1,10 @@
-# dependency-closure-memory
+# PledgeMem
 
 [中文](README.zh-CN.md)
+
+**PledgeMem**: **P**rovenance-**L**inked **E**pistemic **D**ependency **G**raph **E**nforcement
+for agent **Mem**ory. Memory gives an agent only what it can still stand behind: a record is
+delivered together with everything it depends on, or withheld.
 
 Code and reproduction archive for the paper
 

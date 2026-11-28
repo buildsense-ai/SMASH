@@ -1,3 +1,3 @@
-module github.com/buildsense-ai/dependency-closure-memory/core
+module github.com/buildsense-ai/pledge-mem/core
 
 go 1.25.0
