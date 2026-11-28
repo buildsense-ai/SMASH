@@ -60,4 +60,4 @@ python3 -I reproduction/run.py live v13 runs/v13 --config my-router.json        
 
 **LoCoMo-Plus。** `catslog-memory-bench/results/locomo-plus/` 收录了帕累托审计中两条 LoCoMo-Plus 前沿（推理强度 `none` 与 `low`）背后的两次 n = 80 运行。第 2 层校验这两个分析文件正是审计读取的文件，并用每组 80 条 qwen4-max 评分重新推导各组的准确率及分类准确率；第 6 层把每条评分与它所评判的答案绑定（见 [ARCHIVE.md](catslog-memory-bench/ARCHIVE.md)）。
 
-**其他套件**（v8、v9、边生成、`p1-live-eval/`、`arch-hardening/`）连同分析结果一起归档，论文从中引用的数字在第 1 层校验；但重跑它们的运行脚本仍需要 `buildsense-ai/catslog` 的 `443fba3` 检出。`arch-hardening/closure-aware-branch/run.sh` 要在 PostgreSQL 17 上驱动完整的 CatsLog 服务；第 8 层在 `pgstore/` 上检验同样的保证。
+**其他套件**（v8、v9、边生成、`p1-live-eval/`、`arch-hardening/`）连同分析结果一起归档，论文从中引用的数字在第 1 层校验；但重跑它们的运行脚本仍需要 `buildsense-ai/catslog` 的 `443fba3` 检出。另有两个共享辅助文件从未提交到 catslog，本仓库也没有：`p1-live-eval/longmemeval/proxy.py`（计费代理，SHA-256 `22c553ed…`，多个套件固定了它的哈希）和 `p1-live-eval/longmemeval/common.py`（LongMemEval、来源门控、人工核查和 selective Branch 的脚本会导入它）。在线重跑这些研究，以及 corrects-gate、gate-generalization、留出集自然语言边生成、selective-3way 和 phase-transition，都需要这两个文件；它们的归档输出与分析文件是完整的。`arch-hardening/closure-aware-branch/run.sh` 要在 PostgreSQL 17 上驱动完整的 CatsLog 服务；第 8 层在 `pgstore/` 上检验同样的保证。

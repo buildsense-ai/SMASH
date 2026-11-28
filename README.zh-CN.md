@@ -67,7 +67,7 @@ python3 -I reproduction/run.py live v13 runs/v13 --config my-router.json
 
 - **表 1–2 以及附录 B 的对照研究**由归档的模型输出复现（第 3–5 步）。在线重跑（第 8 步）调用的是同一别名背后今天的模型；服务商会更新这些模型，因此应期待结果方向一致，而不是计数完全相同。原始 v13 运行花费约 7.53 美元。
 - **在线存储层的数字**（90 个单元中泄漏 64 → 0、闭包 4.4 ms、搜索 16–31 ms）是在未公开的 CatsLog 服务上测得的。`pgstore/` 重新实现了算法和不变式，并在它自己的测试数据上验证（34 个单元中泄漏 14 → 0，32 节点闭包 P50 4.9 ms），但不复现 CatsLog 的具体计数。未移植的部分见 [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md)。
-- **LongMemEval 及其他对话问答研究**（`reproduction/p1-live-eval/`）连同分析结果一起归档，由第 2 步校验；重跑它们的运行脚本仍需要 catslog 检出（见 [`reproduction/README.zh-CN.md`](reproduction/README.zh-CN.md)）。
+- **LongMemEval 及其他对话问答研究**（`reproduction/p1-live-eval/`）连同分析结果一起归档，由第 2 步校验；重跑它们的运行脚本仍需要 catslog 检出，以及两个从未提交的辅助文件 `longmemeval/proxy.py` 与 `common.py`（见 [`reproduction/README.zh-CN.md`](reproduction/README.zh-CN.md)）。
 
 ## 来源
 

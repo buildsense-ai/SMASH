@@ -91,5 +91,10 @@ accuracy from its 80 qwen4-max grades. Level 6 ties each grade to the answer it 
 
 **Other suites** (v8, v9, edge authoring, `p1-live-eval/`, `arch-hardening/`) are archived with
 their analyses, and the numbers the paper takes from them are checked at level 1. Re-running their harnesses still needs a checkout of
-`buildsense-ai/catslog` at `443fba3`. `arch-hardening/closure-aware-branch/run.sh` drives the full
+`buildsense-ai/catslog` at `443fba3`. Two shared helpers were never committed to catslog and are
+not in this repository: `p1-live-eval/longmemeval/proxy.py` (the accounting proxy, SHA-256
+`22c553ed…`, which several suites pin) and `p1-live-eval/longmemeval/common.py` (imported by the
+LongMemEval, provenance-gate, human-audit and selective-Branch scripts). Live re-runs of those
+studies, and of corrects-gate, gate-generalization, held-out NL authoring, selective-3way and
+phase-transition, need them. Their archived outputs and analyses are complete. `arch-hardening/closure-aware-branch/run.sh` drives the full
 CatsLog service on PostgreSQL 17. Level 8 checks the same guarantees on `pgstore/`.
