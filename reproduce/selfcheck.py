@@ -246,7 +246,10 @@ def f1_summary(grades: list[dict]) -> dict:
     return {'n': len(grades), 'meanF1': mean([g['score'] for g in grades]),
             'accuracyAtF1>=0.5': mean([g['score'] >= 0.5 for g in grades]),
             'answered': sum(g['status'] == 'answered' for g in grades),
-            **{f'cat{c}': {'n': len(v), 'meanF1': mean(v)} for c, v in by_cat.items()}}
+            **{f'cat{c}': {'n': len(v), 'meanF1': mean(v)} for c, v in by_cat.items()},
+            # the 1,540 non-adversarial questions: the question set of published LoCoMo results
+            'excl_cat5': {'n': sum(len(v) for c, v in by_cat.items() if c != 5),
+                          'meanF1': mean([x for c, v in by_cat.items() if c != 5 for x in v])}}
 
 
 def check_locomo() -> dict:
@@ -285,12 +288,15 @@ def check_locomo() -> dict:
     paper = tables[texs[0].name]
     if any(t != paper for t in tables.values()):
         fails.append('tab:locomo differs between the .tex builds')
-    if [len(r) for r in paper] != [6, 6, 6]:
+    if [len(r) for r in paper] != [7, 7, 7]:
         fails.append(f'tab:locomo has an unexpected shape: {paper}')
     per_arm = {}
     for arm, row in zip(LOCOMO_ROWS, paper if not fails else []):
         a, r = scores[arm], rows.get(arm, {})
-        exact = [a['meanF1']] + [a[f'cat{c}']['meanF1'] for c in range(1, 6)]
+        x5 = (derived if arm == 'flat_rag_8k' else frozen[arm])['excl_cat5']   # from the per-question grades
+        exact = [a['meanF1'], x5['meanF1']] + [a[f'cat{c}']['meanF1'] for c in range(1, 6)]
+        if x5['n'] != 1540:
+            fails.append(f'{arm}: {x5["n"]} non-adversarial questions, expected 1540')
         off = [(x, y) for x, y in zip(row, exact) if abs(x - y) > 5e-4 + 1e-9]   # the paper rounds 4 decimals to 3
         unanswered = a['n'] - a['statusCounts'].get('answered', 0)
         per_arm[arm] = {'paper': row, 'analysis': exact, 'status_counts': a['statusCounts'], 'scored_zero_without_answer': unanswered}

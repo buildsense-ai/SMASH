@@ -7,7 +7,8 @@ made here are recorded in [`../PROVENANCE.json`](../PROVENANCE.json): the naming
 paths in `reproducibility/verify_paper_numbers.py` and its report, and, for this release, a
 code-availability paragraph after the conclusion, a complete suite-to-directory table (App. F),
 and a section in `THEOREM_CODE_AUDIT.md` mapping each formal statement to `pgstore/` and
-`core/`. The PDFs are rebuilt from these sources; no number changed.
+`core/`, a LoCoMo column without the adversarial category, and a Limitations sentence on frontier
+models. The PDFs are rebuilt from these sources; no existing number changed.
 
 | file | content |
 |---|---|

@@ -496,6 +496,7 @@ Zep 引入了时间有效区间，Zero-Mem 以启发式方式剪除冲突；但�
 它是评测框架层面的检查，在一次性给出的计划上算出，其相对交付的优势只在能于执行前拒绝整份计划时成立（第~\ref{sec:eval_invalidation} 节）；调用靠词面匹配归因到记录，且没有任何可读场景含有连入其任务的失效记录，因此每一步之后重新规划的智能体、规定记录未写明调用的情形，以及错误或过期的边，均未测试。
 \emph{基准。}
 \texttt{AgentAction-Bench} 是我们自建的合成基准；故障结论建立在三个领域的 24 个场景与两个经网关别名访问的低成本模型族之上，每个单元只运行一次。
+前沿模型在看到扣留通知后是否会自行弃权（若会，逐记录过滤便已足够）尚未检验。
 两个模型在每次调用中都进行了推理，但在相同请求下投入相差悬殊（每次执行调用约 1,700 与 130 个推理 token）。
 无标记形式只用了一种措辞，记录都带日期，其金标取值依赖时间先后的约定。
 \emph{协议。}
@@ -1067,6 +1068,7 @@ Selective-R1（79/68\% 触发） & -- & -- & -- & -- & -- & -- & -- & -- & \text
 
 \paragraph{日记抽象在字面闲聊上的负面结果。}
 在全量 LoCoMo（$n{=}1{,}986$，8\,kB 上限；附录~\ref{app:depcov} 表~\ref{tab:locomo}）上，密集 \texttt{Flat RAG} 装入 81.1\% 支撑证据并取得 \textbf{0.607 F1}，而有损按日抽象使 \texttt{Diary-Only} 降至 0.355、\texttt{Dual} 降至 0.406。
+去掉对抗类（1,540 题，即已发表 LoCoMo 结果所用的题集）后，三者分别为 0.524、0.376 与 0.390。
 类似地，在 LongMemEval-S 保留集（$n{=}100$，表~\ref{tab:longmemeval}）上，\texttt{Diary-Only} 仅 53.0\%，远低于 \texttt{Flat RAG} 的 74.0\%。虽然 \texttt{Dual} 达到 84.0\%（合并 $n{=}152$ 为 86.8\%，较 Flat 74.3\% Holm $p{=}0.0097$），但 \texttt{Dual}（84\%）与 \texttt{Branch-Only}（82\%）之间的配对差异并\emph{不}显著（$+5/-3$，$p{=}0.727$；合并 $n{=}152$ 为 $+7/-4$，$p{=}0.549$），而 \texttt{Dual} 的写+查总成本高出约 $60\times$（\$0.248 vs.\ \$0.0041/题，P95 延迟 54.9\,s vs.\ 50.4\,s；附录~\ref{app:cost} 表~\ref{tab:lme_cost}）。
 
 \paragraph{选择性路由的成本--准确率权衡。}
@@ -1178,15 +1180,15 @@ Topic-Wiki / Branch-Only & 84.6 / 90.4\% & 84.6 / \textbf{86.5\%} & 78.8 / 84.6\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\caption{\textbf{全量 LoCoMo 对话问答拆解（$n{=}1{,}986$，8\,kB 上限，Token F1）。} 密集平铺检索装入 81.1\% 支撑证据，在字面闲聊上显著优于有损按日抽象。}
+\caption{\textbf{全量 LoCoMo 对话问答拆解（$n{=}1{,}986$，8\,kB 上限，Token F1）。} 密集平铺检索装入 81.1\% 支撑证据，在字面闲聊上显著优于有损按日抽象。Cat1--5 沿用数据集自身的编号，依次为多跳、时间、开放域、单跳与对抗。“去掉 Cat5”为 1,540 道非对抗题的平均，即已发表 LoCoMo 结果所用的题集~\citep{chhikara2025mem0}；这些结果使用 GPT-4o-mini、各自的 F1 实现与 LLM 裁判，不能与本文数字直接对比。}
 \label{tab:locomo}
-\begin{tabular}{@{}lcccccc@{}}
+\begin{tabular}{@{}lccccccc@{}}
 \toprule
-\textbf{系统（8\,kB 上限）} & \textbf{总体 F1} & \textbf{Cat1} & \textbf{Cat2} & \textbf{Cat3} & \textbf{Cat4} & \textbf{Cat5} \\
+\textbf{系统（8\,kB 上限）} & \textbf{总体 F1} & \textbf{去掉 Cat5} & \textbf{Cat1} & \textbf{Cat2} & \textbf{Cat3} & \textbf{Cat4} & \textbf{Cat5} \\
 \midrule
-\textbf{Flat Dense RAG} & \textbf{0.607} & \textbf{0.375} & \textbf{0.472} & \textbf{0.279} & \textbf{0.622} & \textbf{0.892} \\
-Diary-Only（$\Dgraph$） & 0.355 & 0.214 & 0.359 & 0.210 & 0.456 & 0.280 \\
-Dual（Diary + Branch） & 0.406 & 0.239 & 0.327 & 0.189 & 0.487 & 0.462 \\
+\textbf{Flat Dense RAG} & \textbf{0.607} & \textbf{0.524} & \textbf{0.375} & \textbf{0.472} & \textbf{0.279} & \textbf{0.622} & \textbf{0.892} \\
+Diary-Only（$\Dgraph$） & 0.355 & 0.376 & 0.214 & 0.359 & 0.210 & 0.456 & 0.280 \\
+Dual（Diary + Branch） & 0.406 & 0.390 & 0.239 & 0.327 & 0.189 & 0.487 & 0.462 \\
 \bottomrule
 \end{tabular}
 \end{table*}

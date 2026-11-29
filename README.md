@@ -131,8 +131,10 @@ unchanged apart from five edits:
 - **Repo paths** in `verify_paper_numbers.py` and in the report it regenerates.
 - **Paper, for this release.** A code-availability paragraph after the conclusion, a complete
   suite-to-directory table (App. F) with paths under `artifacts/`, and a section in
-  `THEOREM_CODE_AUDIT.md` mapping each formal statement to `pgstore/` and `core/`. The PDFs are
-  rebuilt from the edited sources. No number changes.
+  `THEOREM_CODE_AUDIT.md` mapping each formal statement to `pgstore/` and `core/`. The LoCoMo
+  table gains a column without the adversarial category (the question set of published results),
+  re-derived by `selfcheck.py` from the per-question grades, and Limitations notes that frontier
+  models are untested. The PDFs are rebuilt from the edited sources. No existing number changes.
 
 [`PROVENANCE.json`](PROVENANCE.json) records each file's source revision, its SHA-256 here, and
 the SHA-256 of the original, so the files can be audited against their sources. Step 3 checks

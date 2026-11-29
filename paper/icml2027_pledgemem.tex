@@ -503,6 +503,7 @@ Automatic authoring misses implicit prerequisites (44 of 108 \texttt{requires} e
 It is a harness-level check computed on single-shot plans, and its advantage over delivery holds only when a whole plan can be rejected before execution (\S\ref{sec:eval_invalidation}); calls are attributed to records lexically, and no readable scenario contains an invalid record linked into its task, so an agent that replans after each step, calls whose prescribing record does not name them, and wrong or stale edges are untested.
 \emph{The benchmark.}
 \texttt{AgentAction-Bench} is synthetic and self-constructed; the fault result rests on 24 scenarios in three domains and two low-cost model families reached through gateway aliases, each cell run once.
+Whether a frontier model would abstain on its own after a withheld notice, which would make per-record gating sufficient, is untested.
 Both models reasoned on every call, but with very different effort under the same request (about 1,700 and 130 reasoning tokens per acting call).
 The unmarked form uses one phrasing, dated records, and a recency convention for its gold label.
 \emph{The protocol.}
@@ -1109,6 +1110,7 @@ Selective-R1 (79/68\% fire) & -- & -- & -- & -- & -- & -- & -- & -- & \textbf{89
 
 \paragraph{Negative Results for Diary Abstraction on Literal Chat.}
 On full LoCoMo ($n{=}1{,}986$, 8\,kB cap; Table~\ref{tab:locomo} in Appendix~\ref{app:depcov}), dense \texttt{Flat RAG} packs 81.1\% of supporting evidence and achieves \textbf{0.607 F1}, whereas lossy daily abstraction drops \texttt{Diary-Only} to 0.355 and \texttt{Dual} to 0.406.
+Without the adversarial category (1,540 questions, the question set of published LoCoMo results), the three scores are 0.524, 0.376, and 0.390.
 Similarly, on LongMemEval-S held-out ($n{=}100$, Table~\ref{tab:longmemeval}), \texttt{Diary-Only} scores only 53.0\% versus 74.0\% for \texttt{Flat RAG}.
 While \texttt{Dual} reaches 84.0\% on held-out $n{=}100$ (and 86.8\% combined $n{=}152$, Holm $p{=}0.0097$ vs.\ Flat 74.3\%), the paired difference between \texttt{Dual} (84\%) and \texttt{Branch-Only} (82\%) is \emph{not} statistically significant ($+5/-3$, $p{=}0.727$; combined $n{=}152$: $+7/-4$, $p{=}0.549$), yet \texttt{Dual} incurs $\sim$60$\times$ higher write+query cost (\$0.248 vs.\ \$0.0041/q, P95 latency 54.9\,s vs.\ 50.4\,s; Table~\ref{tab:lme_cost} in Appendix~\ref{app:cost}).
 
@@ -1241,15 +1243,15 @@ Topic-Wiki / Branch-Only & 84.6 / 90.4\% & 84.6 / \textbf{86.5\%} & 78.8 / 84.6\
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\caption{\textbf{Full LoCoMo Conversational QA Breakdown ($n{=}1{,}986$, 8\,kB Cap, Token F1).} Flat dense retrieval packs 81.1\% of supporting evidence and substantially outperforms lossy daily abstraction on literal chat.}
+\caption{\textbf{Full LoCoMo Conversational QA Breakdown ($n{=}1{,}986$, 8\,kB Cap, Token F1).} Flat dense retrieval packs 81.1\% of supporting evidence and substantially outperforms lossy daily abstraction on literal chat. Cat1--5 follow the dataset's numbering: multi-hop, temporal, open-domain, single-hop, adversarial. Excl.\ Cat5 averages the 1,540 non-adversarial questions, the question set of published LoCoMo results \citep{chhikara2025mem0}; those use GPT-4o-mini, their own F1 implementation, and an LLM judge, so they are not comparable head to head with ours.}
 \label{tab:locomo}
-\begin{tabular}{@{}lcccccc@{}}
+\begin{tabular}{@{}lccccccc@{}}
 \toprule
-\textbf{System (8\,kB Cap)} & \textbf{Overall F1} & \textbf{Cat1} & \textbf{Cat2} & \textbf{Cat3} & \textbf{Cat4} & \textbf{Cat5} \\
+\textbf{System (8\,kB Cap)} & \textbf{Overall F1} & \textbf{Excl.\ Cat5} & \textbf{Cat1} & \textbf{Cat2} & \textbf{Cat3} & \textbf{Cat4} & \textbf{Cat5} \\
 \midrule
-\textbf{Flat Dense RAG} & \textbf{0.607} & \textbf{0.375} & \textbf{0.472} & \textbf{0.279} & \textbf{0.622} & \textbf{0.892} \\
-Diary-Only ($\Dgraph$) & 0.355 & 0.214 & 0.359 & 0.210 & 0.456 & 0.280 \\
-Dual (Diary + Branch) & 0.406 & 0.239 & 0.327 & 0.189 & 0.487 & 0.462 \\
+\textbf{Flat Dense RAG} & \textbf{0.607} & \textbf{0.524} & \textbf{0.375} & \textbf{0.472} & \textbf{0.279} & \textbf{0.622} & \textbf{0.892} \\
+Diary-Only ($\Dgraph$) & 0.355 & 0.376 & 0.214 & 0.359 & 0.210 & 0.456 & 0.280 \\
+Dual (Diary + Branch) & 0.406 & 0.390 & 0.239 & 0.327 & 0.189 & 0.487 & 0.462 \\
 \bottomrule
 \end{tabular}
 \end{table*}

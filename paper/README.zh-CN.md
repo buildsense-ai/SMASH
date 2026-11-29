@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-论文稿件，取自作者内部仓库 `56d3db5` 版本的 `docs/paper/`。这里的改动都记录在 [`../PROVENANCE.json`](../PROVENANCE.json) 中：命名改动，`reproducibility/verify_paper_numbers.py` 及其报告中的仓库路径，以及为本次发布新增的结论后代码可用性段落、补全的套件–目录映射表（附录 F），和 `THEOREM_CODE_AUDIT.md` 中把每条形式化陈述对应到 `pgstore/` 与 `core/` 的一节。PDF 由这些源文件重新构建，数字没有任何改动。
+论文稿件，取自作者内部仓库 `56d3db5` 版本的 `docs/paper/`。这里的改动都记录在 [`../PROVENANCE.json`](../PROVENANCE.json) 中：命名改动，`reproducibility/verify_paper_numbers.py` 及其报告中的仓库路径，以及为本次发布新增的结论后代码可用性段落、补全的套件–目录映射表（附录 F），`THEOREM_CODE_AUDIT.md` 中把每条形式化陈述对应到 `pgstore/` 与 `core/` 的一节，LoCoMo 表中去掉对抗类的一列，以及局限性一节中关于前沿模型的一句。PDF 由这些源文件重新构建，原有数字没有任何改动。
 
 | 文件 | 内容 |
 |---|---|
