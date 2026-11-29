@@ -7,8 +7,10 @@ made here are recorded in [`../PROVENANCE.json`](../PROVENANCE.json): the naming
 paths in `reproducibility/verify_paper_numbers.py` and its report, and, for this release, a
 code-availability paragraph after the conclusion, a complete suite-to-directory table (App. F),
 and a section in `THEOREM_CODE_AUDIT.md` mapping each formal statement to `pgstore/` and
-`core/`, a LoCoMo column without the adversarial category, and a Limitations sentence on frontier
-models. The PDFs are rebuilt from these sources; no existing number changed.
+`core/`, a LoCoMo column without the adversarial category, a Limitations sentence on frontier
+models, the task-scoped guard with its post hoc replay (§3.3, §4.2; checked by
+`../reproduce/guard_parity.py`), wording that no longer claims an "if and only if", and related
+work on tool-call guards and knowledge editing. The PDFs are rebuilt from these sources; no existing number changed.
 
 | file | content |
 |---|---|

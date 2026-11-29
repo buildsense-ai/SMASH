@@ -20,7 +20,7 @@ their own fixtures, not the internal service's exact counts.
 | **Invariant 2(a)** (snapshot provenance, depth bound 16) | `pgstore/schema.sql` `pm_projection_reason`, `pm_revision_reason` | `pgstore` tests |
 | **Invariant 2(b)** (`Visible_T` before `LIMIT`) | `pgstore/search.go` `Search` (filter-after-limit mode as the ablation) | `cmd/pgstore-eval` leak fixture |
 | **Invariant 2(c)** (closure-aware gate, $W^*_T$) | `pgstore/gate.go` `Gate` (row-level mode as the ablation) | `cmd/pgstore-eval` leak fixture (14 → 0 leaks over 34 cells) |
-| Tool-boundary guards of Tables 1–2 | `core/guard` (`Check` finds the blocked calls; `Evaluate` summarizes them for whole-plan and step-by-step execution) | `reproduce/guard_parity.py` against the archived harness |
+| Tool-boundary guards of Tables 1–2 and the task-scoped guard of §3.3 | `core/guard` (`Check` finds the blocked calls; `Evaluate` summarizes them for whole-plan and step-by-step execution; kind `Task` checks against $W^*_T$) | `reproduce/guard_parity.py` against the archived harness |
 
 The rest of this audit is kept as written against the internal service.
 

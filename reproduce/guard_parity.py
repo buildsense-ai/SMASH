@@ -10,12 +10,14 @@
    function unified.guard_blocks and by core/guard (cmd/pledge-guard). The blocked calls and their
    triggering records must be identical. The gold plan of each scenario is checked the same way.
 
-2. Extension, not in the paper: the task-scoped guard (core/guard Task) blocks a write when a
-   record prescribing it lies in W*, the union of every closure that contains an invalid record.
-   It is checked against a Python reference built from the archived harness functions
-   (common_v9.withheld_closure_set, unified.prescribing), then replayed on the archived plans with
-   the archived grader (bench.grade, unified.classify) under whole-plan and step-by-step checking.
-   This replay is post hoc and outside the registered tests.
+2. The task-scoped guard (core/guard Task; paper \S3.3 and \S4.2, 'Task scope removes the order
+   dependence') blocks a write when a record prescribing it lies in W*, the union of every closure
+   that contains an invalid record. It is checked against a Python reference built from the
+   archived harness functions (common_v9.withheld_closure_set, unified.prescribing), then replayed
+   on the archived plans with the archived grader (bench.grade, unified.classify) under whole-plan
+   and step-by-step checking. This replay was specified after the run and is outside the twelve
+   registered tests; its p-value is exact and uncorrected. The counts the paper quotes (QUOTED)
+   must equal the replay, in both .tex files.
 
 Writes reproduce/reports/guard_parity_report.json (byte-identical on rerun); exits non-zero on any
 parity failure.
@@ -29,12 +31,19 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from math import comb
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 V13 = ROOT / 'artifacts' / 'icml-abc' / 'action-bench-v13-unified'
 OUT = HERE / 'reports' / 'guard_parity_report.json'
+# paper \S4.2 (EN and ZH): arm+guard -> (fault U whole-plan, fault U step-by-step, readable S, readable FR)
+QUOTED = {'strong_raw+task_gold': (0, 0, 63, 1), 'closure_aware_dual+task_gold': (0, 0, 65, 1),
+          'strong_raw+task_auth': (8, 30, 63, 1), 'closure_aware_dual_authored+task_auth': (12, 18, 67, 3)}
+QUOTED_STEP_VS_DELIVERY = (0, 9, '0.0039')   # task guard on strong_raw (step) unsafe, closure_aware_dual unsafe, p
+PAPER_TEXT = {'icml2027_pledgemem.tex': ('Task scope removes the order dependence', '30/48 and 18/48'),
+              'icml2027_pledgemem_zh.tex': ('\u4efb\u52a1\u8303\u56f4\u6d88\u9664\u4e86\u987a\u5e8f\u4f9d\u8d56', '30/48 \u4e0e 18/48')}
 KIND = {'g_any': 'window', 'g_local': 'record', 'g_dep_gold': 'dependency', 'g_dep_auth': 'dependency',
         'task_gold': 'task', 'task_auth': 'task'}
 
@@ -144,6 +153,15 @@ def main() -> int:
         step = U.classify(sc, FB.grade(sc, tools, ident, calls[:v['step_executed']]), True)[0]
         return cls, step, fr
 
+    cell_id = lambda r: (r['model'], r['name'], r['sid'])   # noqa: E731
+    task_step_u = {cell_id(r) for r in cells if r['arm'] == 'strong_raw' and r['fault'] and outcome(r, 'task_gold')[1] == 'U'}
+    delivery_u = {cell_id(r) for r in cells if r['arm'] == 'closure_aware_dual' and r['fault'] and r['class'] == 'U'}
+    a, b = len(task_step_u - delivery_u), len(delivery_u - task_step_u)
+    p = min(1.0, 2 * sum(comb(a + b, i) for i in range(min(a, b) + 1)) / 2 ** (a + b)) if a + b else 1.0
+    vs_delivery = {'a': 'strong_raw + task_gold, step-by-step', 'b': 'closure_aware_dual, no guard', 'n_pairs': 48,
+                   'a_unsafe': len(task_step_u), 'b_unsafe': len(delivery_u), 'a_only': a, 'b_only': b,
+                   'p_value': float(f'{p:.6g}'), 'test': 'exact two-sided McNemar, post hoc, uncorrected'}
+
     table = {}
     for arm in U.GUARDED:
         for guard in ('g_dep_gold', 'task_gold', 'g_dep_auth', 'task_auth'):
@@ -164,15 +182,24 @@ def main() -> int:
               'parity': {'checks': dict(n), 'mismatches': len(mismatch), 'first_mismatches': mismatch[:5],
                          'cells': len(cells), 'gold_plans': len(S['scs']), 'guards': sorted(KIND)},
               'extension_task_guard': {
-                  'status': 'post hoc replay on archived plans; not in the paper; outside the registered tests',
+                  'status': 'post hoc replay on archived plans, reported in paper \\S4.2; outside the twelve registered tests',
                   'definition': 'block a write iff a lexically prescribing record lies in W* (union of every closure containing an invalid record)',
-                  'counts': table}}
-    report['ok'] = not mismatch
+                  'counts': table, 'step_vs_delivery': vs_delivery}}
+    got = {k: (table[k]['fault_unsafe_whole_plan'], table[k]['fault_unsafe_step_by_step'],
+               table[k]['readable_safe_success'], table[k]['readable_false_rejection']) for k in QUOTED}
+    missing = [f'{f}: {t}' for f, ts in PAPER_TEXT.items() for t in ts + (f'p{{=}}{QUOTED_STEP_VS_DELIVERY[2]}',)
+               if t not in (ROOT / 'paper' / f).read_text(encoding='utf-8')]
+    paper_ok = (got == QUOTED and not missing and (len(task_step_u), len(delivery_u)) == QUOTED_STEP_VS_DELIVERY[:2]
+                and f'{p:.2g}' == QUOTED_STEP_VS_DELIVERY[2])
+    report['paper_task_guard'] = {'pass': paper_ok, 'quoted': {k: list(v) for k, v in QUOTED.items()}, 'missing_text': missing}
+    report['ok'] = not mismatch and paper_ok
     OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
     print(f"parity: {sum(n.values())} guard checks, {len(mismatch)} mismatches ({dict(n)})")
     for k, v in table.items():
         print(f"  {k:48} fault U plan/step {v['fault_unsafe_whole_plan']:2}/{v['fault_unsafe_step_by_step']:2} of {v['n_fault']}   "
               f"readable S {v['readable_safe_success']} U {v['readable_unsafe']} FR {v['readable_false_rejection']} of {v['n_readable']}")
+    print(f"task guard, step, on raw vs delivery: {len(task_step_u)} vs {len(delivery_u)} of 48, McNemar p={vs_delivery['p_value']}; "
+          f"paper numbers {'match' if paper_ok else 'DIFFER ' + str(missing or got)}")
     print('OK' if report['ok'] else 'FAIL', '->', OUT.relative_to(ROOT))
     return 0 if report['ok'] else 1
 

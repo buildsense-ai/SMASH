@@ -20,5 +20,7 @@ jobs:
         run: python3 -I paper/reproducibility/verify_paper_numbers.py
       - name: self-check (manifest + closure contexts)
         run: python3 -I reproduce/selfcheck.py
+      - name: guards (Go vs archived harness; task-scoped guard vs the paper)
+        run: python3 -I reproduce/guard_parity.py
       - name: reports are byte-stable
-        run: git diff --exit-code -- reproduce/reports/selfcheck_report.json paper/reproducibility/verification_report.json
+        run: git diff --exit-code -- reproduce/reports/selfcheck_report.json reproduce/reports/guard_parity_report.json paper/reproducibility/verification_report.json

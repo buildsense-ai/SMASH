@@ -13,15 +13,18 @@ This repository holds the code, the archived evidence, and the scripts that repr
 
 Tool-using agents act on memory written in earlier sessions. When a record a task depends on fails
 verification, retrieval that filters the invalid record still executes an unsafe write in 43 of 48
-fault cells. What must be enforced is the **typed dependency closure of the task**, and where it is
-enforced matters:
+fault cells. What must be enforced is the **typed dependency closure of the task**, and the check must cover
+the task, not one call:
 
 - **At delivery:** PledgeMem withholds the whole closure before the agent acts, which leaves 9,
   whatever order the calls run in.
 - **At the tool boundary:** a deterministic guard that checks the same closure leaves 0 when it can
   vet the whole plan up front, with no loss of task success. When writes are checked one at a time
   it leaves 25, because an intact prerequisite write runs before the blocked one.
-- **Both together** are strongest under either execution model (0 and 7).
+- **Scoped to the task, at the tool boundary:** a guard that checks each call against every
+  failing closure, not only the call's own, leaves 0 under either execution model (a post hoc
+  replay of the same plans). What removes the order dependence is the task scope, not where the
+  check runs.
 
 ## Repository layout
 
