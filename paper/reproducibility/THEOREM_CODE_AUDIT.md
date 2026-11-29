@@ -4,6 +4,28 @@ This audit maps every formal statement in the paper (**Definition 1**, **Proposi
 
 ---
 
+## 0. Where these statements live in this repository
+
+The code locations below (`internal/store/…`, `internal/service/…`, `internal/httpapi/…`) are in
+the authors' internal service, which is not public. This repository carries an independent
+reference implementation of the storage guarantees in [`pgstore/`](../../pgstore/) and the
+encoder and tool-boundary guards in [`core/`](../../core/). They check the same statements on
+their own fixtures, not the internal service's exact counts.
+
+| Formal statement | In this repository | Checked by |
+| :--- | :--- | :--- |
+| **Proposition 1** (transitive reduction, $O(1)$ bracketing) | Not included: the session execution graph belongs to the internal service. | — |
+| **Definition 1 & Algorithm 1** (closure $\Cl_T(S)$) | `pgstore/closure.go` `ReadClosure`, in one read-only `REPEATABLE READ` transaction, ending in one SQL statement that re-proves the union of manifests | `pgstore` tests, `cmd/pgstore-eval` |
+| **Invariant 1(a, b)** (all or nothing; multi-seed partial withholding) | `pgstore/closure.go` `ReadClosure`, `ReadDelivery`; the delivered encoding is `core/knowledge` (`EncodeGraphDeliveryView`, `MergeWithheld`) | `pgstore` tests; `reproduce/selfcheck.py` rebuilds every closure context of the paper byte for byte |
+| **Invariant 2(a)** (snapshot provenance, depth bound 16) | `pgstore/schema.sql` `pm_projection_reason`, `pm_revision_reason` | `pgstore` tests |
+| **Invariant 2(b)** (`Visible_T` before `LIMIT`) | `pgstore/search.go` `Search` (filter-after-limit mode as the ablation) | `cmd/pgstore-eval` leak fixture |
+| **Invariant 2(c)** (closure-aware gate, $W^*_T$) | `pgstore/gate.go` `Gate` (row-level mode as the ablation) | `cmd/pgstore-eval` leak fixture (14 → 0 leaks over 34 cells) |
+| Tool-boundary guards of Tables 1–2 | `core/guard` (`Check` finds the blocked calls; `Evaluate` summarizes them for whole-plan and step-by-step execution) | `reproduce/guard_parity.py` against the archived harness |
+
+The rest of this audit is kept as written against the internal service.
+
+---
+
 ## 1. Summary Verdict
 
 | Formal Statement | Code Location | Status | Explicit Scope / Caveat Verified |

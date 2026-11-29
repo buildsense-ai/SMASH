@@ -120,7 +120,7 @@ each step proves and how to set up step 9.
 `56d3db5`, and `artifacts/icml-abc`, `p1-live-eval` and `arch-hardening` are `acceptance-artifacts/`
 at `443fba3`, plus two LongMemEval helpers restored in `55077df`. `artifacts/pledgemem-bench/`
 comes from the internal benchmark repository at `8500fb8` and has its own manifest. Files are
-unchanged apart from four edits:
+unchanged apart from five edits:
 
 - **Naming.** Earlier names of the project and the method are replaced by PledgeMem, in file
   contents and file names. Every SHA-256 pin to a renamed file, including those inside five
@@ -129,6 +129,10 @@ unchanged apart from four edits:
   replaced by `<user>`, with pins updated the same way.
 - **Go import path** in `core/knowledge`.
 - **Repo paths** in `verify_paper_numbers.py` and in the report it regenerates.
+- **Paper, for this release.** A code-availability paragraph after the conclusion, a complete
+  suite-to-directory table (App. F) with paths under `artifacts/`, and a section in
+  `THEOREM_CODE_AUDIT.md` mapping each formal statement to `pgstore/` and `core/`. The PDFs are
+  rebuilt from the edited sources. No number changes.
 
 [`PROVENANCE.json`](PROVENANCE.json) records each file's source revision, its SHA-256 here, and
 the SHA-256 of the original, so the files can be audited against their sources. Step 3 checks

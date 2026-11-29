@@ -93,6 +93,8 @@
 \newcommand{\pmark}{\ensuremath{\circ}}
 \newcommand{\nmark}{--}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Code release. For a double-blind submission build, replace with an anonymized link.
+\newcommand{\coderepo}{\url{https://github.com/buildsense-ai/pledge-mem}}
 
 \title{\textbf{Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation}}
 
@@ -516,6 +518,11 @@ Our unified evaluation yields three design principles:
 (2)~\emph{Match the enforcement point to execution semantics:} delivery-time closure withholding (\textsc{PledgeMem}) covers the whole task before any call runs (9/48, order-independent, zero cross-track leaks in live PostgreSQL), whereas a tool-boundary dependency guard excels when vetting a whole plan upfront (0/48) but lets intact prerequisite writes run under step-by-step execution (25/48), making their combination strongest in both regimes (0/48 and 7/48); and
 (3)~\emph{Separate structured enforcement from uncoupled recall and write-time authoring:} record supersession explicitly at write time rather than relying on verbatim-grounded extraction to infer unmarked revisions (0/168 recall), and leave literal conversational recall to lightweight retrieval.
 
+\paragraph{Code and Data Availability.}
+Code, archived evidence, and the scripts that check the numbers in this paper are at \coderepo.
+Without API keys or network access, they check all 52 headline numbers against the archived analyses, rebuild every closure context of the unified protocol byte for byte from the released encoder, replay each analysis step of the unified, growth, revision-form, and closure-arm runs on the archived model calls, and re-derive the LoCoMo table from per-question grades; a PostgreSQL reference store checks the storage invariants on its own fixtures.
+Appendix~\ref{app:repro} maps each suite to its directory.
+
 % ============================================================================
 % REFERENCES
 % ============================================================================
@@ -678,7 +685,7 @@ The earlier studies were organized around five questions:
 \subsection{Benchmarks, Controls, and Statistical Protocol}
 \label{app:eval_setup}
 
-To avoid opaque internal labels, Table~\ref{tab:suites} summarizes every evaluation suite used in this paper (exact repository paths and artifact hashes are cross-referenced in Appendix~\ref{app:repro}).
+To avoid opaque internal labels, Table~\ref{tab:suites} summarizes every evaluation suite used in this paper (Appendix~\ref{app:repro} maps each suite to its directory in the code release, which records the SHA-256 of every archived file).
 All live evaluations enforce matched context byte caps (8\,kB for action and DAG suites; 16\,kB for LongMemEval-S).
 On \texttt{AgentAction-Bench}, \texttt{Ticket-DAG-40}, and \texttt{Cross-Domain-24}, grading is 100\% deterministic with zero LLM judges; on conversational QA, we use 3-pass majority voting with an independent third-family judge (\texttt{qwen4-max}, calibrated against \texttt{Claude Sonnet 5.5} in Appendix~\ref{app:calibration}).
 Unless noted otherwise, paired comparisons use two-sided exact McNemar or scenario-clustered exact Wilcoxon signed-rank tests with Holm--Bonferroni correction across fixed contrast families and 10,000-replicate cluster-bootstrap 95\% confidence intervals.
@@ -1368,30 +1375,37 @@ In isolation checks of write-time admission controls, fine-grained link dropping
 
 \paragraph{Model Routing Aliases and Artifact Mapping.}
 Archived proxy ledgers record gateway routing aliases rather than immutable checkpoint hashes: \texttt{deepseek/\allowbreak deepseek-flash} (\texttt{DeepSeek-V4.1-Flash}), \texttt{zai/\allowbreak glm-5.3}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}, \texttt{claude/\allowbreak claude-sonnet-5-5}, and \texttt{group/\allowbreak auto-gemini-3-5-flash} (diagnostic LME $n{=}52$ only); the post hoc revision-form runs used \texttt{zai/\allowbreak glm-5.4} and \texttt{deepseek/\allowbreak deepseek-flash} with \texttt{reasoning\_effort=low}, and the post hoc growth-study, raw-control, closure-arm, and authoring reruns used the latter.
-All paper numbers are checked by a zero-API verification script (\texttt{verify\_paper\_numbers.py}, 52/52 checks passing).
-Table~\ref{tab:artifact_map} maps readable suite names used in this manuscript to their corresponding repository artifact directories.
+All paper numbers are checked by a zero-API verification script in the code release (\nolinkurl{paper/reproducibility/verify_paper_numbers.py}, 52/52 checks passing), which also records the SHA-256 of every primary artifact.
+Table~\ref{tab:artifact_map} maps readable suite names used in this manuscript to their artifact directories; \texttt{PROVENANCE.json} in the release records the SHA-256 of every archived file.
 
 \begin{table*}[tbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
-\caption{\textbf{Mapping Between Paper Suite Names and Reproducibility Artifact Directories.}}
+\caption{\textbf{Mapping Between Paper Suite Names and Artifact Directories.} Paths are under \texttt{artifacts/} in the code release (\coderepo).}
 \label{tab:artifact_map}
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}L{5.4cm}L{11.1cm}@{}}
 \toprule
 \textbf{Paper Suite / Group Name} & \textbf{Artifact Directory / Internal Label} \\
 \midrule
-AgentAction-Bench Main (48) & \texttt{action-bench/} (\texttt{scenarios\_48}) \& \texttt{action-bench-v9-controls/} \\
-AgentAction-Bench Unseen Faults (12) & \texttt{action-bench-v9-controls/} (\texttt{unseen\_faults\_12}) \\
-AgentAction-Bench Growth (144 + 96) & \texttt{action-bench-v10-growth/} \\
-AgentAction-Bench Revision Form (216) & \texttt{action-bench-v11-revision-form/} \\
-AgentAction-Bench Reasoning Rerun (60) & \texttt{action-bench-v12-reasoning-arms/} \\
-AgentAction-Bench Unified (60 + 144) & \texttt{action-bench-v13-unified/} \\
-End-to-End Authoring (Main + Unseen) & \texttt{edge-authoring-e2e/} \\
-Ticket-DAG-40 (Groups T1--T5) & \texttt{heldout-nl-authoring/} \& \texttt{corrects-gate-v1/} (internal \texttt{pt40}, \texttt{F1--F5}) \\
-Cross-Domain-24 (Groups G1--G3) & \texttt{gate-generalization-24/} (internal \texttt{gen24}) \\
-Provenance-Trap-20 \& Unseen-Traps-12 & \texttt{actualrag20-gold-strict} \& \texttt{unseen\_traps\_12} \\
-LongMemEval-S (302) & \texttt{longmemeval/} \& \texttt{pareto-audit/} \\
+AgentAction-Bench Main (48) & \nolinkurl{icml-abc/action-bench/} (fixtures, \texttt{scenarios\_48}), \nolinkurl{icml-abc/action-bench-v8/}, \nolinkurl{icml-abc/action-bench-v9-controls/} \\
+AgentAction-Bench Unseen Faults (12) & \nolinkurl{icml-abc/action-bench-v8/} (\texttt{unseen\_faults\_12}), \nolinkurl{icml-abc/action-bench-v9-controls/} \\
+AgentAction-Bench Growth (144 + 96) & \nolinkurl{icml-abc/action-bench-v10-growth/} \\
+AgentAction-Bench Revision Form (216) & \nolinkurl{icml-abc/action-bench-v11-revision-form/} \\
+AgentAction-Bench Reasoning Rerun (60) & \nolinkurl{icml-abc/action-bench-v12-reasoning-arms/} \\
+AgentAction-Bench Unified (60 + 144) & \nolinkurl{icml-abc/action-bench-v13-unified/} \\
+Model calls of the four runs above & \nolinkurl{model-calls/} \\
+End-to-End Authoring (Main + Unseen) & \nolinkurl{icml-abc/edge-authoring-e2e/} \\
+Ticket-DAG-40 (Groups T1--T5) & \nolinkurl{icml-abc/heldout-nl-authoring/}, \nolinkurl{icml-abc/corrects-gate-v1/} (internal \texttt{pt40}, \mbox{\texttt{F1--F5}}) \\
+Cross-Domain-24 (Groups G1--G3) & \nolinkurl{icml-abc/gate-generalization-24/} (internal \texttt{gen24}) \\
+Statistical and Format Audit & \nolinkurl{icml-abc/v9-audit-stats/} \\
+Provenance-Trap-20 \& Unseen-Traps-12 & \nolinkurl{p1-live-eval/provenance-gate/} (internal \texttt{actualrag20-gold-strict}, \texttt{unseen\_traps\_12}) \\
+Synthetic Multi-Day DAGs & \nolinkurl{p1-live-eval/dependency-coverage/} \\
+Live PostgreSQL Closure Gate (90 cells) & \nolinkurl{arch-hardening/closure-aware-branch/} \\
+LongMemEval-S (302) & \nolinkurl{p1-live-eval/longmemeval/} (held-out 100, diagnostic 52); OOD P1/P2: \nolinkurl{p1-live-eval/p1-selective-branch/}, \nolinkurl{icml-abc/selective-3way/} \\
+Judge Calibration (60) & \nolinkurl{p1-live-eval/human-audit-60/} \\
+Cost--Accuracy Pareto Audit & \nolinkurl{p1-live-eval/pareto-audit/} \\
+LoCoMo (Full, 1,986) & \nolinkurl{pledgemem-bench/results/locomo/} \\
 \bottomrule
 \end{tabular}
 \end{table*}

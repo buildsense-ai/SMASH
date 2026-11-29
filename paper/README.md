@@ -2,9 +2,12 @@
 
 [中文](README.zh-CN.md)
 
-The manuscript, from `docs/paper/` at revision `56d3db5` of the authors' internal repository. It
-is not edited here, apart from the naming edit in [`../PROVENANCE.json`](../PROVENANCE.json) and
-the repo paths in `reproducibility/verify_paper_numbers.py` and its report.
+The manuscript, from `docs/paper/` at revision `56d3db5` of the authors' internal repository. Edits
+made here are recorded in [`../PROVENANCE.json`](../PROVENANCE.json): the naming edit, the repo
+paths in `reproducibility/verify_paper_numbers.py` and its report, and, for this release, a
+code-availability paragraph after the conclusion, a complete suite-to-directory table (App. F),
+and a section in `THEOREM_CODE_AUDIT.md` mapping each formal statement to `pgstore/` and
+`core/`. The PDFs are rebuilt from these sources; no number changed.
 
 | file | content |
 |---|---|
@@ -14,7 +17,7 @@ the repo paths in `reproducibility/verify_paper_numbers.py` and its report.
 | `references.bib` | Bibliography |
 | `reproducibility/verify_paper_numbers.py` | Checks every headline number against the archived analyses (step 2 of the [top-level README](../README.md#reproduce)) and writes `verification_report.json` |
 | `reproducibility/README.md` | Per-suite index: split, controls, scoring, and the artifact behind each table |
-| `reproducibility/THEOREM_CODE_AUDIT.md` | Maps each formal statement to the code that implements it |
+| `reproducibility/THEOREM_CODE_AUDIT.md` | Maps each formal statement to the code that implements it; §0 gives the counterparts in this repository |
 | `contradiction-audit.md`, `finite-bounds-audit.md`, `logic-reorganization.md`, `live-eval-playbook.md` | Working notes from writing the paper, in Chinese |
 
 The notes and the audit cite paths in the internal repository. `acceptance-artifacts/` there is

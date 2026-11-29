@@ -89,12 +89,13 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 
 ## 来源
 
-`core/knowledge`、`paper/` 和 `artifacts/` 的大部分内容来自作者的内部仓库：`core/knowledge` 即 `606bd87` 版本的 `internal/knowledge`，`paper/` 即 `56d3db5` 版本的 `docs/paper`，`artifacts/icml-abc`、`p1-live-eval` 和 `arch-hardening` 即 `443fba3` 版本的 `acceptance-artifacts/`，外加在 `55077df` 中恢复的两个 LongMemEval 辅助脚本。`artifacts/pledgemem-bench/` 来自内部基准仓库的 `8500fb8` 版本，附有自己的清单。除以下四类改动外，文件均保持原样：
+`core/knowledge`、`paper/` 和 `artifacts/` 的大部分内容来自作者的内部仓库：`core/knowledge` 即 `606bd87` 版本的 `internal/knowledge`，`paper/` 即 `56d3db5` 版本的 `docs/paper`，`artifacts/icml-abc`、`p1-live-eval` 和 `arch-hardening` 即 `443fba3` 版本的 `acceptance-artifacts/`，外加在 `55077df` 中恢复的两个 LongMemEval 辅助脚本。`artifacts/pledgemem-bench/` 来自内部基准仓库的 `8500fb8` 版本，附有自己的清单。除以下五类改动外，文件均保持原样：
 
 - **命名。** 项目和方法的早期名称在文件内容和文件名中统一替换为 PledgeMem。所有指向被改名文件的 SHA-256 固定值（包括五个模型调用归档中的）都已相应更新，因此每个运行脚本仍会校验它的输入。
 - **本地用户名。** 六个归档文件中原运行机器的本地路径里，用户名替换为 `<user>`，SHA-256 固定值同样相应更新。
 - `core/knowledge` 中的 **Go 导入路径**。
 - `verify_paper_numbers.py` 及其重新生成的报告中的**仓库路径**。
+- **为本次发布修改的论文内容。** 结论之后新增代码可用性段落，附录 F 的套件–目录映射表补全并改为 `artifacts/` 下的路径，`THEOREM_CODE_AUDIT.md` 新增一节，把每条形式化陈述对应到 `pgstore/` 和 `core/`。PDF 由修改后的源文件重新构建，数字没有任何改动。
 
 [`PROVENANCE.json`](PROVENANCE.json) 为每个文件记录了源版本、它在这里的 SHA-256 以及原文件的 SHA-256，因此可以对照来源审计这些文件。第 3 步校验这里的 SHA-256，并在逆变换精确的地方校验逆变换。
 

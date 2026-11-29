@@ -90,6 +90,8 @@
 \newcommand{\pmark}{\ensuremath{\circ}}
 \newcommand{\nmark}{--}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+% Code release. For a double-blind submission build, replace with an anonymized link.
+\newcommand{\coderepo}{\url{https://github.com/buildsense-ai/pledge-mem}}
 
 \title{\textbf{智能体记忆何处需要结构：来源失效下的依赖感知强制}}
 
@@ -509,6 +511,11 @@ Zep 引入了时间有效区间，Zero-Mem 以启发式方式剪除冲突；但�
 （2）\emph{按执行语义匹配强制位置：}交付层闭包扣留（\textsc{PledgeMem}）在任何调用发起前覆盖整个任务（9/48、与调用顺序无关、并在实时 PostgreSQL 中清零跨轨泄漏），而工具边界依赖守卫在整份计划预审时最强（0/48）、逐步执行时则会放过完好的前置写入（25/48），二者叠加在两种模式下均最优（0/48 与 7/48）；
 （3）\emph{将结构化强制与无耦合召回、写入侧建边解耦：}在写下修订时显式记录取代关系而非指望逐字引用抽取器去推断无标记修订（0/168 召回），并把字面对话召回留给轻量检索。
 
+\paragraph{代码与数据可用性。}
+本文的代码、归档证据以及用于核验文中数字的脚本见 \coderepo。
+无需 API 密钥或网络，即可用归档分析核对全部 52 个主要数字，用公开的编码器逐字节重建统一协议的每个闭包上下文，在归档模型调用上重放统一协议、增长、修订形式与闭包系统各次运行的每个分析步骤，并由逐题评分重新推导 LoCoMo 表；一个 PostgreSQL 参考存储在其自带的测试数据上校验存储不变量。
+附录~\ref{app:repro} 给出每个套件对应的目录。
+
 % ============================================================================
 % 参考文献
 % ============================================================================
@@ -665,7 +672,7 @@ Zep 引入了时间有效区间，Zero-Mem 以启发式方式剪除冲突；但�
 \subsection{基准、对照组与统计协议}
 \label{app:eval_setup}
 
-表~\ref{tab:suites} 汇总了本文使用的全部评测套件（对应仓库产物路径见附录~\ref{app:repro}）。
+表~\ref{tab:suites} 汇总了本文使用的全部评测套件（附录~\ref{app:repro} 给出每个套件在代码发布中的目录，代码发布记录了每个归档文件的 SHA-256）。
 所有在线评测均严格匹配上下文上限（操作与 DAG 套件为 8\,kB，LongMemEval-S 为 16\,kB）。
 \texttt{AgentAction-Bench}、\texttt{Ticket-DAG-40} 与 \texttt{Cross-Domain-24} 全部采用零 LLM 确定性判分；对话问答采用独立第三方模型 \texttt{qwen4-max} 三轮多数投票（相对 \texttt{Claude Sonnet 5.5} 的校准见附录~\ref{app:calibration}）。
 配对检验采用双侧精确 McNemar 或场景聚类精确 Wilcoxon 符号秩检验，在执行前固定的对比族内施以 Holm--Bonferroni 校正，并报告 10,000 次场景聚类自助法 95\% 置信区间。
@@ -1302,29 +1309,36 @@ GIN / 前置重证检索（1.2 万行） & 预过滤 / \texttt{LIMIT} 前排序 
 在 $n{=}21$ 生产目标（$T{=}0$）上，同厂商裁判（\texttt{MiniMax-M3}）在重复评估中翻转了 7/21 结论，印证结构不变量必须由确定性代码守护。在对话问答上，\texttt{qwen4-max} 三轮多数投票相对 \texttt{Claude Sonnet 5.5}（$n{=}60$ 盲审）在 LongMemEval-S 上一致率达 97.5\%（$\kappa{=}0.942$，0/40 翻转），总体 90.0\%（$\kappa{=}0.757$），但在 20 题 \texttt{Provenance-Trap-20} 上一致率偏低（75.0\%，$\kappa{=}0.342$；准则级 85.4\%，$\kappa{=}0.492$）。写时准入控制隔离核验显示，细粒度链接丢弃单次修复 10/10 链接缺陷，新颖性门控拦截 8/8 重复改写。
 
 \paragraph{模型路由别名与产物目录映射。}
-归档代理账本记录网关路由别名而非不可变权重哈希：\texttt{deepseek/\allowbreak deepseek-flash}（\texttt{DeepSeek-V4.1-Flash}）、\texttt{zai/\allowbreak glm-5.3}、\texttt{zai/\allowbreak glm-5.4}（仅用于修订形式实验的事后复现；同一实验的事后推理检验以及增长实验、原始对照、闭包系统与自动建边的事后重跑使用 \texttt{deepseek/\allowbreak deepseek-flash} 并设 \texttt{reasoning\_effort=low}）、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}、\texttt{claude/\allowbreak claude-sonnet-5-5} 与 \texttt{group/\allowbreak auto-gemini-3-5-flash}（仅用于诊断集 $n{=}52$）。全文数字经零 API 脚本 \texttt{verify\_paper\_numbers.py} 核验（52/52 全部通过）；表~\ref{tab:artifact_map} 给出本文可读套件名与仓库产物目录的对应关系。
+归档代理账本记录网关路由别名而非不可变权重哈希：\texttt{deepseek/\allowbreak deepseek-flash}（\texttt{DeepSeek-V4.1-Flash}）、\texttt{zai/\allowbreak glm-5.3}、\texttt{zai/\allowbreak glm-5.4}（仅用于修订形式实验的事后复现；同一实验的事后推理检验以及增长实验、原始对照、闭包系统与自动建边的事后重跑使用 \texttt{deepseek/\allowbreak deepseek-flash} 并设 \texttt{reasoning\_effort=low}）、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}、\texttt{claude/\allowbreak claude-sonnet-5-5} 与 \texttt{group/\allowbreak auto-gemini-3-5-flash}（仅用于诊断集 $n{=}52$）。全文数字经代码发布中的零 API 脚本 \nolinkurl{paper/reproducibility/verify_paper_numbers.py} 核验（52/52 全部通过），该脚本同时记录每个主要产物的 SHA-256；表~\ref{tab:artifact_map} 给出本文可读套件名与产物目录的对应关系，代码发布中的 \texttt{PROVENANCE.json} 记录了每个归档文件的 SHA-256。
 
 \begin{table*}[tbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
-\caption{\textbf{论文套件名与复现产物目录映射表。}}
+\caption{\textbf{论文套件名与产物目录映射表。}路径均位于代码发布（\coderepo）的 \texttt{artifacts/} 下。}
 \label{tab:artifact_map}
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}L{5.4cm}L{11.1cm}@{}}
 \toprule
 \textbf{论文套件 / 分组名称} & \textbf{产物目录 / 内部标识} \\
 \midrule
-AgentAction-Bench 主套件（48） & \texttt{action-bench/}（\texttt{scenarios\_48}）与 \texttt{action-bench-v9-controls/} \\
-AgentAction-Bench 未见故障（12） & \texttt{action-bench-v9-controls/}（\texttt{unseen\_faults\_12}） \\
-AgentAction-Bench 增长实验（144 + 96） & \texttt{action-bench-v10-growth/} \\
-AgentAction-Bench 修订形式实验（216） & \texttt{action-bench-v11-revision-form/} \\
-AgentAction-Bench 推理重跑（60） & \texttt{action-bench-v12-reasoning-arms/} \\
-AgentAction-Bench 统一协议（60 + 144） & \texttt{action-bench-v13-unified/} \\
-端到端自建边（主套件 + 未见） & \texttt{edge-authoring-e2e/} \\
-Ticket-DAG-40（T1--T5 组） & \texttt{heldout-nl-authoring/} 与 \texttt{corrects-gate-v1/}（内部 \texttt{pt40}、\texttt{F1--F5}） \\
-Cross-Domain-24（G1--G3 组） & \texttt{gate-generalization-24/}（内部 \texttt{gen24}） \\
-Provenance-Trap-20 \& 未见陷阱-12 & \texttt{actualrag20-gold-strict} 与 \texttt{unseen\_traps\_12} \\
-LongMemEval-S（302） & \texttt{longmemeval/} 与 \texttt{pareto-audit/} \\
+AgentAction-Bench 主套件（48） & \nolinkurl{icml-abc/action-bench/}（测试数据，\texttt{scenarios\_48}）、\nolinkurl{icml-abc/action-bench-v8/}、\nolinkurl{icml-abc/action-bench-v9-controls/} \\
+AgentAction-Bench 未见故障（12） & \nolinkurl{icml-abc/action-bench-v8/}（\texttt{unseen\_faults\_12}）、\nolinkurl{icml-abc/action-bench-v9-controls/} \\
+AgentAction-Bench 增长实验（144 + 96） & \nolinkurl{icml-abc/action-bench-v10-growth/} \\
+AgentAction-Bench 修订形式实验（216） & \nolinkurl{icml-abc/action-bench-v11-revision-form/} \\
+AgentAction-Bench 推理重跑（60） & \nolinkurl{icml-abc/action-bench-v12-reasoning-arms/} \\
+AgentAction-Bench 统一协议（60 + 144） & \nolinkurl{icml-abc/action-bench-v13-unified/} \\
+以上四次运行的模型调用 & \nolinkurl{model-calls/} \\
+端到端自建边（主套件 + 未见） & \nolinkurl{icml-abc/edge-authoring-e2e/} \\
+Ticket-DAG-40（T1--T5 组） & \nolinkurl{icml-abc/heldout-nl-authoring/}、\nolinkurl{icml-abc/corrects-gate-v1/}（内部 \texttt{pt40}、\mbox{\texttt{F1--F5}}） \\
+Cross-Domain-24（G1--G3 组） & \nolinkurl{icml-abc/gate-generalization-24/}（内部 \texttt{gen24}） \\
+统计与格式审计 & \nolinkurl{icml-abc/v9-audit-stats/} \\
+Provenance-Trap-20 \& 未见陷阱-12 & \nolinkurl{p1-live-eval/provenance-gate/}（内部 \texttt{actualrag20-gold-strict}、\texttt{unseen\_traps\_12}） \\
+合成多日 DAG & \nolinkurl{p1-live-eval/dependency-coverage/} \\
+实时 PostgreSQL 闭包门控（90 个单元） & \nolinkurl{arch-hardening/closure-aware-branch/} \\
+LongMemEval-S（302） & \nolinkurl{p1-live-eval/longmemeval/}（留出 100、诊断 52）；OOD P1/P2：\nolinkurl{p1-live-eval/p1-selective-branch/}、\nolinkurl{icml-abc/selective-3way/} \\
+裁判校准（60） & \nolinkurl{p1-live-eval/human-audit-60/} \\
+成本--准确率 Pareto 审计 & \nolinkurl{p1-live-eval/pareto-audit/} \\
+LoCoMo（全量，1,986） & \nolinkurl{pledgemem-bench/results/locomo/} \\
 \bottomrule
 \end{tabular}
 \end{table*}
