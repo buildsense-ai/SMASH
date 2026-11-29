@@ -152,7 +152,7 @@ upstream, packed from the original working directories by `reproduce/tools/pack_
 
 [`experiments/e0-e2-m-layer/`](experiments/e0-e2-m-layer/README.md) adds protocol-matched LLM-as-a-Judge rescoring of the archived LoCoMo outputs (**E0**) and tests a zero-LLM-write **lossless M-layer hybrid retriever** (**E2**: turn-level spans + `blip_caption` + explicit session timestamps + BM25/Dense/date-probe RRF + ±1 neighbor chronological packing, with Layer D untouched, answered by `catsco/deepseek-flash`):
 
-- **LoCoMo (Cat 1–4, n = 1,540, 8 kB, `qwen3.8-max` judge):** E0 rescoring puts archived `flat_rag_8k` at **80.26%** (`diary_only` 59.35%, `dual` v3 61.75%); **E2 reaches 85.84%** (1322/1540, Cat4 93.3%, Cat2 86.9%; paired exact McNemar vs `flat_rag_8k`: +140/−54, $p = 5.47 \times 10^{-10}$).
+- **LoCoMo (Cat 1–4, n = 1,540, `qwen3.8-max` judge):** E0 rescoring puts archived `flat_rag_8k` at **80.26%** (`diary_only` 59.35%, `dual` v3 61.75%); **E2 reaches 85.84%** at 8 kB (1322/1540, Cat4 93.3%, Cat2 86.9%; paired exact McNemar vs `flat_rag_8k`: +140/−54, $p = 5.47 \times 10^{-10}$) and **87.08%** at 16 kB with rule-based relative-time hints (T1-A: Cat1 80.1%, Cat3 59.4%).
 - **LongMemEval-S (`heldout100`, 16 kB, 3-pass `qwen4-max`):** **E2 reaches 83.0%** (KU 93.3%, TR 76.7%, MS 72.7%, Abs 88.9%), +9 pp over `flat_rag` (74.0%), ahead of `topic_wiki` and `branch_only` (82.0%), and within 1 question of `dual` (84.0%) at $0 write LLM cost.
 - **LoCoMo-Plus (`heldout-80`, 8 kB, `qwen4-max` Cognitive judge):** E2 + one-shot query expansion reaches **61.25%** (49/80), still trailing iterative `branch_only` (71.25%) and `dual` (72.50%) on implicit cue–trigger cognitive disconnect.
 
