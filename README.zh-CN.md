@@ -101,6 +101,14 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 
 为本仓库新写的内容：`core/guard`、`core/cmd/pledge-guard`、`pgstore/`、`reproduce/` 下的全部内容，以及 `artifacts/model-calls/`（v10–v13 的运行状态，上游从未提交，由 `reproduce/tools/pack_model_calls.py` 从原始工作目录打包）。
 
+## 稿件后续实验（E0 & E2：无损 M 层混合检索）
+
+[`experiments/e0-e2-m-layer/`](experiments/e0-e2-m-layer/README.md) 归档了对已冻结 LoCoMo 输出的同协议 LLM-as-a-Judge 重评（**E0**），以及不动 D 层、零写入 LLM 成本的**无损 M 层混合检索**实验（**E2**：turn-level 原话 + `blip_caption` + 显式会话时间戳 + BM25/Dense/日期探针 RRF + ±1 邻域时间序打包，生成模型 `catsco/deepseek-flash`）：
+
+- **LoCoMo（Cat 1–4，$n = 1{,}540$，8 kB，`qwen3.8-max` 裁判）：** E0 重评后原 `flat_rag_8k` 为 **80.26%**（`diary_only` 59.35%，`dual` v3 61.75%）；**E2 达到 85.84%**（1322/1540，Cat4 93.3%、Cat2 86.9%；全量配对 Exact McNemar 对比 `flat_rag_8k`：+140/−54，$p = 5.47 \times 10^{-10}$）。
+- **LongMemEval-S（`heldout100`，16 kB，三轮 `qwen4-max` 多数投票）：** **E2 达到 83.0%**（KU 93.3%、TR 76.7%、MS 72.7%、Abs 88.9%），较 `flat_rag`（74.0%）提升 +9 pp，超过 `topic_wiki` 与 `branch_only`（82.0%），在零写入 LLM 成本下距 `dual`（84.0%）仅差 1 题。
+- **LoCoMo-Plus（`heldout-80`，8 kB，`qwen4-max` 上游 Cognitive 裁判）：** E2 + 一次性查询扩展达到 **61.25%**（49/80），在隐式认知断层上仍落后迭代搜索的 `branch_only`（71.25%）与 `dual`（72.50%）。
+
 ## 许可证
 
 [Apache License 2.0](LICENSE)。
