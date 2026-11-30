@@ -1,0 +1,150 @@
+{
+  "experiment": "Step 7: LoCoMo-Plus FULL 401 official gpt-4o-2024-08-06 parity (E2 M-Hybrid 8 kB + query expansion) + archived heldout-80 gpt-4o cross-judge",
+  "embed_model": "openai/text-embedding-3-small",
+  "reader_model": "openai/gpt-4o-2024-08-06",
+  "judge_model": "openai/gpt-4o-2024-08-06",
+  "full_401": {
+    "n": 401,
+    "correct": 148,
+    "accuracy": 0.3691,
+    "wilson95": [
+      0.3233,
+      0.4173
+    ],
+    "by_category": {
+      "causal": {
+        "n": 101,
+        "correct": 42,
+        "accuracy": 0.4158,
+        "wilson95": [
+          0.3245,
+          0.5133
+        ]
+      },
+      "state": {
+        "n": 100,
+        "correct": 30,
+        "accuracy": 0.3,
+        "wilson95": [
+          0.2189,
+          0.3958
+        ]
+      },
+      "goal": {
+        "n": 100,
+        "correct": 40,
+        "accuracy": 0.4,
+        "wilson95": [
+          0.3094,
+          0.498
+        ]
+      },
+      "value": {
+        "n": 100,
+        "correct": 36,
+        "accuracy": 0.36,
+        "wilson95": [
+          0.2727,
+          0.4576
+        ]
+      }
+    }
+  },
+  "heldout_80_slice": {
+    "n": 80,
+    "correct": 30,
+    "accuracy": 0.375,
+    "wilson95": [
+      0.2769,
+      0.4845
+    ],
+    "by_category": {
+      "causal": {
+        "n": 20,
+        "correct": 8,
+        "accuracy": 0.4,
+        "wilson95": [
+          0.2188,
+          0.6134
+        ]
+      },
+      "state": {
+        "n": 20,
+        "correct": 10,
+        "accuracy": 0.5,
+        "wilson95": [
+          0.2993,
+          0.7007
+        ]
+      },
+      "goal": {
+        "n": 20,
+        "correct": 8,
+        "accuracy": 0.4,
+        "wilson95": [
+          0.2188,
+          0.6134
+        ]
+      },
+      "value": {
+        "n": 20,
+        "correct": 4,
+        "accuracy": 0.2,
+        "wilson95": [
+          0.0807,
+          0.416
+        ]
+      }
+    }
+  },
+  "cue_in_ctx_rate_401": 0.581,
+  "archived_heldout80_gpt4o_rejudge": {
+    "archived_branch_only": {
+      "n": 80,
+      "gpt4o_correct": 53,
+      "gpt4o_accuracy": 0.6625,
+      "wilson95": [
+        0.5536,
+        0.7565
+      ],
+      "vs_qwen4max": {
+        "n": 80,
+        "agreement": 0.95,
+        "kappa": 0.884,
+        "gpt4o_only": 0,
+        "qwen4max_only": 4
+      }
+    },
+    "archived_dual": {
+      "n": 80,
+      "gpt4o_correct": 51,
+      "gpt4o_accuracy": 0.6375,
+      "wilson95": [
+        0.5281,
+        0.7343
+      ],
+      "vs_qwen4max": {
+        "n": 80,
+        "agreement": 0.8625,
+        "kappa": 0.6862,
+        "gpt4o_only": 2,
+        "qwen4max_only": 9
+      }
+    }
+  },
+  "acl2026_published_baselines_401": {
+    "standard_rag": 0.298,
+    "mem0": 0.414,
+    "gpt4o_full_context": 0.419,
+    "a_mem": 0.424,
+    "secom": 0.426,
+    "gemini_2_5_pro_1m": 0.457
+  },
+  "spend_usd": {
+    "embed": 0.0151,
+    "gen": 2.8856,
+    "judge_401": 0.4771,
+    "cal_80": 0.2045,
+    "total": 3.5823
+  }
+}

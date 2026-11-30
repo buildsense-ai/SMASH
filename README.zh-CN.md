@@ -111,10 +111,11 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 
 ## 稿件后续实验（OpenAI 官方同协议对齐 + Opt A′ 预注册盲测）
 
-[`experiments/official-parity/`](experiments/official-parity/README.md) 在锁定的 OpenAI 官方快照下重测了对话问答各臂（**实测花费 $19.62**，硬上限 $32；LoCoMo 读写/裁判 `gpt-4o-mini-2024-07-18`，LongMemEval 读写/裁判 `gpt-4o-2024-08-06`），并对字节感知打包（Opt A′）做了**预注册盲测**（提交 `bc1cf49b`，先于任何未见题目的 API 调用）：
+[`experiments/official-parity/`](experiments/official-parity/README.md) 在锁定的 OpenAI 官方快照下重测了对话问答各臂（**实测总花费 $24.03**，硬上限 $32；LoCoMo 读写/裁判 `gpt-4o-mini-2024-07-18`，LongMemEval 与 LoCoMo-Plus 读写/裁判 `gpt-4o-2024-08-06`，embedding `text-embedding-3-small`），并对字节感知打包（Opt A′）做了**预注册盲测**（提交 `bc1cf49b`，先于任何未见题目的 API 调用）：
 
-- **LoCoMo（Cat 1–4，n = 1,540，gpt-4o-mini 裁判，与 qwen3.8-max 的 κ = 0.85–0.88）：** deepseek 读取臂 **88.3–90.0%**；同条件的 gpt-4o-mini 读取在冻结 E2 检索上达到 **82.3%（8 kB）/ 81.8%（16 kB）**，但全上下文仅 **60.8%**——E2 检索超出该读取器自身全上下文阅读约 21 pp（McNemar p ≈ 10⁻⁶⁴）。
-- **LongMemEval-S 盲测（500 题，未见 n = 246）：** Opt A′ 全量 **86.6% vs E2 84.4%**（deepseek 读取器；未见 MS+TR 主终点 +4.9 pp，exact McNemar p = 0.109，方向为正但在 n = 123 下不显著）；预注册的 **SSA 护栏未通过**（净损失 4 > 2）——原因是作为 ±1 邻域进入上下文的金标准 assistant 轮次被字节截断，精确失败分析见报告。
+- **LoCoMo（Cat 1–4，n = 1,540，gpt-4o-mini 裁判，与 qwen3.8-max 的 κ = 0.85–0.88）：** deepseek 读取臂 **88.3–90.0%**；同条件的 gpt-4o-mini 读取在 100% OpenAI 栈（`text-embedding-3-small`，8 kB）达到 **79.8%**，在 `qwen3-embedding-8b` 上达到 **82.3%（8 kB）/ 81.8%（16 kB）**（配对 McNemar embedding 效应 +2.53 pp，p = 0.0012），而全上下文仅 **60.8%**——E2 检索超出该读取器自身全上下文阅读约 19–21 pp（McNemar p ≈ 10⁻⁶⁴）。
+- **LongMemEval-S 盲测（500 题，未见 n = 246）：** Opt A′ 全量 **86.6% vs E2 84.4%**（deepseek 读取器；`gpt-4o` 读取器 **75.0% vs 74.4%**；未见 MS+TR 主终点 +4.9 pp，exact McNemar p = 0.109，方向为正但在 n = 123 下不显著）；预注册的 **SSA 护栏未通过**（净损失 4 > 2）——原因是作为 ±1 邻域进入上下文的金标准 assistant 轮次被字节截断，精确失败分析见报告。
+- **LoCoMo-Plus（全量 401 题，官方 `gpt-4o-2024-08-06` Cognitive 裁判）：** 单次检索 E2 M-Hybrid（`text-embedding-3-small` + `gpt-4o` 读取）达到 **36.91%**（148/401；`heldout-80` 切片 37.50%，cue 召回率 58.1%），高于 ACL'26 Standard RAG（29.8%）但低于 Mem0/SeCom/全上下文（41.4–42.6%），说明仅靠单次检索不足以解决隐式认知断层。用同一官方 `gpt-4o` 裁判交叉重评归档的 `heldout-80` 迭代检索结果，`branch_only` 为 **66.25%**（与 `qwen4-max` 的 κ = 0.884），`dual` 为 **63.75%**（κ = 0.686）。
 
 ## 许可证
 
