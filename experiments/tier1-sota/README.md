@@ -24,6 +24,7 @@ unnoticed.
 | **LoCoMo** (10 conv, `gpt-4o-mini`) | Cat 5 drop ≤ 5 pp vs 60.3% | **Guardrail FAIL** for every reader config (Cat 5 14.8–16.9%). The all-10 row is an *operating point*, not an improvement: 79.4% Cat 1–4 vs 79.8% for the Step 6 baseline (p = 0.74) |
 | **LoCoMo-Plus v2** (faithful 12-lane HyDE port, addendum) | P1 ≥ 60/80, P2a ≥ 46/80 | P1 **PASS** (cue-in-window 73/80); P2a **FAIL** (`gpt-4o` selects the cue 26/80) → STOP, 0 calls on the 321, $0.71 |
 | **LoCoMo-Plus v2 CoT selector** (addendum v3) | P2a-cot ≥ 50/80, P2b-cot ≥ 44/80 | P2a-cot **PASS** (cue selected 57/80); P2b-cot **FAIL** (40/80, 50.0% dev) → STOP, no pre-registration, 0 calls on the 321, $0.78 |
+| **LoCoMo-Plus v2 1-quote CoT reader** (addendum v4) | P2b-v2 ≥ 48/80 (or ≥ 46/80 with ≥ 80% on top-1 cue hits) | **FAIL** (38/80, 47.5% dev; 37/54 = 68.5% on top-1 cue hits) → STOP, no pre-registration, 0 calls on the 321, $0.26 |
 | **LoCoMo subject-author gate** (addendum, $0) | disclosed post hoc gate | Cat 1–4 79.0% / Cat 5 67.7% (speaker mismatch only); 78.8% / 80.0% if no-citation and parse failures also abstain |
 | Harness calibration | Mem0 published full-context 72.9% | **72.3%** (1113/1540) with Mem0's verbatim prompt: calibrated |
 
@@ -265,6 +266,35 @@ has moved to the reader.
   p = 0.076). This is a dev-set comparison, not a result.
 - **Not attempted:** forcing a single quote, or changing the reader prompt. Each would be post hoc after the
   P2b-cot gate on dev data, and needs a fresh dev gate followed by a pre-registered 321 run.
+
+## Addendum v4: LoCoMo-Plus 1-quote link-aware CoT reader (STOP at P2b-v2)
+
+Report: [`plus_v2_final_pilot_report.json`](plus_v2_final_pilot_report.json). Scripts:
+[`scripts/plus_v2/cot_reader.py`](scripts/plus_v2/cot_reader.py) and
+[`scripts/plus_v2/run_final.py`](scripts/plus_v2/run_final.py). P1 windows and P2a-cot v1 selections on
+`heldout-80` are reused from cache unchanged ($0; windows checked identical). Only the reader changes
+(`gpt-4o-2024-08-06`, JSON mode, `max_tokens` 220). It gets only the top-1 selected record
+(`selected_indices[:1]`) plus the selector's `implicit_hypothesis` and its `candidate_review` link for that
+record, and returns `{connection, reply}`. Only `reply` goes to the official `gpt-4o` Cognitive judge. A fresh
+ledger enforced an $8.00 cap. `heldout-80` is dev data for this reader as well.
+
+| Gate | Measured on `heldout-80` | Threshold | Outcome | USD |
+| :--- | :--- | :--- | :--- | ---: |
+| P2b-v2: 1-quote CoT reader + official judge | **38/80** (47.5%, Wilson [36.9, 58.3]); causal 9, state 11, goal 10, value 8; top-1 cue hits 37/54 (68.5%); 0 fallbacks, 0 reader/judge parse failures; replies mean 33.3 words, max 46, 0 > 60 (Step 7 E2: mean 30.9) | ≥ 48, or ≥ 46 with ≥ 80% on top-1 cue hits | **FAIL → STOP** | 0.26 |
+| P3: pre-registered 321 | not run; no pre-registration written; **0 calls on the 321** | – | – | 0 |
+
+**Diagnosis.** Second-quote dilution was not the bottleneck.
+
+- On the 54 cases whose top-1 quote is the cue, the 1-quote reader scores 37 against 38 for the 2-quote plain
+  reader (32 both, 5 new-only, 6 old-only). Over all 80 the two readers are 38 vs 40 (McNemar 6 vs 8, p = 0.79).
+- A 1-quote reader can only score where the top-1 quote is the cue, so the 48/80 gate needed 47 of those 54.
+- In the judge rationales inspected (cases 43, 46, 47, 52, 53, 140), the reply mentions the memory vaguely or
+  a nearby consequence ("what happened on the metro", "stopping caffeine"). The judge rules that it does not
+  link to the cue's specific detail. The limit is how specific the reply is, not which quote it gets.
+- Against Step 7 E2 `gpt-4o` on `heldout-80`: 38 vs 30 (McNemar 16 vs 8, p = 0.15). This is a dev-set
+  comparison, not a result.
+- **Not attempted:** prompting the reader to name the cue's concrete detail. That would be post hoc after a
+  failed gate on dev data, so it needs fresh dev data and a new pre-registration.
 
 ## Comparability tiers
 

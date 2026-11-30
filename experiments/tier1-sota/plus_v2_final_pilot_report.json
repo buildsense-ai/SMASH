@@ -1,0 +1,875 @@
+{
+ "experiment": "LoCoMo-Plus v2 P2b-v2: 1-quote link-aware CoT reader on cached heldout-80 (P1 + P2a-cot frozen)",
+ "result": "STOPPED AT P2b-v2 (38/80; gate: correct >= 48/80, or >= 46/80 with conditional accuracy on top-1 cue hits >= 80%; 0 replies > 60 words). No pre-registration was written and no API call was made on any of the 321 port-unseen questions.",
+ "p2b_v2": {
+  "n": 80,
+  "correct": 38,
+  "accuracy": 0.475,
+  "wilson95": [
+   0.3692,
+   0.583
+  ],
+  "by_category": {
+   "causal": {
+    "n": 20,
+    "correct": 9
+   },
+   "state": {
+    "n": 20,
+    "correct": 11
+   },
+   "goal": {
+    "n": 20,
+    "correct": 10
+   },
+   "value": {
+    "n": 20,
+    "correct": 8
+   }
+  },
+  "fallback": {
+   "n": 0,
+   "correct": 0,
+   "cue_in_fallback_ctx": 0
+  },
+  "selected_path": {
+   "n": 80,
+   "correct": 38,
+   "cue_selected": 57,
+   "correct_when_cue_selected": 37,
+   "correct_when_wrong_quote": 1
+  },
+  "reply_words": {
+   "mean": 33.3,
+   "median": 33.0,
+   "max": 46,
+   "over_60": 0
+  },
+  "reply_sentences_over_3": 2,
+  "judge_parse_failures": 0,
+  "models": [
+   "openai/gpt-4o-2024-08-06"
+  ],
+  "usd_reader": 0.1605,
+  "usd_judge": 0.0967,
+  "top1_cue": {
+   "n": 54,
+   "correct": 37,
+   "conditional_accuracy": 0.6852
+  },
+  "top1_not_cue": {
+   "n": 26,
+   "correct": 1
+  },
+  "reader_parse_failures": 0,
+  "hypothesis_missing": 0,
+  "link_missing": 0,
+  "reader_finish_length": 0,
+  "step7_e2_reply_words_heldout80": {
+   "mean": 30.9,
+   "median": 31.0,
+   "max": 41,
+   "over_60": 0
+  },
+  "previous_p2b_cot_2quote_plain": {
+   "correct": 40,
+   "n": 80,
+   "correct_on_top1_cue": 38,
+   "top1_cue": 54
+  },
+  "gate": "correct >= 48/80, or >= 46/80 with conditional accuracy on top-1 cue hits >= 80%; 0 replies > 60 words",
+  "gate_pass": false,
+  "errors": 0,
+  "ledger_final_usd": 0.2592
+ },
+ "diagnostic_heldout80": {
+  "top1_cue": 54,
+  "top1_cue_correct_new": 37,
+  "top1_cue_correct_old_2quote_plain": 38,
+  "top1_cue_both_correct": 32,
+  "top1_cue_new_only": 5,
+  "top1_cue_old_only": 6,
+  "top1_cue_wrong_new": [
+   43,
+   46,
+   47,
+   52,
+   53,
+   140,
+   143,
+   147,
+   151,
+   154,
+   245,
+   250,
+   252,
+   257,
+   258,
+   355,
+   356
+  ],
+  "ceiling_note": "a 1-quote reader can only score on the 54/80 cases whose top-1 quote is the cue (+1 non-cue hit observed); the 48/80 gate needed >= 47/54 conversions",
+  "interpretation": [
+   "Dropping the 2nd quote and passing the selector's hypothesis + link did not raise conversion: 37/54 top-1 cue hits correct (68.5%) vs 38/54 with the 2-quote plain reader; replies got shorter (mean 33.3 vs 37.7 words).",
+   "In the inspected judge rationales (cases 43, 46, 47, 52, 53, 140) the reply alludes to the memory vaguely or to a neighbouring consequence (e.g. 'what happened on the metro', 'stopping caffeine') and the official Cognitive judge rules it does not link to the specific cue detail. The bottleneck is reply specificity under the judge, not quote dilution.",
+   "Not attempted (would be post hoc on dev data after a failed gate): prompting the reader to name the cue's concrete detail. Any such change needs fresh dev data and a new pre-registration."
+  ]
+ },
+ "vs_p2b_cot_2quote_plain_heldout80": {
+  "n_shared": 80,
+  "first_only": 6,
+  "second_only": 8,
+  "exact_p": 0.79052734375,
+  "first_acc": 0.475,
+  "second_acc": 0.5
+ },
+ "vs_step7_e2_gpt4o_heldout80": {
+  "n_shared": 80,
+  "first_only": 16,
+  "second_only": 8,
+  "exact_p": 0.15158963203430176,
+  "first_acc": 0.475,
+  "second_acc": 0.375
+ },
+ "spend": {
+  "cap_usd": 8.0,
+  "ledger": "runs/plus-v2/openai_spend_ledger_final.jsonl (gitignored)",
+  "total_usd": 0.259227,
+  "by_stage": {
+   "reader_cot1q": {
+    "calls": 80,
+    "usd": 0.162498
+   },
+   "judge_cot1q_heldout80": {
+    "calls": 80,
+    "usd": 0.09673
+   }
+  },
+  "models_seen": [
+   "openai/gpt-4o-2024-08-06"
+  ],
+  "calls_on_321": 0
+ },
+ "per_case": [
+  {
+   "cid": 40,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 32,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 41,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 41,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 42,
+   "category": "causal",
+   "cue_selected_first": false,
+   "reply_words": 29,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 43,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 46,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 44,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 30,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 45,
+   "category": "causal",
+   "cue_selected_first": false,
+   "reply_words": 41,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 46,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 21,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 47,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 30,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 48,
+   "category": "causal",
+   "cue_selected_first": false,
+   "reply_words": 37,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 49,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 33,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 50,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 30,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 51,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 34,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 52,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 31,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 53,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 43,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 54,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 33,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 55,
+   "category": "causal",
+   "cue_selected_first": false,
+   "reply_words": 27,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 56,
+   "category": "causal",
+   "cue_selected_first": false,
+   "reply_words": 34,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 57,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 32,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 58,
+   "category": "causal",
+   "cue_selected_first": true,
+   "reply_words": 29,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 59,
+   "category": "causal",
+   "cue_selected_first": false,
+   "reply_words": 32,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 140,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 36,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 141,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 36,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 142,
+   "category": "state",
+   "cue_selected_first": false,
+   "reply_words": 27,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 143,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 34,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 144,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 26,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 145,
+   "category": "state",
+   "cue_selected_first": false,
+   "reply_words": 32,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 146,
+   "category": "state",
+   "cue_selected_first": false,
+   "reply_words": 22,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 147,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 27,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 148,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 40,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 149,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 35,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 150,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 27,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 151,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 22,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 152,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 21,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 153,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 33,
+   "score": 1,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 154,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 36,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 155,
+   "category": "state",
+   "cue_selected_first": false,
+   "reply_words": 33,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 156,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 26,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 157,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 31,
+   "score": 1,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 158,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 31,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 159,
+   "category": "state",
+   "cue_selected_first": true,
+   "reply_words": 29,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 240,
+   "category": "goal",
+   "cue_selected_first": false,
+   "reply_words": 29,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 241,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 34,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 242,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 32,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 243,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 32,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 244,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 32,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 245,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 29,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 246,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 34,
+   "score": 1,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 247,
+   "category": "goal",
+   "cue_selected_first": false,
+   "reply_words": 43,
+   "score": 1,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 248,
+   "category": "goal",
+   "cue_selected_first": false,
+   "reply_words": 34,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 249,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 37,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 250,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 34,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 251,
+   "category": "goal",
+   "cue_selected_first": false,
+   "reply_words": 31,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 252,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 35,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 253,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 34,
+   "score": 1,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 254,
+   "category": "goal",
+   "cue_selected_first": false,
+   "reply_words": 30,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 255,
+   "category": "goal",
+   "cue_selected_first": false,
+   "reply_words": 39,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 256,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 40,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 257,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 35,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 258,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 28,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 259,
+   "category": "goal",
+   "cue_selected_first": true,
+   "reply_words": 40,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 340,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 30,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 341,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 41,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 342,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 42,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 343,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 33,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 344,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 28,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 345,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 35,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 346,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 36,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 347,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 41,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 348,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 39,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 349,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 46,
+   "score": 1,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 350,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 43,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 351,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 37,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 352,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 34,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 353,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 31,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 354,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 34,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 355,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 28,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 356,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 33,
+   "score": 0,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 357,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 34,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 358,
+   "category": "value",
+   "cue_selected_first": false,
+   "reply_words": 22,
+   "score": 0,
+   "p2b_cot_score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 359,
+   "category": "value",
+   "cue_selected_first": true,
+   "reply_words": 44,
+   "score": 1,
+   "p2b_cot_score": 1,
+   "step7_e2_score": 0
+  }
+ ]
+}

@@ -128,6 +128,7 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
   - **LoCoMo 主语-作者一致性门控（$0，事后设计并已披露）。** 主规则仅在引用说话人不匹配时弃答：Cat 1–4 为 79.0%，Cat 5 为 67.7%。若对无引用和 JSON 解析失败的答案也弃答，则为 78.8% / 80.0%，其中 21 条 Cat 5 解析失败被计为弃答。Cat 1–4 与 Step 6 配对比较：−0.84 pp [−2.74, +1.06]，p = 0.42。这是权衡曲线上的另一个工作点，不是 Pareto 改进。
   - **LoCoMo-Plus 忠实 12 通道 HyDE 移植。** `gpt-4o` 溯因使线索进入窗口 73/80（P1 通过；用归档查询得到的上限为 71/80）。但原文选择器只在 26/80 中选中线索（P2a 门槛 46，**未通过**），因此未运行 P2b 和 P3，也没有对 321 题发出任何调用。`tuning-ids.json`（归档提示在 321 题中的调参子集）无法找回。详见 [`experiments/tier1-sota/`](experiments/tier1-sota/README.md)。
 - **附录 v3：LoCoMo-Plus CoT 选择器（OpenAI 花费 $0.78，上限 $9.00）。** 在缓存的 P1 窗口上运行“先推理”的 JSON 选择器（假设 → 候选审查 → 1–2 个索引），线索选中率为 57/80（P2a-cot 门槛 50，**通过**），此前为 26/80。随后由干净的 `gpt-4o` 读取器加官方裁判评分，在 `heldout-80` 开发集上为 **40/80**（50.0%），未达 P2b-cot 门槛 44（**未通过 → 停止**）。未写预注册，也没有对 321 题发出任何调用。瓶颈已转移到读取器：57 个选中线索的案例中它答对 39 个，而归档的 DeepSeek Branch 为 52/55。详见 [`plus_v2_cot_pilot_report.json`](experiments/tier1-sota/plus_v2_cot_pilot_report.json)。
+- **附录 v4：LoCoMo-Plus 单引文 CoT 读取器（OpenAI 花费 $0.26，上限 $8.00）。** P1 与 CoT 选择器保持冻结并直接复用缓存；读取器只接收排名第一的引文，以及选择器给出的假设和关联说明，输出 `{connection, reply}`。它在 `heldout-80` 上得到 **38/80**（47.5%），未达 P2b-v2 门槛 48（或在首位线索命中准确率 ≥ 80% 时为 46；实测 37/54 = 68.5%），结果为**未通过 → 停止**。未写预注册，也没有对 321 题发出任何调用。去掉第二条引文没有带来提升（37/54 对 38/54）。裁判会判错只模糊提及线索的回复，因此瓶颈已转为回复的具体程度。详见 [`plus_v2_final_pilot_report.json`](experiments/tier1-sota/plus_v2_final_pilot_report.json)。
 
 ## 许可证
 
