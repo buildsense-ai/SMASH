@@ -124,3 +124,12 @@ wire), so the unmarked form alone costs about $5.2 per arm and the fixed order c
 `temperature 0`, `seed 0`): unmarked 4,664, explicit 1,293 and stale echo 951 distinct requests per arm, instead of
 4,664 each. (2) The hard cap is raised from $15 to **$25**. Nothing else changes. Only aggregate token usage of the
 probe was inspected; no comparison content was read. Harness SHA-256 after D1: `50916179…12e41`.
+
+**D2 (2026-11-30, before any arm output was read).** At 495 arm-A unmarked calls, the direct DeepSeek route
+(`deepseek/deepseek-flash`) began returning HTTP 402 *Insufficient Balance*. The 501 non-200 records were
+deleted (transport failures, no output). All Feynman and downstream `ds` calls now use `catsco/deepseek-flash`,
+the DeepSeek-V4.1-Flash route used by the E0/E2 experiments, at the same listed price. The 221 completed
+direct-route records (the 40 probe calls among them) are moved to `runs/feynman-edges/unused-direct-route/` and
+are not used, so each arm runs on one route; no content of them was read. The P2 control (`flat_bm25`) is
+re-run fresh on the same route, so the paired downstream test is not confounded by the switch. Spend on the
+direct route counts against the cap. Harness SHA-256 after D2: `8051cc68…`.

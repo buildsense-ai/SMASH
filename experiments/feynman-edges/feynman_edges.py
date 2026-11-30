@@ -34,8 +34,9 @@ CATSLOG = Path(os.environ.get('CATSLOG_REPO', ROOT.parent / 'catslog'))
 CATSLOG_COMMIT = '6851a8b3'          # 55077dfc + the tokenizer fix only
 GATEWAY = os.environ.get('FEYNMAN_GATEWAY', 'http://127.0.0.1:3425/v1/chat/completions')
 AUTH = 'Bearer magpie'
-MODELS = {'ds': 'deepseek/deepseek-flash', 'glm': 'zai/glm-5.4'}
+MODELS = {'ds': 'catsco/deepseek-flash', 'glm': 'zai/glm-5.4'}   # D2: route of deepseek-flash (DeepSeek-V4.1-Flash)
 PRICE = {'deepseek/deepseek-flash': {'input': 0.15, 'output': 0.6, 'cache_read': 0.003},
+         'catsco/deepseek-flash': {'input': 0.15, 'output': 0.6, 'cache_read': 0.003},
          'zai/glm-5.4': {'input': 1.40, 'output': 4.40, 'cache_read': 0.26}}   # glm: v13's assumed price
 SPEND_CAP = 25.00   # D1: raised from 15.00 after the price probe, before any arm output was read
 WORKERS = int(os.environ.get('FEYNMAN_WORKERS', '8'))
