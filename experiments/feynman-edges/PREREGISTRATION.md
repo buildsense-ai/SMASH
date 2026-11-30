@@ -117,4 +117,10 @@ estimate), `reports/stage0.json`.
 
 ## Deviations
 
-(none yet)
+**D1 (2026-11-30, after the 40-call price probe, before any arm output was read).** The probe measured
+$0.00111 per comparison (mean 860 prompt and 1,668 completion tokens; `deepseek-flash` reasons by default on this
+wire), so the unmarked form alone costs about $5.2 per arm and the fixed order cannot finish under $15.
+(1) Within an arm, comparisons whose request body is byte-identical share one call record (decoding is
+`temperature 0`, `seed 0`): unmarked 4,664, explicit 1,293 and stale echo 951 distinct requests per arm, instead of
+4,664 each. (2) The hard cap is raised from $15 to **$25**. Nothing else changes. Only aggregate token usage of the
+probe was inspected; no comparison content was read. Harness SHA-256 after D1: `50916179…12e41`.

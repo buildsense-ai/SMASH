@@ -37,7 +37,7 @@ AUTH = 'Bearer magpie'
 MODELS = {'ds': 'deepseek/deepseek-flash', 'glm': 'zai/glm-5.4'}
 PRICE = {'deepseek/deepseek-flash': {'input': 0.15, 'output': 0.6, 'cache_read': 0.003},
          'zai/glm-5.4': {'input': 1.40, 'output': 4.40, 'cache_read': 0.26}}   # glm: v13's assumed price
-SPEND_CAP = 15.00
+SPEND_CAP = 25.00   # D1: raised from 15.00 after the price probe, before any arm output was read
 WORKERS = int(os.environ.get('FEYNMAN_WORKERS', '8'))
 FORMS = ('e', 'u', 's')
 FORM_NAMES = {'e': 'explicit', 'u': 'unmarked', 's': 'stale_echo'}
@@ -222,21 +222,32 @@ def feynman_complete(content):
 
 
 # ---------------------------------------------------------------- Feynman comparisons
+def comparison_body(arm, sc, c, n):
+    by = {x['nid']: x for x in sc['nodes']}
+    wire = {'source': {'id': n['nid'], 'revision': n['nid'], 'quotes': [n['text']]},
+            'candidates': [{'id': t, 'revision': t, 'quotes': [by[t]['text']]} for t in c[n['nid']]['candidates']]}
+    payload = json.dumps(wire, ensure_ascii=False, separators=(',', ':'))
+    system = json_mode_system(PROMPTS[arm], payload)
+    return {'model': MODELS['ds'], 'temperature': 0, 'seed': 0, 'response_format': {'type': 'json_object'},
+            'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': payload}], 'max_tokens': 4096}
+
+
+def comparison_path(arm, body):
+    """D1: one call record per distinct request within an arm (identical bodies across forms share it)."""
+    return RUN / 'calls' / 'feynman' / arm / f"{sha(json.dumps(body, sort_keys=True))}.json"
+
+
 def comparison_jobs(arm, forms, F, cands):
-    jobs = []
+    jobs, seen = [], set()
     for f in forms:
         for sid, sc in F[f].items():
-            by = {n['nid']: n for n in sc['nodes']}
             c = cands[f'{f}/{sid}']
             for n in sc['nodes']:
-                wire = {'source': {'id': n['nid'], 'revision': n['nid'], 'quotes': [n['text']]},
-                        'candidates': [{'id': t, 'revision': t, 'quotes': [by[t]['text']]} for t in c[n['nid']]['candidates']]}
-                payload = json.dumps(wire, ensure_ascii=False, separators=(',', ':'))
-                system = json_mode_system(PROMPTS[arm], payload)
-                body = {'model': MODELS['ds'], 'temperature': 0, 'seed': 0, 'response_format': {'type': 'json_object'},
-                        'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': payload}], 'max_tokens': 4096}
-                path = RUN / 'calls' / 'feynman' / arm / f / sid / f"{n['nid']}.json"
-                jobs.append((path, body))
+                body = comparison_body(arm, sc, c, n)
+                path = comparison_path(arm, body)
+                if path not in seen:
+                    seen.add(path)
+                    jobs.append((path, body))
     return jobs
 
 
@@ -372,7 +383,7 @@ def edges_for(arm, f, sid, sc, cands, C9):
     modes = {k: v['mode'] for k, v in c.items()}
     states, proposed = {'completed': 0, 'rejected': 0, 'ambiguous': 0, 'missing': 0}, []
     for n in sc['nodes']:
-        p = RUN / 'calls' / 'feynman' / arm / f / sid / f"{n['nid']}.json"
+        p = comparison_path(arm, comparison_body(arm, sc, c, n))
         if not p.exists():
             states['missing'] += 1
             continue
