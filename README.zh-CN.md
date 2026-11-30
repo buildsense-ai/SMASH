@@ -109,6 +109,13 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 - **LongMemEval-S（`heldout100`，16 kB，三轮 `qwen4-max` 多数投票）：** **E2 达到 83.0%**（KU 93.3%、TR 76.7%、MS 72.7%、Abs 88.9%），较 `flat_rag`（74.0%）提升 +9 pp，超过 `topic_wiki` 与 `branch_only`（82.0%），在零写入 LLM 成本下距 `dual`（84.0%）仅差 1 题。
 - **LoCoMo-Plus（`heldout-80`，8 kB，`qwen4-max` 上游 Cognitive 裁判）：** E2 + 一次性查询扩展达到 **61.25%**（49/80），在隐式认知断层上仍落后迭代搜索的 `branch_only`（71.25%）与 `dual`（72.50%）。
 
+## 稿件后续实验（OpenAI 官方同协议对齐 + Opt A′ 预注册盲测）
+
+[`experiments/official-parity/`](experiments/official-parity/README.md) 在锁定的 OpenAI 官方快照下重测了对话问答各臂（**实测花费 $19.62**，硬上限 $32；LoCoMo 读写/裁判 `gpt-4o-mini-2024-07-18`，LongMemEval 读写/裁判 `gpt-4o-2024-08-06`），并对字节感知打包（Opt A′）做了**预注册盲测**（提交 `bc1cf49b`，先于任何未见题目的 API 调用）：
+
+- **LoCoMo（Cat 1–4，n = 1,540，gpt-4o-mini 裁判，与 qwen3.8-max 的 κ = 0.85–0.88）：** deepseek 读取臂 **88.3–90.0%**；同条件的 gpt-4o-mini 读取在冻结 E2 检索上达到 **82.3%（8 kB）/ 81.8%（16 kB）**，但全上下文仅 **60.8%**——E2 检索超出该读取器自身全上下文阅读约 21 pp（McNemar p ≈ 10⁻⁶⁴）。
+- **LongMemEval-S 盲测（500 题，未见 n = 246）：** Opt A′ 全量 **86.6% vs E2 84.4%**（deepseek 读取器；未见 MS+TR 主终点 +4.9 pp，exact McNemar p = 0.109，方向为正但在 n = 123 下不显著）；预注册的 **SSA 护栏未通过**（净损失 4 > 2）——原因是作为 ±1 邻域进入上下文的金标准 assistant 轮次被字节截断，精确失败分析见报告。
+
 ## 许可证
 
 [Apache License 2.0](LICENSE)。

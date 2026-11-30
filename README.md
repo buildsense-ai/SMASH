@@ -156,6 +156,13 @@ upstream, packed from the original working directories by `reproduce/tools/pack_
 - **LongMemEval-S (`heldout100`, 16 kB, 3-pass `qwen4-max`):** **E2 reaches 83.0%** (KU 93.3%, TR 76.7%, MS 72.7%, Abs 88.9%), +9 pp over `flat_rag` (74.0%), ahead of `topic_wiki` and `branch_only` (82.0%), and within 1 question of `dual` (84.0%) at $0 write LLM cost.
 - **LoCoMo-Plus (`heldout-80`, 8 kB, `qwen4-max` Cognitive judge):** E2 + one-shot query expansion reaches **61.25%** (49/80), still trailing iterative `branch_only` (71.25%) and `dual` (72.50%) on implicit cue–trigger cognitive disconnect.
 
+## Post-manuscript follow-up (Official OpenAI parity + pre-registered Opt A′ blind test)
+
+[`experiments/official-parity/`](experiments/official-parity/README.md) re-measures the conversational-QA arms under the pinned official OpenAI snapshots (**$19.62 measured spend**, hard cap $32; `gpt-4o-mini-2024-07-18` LoCoMo reader+judge, `gpt-4o-2024-08-06` LongMemEval reader+judge) and runs a **pre-registered blind test** (commit `bc1cf49b`, before any unseen-question API call) of byte-aware packing (Opt A′) vs frozen E2 on LongMemEval-S:
+
+- **LoCoMo (Cat 1–4, n = 1,540, gpt-4o-mini judge, κ = 0.85–0.88 vs qwen3.8-max):** deepseek-reader arms reach **88.3–90.0%**; the matched gpt-4o-mini reader reaches **82.3% (8 kB) / 81.8% (16 kB)** on frozen E2 retrieval, but only **60.8%** full-context — E2 retrieval beats this reader's own full-context reading by ~21 pp (McNemar p ≈ 10⁻⁶⁴).
+- **LongMemEval-S blind test (500 Q, unseen n = 246):** Opt A′ **86.6% vs E2 84.4%** full-500 (deepseek reader; unseen MS+TR primary endpoint +4.9 pp, exact McNemar p = 0.109, positive but not significant at n = 123); the pre-registered **SSA guardrail failed** (net loss 4 > 2) because gold assistant turns arriving as ±1 neighbors get byte-truncated — see the report for the exact failure analysis.
+
 ## License
 
 [Apache License 2.0](LICENSE).
