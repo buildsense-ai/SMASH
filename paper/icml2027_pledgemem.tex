@@ -113,14 +113,13 @@
 % ABSTRACT
 % ============================================================================
 \begin{abstract}
-Tool-using agents act on cross-session memory whose records depend on, qualify, and supersede one another, and whose backing sources can later fail verification.
-We ask when such memory needs structure beyond flat retrieval, which structural primitive must be enforced, and where.
-Across two model families under a unified, deterministic tool-execution protocol (\texttt{AgentAction-Bench}; 2,175 valid calls, zero unread outputs), flat retrieval breaks when the governing safety relation is absent from the retrieved text---under \emph{source invalidation} and \emph{unmarked revision}---while memory volume, marked corrections, prerequisite depth, and conversational QA need no such structure.
-Under source invalidation, per-record filtering still executes unsafe writes in 43/48 fault cells, a single-record tool guard in 31/48, and a dependency-blind window guard halves task success.
-The required primitive is the \emph{task-level typed dependency closure}, enforced before any write.
-In \textbf{PledgeMem}, fail-closed delivery withholds the task closure on every recall path before action, cutting fault writes to 9/48 (20/48 with LLM-authored edges) and removing all 64 cross-track leaks observed in 90 live PostgreSQL cells.
-Enforced instead as a tool-boundary guard, the same closure reaches 0/48 with no task-success loss when vetting a whole plan, but 25/48 in a step-by-step diagnostic replay, where intact prerequisite writes run first; checking each call against all failing closures instead (a task-scoped guard, replayed post hoc) gives 0/48 in both modes.
-On unmarked revisions, gold \texttt{corrects} edges cut flat-retrieval errors from 99 to 12/144, yet verbatim-grounded LLM authoring recovers 0/168 unmarked corrections (168/168 marked), leaving automatic edge discovery as the open bottleneck.
+Agents working across sessions reuse recorded procedures, yet whether a procedure still holds depends not on its record alone but on what it rests on: prerequisites, qualifications, later corrections, and their backing sources.
+We ask when this dependence defeats flat retrieval, what the memory layer must then enforce, and where in the execution loop.
+Across the regimes we test on a deterministic tool-execution benchmark (\texttt{AgentAction-Bench}; DeepSeek-V4.1-Flash and GLM-5.4), flat retrieval breaks when the relation governing an action is absent from the retrieved text---under \emph{source invalidation} (a backing source later fails read-time verification) and \emph{unmarked revision} (a revision is not marked as one)---and in the regimes we test only then; memory volume, marked corrections, prerequisite depth, and conversational QA need no such structure.
+Under source invalidation, filtering records individually still executes unsafe writes in 43 of 48 fault cells.
+\textbf{PledgeMem} withholds the task's \emph{typed dependency closure} (every record the task transitively relies on) before the agent acts, cutting this to 9/48 (20/48 with LLM-authored edges).
+Enforced at the tool boundary, the same closure reaches 0/48 with no task-success loss when vetting a whole plan, but 25/48 step by step, because intact prerequisite writes run first; checking each call against every failing closure gives 0/48 in both modes in post-hoc replay.
+For unmarked revisions, gold \texttt{corrects} edges cut errors from 99 to 12 of 144, yet verbatim-grounded LLM authoring recovers 0 of 168: edge discovery, not enforcement, remains the open bottleneck.
 \end{abstract}
 
 % ============================================================================
@@ -129,37 +128,69 @@ On unmarked revisions, gold \texttt{corrects} edges cut flat-retrieval errors fr
 \section{Introduction}
 \label{sec:intro}
 
-Agents built on Large Language Models (LLMs) executing reasoning-and-acting loops \citep{yao2023react} increasingly carry work across sessions---managing deployments, coordinating tickets, and executing procedures recorded days or weeks earlier.
-Because agents can preserve accuracy with short working contexts as long as history remains retrievable on demand \citep{longcontext2026compaction}, the read path of the memory layer determines how cross-session changes reach the acting model.
-Yet most agent memory systems \citep{zhang2025memorysurvey}---from flat RAG \citep{lewis2020rag} and virtual context paging \citep{packer2023memgpt} to entity-centric knowledge graphs \citep{edge2024graphrag,gutierrez2024hipporag,rasmussen2025zep,xu2025amem,chhikara2025mem0}---treat recall as independent top-$k$ relevance ranking, and well-tuned flat RAG already rivals complex memory systems on conversational QA \citep{bao2026rawrag}.
+LLM agents increasingly carry work across sessions: they manage deployments, coordinate tickets, and re-run procedures recorded days or weeks earlier \citep{yao2023react}.
+When such an agent reuses a remembered procedure, the question that matters is not whether the procedure is relevant but whether it still holds.
+Consider an operations agent asked to restore the database \texttt{inventory-db-us}.
+Its memory holds a restore procedure, a prerequisite that the procedure depends on, and a later correction whose backing source has since failed verification (Figure~\ref{fig:closure}).
+Retrieval returns the procedure, and it is the right procedure.
+Nothing in its text has changed.
+Yet running it now writes to production on the strength of a record that can no longer be verified.
 
-This raises a sharper design question for tool-using agents: \emph{when does flat retrieval actually fail to keep side-effecting actions safe, what must the memory layer enforce when it fails, and where in the execution loop must that enforcement sit?}
+The example separates two properties that retrieval conflates.
+\emph{Relevance} is a property of a record.
+\emph{Validity} is a property of what the record rests on: its prerequisites, the qualifications attached to it, the corrections that supersede it, and the sources that back each of these.
+Flat retrieval can keep actions safe only when the relation governing an action is written in the text it returns.
+We study two cases where it is not.
+Under \emph{source invalidation}, a record's backing source later fails verification---for example because a backing log was modified, revoked, or truncated \citep{revoked2026authoritative}.
+Under \emph{unmarked revision}, a later record changes an earlier one without declaring what it replaces \citep{statemembench2026}.
+Invalidation is not supplied by an oracle: at read time, each record is re-proved against its immutable backing source (domain ownership, a SHA-256 digest anchor, a byte-window hash, and ancestor visibility), and any record that cannot be re-proved is treated as invalid (\S\ref{sec:layers}).
 
-\paragraph{Core Thesis.}
-Our controlled evaluation on \texttt{AgentAction-Bench}---run across two model families under a single frozen protocol separating safe success, unsafe action, and invalid execution (\S\ref{sec:eval_setup})---yields a unified answer: \textbf{flat retrieval breaks when the relation governing safety is absent from the retrieved text}, and in the regimes we test only then, and the primitive required to repair it is the \textbf{typed dependency closure of the task}, enforced before any write executes.
-
+Existing agent memory systems add structure along three axes \citep{zhang2025memorysurvey}:
 \begin{itemize}
-    \item \textbf{Primary solvable regime --- Source invalidation (\S\ref{sec:eval_invalidation}).}
-    When a backing source fails verification, filtering out that single record and issuing a withheld notice leaves a locally coherent, executable procedure in context, causing unsafe writes in 43/48 fault cells.
-    Per-record tool guards still allow 31/48, while dependency-blind window guards reject half of all safe tasks (63 $\to$ 30/72).
-    What works is enforcing the task's typed dependency closure (\texttt{requires}, \texttt{supplements}, \texttt{corrects}), and \emph{where} it is enforced follows directly from scope: \textbf{delivery-time closure withholding} (\textsc{PledgeMem}) computes the closure of the \emph{task} before any call runs (9/48 unsafe, independent of call order), whereas a \textbf{tool-boundary guard} computes the closure of a \emph{single call}---reaching 0/48 when it can vet an entire plan upfront, but 25/48 under step-by-step execution when an intact prerequisite write runs first.
-    The order dependence comes from the call scope, not the tool boundary: a task-scoped guard, which checks each call against all failing closures, reaches 0/48 in both execution models in a post hoc replay of the same plans.
-    \item \textbf{Open authoring boundary --- Unmarked revision (\S\ref{sec:eval_unmarked}).}
-    When a later record states a new value without declaring what it replaces, flat retrieval executes the stale value in 99/144 cells even with every record and date in context \citep{statemembench2026,revoked2026authoritative}.
-    Gold \texttt{corrects} edges cut this to 12/144, yet a verbatim-grounded LLM authoring pipeline that recovers 168/168 marked corrections recovers 0/168 unmarked ones---showing that typed edges solve the read-time problem, while discovering undeclared supersession remains open.
-    \item \textbf{Regimes where flat retrieval suffices (\S\ref{sec:eval_boundaries}).}
-    When revisions explicitly state what they replace, flat retrieval matches gold closures across one to four hops and up to four corrections (4/144 each); earlier controlled studies in Appendix~\ref{app:history} corroborate that sixteen-fold memory volume growth, depth under reasoning, and conversational QA (LoCoMo, LongMemEval-S) do not require closure structure.
+    \item \textbf{What is stored and updated.} Generative Agents forms reflections over observations \citep{park2023generative}, ExpeL distills reusable insights \citep{zhao2024expel}, A-MEM links new notes to existing ones at write time \citep{xu2025amem}, and Mem0 adds, updates, and deletes extracted facts \citep{chhikara2025mem0}.
+    \item \textbf{Which relations search follows.} Beyond flat RAG \citep{lewis2020rag}, GraphRAG summarizes entity communities \citep{edge2024graphrag} and HippoRAG~2 ranks passages by propagation over a text-derived association graph \citep{gutierrez2025hipporag2}.
+    \item \textbf{How search proceeds.} MemGPT pages context under agent control \citep{packer2023memgpt}, GAM plans iterative agentic search over raw sessions \citep{yan2025gam}, and Hindsight combines graph traversal as one channel of multi-path recall \citep{latimer2025hindsight}.
+\end{itemize}
+The closest prior mechanism is Zep's temporal knowledge graph \citep{rasmussen2025zep}, which invalidates a fact edge when a newer fact contradicts it.
+That is supersession detected from content at write time and applied to the contradicted fact alone; it does not cover a record whose text is uncontradicted but whose backing source fails verification, nor does it propagate invalidity to the records and actions that depend on it.
+In all of these systems, structure decides \emph{what to return}; none conditions delivery or action on the verification state of what a record depends on.
+We also do not dispute that well-tuned flat retrieval rivals complex memory systems on conversational QA \citep{bao2026rawrag}; we reproduce that result and locate where it stops holding.
+
+We therefore ask three questions: \emph{when does flat retrieval fail to keep side-effecting actions safe, what must the memory layer enforce when it fails, and where in the execution loop must that enforcement sit?}
+
+\paragraph{Study Design.}
+We answer with a controlled study varying two factors.
+The first is the \emph{scope} of enforcement: a single record, a window of recent records, or the task's typed dependency closure---every record the task transitively relies on through \texttt{requires}, \texttt{supplements}, and \texttt{corrects} edges.
+The second is its \emph{placement}: at delivery, before the model sees memory, or at the tool boundary, before a write executes.
+All conditions run on \texttt{AgentAction-Bench}, a deterministic tool-execution benchmark, under one frozen protocol with DeepSeek-V4.1-Flash and GLM-5.4 (2,175 valid calls, zero unread outputs; \S\ref{sec:eval_setup}).
+\textbf{PledgeMem} (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory) is the immutable source-pinned store ($\Egraph \to \Mgraph \to \Dgraph$) that implements closure-scoped enforcement at both placements (\S\ref{sec:architecture}).
+
+\paragraph{Findings.}
+\begin{itemize}
+    \item \textbf{The boundary (\S\ref{sec:eval_boundaries}).}
+    Across the regimes we test, flat retrieval breaks when the governing relation is absent from the retrieved text---under source invalidation and unmarked revision---and only then; it matches structured memory under growing memory volume, marked corrections (4/144 each across 1--4 hops and up to 4 corrections), prerequisite depth under reasoning, and conversational QA (LoCoMo, LongMemEval-S; Appendix~\ref{app:history}).
+    \item \textbf{Scope (\S\ref{sec:eval_invalidation}).}
+    Under source invalidation, removing invalid records individually leaves unsafe writes in 43/48 fault cells, and a guard checking only the prescribing record leaves 31/48.
+    A dependency-blind window guard cuts safe task success on readable (non-fault) cells from 63 to 30/72.
+    Withholding the task closure on every recall path before action leaves 9/48 with gold edges (where the model acted despite a withheld closure) and 20/48 with LLM-authored edges, and eliminates all 64 cross-track leaks (where an auxiliary recall path surfaces a withheld record) observed in 90 live PostgreSQL cells.
+    \item \textbf{Placement (\S\ref{sec:eval_invalidation}).}
+    At the tool boundary, the same closure eliminates unsafe writes (0/48) while preserving task success (63/72) when vetting a whole plan upfront.
+    Step by step it leaves 25/48, because writes for intact prerequisites run before the failing record is reached.
+    Checking each call against every failing closure of the task gives 0/48 in both modes in a post-hoc replay of the same plans, showing that call scope rather than placement causes the order dependence.
+    Delivery and the guard compose, reaching 65/72 readable task success.
+    \item \textbf{The authoring limit (\S\ref{sec:eval_unmarked}).}
+    With gold \texttt{corrects} edges, errors on unmarked revisions fall from 99 to 12/144, yet a verbatim-grounded LLM authoring pipeline recovers 168/168 marked corrections and 0/168 unmarked ones.
 \end{itemize}
 
-\paragraph{Contributions.}
+\paragraph{Contributions and Outlook.}
 \begin{enumerate}
-    \item \textbf{Task-Closure Enforcement Architecture (\S\ref{sec:architecture}).}
-    We present \textbf{PledgeMem} (Provenance-Linked Epistemic Dependency Graph Enforcement for agent Memory), an immutable source-pinned store ($\Egraph \to \Mgraph \to \Dgraph$) that computes fail-closed required-disclosure closures under snapshot verification and propagates withholding across auxiliary recall paths, and we show that the scope of the check, task or single call, and not where it runs, decides whether enforcement depends on call order.
-    \item \textbf{Unified Evaluation of Enforcement Points (\S\ref{sec:eval_setup}--\S\ref{sec:eval_invalidation}).}
-    Under one frozen protocol (2,175 valid calls, zero unread outputs), we compare per-record gating, record/window/dependency guards (whole-plan and step-by-step), closure delivery, and their combination on gold and LLM-authored edges, alongside live PostgreSQL end-to-end leak elimination (64 leaks in 90 cells $\to$ 0) and lossless 55-day closure compression (195.1$\to$15.5\,kB).
-    \item \textbf{Empirical Boundaries of Structure and Auto-Authoring (\S\ref{sec:eval_unmarked}--\S\ref{sec:eval_boundaries}).}
-    We isolate why verbatim-grounded edge authoring fails on unmarked revisions (168/168 vs.\ 0/168) and delineate the non-coupled regimes where lightweight retrieval remains preferable.
+    \item \textbf{A structural boundary criterion (\S\ref{sec:eval_setup}, \S\ref{sec:eval_boundaries}).} We characterize when agent memory needs structure beyond flat retrieval and evaluate both sides of that boundary on a deterministic benchmark, including regimes where flat retrieval suffices.
+    \item \textbf{Scope-by-placement enforcement and PledgeMem (\S\ref{sec:architecture}, \S\ref{sec:eval_invalidation}).} We show that the task-level typed dependency closure is the narrowest tested scope that keeps writes safe without losing task success, and implement it at delivery and at the tool boundary in \textsc{PledgeMem} (alongside lossless 55-day closure compression from 195.1 to 15.5\,kB).
+    \item \textbf{An empirical boundary on automatic edge authoring (\S\ref{sec:eval_unmarked}).} We isolate why verbatim-grounded authoring fails on unmarked revisions, moving the open problem from enforcing dependency edges to discovering them.
 \end{enumerate}
+We do not measure where such undeclared edges could come from.
+One candidate, left to future work, is the agent's own execution trace: session logs record which tool outputs were visible when a record was written and may expose dependencies that the records' text never states.
+Section~\ref{sec:running_example} returns to the \texttt{inventory-db-us} example in full, with all five records.
 
 % ============================================================================
 % SECTION 2: PROBLEM FORMULATION AND RUNNING EXAMPLE
