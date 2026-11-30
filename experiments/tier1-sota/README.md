@@ -25,6 +25,7 @@ unnoticed.
 | **LoCoMo-Plus v2** (faithful 12-lane HyDE port, addendum) | P1 ≥ 60/80, P2a ≥ 46/80 | P1 **PASS** (cue-in-window 73/80); P2a **FAIL** (`gpt-4o` selects the cue 26/80) → STOP, 0 calls on the 321, $0.71 |
 | **LoCoMo-Plus v2 CoT selector** (addendum v3) | P2a-cot ≥ 50/80, P2b-cot ≥ 44/80 | P2a-cot **PASS** (cue selected 57/80); P2b-cot **FAIL** (40/80, 50.0% dev) → STOP, no pre-registration, 0 calls on the 321, $0.78 |
 | **LoCoMo-Plus v2 1-quote CoT reader** (addendum v4) | P2b-v2 ≥ 48/80 (or ≥ 46/80 with ≥ 80% on top-1 cue hits) | **FAIL** (38/80, 47.5% dev; 37/54 = 68.5% on top-1 cue hits) → STOP, no pre-registration, 0 calls on the 321, $0.26 |
+| **LoCoMo-Plus v2 Concrete-Detail reader** (addendum v5, fresh `dev40`) | dev40 ≥ 23/40 AND ≥ 78% on top-1 cue hits AND 0 replies > 60 words AND mean ≤ 45 words | **FAIL** (22/40, 55.0%; 22/28 = 78.6% on top-1 cue hits) → STOP, no pre-registration, 0 calls on `test281`, $0.55 |
 | **LoCoMo subject-author gate** (addendum, $0) | disclosed post hoc gate | Cat 1–4 79.0% / Cat 5 67.7% (speaker mismatch only); 78.8% / 80.0% if no-citation and parse failures also abstain |
 | Harness calibration | Mem0 published full-context 72.9% | **72.3%** (1113/1540) with Mem0's verbatim prompt: calibrated |
 
@@ -295,6 +296,42 @@ ledger enforced an $8.00 cap. `heldout-80` is dev data for this reader as well.
   comparison, not a result.
 - **Not attempted:** prompting the reader to name the cue's concrete detail. That would be post hoc after a
   failed gate on dev data, so it needs fresh dev data and a new pre-registration.
+
+## Addendum v5: LoCoMo-Plus Concrete-Detail reader on a fresh `dev40` (STOP at the dev40 Go gate)
+
+Report: [`plus_v2_sota_dev40_report.json`](plus_v2_sota_dev40_report.json). Split:
+[`plus_sota_split.json`](plus_sota_split.json). Scripts:
+[`scripts/plus_v2/concrete_reader.py`](scripts/plus_v2/concrete_reader.py) and
+[`scripts/plus_v2/run_sota.py`](scripts/plus_v2/run_sota.py).
+
+- **Split ($0).** The 321 port-unseen ids were split once with `random.Random(20261130)`: 10 per
+  `relation_type` into a fresh `dev40`, and the remaining 281 into a sealed `test281` (causal 71, state 70, goal 70,
+  value 70). A code-level seal rejected any chat call keyed to a `test281` id before a committed pre-registration.
+- **Pipeline.** P1 abduction, the 12-lane 8 kB window and the P2a-cot v1 selector are byte-identical to HEAD
+  (checked before the run). Only the reader is new (`gpt-4o-2024-08-06`, JSON mode, `max_tokens` 220). It gets the
+  top-1 selected record plus the selector's hypothesis and link, and returns `{concrete_detail, reply}`. It must
+  explicitly name the concrete past detail, write 2–3 sentences of at most 60 words, and use only that memory. Only
+  `reply` is judged by the official `gpt-4o` Cognitive judge. A fresh ledger enforced a $7.50 cap.
+
+| Gate | Measured on `dev40` | Threshold | Outcome | USD |
+| :--- | :--- | :--- | :--- | ---: |
+| dev40 Go gate | **22/40** (55.0%, Wilson [39.8, 69.3]); causal 7, state 8, goal 4, value 3; top-1 cue hits **22/28 (78.6%)**; 0/12 correct when the top-1 quote is not the cue; 0 fallbacks, 0 reader/judge parse failures; replies mean 43.1 words, max 54, 0 > 60 | ≥ 23/40 AND ≥ 78% on top-1 cue hits AND 0 > 60 words AND mean ≤ 45 | **FAIL (by one question) → STOP** | 0.55 |
+| Pre-registered `test281` | not run; `preregistration_plus281.json` not written; **0 calls on `test281`** | – | – | 0 |
+
+**Diagnosis.**
+
+- Naming the concrete detail fixed most of the conversion problem. On top-1 cue hits, accuracy rose to 78.6% on
+  fresh data (heldout-80: 68.5% for the 1-quote CoT reader). Replies stayed natural on spot checks, with no
+  lists of memories.
+- Selection is now the bottleneck. The cue was in the window in 38/40 cases but ranked first in only 28/40. For
+  `value` it was selected only 4/10, giving 3/10 correct. A 1-quote reader cannot score when the top-1 quote is
+  wrong (0/12).
+- Remaining reader misses (for example cases 39, 94, 209, 262) name a detail from the quote but tie it to the
+  wrong consequence. The judge then rules that the reply does not relate to the cue's point.
+- Against Step 7 E2 `gpt-4o` on the same 40: 22 vs 11 (McNemar 15 vs 4, exact p = 0.019). This is a dev-set
+  comparison, not a result.
+- The contract also had a STOP rule at < 22/40, so 22 falls in a band neither rule covers. The pre-stated Go gate
+  (≥ 23) was not relaxed after seeing the result.
 
 ## Comparability tiers
 

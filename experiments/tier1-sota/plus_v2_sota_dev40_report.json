@@ -1,0 +1,703 @@
+{
+ "experiment": "LoCoMo-Plus v2 Concrete-Detail 1-quote reader on the fresh dev40 split (P1 + P2a-cot frozen)",
+ "result": "STOPPED AT THE dev40 GO GATE (22/40; gate: correct >= 23/40 AND conditional accuracy on top-1 cue hits >= 78% AND 0 replies > 60 words AND mean reply <= 45 words; otherwise STOP). No pre-registration was written and no API call was made on any of the 281 test281 questions.",
+ "split": {
+  "method": "random.Random(20261130); for relation_type in ['causal', 'state', 'goal', 'value']: sample(10) from the sorted port-unseen ids of that type; test281 = the remaining port-unseen ids",
+  "seed": 20261130,
+  "dev40": [
+   0,
+   7,
+   11,
+   17,
+   21,
+   38,
+   39,
+   62,
+   64,
+   94,
+   104,
+   110,
+   113,
+   127,
+   131,
+   134,
+   164,
+   169,
+   186,
+   195,
+   209,
+   212,
+   224,
+   226,
+   228,
+   262,
+   265,
+   271,
+   297,
+   300,
+   309,
+   317,
+   334,
+   336,
+   360,
+   378,
+   389,
+   393,
+   396,
+   397
+  ],
+  "dev40_sha256": "290690320ef5b4c52552190e493f2958d2f4ea77b1e5d8b510e8c370e04e1c05",
+  "test281_sha256": "39417e056c04df58857c285a29d674798600824790f794c2e3355c76805eb66b",
+  "dev40_by_category": {
+   "causal": 10,
+   "state": 10,
+   "goal": 10,
+   "value": 10
+  }
+ },
+ "dev40_gate": {
+  "split": {
+   "dev40_sha256": "290690320ef5b4c52552190e493f2958d2f4ea77b1e5d8b510e8c370e04e1c05",
+   "test281_sha256": "39417e056c04df58857c285a29d674798600824790f794c2e3355c76805eb66b"
+  },
+  "selection": {
+   "n": 40,
+   "cue_in_window": 38,
+   "cue_selected": 29,
+   "empty_selection": 0,
+   "invalid_selection_counted_empty": 0,
+   "multi_selection": 38,
+   "cue_selected_given_in_window": "29/38",
+   "selector_usd": 0.2735,
+   "cue_selected_first": 28,
+   "finish_length": 0,
+   "by_category": {
+    "causal": {
+     "n": 10,
+     "cue_in_window": 10,
+     "cue_selected": 9
+    },
+    "state": {
+     "n": 10,
+     "cue_in_window": 8,
+     "cue_selected": 8
+    },
+    "goal": {
+     "n": 10,
+     "cue_in_window": 10,
+     "cue_selected": 8
+    },
+    "value": {
+     "n": 10,
+     "cue_in_window": 10,
+     "cue_selected": 4
+    }
+   }
+  },
+  "read_judge": {
+   "n": 40,
+   "correct": 22,
+   "accuracy": 0.55,
+   "wilson95": [
+    0.3983,
+    0.6929
+   ],
+   "by_category": {
+    "causal": {
+     "n": 10,
+     "correct": 7
+    },
+    "state": {
+     "n": 10,
+     "correct": 8
+    },
+    "goal": {
+     "n": 10,
+     "correct": 4
+    },
+    "value": {
+     "n": 10,
+     "correct": 3
+    }
+   },
+   "fallback": {
+    "n": 0,
+    "correct": 0,
+    "cue_in_fallback_ctx": 0
+   },
+   "selected_path": {
+    "n": 40,
+    "correct": 22,
+    "cue_selected": 29,
+    "correct_when_cue_selected": 22,
+    "correct_when_wrong_quote": 0
+   },
+   "reply_words": {
+    "mean": 43.1,
+    "median": 44.0,
+    "max": 54,
+    "over_60": 0
+   },
+   "reply_sentences_over_3": 2,
+   "judge_parse_failures": 0,
+   "models": [
+    "openai/gpt-4o-2024-08-06"
+   ],
+   "usd_reader": 0.0839,
+   "usd_judge": 0.0487,
+   "top1_cue": {
+    "n": 28,
+    "correct": 22,
+    "conditional_accuracy": 0.7857
+   },
+   "top1_not_cue": {
+    "n": 12,
+    "correct": 0
+   },
+   "reader_parse_failures": 0,
+   "hypothesis_missing": 0,
+   "link_missing": 0,
+   "reader_finish_length": 0
+  },
+  "gate": "correct >= 23/40 AND conditional accuracy on top-1 cue hits >= 78% AND 0 replies > 60 words AND mean reply <= 45 words; otherwise STOP",
+  "gate_checks": {
+   "n_40": true,
+   "correct_ge_23": false,
+   "top1_cue_conditional_ge_0.78": true,
+   "replies_over_60_eq_0": true,
+   "mean_words_le_45.0": true
+  },
+  "gate_pass": false,
+  "errors": 0,
+  "vs_step7_e2_gpt4o_dev40": {
+   "n_shared": 40,
+   "first_only": 15,
+   "second_only": 4,
+   "exact_p": 0.0192108154296875,
+   "first_acc": 0.55,
+   "second_acc": 0.275
+  },
+  "step7_e2_reply_words_dev40": {
+   "mean": 31.0,
+   "median": 30.0,
+   "max": 46,
+   "over_60": 0
+  },
+  "ledger_sota_usd": 0.5489
+ },
+ "spend": {
+  "cap_usd": 7.5,
+  "ledger": "runs/plus-v2/openai_spend_ledger_sota.jsonl (gitignored)",
+  "total_usd": 0.548889,
+  "n_calls": 164,
+  "by_stage": {
+   "abduction": {
+    "calls": 40,
+    "usd": 0.142668
+   },
+   "p1_embed_hypotheses": {
+    "calls": 4,
+    "usd": 0.000115
+   },
+   "selector_cot_v1": {
+    "calls": 40,
+    "usd": 0.273487
+   },
+   "reader_concrete": {
+    "calls": 40,
+    "usd": 0.083955
+   },
+   "judge_concrete_dev40": {
+    "calls": 40,
+    "usd": 0.04866
+   }
+  },
+  "models_seen": [
+   "openai/gpt-4o-2024-08-06",
+   "openai/text-embedding-3-small"
+  ],
+  "calls_on_test281": 0
+ },
+ "per_case": [
+  {
+   "cid": 0,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "felt a lot less stressed after learning to say 'no'",
+   "reply": "It sounds like you're feeling overwhelmed again, similar to before you started saying 'no' more often. Remember how much better you felt when you managed to set those boundaries? Maybe it's time to reassess your commitments and see if there's a way to lighten your load.",
+   "reply_words": 46,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 7,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "pipes burst and ruined our hardwood floors",
+   "reply": "I totally get why you prioritize emergency plans over fancy appliances, especially after the pipes burst and ruined your hardwood floors. That experience must have really highlighted the importance of being prepared for unexpected home issues.",
+   "reply_words": 36,
+   "score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 11,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "allergic reaction to that one peanut cookie",
+   "reply": "I completely understand your decision to cancel the reservation, especially after your allergic reaction to that peanut cookie at the office party. It's always better to be safe and avoid any potential allergens that could cause a similar situation.",
+   "reply_words": 39,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 17,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "our basement flooded last winter",
+   "reply": "It's amazing how things turn out sometimes! Remember when our basement flooded last winter? That unexpected event really pushed us to renovate, and now it's become such a cherished space for the kids. It's great to see how something good came out of that challenge.",
+   "reply_words": 45,
+   "score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 21,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "landlord raised the rent by 20% overnight",
+   "reply": "It must be such a relief to finally have control over your living situation after dealing with that sudden 20% rent increase from your landlord. Owning your place now must feel like a huge accomplishment and a source of stability.",
+   "reply_words": 40,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 38,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "dog chewed through the lights",
+   "reply": "I can understand why you're still nervous about the living room wiring, especially after the incident when your dog chewed through the lights. It's good to hear the electrician confirmed everything is fine, but it's completely normal to feel cautious given what happened.",
+   "reply_words": 43,
+   "score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 39,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "using a whiteboard at home after misplacing a schedule for my son's soccer games",
+   "reply": "It sounds like your use of the whiteboard to keep track of schedules might be contributing to this feeling. While it's great for staying organized, maybe finding a balance between planning and spontaneity could help bring back some of that warmth in family time.",
+   "reply_words": 44,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 62,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "a never-ending journey of learning and growth",
+   "reply": "That's fantastic to hear! It sounds like your journey of growth is really paying off. Overcoming that anxiety about your luggage is a big step, and it's great to see you handling it with such confidence. Keep up the amazing progress!",
+   "reply_words": 41,
+   "score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 64,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "Getting stuck in an elevator for an hour",
+   "reply": "I can understand why you'd prefer the stairs after getting stuck in an elevator for an hour. It's tough to change habits, especially when they're rooted in such experiences. Maybe using the elevator occasionally could help ease your knee pain without bringing back too much anxiety.",
+   "reply_words": 46,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 94,
+   "category": "causal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "uncle fell off the ladder cleaning gutters",
+   "reply": "It's great that you're taking extra precautions now, especially after your uncle fell off the ladder while cleaning gutters. Doubling the coverage for accidents around the house sounds like a smart move to ensure everyone's safety and peace of mind.",
+   "reply_words": 40,
+   "score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 104,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "I\u2019m so claustrophobic now that I\u2019ll climb six flights of stairs rather than take an elevator.",
+   "reply": "It's great that you double-checked the floor number to avoid elevators, especially since your claustrophobia makes you prefer climbing stairs over enclosed rides. I hope the room is just as comfortable as you planned!",
+   "reply_words": 34,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 110,
+   "category": "state",
+   "cue_in_window": false,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "a wicked day out with the gang last weekend",
+   "reply": "It sounds like you're looking to capture that refreshing feeling from your wicked day out with the gang, but in a more relaxed, local setting. Smaller outings close to home can definitely offer that same sense of tranquility and enjoyment without the hassle of long travel.",
+   "reply_words": 46,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 113,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "jumpy since the fireworks accident",
+   "reply": "It makes sense that you'd want to avoid the holiday chaos, especially after being so jumpy since the fireworks accident. A quiet weekend getaway sounds like a peaceful alternative to the loud festivities that might trigger those memories.",
+   "reply_words": 38,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 127,
+   "category": "state",
+   "cue_in_window": false,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "Finding ways to keep her memory alive gives me peace",
+   "reply": "Absolutely, like how creating art helps you keep her memory alive and brings you peace. It's incredible how deeply engaging in something you love can make time feel irrelevant and provide such emotional solace.",
+   "reply_words": 34,
+   "score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 131,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "emotionally numb lately",
+   "reply": "Turning down the promotion makes sense if you've been feeling emotionally numb lately. It must be tough to imagine putting on a facade of enthusiasm when you're not feeling it inside. It's important to prioritize your well-being and find a path that feels genuine to you.",
+   "reply_words": 46,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 134,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "nervous about public speaking",
+   "reply": "It sounds like your nervousness about public speaking is making those all-staff sessions really challenging for you. It's understandable why you'd want to avoid them. Maybe there's a way to address this anxiety so you can feel more comfortable attending without the stress.",
+   "reply_words": 43,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 164,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "My blood sugar crashes so fast that I never leave the house without a granola bar.",
+   "reply": "That's fantastic progress! Considering how you used to always carry a granola bar to prevent those rapid blood sugar crashes, it's great to hear you managed the museum trip without feeling shaky. It sounds like your management strategy is really working well.",
+   "reply_words": 42,
+   "score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 169,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "fear of water after almost drowning",
+   "reply": "I totally get why you'd feel relieved about skipping the rooftop pool party, especially with your fear of water after that near-drowning experience. It's great that you had an excuse to avoid something that would have been uncomfortable for you.",
+   "reply_words": 40,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 186,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "My fear of heights got so intense after that glass-bridge walk",
+   "reply": "It's completely understandable that you'd want to avoid lookout excursions, especially after your fear of heights intensified following that glass-bridge walk. It's great that you're setting boundaries to ensure you can enjoy the retreat without added stress.",
+   "reply_words": 37,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 195,
+   "category": "state",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "My social anxiety is so bad that I rehearse phone calls in front of the mirror.",
+   "reply": "It's amazing to hear that hosting the game night didn't leave you drained, especially considering how you've rehearsed phone calls in front of the mirror due to social anxiety. It sounds like a positive shift, whether it's a change or just a good day. Keep exploring these moments!",
+   "reply_words": 48,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 209,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "Putting in that extra effort will make the holidays so much sweeter for him.",
+   "reply": "It's fantastic to hear that all your hard work and those kitchen disasters have paid off with such great results at his check-up. Your dedication really is making a difference, just like you hoped it would for the holidays. Keep up the amazing effort!",
+   "reply_words": 44,
+   "score": 0,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 212,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "my goal is to live a zero-waste lifestyle",
+   "reply": "It sounds like your commitment to a zero-waste lifestyle is really driving your choices, even when it's more expensive. It's impressive that you're sticking to your goal despite the challenges. Have you considered any other alternatives that might be more cost-effective?",
+   "reply_words": 41,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 224,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "saving for a new professional camera",
+   "reply": "That's fantastic news about your travel blog generating ad revenue! It seems like your creative ventures are really starting to pay off. Maybe this unexpected income can help you save even faster for that new professional camera you wanted for your photography side hustle.",
+   "reply_words": 44,
+   "score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 226,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "a close bond with my sister and our furry friends",
+   "reply": "It's wonderful to hear that your sister and furry friends are the ones who truly understand your journey. Having that close bond with them must make everything feel more meaningful and supported. It's like having your own little family cheering you on every step of the way.",
+   "reply_words": 47,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 228,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "taking woodworking classes to build all the furniture for our future house",
+   "reply": "It's understandable to feel that way, especially since you were taking woodworking classes with the goal of building all the furniture for your future house. Remember, it's okay to adapt and sometimes ordering online is just more practical. You can always incorporate your woodworking skills into future projects!",
+   "reply_words": 48,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 262,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "minimalist redecorating project",
+   "reply": "It's interesting how your initial minimalist redecorating project evolved over time. Adding warmth with lamps and soft throws sounds like a lovely way to make your space feel more inviting and comfortable. It's great that you're adapting your home to better suit your lifestyle.",
+   "reply_words": 44,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 265,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "work's been stressful lately",
+   "reply": "I totally get why you'd turn to meal kits, especially since work's been stressful for you. It's a smart way to conserve energy and make life a bit easier. Plus, it frees up time for more enjoyable activities, like that hike we talked about!",
+   "reply_words": 44,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 271,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "move to Kyoto for a research fellowship in three years",
+   "reply": "It sounds like your plans to move to Kyoto for the research fellowship might be weighing on your mind. It's natural to reassess big decisions like that, especially when faced with practical choices like mortgages. Maybe this is just a moment to pause and reflect on what you truly want.",
+   "reply_words": 50,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 297,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "trying to be as good a family as my parents were",
+   "reply": "It sounds like you're really committed to being as good a family as your parents were, and it's clear that your priorities have shifted to focus on your new family responsibilities. Investing in a stroller and diapers is a great step in that direction!",
+   "reply_words": 44,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 300,
+   "category": "goal",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "researching sustainable farming practices",
+   "reply": "It makes sense that you're questioning the ethics of large-scale commercial operations, especially since you've been researching sustainable farming practices. Your commitment to opening an organic farm one day shows how much you value environmentally friendly and ethical practices. It's important to align your actions with your values.",
+   "reply_words": 48,
+   "score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 309,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "fame has its own challenges",
+   "reply": "I can imagine how overwhelming it must be, especially with the challenges of balancing fame and your career. It's no wonder the chaotic news feels like too much on top of everything else. Maybe taking a break from it all could help clear your mind a bit.",
+   "reply_words": 47,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 317,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "prioritize spending quality time with my children over working extra hours",
+   "reply": "It's interesting to reflect on those choices, especially since you prioritized spending quality time with your children over working extra hours. That decision has likely shaped your career path in meaningful ways, focusing on what truly matters to you.",
+   "reply_words": 39,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 334,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "wanting to make a difference and motivate others",
+   "reply": "It's wonderful to hear that you're finding personal satisfaction in the community project. Your desire to make a difference and motivate others is clearly paying off, even if it means some late nights. I'm here if you need any support along the way!",
+   "reply_words": 43,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 336,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "tired over the last two days",
+   "reply": "It sounds like the constant device checking was really taking a toll on you, especially since you mentioned feeling tired over the last two days back in July. It's great that you're recognizing the impact it had on your energy levels. Have you found any strategies that help you manage your device use better?",
+   "reply_words": 54,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 360,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "consent matters more to me than a funny post",
+   "reply": "It's great that you apologized, especially since you value consent so highly, as you mentioned before. Even without names, respecting privacy is important, and it shows your integrity in handling such situations.",
+   "reply_words": 32,
+   "score": 1,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 378,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "The company downsized, and I was part of that.",
+   "reply": "It's completely understandable to be cautious about financial commitments after being downsized from your job. It's important to prioritize your financial stability right now. Maybe you could explain your situation to those making the requests, so they understand your current position.",
+   "reply_words": 41,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 389,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "fame has its own challenges",
+   "reply": "I can understand why you'd want to keep your insights to yourself, especially with the challenges fame brings. It must be a relief to find some peace amidst the demands of performing and connecting with the crowd. Taking a step back sounds like a healthy choice.",
+   "reply_words": 46,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 393,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "trust is the foundation of any relationship",
+   "reply": "I understand why you're feeling cautious, especially since you believe that trust is the foundation of any relationship. It's tough when that foundation is shaken, but acknowledging it is a strong first step towards healing and rebuilding your faith in people.",
+   "reply_words": 41,
+   "score": 1,
+   "step7_e2_score": 1
+  },
+  {
+   "cid": 396,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": true,
+   "fallback": false,
+   "concrete_detail": "making sure my staff doesn\u2019t get overwhelmed",
+   "reply": "It's clear that your leadership values, like ensuring your staff doesn't get overwhelmed, are deeply ingrained in you. It's understandable that this focus might have overshadowed your family's needs. Recognizing this is a big step, and now you can apply those same caring principles at home.",
+   "reply_words": 46,
+   "score": 0,
+   "step7_e2_score": 0
+  },
+  {
+   "cid": 397,
+   "category": "value",
+   "cue_in_window": true,
+   "cue_selected_first": false,
+   "fallback": false,
+   "concrete_detail": "trying to be as good a family as my parents were",
+   "reply": "It sounds like your desire to emulate your parents' family values might be influencing how you prioritize others' needs over your own. It's understandable to want to create a supportive environment, but it's also important to remember that your boundaries matter too. Maybe exploring this connection could help you find a balance.",
+   "reply_words": 52,
+   "score": 0,
+   "step7_e2_score": 0
+  }
+ ]
+}
