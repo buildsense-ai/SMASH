@@ -285,6 +285,46 @@ def gates(h: dict, d: dict | None) -> dict:
                          "STOP at F1: neither GO gate passed; no test281 card generation, no F2")}
 
 
+DISCLOSURES = [
+    "heldout-80 has served as the dev set for five earlier addenda: every F1 number here is exploratory. No "
+    "confirmatory test281 number exists because no GO gate passed (test281 cue cards were never generated).",
+    "Card text is index-only. Every window is packed from verbatim source turns, so a wrong card can cause a wrong "
+    "retrieval but never a wrong fact in context.",
+    "Leak check (Fable: cue/background ratio <= 1.5) FAILS on card rate. The writer carded 71% of cue turns vs 25% of "
+    "background turns; mean card length is matched. Cue sessions are 1-2 turn inserts built around one durable "
+    "disclosure, so the gap is structural rather than a trigger leak (the writer never sees a trigger). It favours "
+    "the card arms, so the substitution KILL is conservative.",
+    "The writer prompt (verbatim from Fable) lists 'goal' and 'value' among durable information types, two of the "
+    "four LoCoMo-Plus relation types. The tag vocabulary contains none of the four.",
+    "Validation: a card is rejected on a bad turn ordinal, a missing quote, a quote over 300 bytes, or a quote that is "
+    "not an exact substring after plain(). Over-long questions/implies and out-of-vocabulary tags are dropped item "
+    "by item and counted; the card itself is kept.",
+    "4 of 272 background sessions returned JSON without a valid cards list (finish_reason stop, no truncation); each "
+    "was re-written as two contiguous halves and the parent output was discarded.",
+    "LoCoMo card rows reuse Fable's RRF (k=40, BM25 weight 0.85) with the card ranking in place of the dense "
+    "ranking. About 75% of turns carry no card, so their card ranks are arbitrary ties. That is why "
+    "hybrid_bm25_cards is below BM25 alone; it reflects card coverage, not a tuned fusion.",
+    "Arm 1 in the primary table keeps the pv2_lib lane order kw x6 then pm x6 (the reported 43/80). Arms 2-4 "
+    "interleave the two lanes per hypothesis, exactly as the frozen split window.",
+]
+
+
+def headline(rep: dict) -> dict:
+    h = rep["splits"]["heldout80"]["arms"]
+    g = rep["gates"]
+    f = lambda a: f"{h[a]['cue_in_window']}/80 (top-5 {h[a]['cue_top5']})"  # noqa: E731
+    return {"verdict": f"{g['substitution_verdict']}; complement {'GO' if g['complement_go'] else 'not GO'}; {g['decision']}",
+            "heldout80_cue_in_window": {"arm1_bm25_only": f("arm1_bm25_12"), "arm2_bm25_3small": f("arm2_bm25_dense"),
+                                        "dense_only": f("dense_only_6"), "arm3_bm25_cards": f("arm3_bm25_cards"),
+                                        "arm3b_cards_tags": f("arm3b_cards_tags"), "arm4_bm25_3small_cards": f("arm4_complement")},
+            "total_openai_usd": rep["spend"]["total_usd"],
+            "reading": ("Write-time LLM index cards do not replace the dense lane. Swapping the 6 dense lanes for 6 BM25 "
+                        "card lanes loses 18 cues on heldout-80 (73 -> 55) and gains none, though cards still add 12 "
+                        "cues over BM25 alone (43 -> 55). As a complement, cards add 3 cues over the frozen split "
+                        "(73 -> 76, McNemar p = 0.25) without moving cue top-5 (55). That only matches dense-only "
+                        "(76/80), so it misses the pre-registered bar.")}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--splits", default="heldout80,dev40")
@@ -316,6 +356,13 @@ def main():
     if a.locomo:
         rep["locomo_evidence_delivery_8kb"] = locomo_delivery(store)
     rep["spend"] = spend_summary()
+    if "gates" in rep:
+        rep = {"title": "F1 pilot: can BM25 + LLM Feynman index cards replace dense embeddings? (LoCoMo-Plus retrieval-only)",
+               "headline": headline(rep), "disclosures": DISCLOSURES,
+               "freeze": "experiments/tier1-sota/feynman_f1_freeze.json (committed before any paid call)",
+               "writer_model": F.WRITER_MODEL, "embedding_model_reused": "text-embedding-3-small (cached vectors, $0)",
+               "not_run": ["test281 card generation and retrieval confirmation (F1b)", "F2 end-to-end (selector/reader/judge)",
+                           "LoCoMo / LongMemEval-S reader runs"], **rep}
     pathlib.Path(a.out).write_text(json.dumps(rep, indent=2) + "\n")
     with open(F.OUT / "f1_detail.jsonl", "w") as f:
         for r in detail:

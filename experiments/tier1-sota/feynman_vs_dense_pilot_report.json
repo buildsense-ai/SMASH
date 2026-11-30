@@ -1,0 +1,961 @@
+{
+  "title": "F1 pilot: can BM25 + LLM Feynman index cards replace dense embeddings? (LoCoMo-Plus retrieval-only)",
+  "headline": {
+    "verdict": "SUBSTITUTION_KILL; complement not GO; STOP at F1: neither GO gate passed; no test281 card generation, no F2",
+    "heldout80_cue_in_window": {
+      "arm1_bm25_only": "43/80 (top-5 31)",
+      "arm2_bm25_3small": "73/80 (top-5 55)",
+      "dense_only": "76/80 (top-5 63)",
+      "arm3_bm25_cards": "55/80 (top-5 36)",
+      "arm3b_cards_tags": "58/80 (top-5 36)",
+      "arm4_bm25_3small_cards": "76/80 (top-5 55)"
+    },
+    "total_openai_usd": 0.194111,
+    "reading": "Write-time LLM index cards do not replace the dense lane. Swapping the 6 dense lanes for 6 BM25 card lanes loses 18 cues on heldout-80 (73 -> 55) and gains none, though cards still add 12 cues over BM25 alone (43 -> 55). As a complement, cards add 3 cues over the frozen split (73 -> 76, McNemar p = 0.25) without moving cue top-5 (55). That only matches dense-only (76/80), so it misses the pre-registered bar."
+  },
+  "disclosures": [
+    "heldout-80 has served as the dev set for five earlier addenda: every F1 number here is exploratory. No confirmatory test281 number exists because no GO gate passed (test281 cue cards were never generated).",
+    "Card text is index-only. Every window is packed from verbatim source turns, so a wrong card can cause a wrong retrieval but never a wrong fact in context.",
+    "Leak check (Fable: cue/background ratio <= 1.5) FAILS on card rate. The writer carded 71% of cue turns vs 25% of background turns; mean card length is matched. Cue sessions are 1-2 turn inserts built around one durable disclosure, so the gap is structural rather than a trigger leak (the writer never sees a trigger). It favours the card arms, so the substitution KILL is conservative.",
+    "The writer prompt (verbatim from Fable) lists 'goal' and 'value' among durable information types, two of the four LoCoMo-Plus relation types. The tag vocabulary contains none of the four.",
+    "Validation: a card is rejected on a bad turn ordinal, a missing quote, a quote over 300 bytes, or a quote that is not an exact substring after plain(). Over-long questions/implies and out-of-vocabulary tags are dropped item by item and counted; the card itself is kept.",
+    "4 of 272 background sessions returned JSON without a valid cards list (finish_reason stop, no truncation); each was re-written as two contiguous halves and the parent output was discarded.",
+    "LoCoMo card rows reuse Fable's RRF (k=40, BM25 weight 0.85) with the card ranking in place of the dense ranking. About 75% of turns carry no card, so their card ranks are arbitrary ties. That is why hybrid_bm25_cards is below BM25 alone; it reflects card coverage, not a tuned fusion.",
+    "Arm 1 in the primary table keeps the pv2_lib lane order kw x6 then pm x6 (the reported 43/80). Arms 2-4 interleave the two lanes per hypothesis, exactly as the frozen split window."
+  ],
+  "freeze": "experiments/tier1-sota/feynman_f1_freeze.json (committed before any paid call)",
+  "writer_model": "openai/gpt-4o-mini-2024-07-18",
+  "embedding_model_reused": "text-embedding-3-small (cached vectors, $0)",
+  "not_run": [
+    "test281 card generation and retrieval confirmation (F1b)",
+    "F2 end-to-end (selector/reader/judge)",
+    "LoCoMo / LongMemEval-S reader runs"
+  ],
+  "splits": {
+    "heldout80": {
+      "n": 80,
+      "categories": {
+        "causal": 20,
+        "state": 20,
+        "goal": 20,
+        "value": 20
+      },
+      "arms": {
+        "arm1_bm25_12": {
+          "cue_in_window": 43,
+          "n": 80,
+          "wilson95": [
+            0.429,
+            0.6425
+          ],
+          "cue_top1": 14,
+          "cue_top3": 28,
+          "cue_top5": 31,
+          "median_first_pos": 2.0,
+          "by_category": {
+            "causal": 10,
+            "state": 9,
+            "goal": 14,
+            "value": 10
+          },
+          "mean_records": 23.66,
+          "misses": [
+            44,
+            45,
+            48,
+            49,
+            53,
+            54,
+            56,
+            57,
+            58,
+            59,
+            140,
+            142,
+            143,
+            144,
+            145,
+            146,
+            150,
+            151,
+            154,
+            157,
+            159,
+            241,
+            244,
+            246,
+            251,
+            255,
+            258,
+            340,
+            341,
+            342,
+            345,
+            348,
+            352,
+            353,
+            354,
+            358,
+            359
+          ]
+        },
+        "arm2_bm25_dense": {
+          "cue_in_window": 73,
+          "n": 80,
+          "wilson95": [
+            0.8302,
+            0.957
+          ],
+          "cue_top1": 16,
+          "cue_top3": 42,
+          "cue_top5": 55,
+          "median_first_pos": 1.0,
+          "by_category": {
+            "causal": 18,
+            "state": 19,
+            "goal": 19,
+            "value": 17
+          },
+          "mean_records": 25.16,
+          "misses": [
+            48,
+            56,
+            145,
+            251,
+            342,
+            352,
+            358
+          ]
+        },
+        "dense_only_6": {
+          "cue_in_window": 76,
+          "n": 80,
+          "wilson95": [
+            0.8784,
+            0.9804
+          ],
+          "cue_top1": 35,
+          "cue_top3": 57,
+          "cue_top5": 63,
+          "median_first_pos": 1.0,
+          "by_category": {
+            "causal": 18,
+            "state": 19,
+            "goal": 20,
+            "value": 19
+          },
+          "mean_records": 25.71,
+          "misses": [
+            48,
+            56,
+            145,
+            352
+          ]
+        },
+        "arm3_bm25_cards": {
+          "cue_in_window": 55,
+          "n": 80,
+          "wilson95": [
+            0.5793,
+            0.7785
+          ],
+          "cue_top1": 13,
+          "cue_top3": 22,
+          "cue_top5": 36,
+          "median_first_pos": 4.0,
+          "by_category": {
+            "causal": 14,
+            "state": 11,
+            "goal": 19,
+            "value": 11
+          },
+          "mean_records": 23.6,
+          "misses": [
+            48,
+            54,
+            56,
+            57,
+            58,
+            59,
+            140,
+            142,
+            144,
+            145,
+            146,
+            150,
+            154,
+            157,
+            159,
+            251,
+            340,
+            342,
+            345,
+            348,
+            352,
+            353,
+            354,
+            358,
+            359
+          ]
+        },
+        "arm3b_cards_tags": {
+          "cue_in_window": 58,
+          "n": 80,
+          "wilson95": [
+            0.6186,
+            0.8108
+          ],
+          "cue_top1": 13,
+          "cue_top3": 23,
+          "cue_top5": 36,
+          "median_first_pos": 4.0,
+          "by_category": {
+            "causal": 14,
+            "state": 14,
+            "goal": 19,
+            "value": 11
+          },
+          "mean_records": 23.76,
+          "misses": [
+            48,
+            54,
+            56,
+            57,
+            58,
+            59,
+            140,
+            142,
+            144,
+            145,
+            146,
+            157,
+            251,
+            340,
+            342,
+            345,
+            348,
+            352,
+            353,
+            354,
+            358,
+            359
+          ]
+        },
+        "arm4_complement": {
+          "cue_in_window": 76,
+          "n": 80,
+          "wilson95": [
+            0.8784,
+            0.9804
+          ],
+          "cue_top1": 19,
+          "cue_top3": 44,
+          "cue_top5": 55,
+          "median_first_pos": 1.0,
+          "by_category": {
+            "causal": 20,
+            "state": 19,
+            "goal": 19,
+            "value": 18
+          },
+          "mean_records": 24.66,
+          "misses": [
+            145,
+            251,
+            352,
+            358
+          ]
+        },
+        "diag_cards_only_6": {
+          "cue_in_window": 56,
+          "n": 80,
+          "wilson95": [
+            0.5923,
+            0.7894
+          ],
+          "cue_top1": 11,
+          "cue_top3": 31,
+          "cue_top5": 40,
+          "median_first_pos": 2.0,
+          "by_category": {
+            "causal": 16,
+            "state": 14,
+            "goal": 16,
+            "value": 10
+          },
+          "mean_records": 22.4,
+          "misses": [
+            46,
+            54,
+            56,
+            57,
+            140,
+            142,
+            144,
+            145,
+            146,
+            157,
+            245,
+            247,
+            251,
+            256,
+            340,
+            342,
+            345,
+            346,
+            347,
+            348,
+            352,
+            353,
+            354,
+            358
+          ]
+        },
+        "diag_arm3_noquote": {
+          "cue_in_window": 56,
+          "n": 80,
+          "wilson95": [
+            0.5923,
+            0.7894
+          ],
+          "cue_top1": 14,
+          "cue_top3": 23,
+          "cue_top5": 35,
+          "median_first_pos": 4.0,
+          "by_category": {
+            "causal": 15,
+            "state": 12,
+            "goal": 18,
+            "value": 11
+          },
+          "mean_records": 23.64,
+          "misses": [
+            44,
+            48,
+            54,
+            56,
+            57,
+            140,
+            142,
+            145,
+            146,
+            150,
+            154,
+            157,
+            159,
+            251,
+            254,
+            340,
+            342,
+            345,
+            347,
+            348,
+            352,
+            353,
+            354,
+            358
+          ]
+        }
+      },
+      "paired_mcnemar": {
+        "arm3_bm25_cards_vs_arm2_bm25_dense": {
+          "n_shared": 80,
+          "first_only": 0,
+          "second_only": 18,
+          "exact_p": 7.62939453125e-06,
+          "first_acc": 0.6875,
+          "second_acc": 0.9125
+        },
+        "arm3b_cards_tags_vs_arm2_bm25_dense": {
+          "n_shared": 80,
+          "first_only": 0,
+          "second_only": 15,
+          "exact_p": 6.103515625e-05,
+          "first_acc": 0.725,
+          "second_acc": 0.9125
+        },
+        "arm4_complement_vs_arm2_bm25_dense": {
+          "n_shared": 80,
+          "first_only": 3,
+          "second_only": 0,
+          "exact_p": 0.25,
+          "first_acc": 0.95,
+          "second_acc": 0.9125
+        },
+        "arm3_bm25_cards_vs_arm1_bm25_12": {
+          "n_shared": 80,
+          "first_only": 12,
+          "second_only": 0,
+          "exact_p": 0.00048828125,
+          "first_acc": 0.6875,
+          "second_acc": 0.5375
+        }
+      }
+    },
+    "dev40": {
+      "n": 40,
+      "categories": {
+        "causal": 10,
+        "state": 10,
+        "goal": 10,
+        "value": 10
+      },
+      "arms": {
+        "arm1_bm25_12": {
+          "cue_in_window": 27,
+          "n": 40,
+          "wilson95": [
+            0.5202,
+            0.7992
+          ],
+          "cue_top1": 11,
+          "cue_top3": 18,
+          "cue_top5": 19,
+          "median_first_pos": 1.0,
+          "by_category": {
+            "causal": 8,
+            "state": 6,
+            "goal": 6,
+            "value": 7
+          },
+          "mean_records": 23.75,
+          "misses": [
+            62,
+            94,
+            110,
+            113,
+            127,
+            131,
+            209,
+            226,
+            265,
+            271,
+            317,
+            378,
+            389
+          ]
+        },
+        "arm2_bm25_dense": {
+          "cue_in_window": 38,
+          "n": 40,
+          "wilson95": [
+            0.835,
+            0.9862
+          ],
+          "cue_top1": 13,
+          "cue_top3": 21,
+          "cue_top5": 26,
+          "median_first_pos": 2.0,
+          "by_category": {
+            "causal": 10,
+            "state": 8,
+            "goal": 10,
+            "value": 10
+          },
+          "mean_records": 25.12,
+          "misses": [
+            110,
+            127
+          ]
+        },
+        "dense_only_6": {
+          "cue_in_window": 39,
+          "n": 40,
+          "wilson95": [
+            0.8712,
+            0.9956
+          ],
+          "cue_top1": 17,
+          "cue_top3": 30,
+          "cue_top5": 34,
+          "median_first_pos": 1.0,
+          "by_category": {
+            "causal": 10,
+            "state": 9,
+            "goal": 10,
+            "value": 10
+          },
+          "mean_records": 25.38,
+          "misses": [
+            110
+          ]
+        },
+        "arm3_bm25_cards": {
+          "cue_in_window": 35,
+          "n": 40,
+          "wilson95": [
+            0.7389,
+            0.9454
+          ],
+          "cue_top1": 11,
+          "cue_top3": 17,
+          "cue_top5": 24,
+          "median_first_pos": 3.0,
+          "by_category": {
+            "causal": 10,
+            "state": 8,
+            "goal": 8,
+            "value": 9
+          },
+          "mean_records": 23.52,
+          "misses": [
+            127,
+            131,
+            209,
+            226,
+            378
+          ]
+        },
+        "arm3b_cards_tags": {
+          "cue_in_window": 37,
+          "n": 40,
+          "wilson95": [
+            0.8014,
+            0.9742
+          ],
+          "cue_top1": 12,
+          "cue_top3": 19,
+          "cue_top5": 25,
+          "median_first_pos": 2.0,
+          "by_category": {
+            "causal": 10,
+            "state": 8,
+            "goal": 9,
+            "value": 10
+          },
+          "mean_records": 23.48,
+          "misses": [
+            127,
+            131,
+            226
+          ]
+        },
+        "arm4_complement": {
+          "cue_in_window": 38,
+          "n": 40,
+          "wilson95": [
+            0.835,
+            0.9862
+          ],
+          "cue_top1": 13,
+          "cue_top3": 24,
+          "cue_top5": 27,
+          "median_first_pos": 2.0,
+          "by_category": {
+            "causal": 10,
+            "state": 8,
+            "goal": 10,
+            "value": 10
+          },
+          "mean_records": 24.32,
+          "misses": [
+            110,
+            127
+          ]
+        },
+        "diag_cards_only_6": {
+          "cue_in_window": 34,
+          "n": 40,
+          "wilson95": [
+            0.7093,
+            0.9294
+          ],
+          "cue_top1": 8,
+          "cue_top3": 20,
+          "cue_top5": 25,
+          "median_first_pos": 2.0,
+          "by_category": {
+            "causal": 10,
+            "state": 7,
+            "goal": 9,
+            "value": 8
+          },
+          "mean_records": 21.95,
+          "misses": [
+            127,
+            131,
+            134,
+            209,
+            378,
+            397
+          ]
+        },
+        "diag_arm3_noquote": {
+          "cue_in_window": 32,
+          "n": 40,
+          "wilson95": [
+            0.6524,
+            0.895
+          ],
+          "cue_top1": 11,
+          "cue_top3": 20,
+          "cue_top5": 23,
+          "median_first_pos": 1.5,
+          "by_category": {
+            "causal": 10,
+            "state": 7,
+            "goal": 7,
+            "value": 8
+          },
+          "mean_records": 23.68,
+          "misses": [
+            113,
+            127,
+            131,
+            209,
+            226,
+            265,
+            334,
+            378
+          ]
+        }
+      },
+      "paired_mcnemar": {
+        "arm3_bm25_cards_vs_arm2_bm25_dense": {
+          "n_shared": 40,
+          "first_only": 1,
+          "second_only": 4,
+          "exact_p": 0.375,
+          "first_acc": 0.875,
+          "second_acc": 0.95
+        },
+        "arm3b_cards_tags_vs_arm2_bm25_dense": {
+          "n_shared": 40,
+          "first_only": 1,
+          "second_only": 2,
+          "exact_p": 1.0,
+          "first_acc": 0.925,
+          "second_acc": 0.95
+        },
+        "arm4_complement_vs_arm2_bm25_dense": {
+          "n_shared": 40,
+          "first_only": 0,
+          "second_only": 0,
+          "exact_p": 1.0,
+          "first_acc": 0.95,
+          "second_acc": 0.95
+        },
+        "arm3_bm25_cards_vs_arm1_bm25_12": {
+          "n_shared": 40,
+          "first_only": 8,
+          "second_only": 0,
+          "exact_p": 0.0078125,
+          "first_acc": 0.875,
+          "second_acc": 0.675
+        }
+      }
+    }
+  },
+  "cards": {
+    "background": {
+      "sessions": 272,
+      "turns": 5882,
+      "writer_calls": 280,
+      "session_splits": 4,
+      "parse_failures": 0,
+      "cards_returned": 1499,
+      "cards_valid": 1463,
+      "card_validation_pass_rate": 0.976,
+      "rejections": {
+        "rej_bad_turn": 0,
+        "rej_not_dict": 0,
+        "rej_quote_missing": 0,
+        "rej_quote_not_substring": 36,
+        "rej_quote_too_long": 0
+      },
+      "cards_rejected": 36,
+      "item_level_drops": {
+        "item_implies_dropped": 3,
+        "item_over_count": 0,
+        "item_question_dropped": 0,
+        "item_tag_oov": 244
+      },
+      "extra_keys": 0,
+      "carded_turns": 1463,
+      "card_rate": 0.2487,
+      "mean_card_chars": 350.4,
+      "mean_tags_per_card": 2.98
+    },
+    "cue": {
+      "sessions": 120,
+      "turns": 225,
+      "writer_calls": 120,
+      "session_splits": 0,
+      "parse_failures": 0,
+      "cards_returned": 160,
+      "cards_valid": 160,
+      "card_validation_pass_rate": 1.0,
+      "rejections": {
+        "rej_bad_turn": 0,
+        "rej_not_dict": 0,
+        "rej_quote_missing": 0,
+        "rej_quote_not_substring": 0,
+        "rej_quote_too_long": 0
+      },
+      "cards_rejected": 0,
+      "item_level_drops": {
+        "item_implies_dropped": 0,
+        "item_over_count": 0,
+        "item_question_dropped": 0,
+        "item_tag_oov": 34
+      },
+      "extra_keys": 0,
+      "carded_turns": 160,
+      "card_rate": 0.7111,
+      "mean_card_chars": 359.4,
+      "mean_tags_per_card": 3.38
+    },
+    "all": {
+      "sessions": 392,
+      "turns": 6107,
+      "writer_calls": 400,
+      "session_splits": 4,
+      "parse_failures": 0,
+      "cards_returned": 1659,
+      "cards_valid": 1623,
+      "card_validation_pass_rate": 0.9783,
+      "rejections": {
+        "rej_bad_turn": 0,
+        "rej_not_dict": 0,
+        "rej_quote_missing": 0,
+        "rej_quote_not_substring": 36,
+        "rej_quote_too_long": 0
+      },
+      "cards_rejected": 36,
+      "item_level_drops": {
+        "item_implies_dropped": 3,
+        "item_over_count": 0,
+        "item_question_dropped": 0,
+        "item_tag_oov": 278
+      },
+      "extra_keys": 0,
+      "carded_turns": 1623,
+      "card_rate": 0.2658,
+      "mean_card_chars": 351.3,
+      "mean_tags_per_card": 3.02
+    },
+    "leak_check": {
+      "card_rate_ratio_cue_over_bg": 2.859,
+      "mean_card_chars_ratio_cue_over_bg": 1.026,
+      "pass_ratio_le_1_5": false
+    }
+  },
+  "gates": {
+    "rules": {
+      "substitution_go": "arm3 or arm3b >= 69/80 AND that arm's cue-top-5 >= 50/80 AND >= 35/40 on dev40",
+      "substitution_kill": "arm3 AND arm3b both <= 60/80",
+      "substitution_partial": "otherwise (61-68): no F2 for arm 3",
+      "complement_go": "arm4 >= 75/80 AND arm4 cue-top-5 >= 60/80",
+      "task_contract_substitution_go": "arm3 >= 69/80 (feynman_pilot_task.md; Fable's gate above is binding and stricter)",
+      "neither_go": "STOP at F1: no test281, no F2"
+    },
+    "substitution": {
+      "arm3_bm25_cards": {
+        "heldout80": 55,
+        "top5": 36,
+        "dev40": 35,
+        "go": false
+      },
+      "arm3b_cards_tags": {
+        "heldout80": 58,
+        "top5": 36,
+        "dev40": 37,
+        "go": false
+      }
+    },
+    "substitution_go": false,
+    "substitution_kill": true,
+    "substitution_verdict": "SUBSTITUTION_KILL",
+    "task_contract_substitution_go": false,
+    "complement": {
+      "heldout80": 76,
+      "top5": 55,
+      "go": false
+    },
+    "complement_go": false,
+    "any_go": false,
+    "decision": "STOP at F1: neither GO gate passed; no test281 card generation, no F2"
+  },
+  "archived_deepseek_queries_heldout80": {
+    "note": "480 archived DeepSeek (thinking=low) queries; each query feeds both lanes of its pair; reference values: arm1 = 54, arm2 = 71 (P0)",
+    "arms": {
+      "arm1_bm25_6": {
+        "cue_in_window": 54,
+        "n": 80,
+        "wilson95": [
+          0.5664,
+          0.7676
+        ],
+        "cue_top1": 17,
+        "cue_top3": 34,
+        "cue_top5": 41,
+        "median_first_pos": 1.0,
+        "by_category": {
+          "causal": 13,
+          "state": 16,
+          "goal": 15,
+          "value": 10
+        },
+        "mean_records": 24.74
+      },
+      "arm2_bm25_dense": {
+        "cue_in_window": 71,
+        "n": 80,
+        "wilson95": [
+          0.7998,
+          0.9397
+        ],
+        "cue_top1": 17,
+        "cue_top3": 47,
+        "cue_top5": 56,
+        "median_first_pos": 1.0,
+        "by_category": {
+          "causal": 19,
+          "state": 20,
+          "goal": 18,
+          "value": 14
+        },
+        "mean_records": 25.65
+      },
+      "arm3_bm25_cards": {
+        "cue_in_window": 62,
+        "n": 80,
+        "wilson95": [
+          0.6721,
+          0.8527
+        ],
+        "cue_top1": 17,
+        "cue_top3": 40,
+        "cue_top5": 45,
+        "median_first_pos": 2.0,
+        "by_category": {
+          "causal": 17,
+          "state": 17,
+          "goal": 17,
+          "value": 11
+        },
+        "mean_records": 23.88
+      },
+      "arm4_complement": {
+        "cue_in_window": 71,
+        "n": 80,
+        "wilson95": [
+          0.7998,
+          0.9397
+        ],
+        "cue_top1": 24,
+        "cue_top3": 48,
+        "cue_top5": 56,
+        "median_first_pos": 1.0,
+        "by_category": {
+          "causal": 19,
+          "state": 20,
+          "goal": 18,
+          "value": 14
+        },
+        "mean_records": 25.21
+      }
+    }
+  },
+  "locomo_evidence_delivery_8kb": {
+    "bm25": {
+      "cat1_4": "1217/1535",
+      "cat1_4_rate": 0.7928,
+      "cat1": "98/282",
+      "cat2": "278/320",
+      "cat3": "33/92",
+      "cat4": "808/841",
+      "cat5": "429/446",
+      "cat1_rate": 0.3475
+    },
+    "dense": {
+      "cat1_4": "1108/1535",
+      "cat1_4_rate": 0.7218,
+      "cat1": "93/282",
+      "cat2": "250/320",
+      "cat3": "47/92",
+      "cat4": "718/841",
+      "cat5": "377/446",
+      "cat1_rate": 0.3298
+    },
+    "hybrid_bm25_dense": {
+      "cat1_4": "1266/1535",
+      "cat1_4_rate": 0.8248,
+      "cat1": "115/282",
+      "cat2": "292/320",
+      "cat3": "49/92",
+      "cat4": "810/841",
+      "cat5": "432/446",
+      "cat1_rate": 0.4078
+    },
+    "cards_only": {
+      "cat1_4": "584/1535",
+      "cat1_4_rate": 0.3805,
+      "cat1": "29/282",
+      "cat2": "130/320",
+      "cat3": "15/92",
+      "cat4": "410/841",
+      "cat5": "208/446",
+      "cat1_rate": 0.1028
+    },
+    "hybrid_bm25_cards": {
+      "cat1_4": "957/1535",
+      "cat1_4_rate": 0.6235,
+      "cat1": "58/282",
+      "cat2": "230/320",
+      "cat3": "28/92",
+      "cat4": "641/841",
+      "cat5": "345/446",
+      "cat1_rate": 0.2057
+    },
+    "hybrid_bm25card_dense": {
+      "cat1_4": "1274/1535",
+      "cat1_4_rate": 0.83,
+      "cat1": "120/282",
+      "cat2": "292/320",
+      "cat3": "49/92",
+      "cat4": "813/841",
+      "cat5": "435/446",
+      "cat1_rate": 0.4255
+    },
+    "spend_gate": {
+      "rule": "pay for a LoCoMo reader run only if the card substitution (hybrid_bm25_cards) delivers all gold evidence on >= 82.5% of Cat 1-4 AND >= 46% of Cat 1",
+      "pass": false
+    }
+  },
+  "spend": {
+    "ledger": "runs/feynman-pilot/openai_spend_ledger.jsonl",
+    "calls": 520,
+    "total_usd": 0.194111,
+    "hard_cap_usd": 2.0,
+    "models": [
+      "openai/gpt-4o-mini-2024-07-18"
+    ],
+    "by_stage": {
+      "cards_f1|openai/gpt-4o-mini-2024-07-18": {
+        "calls": 398,
+        "usd": 0.183623,
+        "prompt_tokens": 534999,
+        "completion_tokens": 172417
+      },
+      "qtags_dev40|openai/gpt-4o-mini-2024-07-18": {
+        "calls": 40,
+        "usd": 0.003275,
+        "prompt_tokens": 14827,
+        "completion_tokens": 1751
+      },
+      "qtags_heldout80|openai/gpt-4o-mini-2024-07-18": {
+        "calls": 80,
+        "usd": 0.006521,
+        "prompt_tokens": 29920,
+        "completion_tokens": 3388
+      },
+      "smoke|openai/gpt-4o-mini-2024-07-18": {
+        "calls": 2,
+        "usd": 0.000692,
+        "prompt_tokens": 1879,
+        "completion_tokens": 684
+      }
+    }
+  }
+}

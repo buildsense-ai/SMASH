@@ -381,6 +381,44 @@ any `test281` API call. Report: [`plus_v2_sota_401_report.json`](plus_v2_sota_40
 - Top-1 selection is still the bottleneck: when the top-1 quote is not the cue, the reader is almost always wrong
   (3/77 on `test281`). `goal` is the weakest category (32/70).
 
+## Addendum v7: F1 Feynman-vs-Dense pilot (retrieval-only, KILL at F1)
+
+Question: can BM25 over write-time LLM "Feynman index cards" replace the dense `text-embedding-3-small` lanes?
+Freeze (writer prompt, tag vocabulary, arms, gates): [`feynman_f1_freeze.json`](feynman_f1_freeze.json), committed
+in `9f2d4368` before any paid call. Report: [`feynman_vs_dense_pilot_report.json`](feynman_vs_dense_pilot_report.json).
+Scripts: [`scripts/feynman_pilot/`](scripts/feynman_pilot/) (`f1_cards.py --split f1`, then `f1_eval.py`, which runs
+offline at $0).
+
+- **Change one thing.** `gpt-4o-mini-2024-07-18` (temperature 0, JSON mode) wrote cards once per session for the
+  272 background sessions and the 120 `heldout-80` + `dev40` cue sessions. It never sees later sessions or any
+  trigger. Every card quotes an exact substring of its turn, checked mechanically: 1,623 of 1,659 cards passed
+  (97.8%; all 36 rejects were non-substring quotes). Card text is **index-only**: the window still packs verbatim
+  turns with the frozen 12-lane / 600-char / 8,192 B pipeline and the cached gpt-4o P1 queries.
+- **Cost.** **$0.194** of the $2.00 hard cap (520 calls, `gpt-4o-mini-2024-07-18` only; ledger
+  `runs/feynman-pilot/openai_spend_ledger.jsonl`).
+
+| `heldout-80` arm (lanes per hypothesis) | Cue in window | Top-1 / top-5 | causal / state / goal / value | `dev40` |
+| :--- | ---: | :--- | :--- | ---: |
+| 1. BM25(turn; kw) + BM25(turn; past_message), 0 embeddings | 43/80 | 14 / 31 | 10, 9, 14, 10 | 27/40 |
+| 2. BM25(turn; kw) + dense(past_message), frozen split | 73/80 | 16 / 55 | 18, 19, 19, 17 | 38/40 |
+| Dense only, 6 lanes | 76/80 | 35 / 63 | 18, 19, 20, 19 | 39/40 |
+| **3. BM25(turn; kw) + BM25(card; past_message), 0 embeddings** | **55/80** | 13 / 36 | 14, 11, 19, 11 | 35/40 |
+| 3b. as 3 + closed-vocabulary tags on both sides | 58/80 | 13 / 36 | 14, 14, 19, 11 | 37/40 |
+| **4. BM25(turn + card; kw) + dense(past_message)** | **76/80** | 19 / 55 | 20, 19, 19, 18 | 38/40 |
+
+- **Substitution KILL.** Arms 3 and 3b are both ≤ 60/80. Arm 3 vs Arm 2: 0 cues gained, 18 lost (McNemar
+  p < 10⁻⁴). Cards are better than nothing (Arm 3 vs Arm 1: +12, p = 0.0005) but do not replace the dense lane.
+- **Complement not GO.** Arm 4 reaches 76/80 (+3 vs Arm 2, p = 0.25) but cue top-5 stays at 55 (gate: ≥ 75 and
+  ≥ 60). This only matches dense-only (76/80). Per the frozen gates: **STOP at F1**. No `test281` cards, no F2.
+- **Archived DeepSeek queries** (480, $0): Arm 1 = 54, Arm 2 = 71, Arm 3 = 62, Arm 4 = 71.
+- **LoCoMo** (all gold evidence within 8 kB, Cat 1–4, $0): BM25 79.3%, BM25 + dense 82.5%, BM25 + cards 62.3%, BM25
+  with cards + dense 83.0%. The card-substitution spend gate (≥ 82.5% and Cat 1 ≥ 46%) fails. About 75% of turns
+  carry no card, so the card ranking is mostly ties.
+- **Disclosures.** `heldout-80` is a reused dev set, so these numbers are exploratory. The leak check **fails** on
+  card rate: 71% of cue turns vs 25% of background turns got a card (ratio 2.86 > 1.5), with card length matched.
+  This favours the card arms, so the KILL is conservative. Fable's verbatim writer prompt lists `goal` and `value`
+  as durable information types. Full list in the report.
+
 ## Comparability tiers
 
 1. **Tier 1 (official judge, pinned OpenAI reader and embeddings):** LME-S full-500 / unseen-246; LoCoMo
