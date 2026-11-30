@@ -1,0 +1,48 @@
+{
+  "schema": "tier1-sota/freeze_lme/v1",
+  "created_utc": "2026-11-30T07:28:46Z",
+  "purpose": "Freeze of the winning Phase 1b LongMemEval-S config, recorded and committed BEFORE any API call on the 246 unseen questions (second-use holdout: used once before for the Opt A' vs E2 blind test; never used to tune the reader, the template or rank_k).",
+  "frozen_config": {
+    "arm": "optav2r",
+    "retrieval": "frozen E2 M-Hybrid (text-embedding-3-small dense + BM25 RRF k=40, w_bm25=0.85, date-window probe 0.008), budget 16,384 B, +/-1 neighbours",
+    "packing": "opta_v2 rank-aware: assistant +/-1 neighbour truncated to 200 B only if its own RRF rank > rank_k",
+    "rank_k": 5,
+    "trunc_bytes": 200,
+    "reader": "openai/gpt-4o-2024-08-06, temperature 0, max_tokens 1000, response_format json_object, evidence-first-v2 template (lme mode)",
+    "judge": "openai/gpt-4o-2024-08-06, temperature 0, max_tokens 10, verbatim official evaluate_qa.py prompts"
+  },
+  "frozen_code_sha256": {
+    "runs/sota-push/run_lme.py": "f4099e907ddd79f146a2e67dc4e6e0a72cd24e1ddc04c06c881a3a0d325721b7",
+    "runs/sota-push/evidence_reader.py": "2947d3a16e3c731d181a039d1d9042913e46fb816b11d3857c7e21a4d44bbb57",
+    "runs/sota-push/opta_v2_packer.py": "97763672a764a13cc2b473828f883f0f3e20a16c926cfd5018c60bb588e2c0c6",
+    "runs/sota-push/lme_common.py": "6ebe4f1a8a661ec966282f7d56802ded412c492e315271d546774c5ddce2af5e",
+    "runs/sota-push/sp_lib.py": "98b5f889efcda25ac61fbc4e460ad8a9abb54e5e7b0fd6251188b5ff75ebfe6f",
+    "runs/sota-push/sp_cache.py": "9aacfa15e59d722af3431dfb649eaff50ce50d12c5d583733ecf9498cc10a728"
+  },
+  "rank_k_selection": {
+    "rule": "maximise share of seen-254 questions whose gold turns are all delivered in full, subject to SSA all-full >= 15/16; grid {0,5,10,20,30,50,100,inf}",
+    "audit": "p0_k_audit.json (offline, $0)",
+    "chosen": 5,
+    "e2_parity_mismatches": 0
+  },
+  "dev_history_seen254": {
+    "v1_template": {
+      "e2r": "206/254, abstention 20/30 (guardrail FAIL)",
+      "optav2r": "207/254, abstention 20/30 (guardrail FAIL)"
+    },
+    "revision": "single permitted template revision -> evidence-first-v2 (explicit premise check; 9/10 v1 abstention misses were false-premise entity substitutions)",
+    "v2_template": {
+      "e2r": "207/254, abstention 24/30 (FAIL)",
+      "optav2r": "217/254 (85.43%), abstention 26/30, SSA 16/16, SSU loss 0 (ALL PASS)",
+      "selbr_optav2r_mini": "218/254, abstention 25/30 (FAIL), +1 net vs optav2r (McNemar p=1.0)"
+    },
+    "selection_rule": "highest seen-254 accuracy among configs passing all guardrails (abstention >= 26/30, seen SSA >= 15/16, SSU drop <= 2)"
+  },
+  "unseen_ids_sha256": "5ca60eb4fd386e1eb8176f12a2b6fa92e9d05efc84ca5396aa286e38463be760",
+  "n_unseen": 246,
+  "phase3_guardrails_full500": {
+    "abstention": ">= 26/30",
+    "single-session-assistant": ">= 54/56"
+  },
+  "measured_spend_at_freeze_usd": 19.0877
+}
