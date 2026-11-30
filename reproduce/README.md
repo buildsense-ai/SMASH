@@ -14,7 +14,7 @@ or in a directory you name.
 | `guard_parity.py` | Compares the Go guards in `core/guard` with the archived harness guards (step 6) | `reports/guard_parity_report.json` |
 | `locomo_rescore.py` | Checks every LoCoMo and LoCoMo-Plus grade against the archived answer (step 7) | `reports/locomo_rescore_report.json` |
 | `gateway/` | `router.py`, an OpenAI-compatible model router that stands in for the original private gateway: replays the archive, or forwards to your providers ([README](gateway/README.md)) | |
-| `tools/pack_model_calls.py` | Maintainer tool that packed `artifacts/model-calls/` from a checkout of the internal repository | |
+| `tools/pack_model_calls.py` | Maintainer tool that packed `artifacts/model-calls/` from a checkout of the internal repository (`--feynman`: the Feynman study's run state from this repository) | |
 
 ## What each step proves
 

@@ -33,7 +33,7 @@
 | `p1-live-eval/internal/` | 因果 2×2 各单元的输入 | |
 | `arch-hardening/closure-aware-branch/` | 内部服务上 PostgreSQL 闭包门控测试的报告（90 个单元中泄漏 64 → 0） | §4.4，附录 B.5 |
 | `pledgemem-bench/` | 内部基准仓库 `8500fb8` 版本的归档：Pi 智能体运行框架，以及 LoCoMo 表每一行和 Pareto 审计中 LoCoMo-Plus 各行背后的逐题输出（[ARCHIVE.md](pledgemem-bench/ARCHIVE.md)） | LoCoMo 表（附录 D），图 3a |
-| `model-calls/` | v10–v13 的运行状态，上游从未提交：每次模型调用一条记录、计费账本和 `prepared.json`，打包为确定性归档，每个成员的 SHA-256 记录在 `MANIFEST.json` 中 | 第 4–5 步的输入 |
+| `model-calls/` | v10–v13 的运行状态，上游从未提交：每次模型调用一条记录、计费账本和 `prepared.json`，打包为确定性归档，每个成员的 SHA-256 记录在 `MANIFEST.json` 中；另含 `feynman-edges.tar.gz`，即 Feynman 边发现实验（§5.3，见[其 README](../experiments/feynman-edges/README.md)）的运行状态 | 第 4–5 步的输入 |
 | `encoders/` | 从 `core/knowledge`（内部版本 `606bd87`）到 block S 所用 `d8613e7` 编码器的补丁，附每个文件的 SHA-256 | 第 3 步的输入 |
 
 各套件的数据划分、对照和评分细节见 [`paper/reproducibility/README.md`](../paper/reproducibility/README.md)。
@@ -48,7 +48,7 @@
 | `per_prompt*.jsonl` | 每次模型调用一条已评分的记录 |
 | `*.py`、`run.sh` | 运行脚本，与当时运行的完全一致 |
 
-`work*/` 运行状态不在这里。v10–v13 的运行状态在 `model-calls/` 中；其他套件的运行状态不包含在内。
+`work*/` 运行状态不在这里。v10–v13 以及 Feynman 实验的运行状态在 `model-calls/` 中；其他套件的运行状态不包含在内。
 
 ## 缺口
 

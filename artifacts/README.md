@@ -39,7 +39,7 @@ The files cite paths in the authors' internal repository: `acceptance-artifacts/
 | `p1-live-eval/internal/` | Inputs of the causal 2×2 cells | |
 | `arch-hardening/closure-aware-branch/` | Report of the PostgreSQL closure-gate test on the internal service (64 → 0 leaks over 90 cells) | §4.4, App. B.5 |
 | `pledgemem-bench/` | The internal benchmark repository at `8500fb8`: the Pi-agent harness, and per-question outputs behind every row of the LoCoMo table and the Pareto audit's LoCoMo-Plus rows ([ARCHIVE.md](pledgemem-bench/ARCHIVE.md)) | LoCoMo table (App. D), Fig. 3a |
-| `model-calls/` | The run state of v10–v13, never committed upstream: one record per model call, accounting ledgers and `prepared.json`, in deterministic archives with every member's SHA-256 in `MANIFEST.json` | inputs of steps 4–5 |
+| `model-calls/` | The run state of v10–v13, never committed upstream: one record per model call, accounting ledgers and `prepared.json`, in deterministic archives with every member's SHA-256 in `MANIFEST.json`; also `feynman-edges.tar.gz`, the run state of the Feynman edge-discovery study (§5.3, see [its README](../experiments/feynman-edges/README.md)) | inputs of steps 4–5 |
 | `encoders/` | Patch from `core/knowledge` (internal revision `606bd87`) to the `d8613e7` encoder behind block S, with per-file SHA-256 | input of step 3 |
 
 [`paper/reproducibility/README.md`](../paper/reproducibility/README.md) gives each suite's split,
@@ -55,7 +55,7 @@ controls and scoring in detail.
 | `per_prompt*.jsonl` | One graded record per model call |
 | `*.py`, `run.sh` | The harness, as it ran |
 
-The `work*/` run state is not here. For v10–v13 it is in `model-calls/`. For the other suites it
+The `work*/` run state is not here. For v10–v13 it is in `model-calls/`, as is the Feynman study's. For the other suites it
 is not included.
 
 ## Gaps

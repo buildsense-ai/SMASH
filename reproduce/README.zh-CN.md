@@ -11,7 +11,7 @@
 | `guard_parity.py` | 把 `core/guard` 中的 Go 守卫与归档运行脚本中的守卫对比（第 6 步） | `reports/guard_parity_report.json` |
 | `locomo_rescore.py` | 用归档答案核对每条 LoCoMo 与 LoCoMo-Plus 评分（第 7 步） | `reports/locomo_rescore_report.json` |
 | `gateway/` | `router.py`，一个兼容 OpenAI 接口的模型路由，替代原来的私有网关：从归档中重放，或转发给你的模型服务（[README](gateway/README.md)） | |
-| `tools/pack_model_calls.py` | 维护者工具，从内部仓库的检出中打包 `artifacts/model-calls/` | |
+| `tools/pack_model_calls.py` | 维护者工具，从内部仓库的检出中打包 `artifacts/model-calls/`（`--feynman`：从本仓库打包 Feynman 实验的运行状态） | |
 
 ## 每一步证明什么
 
