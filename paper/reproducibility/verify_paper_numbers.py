@@ -46,6 +46,8 @@ PRIMARY_ARTIFACTS = [
     "artifacts/icml-abc/action-bench-v10-growth/analysis_growth_ds_reasoning.json",
     "artifacts/icml-abc/action-bench-v12-reasoning-arms/analysis_v12_reasoning_arms.json",
     "artifacts/icml-abc/action-bench-v13-unified/analysis_v13_unified.json",
+    "experiments/feynman-edges/reports/authoring.json",
+    "experiments/feynman-edges/reports/final.json",
 ]
 
 
@@ -946,6 +948,30 @@ def main() -> int:
          "fault_U_step_by_step": {**step_table, "delivery_vs_guard_on_raw": {"guard_only": only_guard, "delivery_only": only_delivery, "p_exact_mcnemar_uncorrected": step_p}},
          "unmarked_U": urr["8_counts"]["unmarked_U"], "p_holm": {t: ut[t]["p_holm"] for t in sorted(ut, key=lambda t: int(t[1:]))},
          "corrects_recall_av": {f: [edge_kind(f, "av", "corrects")["tp"], 168] for f in ("explicit", "unmarked")}},
+    )
+
+    # Feynman edge discovery on unmarked revision (pre-registered, experiments/feynman-edges/PREREGISTRATION.md; §5.3)
+    fa = load_json("experiments/feynman-edges/reports/authoring.json")["arms"]
+    fd = load_json("experiments/feynman-edges/reports/final.json")["downstream"]
+    fA, fB = fa["A"], fa["B"]
+    fc = fd["counts"]
+    record(
+        "feynman_edge_discovery_preregistered",
+        fA["unmarked"]["corrects_recall"] == [0, 168] and fA["gates"]["KILL_recall_lt_34"] and not fA["gates"]["GO"]
+        and fB["unmarked"]["corrects_recall"] == [84, 168] and fB["gates"]["GO"]
+        and [fB["P1"][k] for k in ("a_higher", "b_higher")] == [49, 0] and approx(fB["P1"]["p_holm"], 7.1e-15, 1e-16)
+        and fB["unmarked"]["corrects_proposed"] == 1191 and approx(fB["unmarked"]["corrects_precision"], 0.07, 5e-3)
+        and fB["explicit"]["corrects_recall"] == [118, 168]
+        and fB["stale_echo"]["echo_wrong_corrects_scenarios"] == [33, 72]
+        and fB["unmarked"]["g4_non_family_in_closure"] == [456, 4316] and fB["explicit"]["g4_non_family_in_closure"] == [453, 4316]
+        and not any(fB["gates"][g] for g in ("G1_explicit_recall_ge_160", "G2_unmarked_precision_ge_0.80", "G3_echo_wrong_le_7", "G4_rate_le_0.02"))
+        and fc["unmarked|closure_app2_feynman_B|fresh"]["U"] == 86 and fc["unmarked|flat_bm25|fresh"]["U"] == 96
+        and fc["explicit|closure_app2_feynman_B|fresh"]["U"] == 17
+        and all(fc[k]["I"] == 0 for k in fc if k.endswith("|fresh"))
+        and approx(fd["tests"]["P2_B_vs_fresh_flat"]["p_value"], 0.26, 5e-3),
+        {"recall_unmarked": {"A": fA["unmarked"]["corrects_recall"], "B": fB["unmarked"]["corrects_recall"]},
+         "B_precision": fB["unmarked"]["corrects_precision"], "B_gates": fB["gates"],
+         "P2": fd["tests"]["P2_B_vs_fresh_flat"]},
     )
 
     all_ok = all(c["pass"] for c in checks)

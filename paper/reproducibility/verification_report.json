@@ -23,7 +23,9 @@
     "artifacts/p1-live-eval/longmemeval/analysis_heldout100.json": "99df556f0eed8b56e06141e28e692b4c61191daa5f24882f0f5e4e01762dff90",
     "artifacts/p1-live-eval/longmemeval/analysis_multifamily_52.json": "a8e8c06dce2da2607514d2256ebf39cf39e187aff36ded9e3ed4956c75cd5b6b",
     "artifacts/p1-live-eval/pareto-audit/analysis_pareto_audit.json": "cd2b64ba1575880d3b25fa794897f63ee6fd59ec1ff9a56da2023d959dc84420",
-    "artifacts/p1-live-eval/provenance-gate/analysis_provenance_gate.json": "38039768edc999b39b1658302e2f8952e914f737fd76afc8a4c39380f70bdbb0"
+    "artifacts/p1-live-eval/provenance-gate/analysis_provenance_gate.json": "38039768edc999b39b1658302e2f8952e914f737fd76afc8a4c39380f70bdbb0",
+    "experiments/feynman-edges/reports/authoring.json": "f77169f79e86b2b1502e283475ffb1cdc6a29674e9960ceebfe71a1299ccf7a9",
+    "experiments/feynman-edges/reports/final.json": "f1373d02bbf39bddebbe99810d432228ef5d60fceef925b7ec8e1eb8e6cc8813"
   },
   "checks": [
     {
@@ -191,6 +193,20 @@
       "check": "artifact_exists:artifacts/icml-abc/action-bench-v13-unified/analysis_v13_unified.json",
       "detail": {
         "sha256": "4278b88d48c082b530545e3a6d3985c3d62a6a3581b3930fb91f6c38c6de4bf0"
+      },
+      "pass": true
+    },
+    {
+      "check": "artifact_exists:experiments/feynman-edges/reports/authoring.json",
+      "detail": {
+        "sha256": "f77169f79e86b2b1502e283475ffb1cdc6a29674e9960ceebfe71a1299ccf7a9"
+      },
+      "pass": true
+    },
+    {
+      "check": "artifact_exists:experiments/feynman-edges/reports/final.json",
+      "detail": {
+        "sha256": "f1373d02bbf39bddebbe99810d432228ef5d60fceef925b7ec8e1eb8e6cc8813"
       },
       "pass": true
     },
@@ -1084,10 +1100,45 @@
         }
       },
       "pass": true
+    },
+    {
+      "check": "feynman_edge_discovery_preregistered",
+      "detail": {
+        "B_gates": {
+          "G1_explicit_recall_ge_160": false,
+          "G2_unmarked_precision_ge_0.80": false,
+          "G3_echo_wrong_le_7": false,
+          "G4_rate_le_0.02": false,
+          "GO": true,
+          "KILL_recall_lt_34": false,
+          "P1_recall_ge_84": true,
+          "P1_significant_holm": true
+        },
+        "B_precision": 0.0705,
+        "P2": {
+          "a_count": 86,
+          "a_only": 27,
+          "b_count": 96,
+          "b_only": 37,
+          "p_holm": 0.260435,
+          "p_value": 0.260435
+        },
+        "recall_unmarked": {
+          "A": [
+            0,
+            168
+          ],
+          "B": [
+            84,
+            168
+          ]
+        }
+      },
+      "pass": true
     }
   ],
-  "checks_passed": 52,
-  "checks_total": 52,
+  "checks_passed": 55,
+  "checks_total": 55,
   "contract": "pledgemem-v9-reproducibility-verify/1",
   "ok": true
 }

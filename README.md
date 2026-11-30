@@ -67,7 +67,7 @@ public LoCoMo datasets once. Step 8 needs PostgreSQL. Step 9 needs your own prov
 # 1. Core builds and its tests pass
 (cd core && go vet ./... && go test ./...)
 
-# 2. Every headline number in the paper matches the archived analyses (52 checks)
+# 2. Every headline number in the paper matches the archived analyses (55 checks)
 python3 -I paper/reproducibility/verify_paper_numbers.py
 
 # 3. Every archived file matches PROVENANCE.json, core/ regenerates the paper's 204 closure

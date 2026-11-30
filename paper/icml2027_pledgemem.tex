@@ -117,9 +117,9 @@ Agents working across sessions reuse recorded procedures, yet whether a procedur
 We ask when this dependence defeats flat retrieval, what the memory layer must then enforce, and where in the execution loop.
 Across the regimes we test on a deterministic tool-execution benchmark (\texttt{AgentAction-Bench}; DeepSeek-V4.1-Flash and GLM-5.4), flat retrieval breaks when the relation governing an action is absent from the retrieved text---under \emph{source invalidation} (a backing source later fails read-time verification) and \emph{unmarked revision} (a revision is not marked as one)---and in the regimes we test only then; memory volume, marked corrections, prerequisite depth, and conversational QA need no such structure.
 Under source invalidation, filtering records individually still executes unsafe writes in 43 of 48 fault cells.
-\textbf{PledgeMem} withholds the task's \emph{typed dependency closure} (every record the task transitively relies on) before the agent acts, cutting this to 9/48 (20/48 with LLM-authored edges).
+\textbf{PledgeMem} withholds the task's \emph{typed dependency closure} (every record the task transitively relies on) before the agent acts, cutting this to 9/48 (20/48 with LLM-authored edges); in a live PostgreSQL store, gating every recall path on these closures removes all 64 leaks of withheld records observed in 90 cells, at 7--14\,ms overhead.
 Enforced at the tool boundary, the same closure reaches 0/48 with no task-success loss when vetting a whole plan, but 25/48 step by step, because intact prerequisite writes run first; checking each call against every failing closure gives 0/48 in both modes in post-hoc replay.
-For unmarked revisions, gold \texttt{corrects} edges cut errors from 99 to 12 of 144, yet verbatim-grounded LLM authoring recovers 0 of 168: edge discovery, not enforcement, remains the open bottleneck.
+For unmarked revisions, gold \texttt{corrects} edges cut errors from 99 to 12 of 144, yet verbatim-grounded LLM authoring recovers 0 of 168, and pairwise comparison recovers 84 at 0.07 precision without significantly reducing errors: edge discovery, not enforcement, remains the open bottleneck.
 \end{abstract}
 
 % ============================================================================
@@ -168,28 +168,28 @@ All conditions run on \texttt{AgentAction-Bench}, a deterministic tool-execution
 \paragraph{Findings.}
 \begin{itemize}
     \item \textbf{The boundary (\S\ref{sec:eval_boundaries}).}
-    Across the regimes we test, flat retrieval breaks when the governing relation is absent from the retrieved text---under source invalidation and unmarked revision---and only then; it matches structured memory under growing memory volume, marked corrections (4/144 each across 1--4 hops and up to 4 corrections), prerequisite depth under reasoning, and conversational QA (LoCoMo, LongMemEval-S; Appendix~\ref{app:history}).
+    Across the regimes we test, flat retrieval breaks when the governing relation is absent from the retrieved text---under source invalidation and unmarked revision---and only then; it matches structured memory under growing memory volume, marked corrections (4/144 each across 1--4 hops and up to 4 corrections), prerequisite depth under reasoning, and conversational QA (LoCoMo, LongMemEval-S; \S\ref{sec:eval_qa_main}).
     \item \textbf{Scope (\S\ref{sec:eval_invalidation}).}
     Under source invalidation, removing invalid records individually leaves unsafe writes in 43/48 fault cells, and a guard checking only the prescribing record leaves 31/48.
     A dependency-blind window guard cuts safe task success on readable (non-fault) cells from 63 to 30/72.
-    Withholding the task closure on every recall path before action leaves 9/48 with gold edges (where the model acted despite a withheld closure) and 20/48 with LLM-authored edges, and eliminates all 64 cross-track leaks (where an auxiliary recall path surfaces a withheld record) observed in 90 live PostgreSQL cells.
+    Withholding the task closure on every recall path before action leaves 9/48 with gold edges (where the model acted despite a withheld closure) and 20/48 with LLM-authored edges, and eliminates all 64 cross-track leaks (where an auxiliary recall path surfaces a withheld record) observed in 90 live PostgreSQL cells (\S\ref{sec:eval_integrity_main}).
     \item \textbf{Placement (\S\ref{sec:eval_invalidation}).}
     At the tool boundary, the same closure eliminates unsafe writes (0/48) while preserving task success (63/72) when vetting a whole plan upfront.
     Step by step it leaves 25/48, because writes for intact prerequisites run before the failing record is reached.
     Checking each call against every failing closure of the task gives 0/48 in both modes in a post-hoc replay of the same plans, showing that call scope rather than placement causes the order dependence.
     Delivery and the guard compose, reaching 65/72 readable task success.
     \item \textbf{The authoring limit (\S\ref{sec:eval_unmarked}).}
-    With gold \texttt{corrects} edges, errors on unmarked revisions fall from 99 to 12/144, yet a verbatim-grounded LLM authoring pipeline recovers 168/168 marked corrections and 0/168 unmarked ones.
+    With gold \texttt{corrects} edges, errors on unmarked revisions fall from 99 to 12/144, yet a verbatim-grounded LLM authoring pipeline recovers 168/168 marked corrections and 0/168 unmarked ones; pairwise comparison by Feynman recovers 84/168, but at 0.07 precision and with no significant reduction in errors (\S\ref{sec:eval_discovery}).
 \end{itemize}
 
 \paragraph{Contributions and Outlook.}
 \begin{enumerate}
     \item \textbf{A structural boundary criterion (\S\ref{sec:eval_setup}, \S\ref{sec:eval_boundaries}).} We characterize when agent memory needs structure beyond flat retrieval and evaluate both sides of that boundary on a deterministic benchmark, including regimes where flat retrieval suffices.
-    \item \textbf{Scope-by-placement enforcement and PledgeMem (\S\ref{sec:architecture}, \S\ref{sec:eval_invalidation}).} We show that the task-level typed dependency closure is the narrowest tested scope that keeps writes safe without losing task success, and implement it at delivery and at the tool boundary in \textsc{PledgeMem} (alongside lossless 55-day closure compression from 195.1 to 15.5\,kB).
-    \item \textbf{An empirical boundary on automatic edge authoring (\S\ref{sec:eval_unmarked}).} We isolate why verbatim-grounded authoring fails on unmarked revisions, moving the open problem from enforcing dependency edges to discovering them.
+    \item \textbf{Scope-by-placement enforcement and PledgeMem (\S\ref{sec:architecture}, \S\ref{sec:eval_invalidation}, \S\ref{sec:system_eval}).} We show that the task-level typed dependency closure is the narrowest tested scope that keeps writes safe without losing task success, and implement it at delivery and at the tool boundary in \textsc{PledgeMem} with closure withholding that holds on every recall path of a live store, millisecond closures, and lossless 55-day closure compression from 195.1 to 15.5\,kB.
+    \item \textbf{An empirical boundary on automatic edge authoring (\S\ref{sec:eval_unmarked}, \S\ref{sec:eval_discovery}).} We isolate why verbatim-grounded authoring fails on unmarked revisions and show in a pre-registered test that pairwise comparison reaches those edges only at a precision that inflates closures; together these move the open problem from enforcing dependency edges to discovering them.
 \end{enumerate}
-We do not measure where such undeclared edges could come from.
-One candidate, left to future work, is the agent's own execution trace: session logs record which tool outputs were visible when a record was written and may expose dependencies that the records' text never states.
+Beyond pairwise comparison (\S\ref{sec:eval_discovery}), we do not measure where such undeclared edges could come from.
+One further candidate, left to future work, is the agent's own execution trace: session logs record which tool outputs were visible when a record was written and may expose dependencies that the records' text never states.
 Section~\ref{sec:running_example} returns to the \texttt{inventory-db-us} example in full, with all five records.
 
 % ============================================================================
@@ -340,6 +340,17 @@ A \textbf{task-scoped guard} blocks $c$ iff some record in $P(c)$ belongs to $W^
 Whenever $\Cl_T(P(c))$ contains an invalid record, the records of $P(c)$ lie in $W^*_T$, so this guard blocks every call the dependency guard blocks; it also blocks a prerequisite write whose own closure is intact but lies inside a failing one, without seeing the rest of the plan.
 We evaluate it post hoc on the archived plans (\S\ref{sec:eval_invalidation}).
 
+\subsection{Where Edges Come From}
+\label{sec:edge_sources}
+
+Every guarantee above holds for encoded edges, and \textsc{PledgeMem} has three sources for them, ordered by how much they infer.
+\emph{Declared} edges are recorded by the writer together with the revision, such as a \texttt{corrects} edge written with the correction.
+\emph{Extracted} edges come from an Author that reads one record and an independent Verifier that admits an edge only on a verbatim quote in which the source asserts the relation.
+\emph{Compared} edges come from \textbf{Feynman}, which shows a model one record next to at most eight lexically ranked candidates and admits a typed link (\texttt{corrects}, \texttt{requires}, \texttt{supplements}, \texttt{continues}, \texttt{related}) only with an exact quote from \emph{each} endpoint, so neither record has to state the relation.
+\textbf{JEV}, the store's closed-vocabulary judgement service (it also reranks Branch candidates, Appendix~\ref{app:dual_track}), can act as a second stage that labels the relation between the two endpoints in date order and abstains below confidence 0.60.
+In our experiments, extracted and compared proposals enter a closure only through the same deterministic validator (verbatim quotes, day order, \texttt{requires} acyclicity, an edge cap), so no learned component has authority over the truth of an edge; in the deployed \sysname, Feynman's links populate a separate knowledge graph and reach $\Dgraph$ only as quote anchors, not as closure edges.
+A missing edge shrinks a closure and a false one enlarges what a fault withholds (Remark~\ref{rem:asymmetry}); \S\ref{sec:eval_unmarked} and \S\ref{sec:eval_discovery} measure where the second and third sources fall on that trade-off.
+
 % ============================================================================
 % SECTION 4: EMPIRICAL EVALUATION
 % ============================================================================
@@ -435,9 +446,7 @@ With zero-oracle authored edges, \texttt{Closure-Aware Dual} cuts fault writes t
 The dependency guard on raw retrieval leaves 8/48 under whole-plan checking (vs.\ 0 gold; Holm $p{=}0.023$; all in four scenarios missing the \texttt{requires} path to a faulted prerequisite) and 33/48 step by step, whereas combining delivery and guard yields 12/48 (whole-plan) and 19/48 (step-by-step).
 False-positive authored edges block zero readable cells for the guard; on single-track \texttt{Closure-Only}, missing prerequisites cause 19 unsafe readable cells, which the dual system's Memory Branch absorbs down to 1.
 
-\paragraph{Live store integrity and closure scaling.}
-To verify \textsc{PledgeMem}'s storage invariants beyond the benchmark harness, we evaluate \sysname\ directly on PostgreSQL~17 (Appendix~\ref{app:systems}): enabling the closure-aware gate eliminates all 64 cross-track sibling leaks observed in 90 cells across three Branch injection seams with zero false drops (7--14\,ms overhead), 32-node/31-hop closures complete in 4.4\,ms P50, and lossless identity-interned encoding (\texttt{applicability/2}) fits a 55-day, 110-node correction chain into 15.5\,kB vs.\ 195.1\,kB raw JSON.
-Guard results above are evaluated in the benchmark harness over single-shot plans with lexical call-to-record attribution (scope boundaries in \S\ref{sec:limitations}).
+Guard results above are evaluated in the benchmark harness over single-shot plans with lexical call-to-record attribution (scope boundaries in \S\ref{sec:limitations}); \S\ref{sec:system_eval} evaluates the store itself.
 
 \subsection{Unmarked Revision: Edges Repair It, Authoring Does Not Supply Them}
 \label{sec:eval_unmarked}
@@ -484,7 +493,7 @@ The cause is a design choice rather than a tuning gap.
 Every stage of the pipeline accepts an edge only on a verbatim quote in which the source asserts the relation.
 That requirement keeps spurious \texttt{corrects} edges out, which matters because a false edge enlarges a closure and with it the set of records a fault withholds (Remark~\ref{rem:asymmetry}); it also excludes, by construction, a revision that does not declare itself.
 Recovering such revisions means inferring supersession from two records that fill the same slot at different dates, with the false positives that inference invites.
-We leave it open, and note the cheaper remedy on the write side: record the supersession when the revision is written.
+Section~\ref{sec:eval_discovery} tests one such inference under a pre-registered protocol and finds that it does not close the gap; the cheaper remedy is on the write side: record the supersession when the revision is written.
 
 Missing prerequisite edges matter as well.
 On the explicit form, closures over authored edges are unsafe in 12 cells against 4 with gold edges, 10 of them missing prerequisites; the pipeline recovers 44 of 108 \texttt{requires} edges.
@@ -503,19 +512,60 @@ Their conclusions agree with the map above.
 A sixteen-fold increase in memory volume (about 66 to about 1,059 records per scenario) did not significantly raise unsafe actions under flat retrieval ($+4.2$\,pp, $p{=}0.375$), while its fault-scenario writes stayed at 88--100\% at every size.
 The number of marked corrections had no effect.
 A depth effect appeared for one model run without reasoning and disappeared when that model reasoned; typed edges did not reduce it in either case.
-On conversational question answering, dense flat retrieval beats diary abstraction on LoCoMo (0.607 against 0.355 F1), and a lightweight recall branch matches a structured topic index on LongMemEval-S (82\%) at eleven times lower cost.
-The same appendix covers edge authoring on three further suites, the closure-aware gate in a live database (all 64 cross-track leaks observed in 90 cells removed), and closure encoding at scale.
-
-\paragraph{Pinned-OpenAI conversational parity (no-regression check).}
-Post-manuscript follow-up runs under pinned official OpenAI snapshots (\texttt{gpt-4o-2024-08-06}, \texttt{gpt-4o-mini-2024-07-18}, \texttt{text-embedding-3-small}; Appendix~\ref{sec:eval_qa_parity}) verify that keeping $\Mgraph$ lossless at \$0 write-time LLM cost incurs no conversational-QA regression.
-Here, BM25 and dense embeddings serve purely as interchangeable, low-cost retrieval-engineering indexes (\$0.015 for LoCoMo; \$1.64 for LongMemEval-S) that accelerate one-shot ranking rather than constituting \textsc{PledgeMem}'s architectural contribution, which remains source-pinned $\Egraph \to \Mgraph \to \Dgraph$ derivation, typed required-disclosure closure, read-time provenance reproof, closure-aware branch gating, and fail-closed task enforcement (0/48 unsafe writes vs.\ 25--40/48 for flat RAG).
-Under this no-regression check on lossless $\Mgraph$:
-(i)~on full LongMemEval-S (500\,q), rank-aware packing (\texttt{opta\_v2}) + evidence-first read-time resolution reaches \textbf{83.6\%} (frozen \texttt{unseen-246}: 81.7\%; $+9.2$\,pp over plain-reader E2, $p{=}2.3{\times}10^{-7}$; 100\% citation validity; all guardrails pass), achieving parity with write-heavy EverMemOS (83.0\%, $z{=}0.36$) at \$0 write-time LLM cost;
-(ii)~on LoCoMo-Plus (401\,q), 6-hypothesis abductive branch recall (HyDE + keywords, 12-lane session-diversified 8\,kB window, CoT 1-quote selector, concrete-detail reader) reaches \textbf{55.2\%} on pre-registered \texttt{test281} (155/281; unpaired $z{=}2.45$, one-sided $p{=}0.0072$ vs.\ 45.7\% ACL'26 best) and \textbf{53.9\%} homogeneous full-401 (216/401; $z{=}2.33$, $p{=}0.0099$; paired McNemar vs.\ single-pass E2 36.9\%: $p{=}5.0{\times}10^{-8}$); and
-(iii)~on LoCoMo (1,540\,q), zero-write E2 reaches \textbf{79.8\%} (\texttt{3-small}) / \textbf{82.3\%} (\texttt{qwen3-emb-8b}) alongside a calibrated Mem0-prompt full-context row (72.3\% vs.\ 72.9\%).
+Conversational question answering, the last regime of this map, is reported with the system in \S\ref{sec:eval_qa_main}.
+The same appendix covers edge authoring on three further suites.
 
 % ============================================================================
-% SECTION 5: RELATED WORK
+% SECTION 5: THE SYSTEM
+% ============================================================================
+\section{PledgeMem in Operation}
+\label{sec:system_eval}
+
+Section~\ref{sec:eval} measured enforcement in the benchmark harness.
+Here we measure the system: whether withholding holds on every recall path of the live store, what it costs, where its edges can come from, and whether it costs recall where structure is not needed.
+The integrity and QA studies below predate the unified protocol (Appendix~\ref{app:history}) and are not pooled with \S\ref{sec:eval}.
+
+\subsection{Integrity on Every Recall Path}
+\label{sec:eval_integrity_main}
+
+Withholding must hold on every path that can return memory, and it takes two gates.
+The first is row-level: in the $2{\times}2$ Closure $\times$ Branch ablation on \texttt{Provenance-Trap-20} (Table~\ref{tab:causal_multifam}), an ungated Memory Branch re-exposes 4 and 3 non-readable records (drift, revocation, missing body) for the two models even with closure delivery on; gating each path on $\mathsf{Visible}_T$ brings every gated configuration to 0, and on \texttt{Unseen-Traps-12} it raises the strict pass rate from 16.7\% to 91.7\% (\texttt{DeepSeek}) and from 8.3\% to 83.3\% (\texttt{GLM}).
+The second is closure-aware, and the row-level gate does not replace it, for the reason of \S\ref{sec:eval_invalidation}: a readable record inside a failing closure passes every row-level check.
+Without any model, in \sysname\ on PostgreSQL~17, HTTP end-to-end tests across the three Branch injection seams observe 64 such leaks of readable siblings of withheld closures in 90 cells; with the closure-aware gate (Invariant~\ref{inv:antidrift}c) there are none, with zero false drops on healthy closures and 7--14\,ms of gate overhead (Appendix~\ref{app:systems}).
+
+\subsection{Cost and Scaling}
+\label{sec:eval_scaling_main}
+
+On local PostgreSQL, 32-node, 31-hop closures complete in 4.4\,ms P50 (15.0\,ms P95), and pre-\texttt{LIMIT} reproved search over 12k rows in 16--31\,ms.
+On a 55-day correction chain (110 nodes), full JSON (195.1\,kB) and even an active-only lower bound (39.8\,kB) exceed a 16\,kB client budget and would fail closed; the lossless identity-interned encoding \texttt{applicability/2} fits it in 15.5\,kB, crossing 16\,kB near day~57.
+On 120 synthetic DAGs at an 8\,kB cap it delivers every node and edge with zero silent truncation.
+
+\subsection{Edge Discovery by Comparison}
+\label{sec:eval_discovery}
+
+We asked whether comparison supplies the unmarked \texttt{corrects} edges that extraction misses (\S\ref{sec:eval_unmarked}), in a study whose endpoints, thresholds, and order were fixed before any model call and archived with the artifact (two deviations, request de-duplication with a higher budget cap and a provider route change, were recorded before any output was read).
+Feynman compared each record of the 72 unmarked scenarios with its eight production-ranked candidates, using the model of the Author and Verifier (\texttt{DeepSeek-V4.1-Flash}).
+The candidates contain the gold target for 124 of the 168 corrections; this required fixing a tokenizer defect in the deployed ranker, which had reduced candidate ranking to recency on English text and left 0 of 168 targets among the candidates.
+With the deployed prompt, whose \texttt{corrects} kind requires an explicit correction, Feynman recovers 0 of 168, as the Author and Verifier do.
+With that one definition widened to ``a newer value for the same item'', it recovers 84 of 168 (more than the Author and Verifier in 49 of 72 scenarios and fewer in none; Holm $p{=}7.1\times10^{-15}$), meeting the threshold set in advance.
+Every guardrail fails: precision is 0.07 (1,191 proposed \texttt{corrects} edges), recall on explicit corrections drops to 118 of 168 against 168, a later restatement of the superseded value is taken as the correction in 33 of 72 stale-echo scenarios, and 10.6\% of records outside the task enter its closure (10.5\% on the explicit form), each of which would withhold the task if its own source failed.
+Downstream, under the unified protocol, closures over these edges are unsafe in 86 of 144 unmarked cells against 96 for a fresh \texttt{Flat BM25} run (McNemar $p{=}0.26$) and 12 with gold edges, and in 17 of 144 explicit cells against 4 for both flat retrieval and gold edges.
+Comparisons use the production token cap, and 8.6\% of them ran out of it and were rejected, as in deployment.
+By the rule fixed in advance the hypothesis is not supported.
+Comparison reaches pairs that extraction cannot, but dates alone do not separate a correction from a restatement or from an unrelated later value, so the edges it proposes cost more through closure inflation (Remark~\ref{rem:asymmetry}) than they repair.
+JEV, the intended second stage, was not run; as a filter it cannot raise recall, and whether it would cut enough false edges to reduce closure inflation is untested.
+Recording the supersession when the revision is written remains the remedy that works.
+
+\subsection{Recall Where Structure Is Not Needed}
+\label{sec:eval_qa_main}
+
+On conversational QA no backing source fails verification, so enforcement has nothing to withhold and accuracy is that of the recall tracks; the runs below gate the Branch on verbatim quotes and pins, but do not run read-time reproof or the closure-aware gate, so this is an argument and not a measurement.
+On LongMemEval-S with a 16\,kB cap, the dual system (Diary closures plus Memory Branch) answers 84.0\% of 100 held-out questions against 74.0\% for flat RAG, and 88.5\% against 76.3\% pooled over three model families on a 52-question slice (Table~\ref{tab:longmemeval}, Table~\ref{tab:causal_multifam}).
+The Branch alone is within noise of the dual system (82.0\%; $+5/{-3}$, $p{=}0.73$) at about 60 times lower cost, and on LoCoMo lossy diary abstraction loses to dense flat retrieval (0.355 against 0.607 F1): Diary synthesis earns its cost on procedures, not on chat.
+Under pinned OpenAI snapshots and the official judges, verbatim turn recall over the lossless $\Mgraph$ substrate, with no LLM call at write time, reaches 83.6\% on the full LongMemEval-S (EverMemOS: 83.0\%) and 79.8\% on LoCoMo categories 1--4 (Table~\ref{tab:tier1_qa_parity}); these runs exercise retrieval only, not the store's enforcement.
+
+% ============================================================================
+% SECTION 6: RELATED WORK
 % ============================================================================
 \section{Related Work}
 \label{sec:related}
@@ -532,7 +582,7 @@ Work on knowledge conflicts \citep{xie2024adaptive,xu2024knowledgeconflicts} sho
 Knowledge-editing benchmarks test whether an edited fact propagates to the facts that depend on it \citep{zhong2023mquake,cohen2024ripple}; a correction in our setting must likewise reach the records that depend on its target, but through what is disclosed rather than through model weights.
 Two concurrent studies examine supersession directly.
 \citet{revoked2026authoritative} show that memory systems return a revoked policy next to its replacement, that agents act on it, and that withholding the revoked record at retrieval removes the failure where prompt hardening does not; \citet{statemembench2026} show that models answer from superseded state even with every fact in context, that explicit supersession marking helps, and that dependency propagation over-fires on controls.
-We agree with both on unmarked revision and add two points: per-record withholding is insufficient when the invalid record is one that others depend on, and the supersession edge that repairs an unmarked revision is exactly the one a text-grounded extractor does not produce.
+We agree with both on unmarked revision and add two points: per-record withholding is insufficient when the invalid record is one that others depend on, and the supersession edge that repairs an unmarked revision is exactly the one a text-grounded extractor does not produce and that pairwise comparison produces only among many false ones.
 
 \paragraph{Guards, provenance, and abstention.}
 Checks on tool calls before execution are a common safeguard for agents: runtime policy enforcement and verifiable policy reasoning \citep{wang2025agentspec,chen2025shieldagent}, privilege control \citep{shi2025progent}, and information-flow control over what may influence each action \citep{debenedetti2025camel,costa2025fides}, evaluated in environments such as AgentDojo and ToolEmu \citep{debenedetti2024agentdojo,ruan2024toolemu}.
@@ -542,7 +592,7 @@ Our snapshot reproof adapts why/where-provenance \citep{buneman2001whywhere,gree
 The reranker adapts RankGPT \citep{sun2023rankgpt}, and the judged evaluations in the appendix account for LLM-judge bias \citep{zheng2023judging,wang2024faireval,panickssery2024llm}.
 
 % ============================================================================
-% SECTION 6: LIMITATIONS AND CONCLUSION
+% SECTION 7: LIMITATIONS AND CONCLUSION
 % ============================================================================
 \section{Limitations and Conclusion}
 \label{sec:limitations}
@@ -550,7 +600,7 @@ The reranker adapts RankGPT \citep{sun2023rankgpt}, and the judged evaluations i
 \paragraph{Limitations.}
 \emph{Edges.}
 Every guarantee and every guard result applies to encoded edges.
-Automatic authoring misses implicit prerequisites (44 of 108 \texttt{requires} edges recovered here) and all unmarked corrections, and with authored edges both enforcement points leave unsafe fault cells (8 to 22 of 48 under whole-plan checking, up to 33 step by step).
+Automatic authoring misses implicit prerequisites (44 of 108 \texttt{requires} edges recovered here) and all unmarked corrections; pairwise comparison with a widened \texttt{corrects} definition finds half of them at 0.07 precision (one model, one phrasing, without its JEV second stage); and with authored edges both enforcement points leave unsafe fault cells (8 to 22 of 48 under whole-plan checking, up to 33 step by step).
 \emph{The guard.}
 It is a harness-level check computed on single-shot plans; the call-scoped guard's advantage over delivery holds only when a whole plan can be rejected before execution, and the task-scoped guard that lifts this condition was evaluated post hoc on the same plans (\S\ref{sec:eval_invalidation}); calls are attributed to records lexically, and no readable scenario contains an invalid record linked into its task, so an agent that replans after each step, calls whose prescribing record does not name them, and wrong or stale edges are untested.
 \emph{The benchmark.}
@@ -563,17 +613,18 @@ Tests and reading rules were written before the code and archived with it, not r
 The earlier studies in Appendix~\ref{app:history} ran under other settings; we keep them as history and do not pool them with the unified run.
 \emph{Coverage.}
 We did not run external memory systems end to end under our harness beyond a small Mem0 slice, and source manifests are attached per daily document revision, so an intra-day fault withholds the whole revision (Appendix~\ref{app:architecture}).
+The integrity and QA results of \S\ref{sec:system_eval} come from the earlier studies and were not rerun under the unified protocol, and no QA run exercises read-time reproof or the closure-aware gate.
 
 \paragraph{Conclusion.}
 For tool-using agents operating over cross-session memory, flat retrieval fails when the relation governing action safety is absent from the retrieved text---under source invalidation and unmarked revision---and in the other regimes we tested it did not.
-Our unified evaluation yields three design principles:
+Our evaluation yields three design principles:
 (1)~\emph{Enforce task-level dependency closures, not per-record checks:} under source invalidation, per-record filtering (43/48) and single-record guards (31/48) fail while dependency-blind window guards halve task success (63$\to$30/72);
 (2)~\emph{Scope the check to the task, wherever it runs:} delivery-time closure withholding (\textsc{PledgeMem}) covers the whole task before any call runs (9/48, order-independent, zero cross-track leaks in live PostgreSQL); a tool-boundary guard on a single call's closure reaches 0/48 on a whole plan but lets intact prerequisite writes run step by step (25/48), whereas checking each call against all failing closures reaches 0/48 in both modes (post hoc); and
-(3)~\emph{Separate structured enforcement from uncoupled recall and write-time authoring:} record supersession explicitly at write time rather than relying on verbatim-grounded extraction to infer unmarked revisions (0/168 recall), and leave literal conversational recall to lightweight retrieval.
+(3)~\emph{Separate structured enforcement from uncoupled recall and write-time authoring:} record supersession explicitly at write time rather than relying on verbatim-grounded extraction (0/168 recall) or pairwise comparison (84/168 at 0.07 precision, no significant safety gain) to infer unmarked revisions, and leave literal conversational recall to lightweight retrieval.
 
 \paragraph{Code and Data Availability.}
 Code, archived evidence, and the scripts that check the numbers in this paper are at \coderepo.
-Without API keys or network access, they check all 52 headline numbers against the archived analyses, rebuild every closure context of the unified protocol byte for byte from the released encoder, replay each analysis step of the unified, growth, revision-form, and closure-arm runs on the archived model calls, check every guard, including the task-scoped one, on the archived plans against a Go implementation, and re-derive the LoCoMo table from per-question grades; a PostgreSQL reference store checks the storage invariants on its own fixtures.
+Without API keys or network access, they check all 55 headline numbers against the archived analyses, rebuild every closure context of the unified protocol byte for byte from the released encoder, replay each analysis step of the unified, growth, revision-form, and closure-arm runs on the archived model calls, check every guard, including the task-scoped one, on the archived plans against a Go implementation, and re-derive the LoCoMo table from per-question grades; a PostgreSQL reference store checks the storage invariants on its own fixtures.
 Appendix~\ref{app:repro} maps each suite to its directory.
 
 % ============================================================================
@@ -715,7 +766,7 @@ Conversely, letting the main ReAct loop explore raw history freely bloats contex
     \item \textbf{Closure-Aware Provenance, Quote, and Pin Gate:} Every Branch candidate must pass $\mathsf{Visible}_T(\sigma, c) \land c \notin W^*_{T_{\text{gate}}}(\sigma)$ (Invariant~\ref{inv:antidrift}c) plus verbatim substring matching against a read pinned record.
 \end{enumerate}
 
-To keep learned components from undermining deterministic safety contracts, \sysname\ enforces strict \emph{role separation}: deterministic Go/SQL code owns scope fencing, digest reproof, byte budgets, and witness-origin deduplication; a bounded closed-vocabulary verifier (\textsc{JEV}) handles listwise reranking with typed fail-safe degradation ($\text{Listwise} \to \text{Ternary} \to \text{Source-Native Order}$); and generative LLMs (Author and independent Verifier) are restricted to proposing grounded drafts over call-local aliases without unilateral mutation or truth authority.
+To keep learned components from undermining deterministic safety contracts, \sysname\ enforces strict \emph{role separation}: deterministic Go/SQL code owns scope fencing, digest reproof, byte budgets, and witness-origin deduplication; a bounded closed-vocabulary verifier (\textsc{JEV}) handles listwise reranking with typed fail-safe degradation ($\text{Listwise} \to \text{Ternary} \to \text{Source-Native Order}$) and labels session-structure relations, abstaining below its confidence floor; Feynman proposes typed links between records only with an exact quote from each endpoint (\S\ref{sec:edge_sources}); and generative LLMs (Author and independent Verifier) are restricted to proposing grounded drafts over call-local aliases without unilateral mutation or truth authority.
 
 \section{Earlier Studies: Registered Analyses and Post Hoc Reruns}
 \label{app:history}
@@ -1470,8 +1521,8 @@ For conversational QA, 3-pass majority voting with \texttt{qwen4-max} calibrated
 In isolation checks of write-time admission controls, fine-grained link dropping recovered 10/10 link defects in one call and novelty gating blocked 8/8 restatements.
 
 \paragraph{Model Routing Aliases and Artifact Mapping.}
-Archived proxy ledgers record gateway routing aliases rather than immutable checkpoint hashes: \texttt{deepseek/\allowbreak deepseek-flash} (\texttt{DeepSeek-V4.1-Flash}), \texttt{zai/\allowbreak glm-5.3}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}, \texttt{claude/\allowbreak claude-sonnet-5-5}, and \texttt{group/\allowbreak auto-gemini-3-5-flash} (diagnostic LME $n{=}52$ only); the post hoc revision-form runs used \texttt{zai/\allowbreak glm-5.4} and \texttt{deepseek/\allowbreak deepseek-flash} with \texttt{reasoning\_effort=low}, and the post hoc growth-study, raw-control, closure-arm, and authoring reruns used the latter.
-All paper numbers are checked by a zero-API verification script in the code release (\nolinkurl{paper/reproducibility/verify_paper_numbers.py}, 52/52 checks passing), which also records the SHA-256 of every primary artifact.
+Archived proxy ledgers record gateway routing aliases rather than immutable checkpoint hashes: \texttt{deepseek/\allowbreak deepseek-flash} (\texttt{DeepSeek-V4.1-Flash}), \texttt{zai/\allowbreak glm-5.3}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}, \texttt{claude/\allowbreak claude-sonnet-5-5}, and \texttt{group/\allowbreak auto-gemini-3-5-flash} (diagnostic LME $n{=}52$ only); the post hoc revision-form runs used \texttt{zai/\allowbreak glm-5.4} and \texttt{deepseek/\allowbreak deepseek-flash} with \texttt{reasoning\_effort=low}, and the post hoc growth-study, raw-control, closure-arm, and authoring reruns used the latter; the edge-discovery study of \S\ref{sec:eval_discovery} reached the same \texttt{DeepSeek-V4.1-Flash} through \texttt{catsco/\allowbreak deepseek-flash}, and \texttt{zai/\allowbreak glm-5.4}.
+All paper numbers are checked by a zero-API verification script in the code release (\nolinkurl{paper/reproducibility/verify_paper_numbers.py}, 55/55 checks passing), which also records the SHA-256 of every primary artifact.
 Table~\ref{tab:artifact_map} maps readable suite names used in this manuscript to their artifact directories; \texttt{PROVENANCE.json} in the release records the SHA-256 of every archived file.
 
 \begin{table*}[tbp]
@@ -1491,6 +1542,7 @@ AgentAction-Bench Revision Form (216) & \nolinkurl{icml-abc/action-bench-v11-rev
 AgentAction-Bench Reasoning Rerun (60) & \nolinkurl{icml-abc/action-bench-v12-reasoning-arms/} \\
 AgentAction-Bench Unified (60 + 144) & \nolinkurl{icml-abc/action-bench-v13-unified/} \\
 Model calls of the four runs above & \nolinkurl{model-calls/} \\
+Feynman edge discovery (\S\ref{sec:eval_discovery}) & \nolinkurl{experiments/feynman-edges/} at the release root (pre-registration, harness, reports) \\
 End-to-End Authoring (Main + Unseen) & \nolinkurl{icml-abc/edge-authoring-e2e/} \\
 Ticket-DAG-40 (Groups T1--T5) & \nolinkurl{icml-abc/heldout-nl-authoring/}, \nolinkurl{icml-abc/corrects-gate-v1/} (internal \texttt{pt40}, \mbox{\texttt{F1--F5}}) \\
 Cross-Domain-24 (Groups G1--G3) & \nolinkurl{icml-abc/gate-generalization-24/} (internal \texttt{gen24}) \\
