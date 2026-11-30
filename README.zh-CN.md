@@ -117,6 +117,14 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 - **LongMemEval-S 盲测（500 题，未见 n = 246）：** Opt A′ 全量 **86.6% vs E2 84.4%**（deepseek 读取器；`gpt-4o` 读取器 **75.0% vs 74.4%**；未见 MS+TR 主终点 +4.9 pp，exact McNemar p = 0.109，方向为正但在 n = 123 下不显著）；预注册的 **SSA 护栏未通过**（净损失 4 > 2）——原因是作为 ±1 邻域进入上下文的金标准 assistant 轮次被字节截断，精确失败分析见报告。
 - **LoCoMo-Plus（全量 401 题，官方 `gpt-4o-2024-08-06` Cognitive 裁判）：** 单次检索 E2 M-Hybrid（`text-embedding-3-small` + `gpt-4o` 读取）达到 **36.91%**（148/401；`heldout-80` 切片 37.50%，cue 召回率 58.1%），高于 ACL'26 Standard RAG（29.8%）但低于 Mem0/SeCom/全上下文（41.4–42.6%），说明仅靠单次检索不足以解决隐式认知断层。用同一官方 `gpt-4o` 裁判交叉重评归档的 `heldout-80` 迭代检索结果，`branch_only` 为 **66.25%**（与 `qwen4-max` 的 κ = 0.884），`dual` 为 **63.75%**（κ = 0.686）。
 
+## 稿件后续实验（Tier-1 统一证据优先管线）
+
+[`experiments/tier1-sota/`](experiments/tier1-sota/README.md) 在三个基准上检验同一架构（Layer M 混合检索 → 选择性迭代 Branch → 统一证据优先 JSON 读取器），仅使用锁定的 OpenAI 快照（**实测总花费 $30.74**，硬上限 $38）：
+
+- **LongMemEval-S（500 题，`gpt-4o-2024-08-06` 读取 + 官方裁判）：** 秩感知 Opt A′（K = 5）+ 证据优先读取器全量 **83.6%**（418/500）；在未见 246 题（二次使用的留出集，冻结配置于 `062c2a30` 提交且先于任何未见题调用）上单次冻结运行 **81.7%**（201/246）。相对 Step 4 E2 `gpt-4o` 提升 +9.2 pp（配对 McNemar p = 2.3×10⁻⁷），全部护栏通过（Abs 26/30，SSA 54/56）。该结果与 EverMemOS 公布的 83.0% 持平（z = 0.36），并未超越。
+- **LoCoMo-Plus（`heldout-80` 预实验）：** 移植的 Branch + 证据优先读取器为 37/80（46.25%），低于预设的终止线 38，因此**未运行** 321 道未见题。2×2 分析表明：线索一旦被召回，读取器就能用好它；差距在移植版的检索后端（归档的 deepseek `branch_only` 在同一裁判下为 53/80）。
+- **LoCoMo（`gpt-4o-mini`）：** 用 Mem0 原文全上下文提示复现其 72.9%（实测 **72.3%**），完成测试框架校准。证据优先读取器未通过 Cat 5 护栏（16.4% vs 60.3%），因此全 10 段对话的结果（Cat 1–4 79.4%）仅作为工作点报告。
+
 ## 许可证
 
 [Apache License 2.0](LICENSE)。

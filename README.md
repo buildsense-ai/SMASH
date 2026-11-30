@@ -164,6 +164,14 @@ upstream, packed from the original working directories by `reproduce/tools/pack_
 - **LongMemEval-S blind test (500 Q, unseen n = 246):** Opt A′ **86.6% vs E2 84.4%** full-500 (deepseek reader; `gpt-4o` reader **75.0% vs 74.4%**; unseen MS+TR primary endpoint +4.9 pp, exact McNemar p = 0.109, positive but not significant at n = 123); the pre-registered **SSA guardrail failed** (net loss 4 > 2) because gold assistant turns arriving as ±1 neighbors get byte-truncated — see the report for the exact failure analysis.
 - **LoCoMo-Plus (full 401 Q, official `gpt-4o-2024-08-06` Cognitive judge):** single-pass E2 M-Hybrid (`text-embedding-3-small` + `gpt-4o` reader) reaches **36.91%** (148/401; `heldout-80` slice 37.50%, cue-in-context 58.1%), ahead of ACL'26 Standard RAG (29.8%) but behind Mem0/SeCom/full-context (41.4–42.6%), confirming single-pass retrieval alone is insufficient for implicit cognitive disconnect. Cross-judging the archived `heldout-80` iterative runs under the exact official `gpt-4o` judge yields **66.25%** for `branch_only` (κ = 0.884 vs `qwen4-max`) and **63.75%** for `dual` (κ = 0.686).
 
+## Post-manuscript follow-up (Tier-1 unified evidence-first pipeline)
+
+[`experiments/tier1-sota/`](experiments/tier1-sota/README.md) tests one architecture across all three benchmarks (Layer M hybrid retrieval → selective iterative Branch → unified evidence-first JSON reader). It uses pinned OpenAI snapshots only, with **$30.74 measured spend** against a $38 cap:
+
+- **LongMemEval-S (500 Q, `gpt-4o-2024-08-06` reader + official judge):** rank-aware Opt A′ (K = 5) + evidence-first reader reaches **83.6%** (418/500) on full-500 and **81.7%** (201/246) in a single frozen run on the unseen-246 second-use holdout (freeze committed in `062c2a30` before any unseen call). That is +9.2 pp over the Step 4 E2 `gpt-4o` row (paired McNemar p = 2.3×10⁻⁷), and all guardrails pass (Abs 26/30, SSA 54/56). The result is at parity with EverMemOS's published 83.0% (z = 0.36), not above it.
+- **LoCoMo-Plus (`heldout-80` pilot):** the ported Branch + evidence-first reader reached 37/80 (46.25%), below the pre-set kill line of 38, so the 321-unseen run was **not** performed. The 2×2 shows that the reader works once the cue is retrieved; the port's search backend is the gap (the archived deepseek `branch_only` scores 53/80 under the same judge).
+- **LoCoMo (`gpt-4o-mini`):** Mem0's verbatim full-context prompt reproduces their 72.9% (**72.3%**), which calibrates the harness. The evidence-first reader fails the Cat 5 guardrail (16.4% vs 60.3%), so the all-10 row (79.4% Cat 1–4) is reported only as an operating point.
+
 ## License
 
 [Apache License 2.0](LICENSE).
