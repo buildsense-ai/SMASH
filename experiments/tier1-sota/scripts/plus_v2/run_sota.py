@@ -8,13 +8,19 @@
                                        Go gate: >= 23/40 AND >= 78% correct on top-1 cue hits AND 0 replies > 60
                                        words AND mean reply <= 45 words. Anything else => STOP (no test281 call).
   run_sota.py prereg                   write preregistration_plus281.json (needs dev40 Go; no API calls)
+  run_sota.py prereg --override-dev40-boundary
+                                       explicit, user-authorized, disclosed override of the dev40 boundary miss
+                                       (22/40 vs gate 23/40 with every other gate check passing); recorded verbatim
+                                       as dev40_override in the pre-registration
   run_sota.py p3 --confirm-prereg      run once on test281 (full pipeline) + the same frozen reader on the cached
                                        heldout-80 P2a-cot selections (homogeneous full-401); needs the committed,
                                        unmodified pre-registration (hashes checked)
   run_sota.py report                   final statistics -> experiments/tier1-sota/plus_v2_sota_401_report.json
   run_sota.py pilot                    stopped-at-dev40 archival -> experiments/tier1-sota/plus_v2_sota_dev40_report.json
 
-Ledger: runs/plus-v2/openai_spend_ledger_sota.jsonl (fresh); hard cap $7.50 with a $0.25 in-flight margin.
+Ledger: runs/plus-v2/openai_spend_ledger_sota.jsonl (dev40; hard cap $7.50); the test281 + heldout-80 reader pass
+(p3) writes a fresh per-call ledger runs/plus-v2/openai_spend_ledger_281.jsonl with a hard cap of $6.00 (both with a
+$0.25 in-flight margin).
 Seal: every chat call is keyed plus-<cid>; until the pre-registration check passes, a call keyed to any test281 id
 raises immediately (no request is sent).
 """
@@ -64,6 +70,18 @@ UPSTREAM_FROZEN = ["pv2_lib.py", "p1_abduction.py", "pipeline.py", "cot_selector
 SHARED = [ROOT / "runs/sota-push/sp_lib.py", ROOT / "runs/sota-push/sp_cache.py", ROOT / "runs/sota-push/plus_common.py"]
 STEP7_GRADES = ROOT / "runs/official-parity/grades_locomo_plus_401_gpt4o.jsonl"
 VEC_PATH = L.DATA / "p1_hyp_vecs_sota.npz"
+LEDGER_SOTA = L.DATA / "openai_spend_ledger_sota.jsonl"
+LEDGER_281 = L.DATA / "openai_spend_ledger_281.jsonl"
+CAP_281 = 6.00
+DEV40_OVERRIDE = {"measured": "22/40 (55.0%)", "original_go_gate": "23/40 (57.5%)",
+                  "conditional_top1_acc": "22/28 (78.6%, passed >=78% gate)", "authorized_before_test281": True}
+
+
+def use_ledger_281():
+    sp.LEDGER_PATH = LEDGER_281
+    sp.CAP_USD = CAP_281
+    sp.SAFETY_MARGIN = 0.25
+    sp._ledger_state.update(offset=0, total=0.0)
 
 
 def ids_sha(ids) -> str:
@@ -212,13 +230,20 @@ def dev40(workers):
 
 
 # ---------------------------------------------------------------- step 2: pre-registration + run
-def prereg():
+def prereg(override=False):
     g = json.loads(GATE_REPORT.read_text())
     if not g["gate_pass"]:
-        raise SystemExit("dev40 Go gate did not pass; no pre-registration allowed")
+        ok_others = all(v for k, v in g["gate_checks"].items() if not k.startswith("correct_ge_"))
+        boundary = g["read_judge"]["correct"] == GATE - 1 and g["read_judge"]["n"] == 40
+        if not (override and ok_others and boundary):
+            raise SystemExit("dev40 Go gate did not pass; no pre-registration allowed "
+                             "(--override-dev40-boundary only covers a 22/40 miss with every other check passing)")
     s = load_split()
     touched = [f.name for f in L.DATA.glob("*test281*")]
-    keys = {json.loads(l).get("key", "") for l in open(sp.LEDGER_PATH)} if sp.LEDGER_PATH.exists() else set()
+    keys = set()
+    for lp in sorted(L.DATA.glob("openai_spend_ledger*.jsonl")) + [L.DATA / "plus_v2_chat_cache.jsonl"]:
+        if lp.exists():
+            keys |= {json.loads(l).get("key", "") for l in open(lp) if l.strip()}
     hit = sorted(c for c in s["test281"] if f"plus-{c}" in keys)
     if touched or hit:
         raise SystemExit(f"test281 already touched: files={touched} ledger_ids={hit[:10]}")
@@ -234,7 +259,16 @@ def prereg():
                      "selected_indices[:1] + implicit_hypothesis + top-1 link; output {concrete_detail, reply}; only "
                      "'reply' is judged; empty selection => frozen E2 fallback reader, counted separately",
                      "official PROMPT_TEMPLATES['Cognitive'] judge (gpt-4o-2024-08-06)"],
+        "dev40_override": (DEV40_OVERRIDE if not g["gate_pass"] else None),
+        "dev40_override_disclosure": (
+            "The dev40 Go gate (>= 23/40) was missed by one question (22/40); every other gate check passed "
+            "(top-1 cue conditional 22/28 = 78.6% >= 78%, 0 replies > 60 words, mean reply 43.1 <= 45 words; paired "
+            "exact McNemar vs Step 7 E2 gpt-4o on dev40 22 vs 11, p = 0.019). The user explicitly authorized "
+            "proceeding to test281 BEFORE any test281 API call; this override is disclosed here and in every report. "
+            "No pipeline component was changed after dev40 (run_sota.py only gained this flag, the split hash and "
+            "the separate $6.00 test281 ledger).") if not g["gate_pass"] else None,
         "frozen_code_sha256": {n: sp.sha256_file(HERE / n) for n in FROZEN},
+        "split_file_sha256": sp.sha256_file(SPLIT),
         "shared_untracked_libs_sha256": {str(p.relative_to(ROOT)): sp.sha256_file(p) for p in SHARED},
         "models": {"chat": sp.GPT4O, "embedding": sp.EMBED, "response_model_pinning": "every call; mismatch aborts"},
         "split": {"file": str(SPLIT.relative_to(ROOT)), "method": s["method"], "seed": s["seed"],
@@ -255,6 +289,7 @@ def prereg():
         "primary_endpoint": {
             "metric": "accuracy (official Cognitive judge) on test281",
             "tests": ["two-proportion z-test vs ACL'26 best published baseline 45.7% (183/401, Gemini-2.5-Pro 1M), one-sided",
+                      "two-proportion z-test two-sided p also reported",
                       "paired exact McNemar vs Step 7 E2 gpt-4o on the same 281 (runs/official-parity/grades_locomo_plus_401_gpt4o.jsonl)"],
             "alpha": 0.05},
         "secondary_endpoints": {
@@ -267,7 +302,9 @@ def prereg():
                           "conditional accuracy on top-1 cue hits", "fallback count", "reply-length stats",
                           "selector/reader/judge parse failures"],
         "guardrails": {"reply_words_over_60": 0, "no_content_retries": "temperature-0 cached calls; only HTTP 429/network refills",
-                       "spend_cap_usd": sp.CAP_USD, "ledger": "runs/plus-v2/openai_spend_ledger_sota.jsonl"},
+                       "spend_cap_usd": CAP_281, "in_flight_margin_usd": 0.25,
+                       "ledger": "runs/plus-v2/openai_spend_ledger_281.jsonl (fresh, per call)",
+                       "models_only": [sp.GPT4O, sp.EMBED]},
         "run_once": "test281 is run once; results are reported whatever they are",
     }
     PREREG.write_text(json.dumps(pre, indent=1) + "\n")
@@ -287,6 +324,8 @@ def check_prereg() -> dict:
     for name, want in pre["frozen_code_sha256"].items():
         if sp.sha256_file(HERE / name) != want:
             raise SystemExit(f"HARD FAIL: frozen file hash mismatch: {name}")
+    if sp.sha256_file(SPLIT) != pre["split_file_sha256"]:
+        raise SystemExit("HARD FAIL: split file hash mismatch")
     for name, want in pre["shared_untracked_libs_sha256"].items():
         if sp.sha256_file(ROOT / name) != want:
             raise SystemExit(f"HARD FAIL: shared lib hash mismatch: {name}")
@@ -295,6 +334,7 @@ def check_prereg() -> dict:
 
 def p3(workers):
     pre = check_prereg()
+    use_ledger_281()
     _UNSEALED["ok"] = True
     test = pre["split"]["test281_ids"]
     held = L.pc.corpus()["heldout"]
@@ -314,14 +354,15 @@ def p3(workers):
 
 
 # ---------------------------------------------------------------- archival
-def spend_block():
-    ledger = sp.load_jsonl(sp.LEDGER_PATH)
+def spend_block(path=None, cap=None):
+    path = path or sp.LEDGER_PATH
+    ledger = sp.load_jsonl(path)
     by_stage = {}
     for r in ledger:
         b = by_stage.setdefault(r["stage"], {"calls": 0, "usd": 0.0})
         b["calls"] += 1
         b["usd"] = round(b["usd"] + r["usd"], 6)
-    return {"cap_usd": sp.CAP_USD, "ledger": "runs/plus-v2/openai_spend_ledger_sota.jsonl (gitignored)",
+    return {"cap_usd": cap or sp.CAP_USD, "ledger": f"runs/plus-v2/{path.name} (gitignored)",
             "total_usd": round(sum(r["usd"] for r in ledger), 6), "n_calls": len(ledger), "by_stage": by_stage,
             "models_seen": sorted({r["model"] for r in ledger})}
 
@@ -347,6 +388,11 @@ def report():
         rj = summarize(P, G, cids)
         k, n = rj["correct"], rj["n"]
         sel = RC.summarize_sel(S, cids)
+        for cat, b in rj["by_category"].items():
+            b.update(accuracy=round(b["correct"] / b["n"], 4) if b["n"] else 0.0, wilson95=sp.wilson_ci(b["correct"], b["n"]),
+                     cue_in_window=sel["by_category"][cat]["cue_in_window"],
+                     cue_selected=sel["by_category"][cat]["cue_selected"])
+        rj["top1_cue"]["wilson95"] = sp.wilson_ci(rj["top1_cue"]["correct"], rj["top1_cue"]["n"])
         rj.update(selection={**sel, "cue_selected_first": sum(S[c]["cue_selected_first"] for c in cids),
                              "selector_parse_failures": sel["invalid_selection_counted_empty"]},
                   z_vs_baselines={b: RC.two_prop_z(k, n, *kn) for b, kn in RC.BASELINES.items()},
@@ -359,13 +405,17 @@ def report():
                          "Concrete-Detail 1-quote reader, official gpt-4o-2024-08-06 Cognitive judge "
                          "(fresh dev40 gate -> pre-registered test281 -> homogeneous full-401)",
            "preregistration": str(PREREG.relative_to(ROOT)), "selector_variant": VARIANT,
+           "dev40_override": pre.get("dev40_override"), "dev40_override_disclosure": pre.get("dev40_override_disclosure"),
            "frozen_hashes_match_prereg": hashes_now == pre["frozen_code_sha256"],
            "primary_endpoint_test281": block(test),
            "secondary_endpoint_port_unseen_321": block(sorted(dev + test)),
            "secondary_endpoint_full_401": block(full),
            "dev40": block(dev), "heldout80_dev": block(held),
            "dev40_gate": json.loads(GATE_REPORT.read_text())["gate_checks"],
-           "spend": spend_block(), "models": {"pinned": [sp.GPT4O, sp.EMBED]},
+           "spend": {"test281_plus_heldout80_reader": spend_block(LEDGER_281, CAP_281),
+                     "dev40": spend_block(LEDGER_SOTA, 7.50),
+                     "total_usd": round(sum(r["usd"] for p in (LEDGER_281, LEDGER_SOTA) for r in sp.load_jsonl(p)), 6)},
+           "models": {"pinned": [sp.GPT4O, sp.EMBED]},
            "honesty_notes": [pre["id_provenance_disclosure"], pre["dev_disclosure"],
                              "full-401 pools 80 heldout dev questions (selector designed and reader bottleneck diagnosed "
                              "on them) and 40 dev40 questions (reader validated on them) with test281; test281 accuracy "
@@ -383,7 +433,7 @@ def report():
         b = rep[k]
         print(k, b["correct"], "/", b["n"], b["accuracy"], "z:", {x: (y["z"], f"{y['p_one_sided']:.2e}") for x, y in b["z_vs_baselines"].items()},
               "mcnemar:", b["mcnemar_vs_step7_e2_gpt4o"], "words:", b["reply_words"])
-    print("spend", rep["spend"]["total_usd"], "hashes match:", rep["frozen_hashes_match_prereg"])
+    print("spend", rep["spend"]["test281_plus_heldout80_reader"]["total_usd"], "total", rep["spend"]["total_usd"], "hashes match:", rep["frozen_hashes_match_prereg"])
 
 
 def pilot():
@@ -412,10 +462,12 @@ def main():
     ap.add_argument("stage", choices=["split", "dev40", "prereg", "p3", "report", "pilot"])
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--confirm-prereg", action="store_true")
+    ap.add_argument("--override-dev40-boundary", action="store_true",
+                    help="prereg only: record the explicit user-authorized dev40 22/40 boundary override")
     a = ap.parse_args()
     if a.stage == "p3" and not a.confirm_prereg:
         raise SystemExit("p3 requires --confirm-prereg")
-    {"split": split, "dev40": lambda: dev40(a.workers), "prereg": prereg, "p3": lambda: p3(a.workers),
+    {"split": split, "dev40": lambda: dev40(a.workers), "prereg": lambda: prereg(a.override_dev40_boundary), "p3": lambda: p3(a.workers),
      "report": report, "pilot": pilot}[a.stage]()
 
 
