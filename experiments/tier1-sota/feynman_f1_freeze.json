@@ -1,0 +1,99 @@
+{
+  "what": "F1 Feynman-vs-Dense pilot freeze (written and committed before any paid writer call)",
+  "frozen_at_utc": "2026-11-30T12:46:20Z",
+  "spec": "fable_feynman_reply.md section 4 (F1) + feynman_pilot_task.md",
+  "writer": {
+    "model": "openai/gpt-4o-mini-2024-07-18",
+    "temperature": 0,
+    "json_mode": true,
+    "max_tokens": 6000,
+    "unit": "one call per session; never sees later sessions, triggers or questions",
+    "system_prompt_sha256": "b1f5d737de5c20ea73e87db5b40b5fd017af286b1eeb15ffb64e9ea3b92be6cd",
+    "limits": {
+      "quote_bytes": 300,
+      "questions": 3,
+      "question_words": 16,
+      "implies": 4,
+      "implies_words": 10,
+      "tags": 6
+    },
+    "validation": "turn ordinal exists; quote exact substring after plain() (NFKC, typographic quotes, whitespace, casefold); quote <= 300 bytes; tags in vocabulary; card-fatal rejects vs item-level drops counted separately"
+  },
+  "tag_vocabulary": [
+    "health",
+    "illness_injury",
+    "mental_health",
+    "stress_anxiety",
+    "sleep",
+    "food_diet",
+    "fitness_exercise",
+    "family",
+    "parenting_children",
+    "romance_partner",
+    "friendship",
+    "social_life",
+    "pets_animals",
+    "work_career",
+    "money_finance",
+    "education_learning",
+    "home_household",
+    "moving_relocation",
+    "travel",
+    "nature_outdoors",
+    "sports",
+    "arts_crafts",
+    "music",
+    "reading_writing",
+    "games_media",
+    "technology",
+    "vehicles_transport",
+    "community_volunteering",
+    "religion_spirituality",
+    "identity_selfimage",
+    "loss_grief",
+    "celebration_event",
+    "safety_risk",
+    "organization_habits",
+    "time_management",
+    "achievement_milestone",
+    "conflict_disagreement",
+    "confidence_selfesteem"
+  ],
+  "tag_vocabulary_sha256": "b0e4668e3b73344abee8f94490158c3ade085e8b3403a5e1eb68e20d3e9b1785",
+  "query_tagger": {
+    "model": "openai/gpt-4o-mini-2024-07-18",
+    "system_prompt_sha256": "54efd7468cda967c7c729c4d036f294f3b5ae3179f64eefeacd8dd863edc29b9",
+    "input": "the 6 cached past_message sentences only"
+  },
+  "frozen_pipeline": "pv2_lib 12-lane window: cached gpt-4o P1 queries, session diversification, zip_longest interleave, 600-char cap, 8,192 B; card text index-only",
+  "arms": [
+    "(per hypothesis j = 1..6; lanes interleaved [a_j, b_j] exactly as the frozen pv2_lib window):",
+    "  arm1_bm25_12        BM25(turn; keywords) x6 + BM25(turn; past_message) x6          (0 embeddings, 0 write LLM)",
+    "  arm2_bm25_dense     BM25(turn; keywords) + dense(turn; past_message)               (frozen split, 0 write LLM)",
+    "  dense_only_6        dense(turn; past_message) x6                                   (completeness)",
+    "  arm3_bm25_cards     BM25(turn; keywords) + BM25(card; past_message)                (substitution, 0 embeddings)",
+    "  arm3b_cards_tags    as arm3, card and query sides carry closed-vocabulary tag tokens",
+    "  arm4_complement     BM25(turn + card; keywords) + dense(turn; past_message)        (complementarity)",
+    "  diag_cards_only_6   BM25(card; past_message) x6                                    (diagnostic)",
+    "  diag_arm3_noquote   as arm3 with the card quote removed from the card document     (diagnostic)"
+  ],
+  "gates": {
+    "substitution_go": "arm3 or arm3b >= 69/80 AND that arm's cue-top-5 >= 50/80 AND >= 35/40 on dev40",
+    "substitution_kill": "arm3 AND arm3b both <= 60/80",
+    "substitution_partial": "otherwise (61-68): no F2 for arm 3",
+    "complement_go": "arm4 >= 75/80 AND arm4 cue-top-5 >= 60/80",
+    "task_contract_substitution_go": "arm3 >= 69/80 (feynman_pilot_task.md; Fable's gate above is binding and stricter)",
+    "neither_go": "STOP at F1: no test281, no F2"
+  },
+  "exploratory_note": "heldout-80 has served as the dev set for five addenda; F1 numbers are exploratory, only a pre-registered test281 number would be confirmatory",
+  "budget": {
+    "hard_cap_usd": 2.0,
+    "f1_stage_cap_usd": 0.6,
+    "ledger": "runs/feynman-pilot/openai_spend_ledger.jsonl"
+  },
+  "script_sha256": {
+    "f1_cards.py": "f3061ba7e52551b178640b3673ab6b56350acc80e2ca9be8d08ae0eddc339085",
+    "f1_eval.py": "7e022577f91d636b93ac84fe4a59a60cddb3be4d5d3c7c173dc1ad4cdfe9f486",
+    "fp_lib.py": "0ec7d742689dfd68d971cf7fc2901f20a98052b7658f25da2cc68ccbfb5eb211"
+  }
+}
