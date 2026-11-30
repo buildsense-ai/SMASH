@@ -22,6 +22,8 @@ unnoticed.
 | **LongMemEval-S** (500 Q, `gpt-4o` reader + official judge) | Abs ≥ 26/30, SSA ≥ 54/56, SSU drop ≤ 2: **all PASS** | **83.6%** (418/500) full-500; **81.7%** (201/246) on the frozen unseen-246 run; +9.2 pp vs the Step 4 E2 `gpt-4o` row (paired exact McNemar p = 2.3×10⁻⁷) |
 | **LoCoMo-Plus** (`heldout-80` dev pilot) | Go ≥ 44/80, Kill < 38/80 | **KILL**: best arm 37/80 (46.25%). Phase 2 (321 unseen) was **not run** and no API call touched those questions |
 | **LoCoMo** (10 conv, `gpt-4o-mini`) | Cat 5 drop ≤ 5 pp vs 60.3% | **Guardrail FAIL** for every reader config (Cat 5 14.8–16.9%). The all-10 row is an *operating point*, not an improvement: 79.4% Cat 1–4 vs 79.8% for the Step 6 baseline (p = 0.74) |
+| **LoCoMo-Plus v2** (faithful 12-lane HyDE port, addendum) | P1 ≥ 60/80, P2a ≥ 46/80 | P1 **PASS** (cue-in-window 73/80); P2a **FAIL** (`gpt-4o` selects the cue 26/80) → STOP, 0 calls on the 321, $0.71 |
+| **LoCoMo subject-author gate** (addendum, $0) | disclosed post hoc gate | Cat 1–4 79.0% / Cat 5 67.7% (speaker mismatch only); 78.8% / 80.0% if no-citation and parse failures also abstain |
 | Harness calibration | Mem0 published full-context 72.9% | **72.3%** (1113/1540) with Mem0's verbatim prompt: calibrated |
 
 **Measured OpenAI spend: $30.74** (hard cap $38.00, never hit; 12,051 calls). See [`spend_report.json`](spend_report.json).
@@ -129,6 +131,107 @@ Report: [`locomo_report.json`](locomo_report.json). Dev5 = conv-26/30/41/42/43.
   (p = 0.27). T1-A also reuses cached `qwen3-emb-8b` vectors and deepseek-flash time decompositions, so it is not
   a 100% OpenAI row.
 - Citation validity is 99.8% (all10 `e2r`), with 34 parse failures in 1,986.
+
+## Addendum v2: LoCoMo subject-author gate ($0) and LoCoMo-Plus faithful 12-lane HyDE port (STOP at P2a)
+
+This addendum follows the unified optimization plan and its independent review. Its OpenAI spend was **$0.7113**
+(hard cap $9.50; 173 calls, all `gpt-4o-2024-08-06` or `text-embedding-3-small`, each with its pin checked).
+The ledger is `runs/plus-v2/openai_spend_ledger.jsonl` (gitignored). Scripts are in
+[`scripts/locomo_speaker_gate.py`](scripts/locomo_speaker_gate.py) and [`scripts/plus_v2/`](scripts/plus_v2/).
+They read and write working data in `runs/plus-v2/`, and re-running them from cache costs $0 and reproduces every
+number below.
+
+### Step A: LoCoMo subject-author consistency gate (offline, $0)
+
+[`locomo_speaker_gate_report.json`](locomo_speaker_gate_report.json). The gate is **disclosed and
+LoCoMo-specific**, and it selects which questions get answered. It is applied post hoc to the existing all-10
+`e2r` outputs (`gpt-4o-mini` evidence-first reader) and assumes a two-party dialogue in which people report
+facts about themselves. It is not a general provenance invariant, and it is not Pareto-dominant over Step 6.
+The pooled 1,986-question number is not a headline, because no published result is comparable to it.
+
+How it works: a question that names exactly one speaker X gets a non-abstained answer only if one of the reader's
+valid cited turns was authored by X. Names are matched on word boundaries against a per-conversation alias list
+(first names plus two documented nicknames, listed in the report's `alias_list`).
+
+| Variant | Cat 1–4 J | Cat 5 abstention | Cat 1–4 abstentions | vs Step 6 Cat 1–4 (79.8%), paired |
+| :--- | ---: | ---: | ---: | :--- |
+| `e2r` before the gate | 79.4% (1,223) | 16.4% (73) | 68 | −0.39 pp, p = 0.74 |
+| **A: speaker mismatch only (primary)** | **79.0%** (1,216) | **67.7%** (302) | 83 | −0.84 pp [−2.74, +1.06], p = 0.42 |
+| A + no valid citation | 78.8% (1,214) | 75.3% (336) | 88 | −0.97 pp [−2.87, +0.92], p = 0.35 |
+| A + no citation + **parse failures** | 78.8% (1,214) | 80.0% (357) | 98 | −0.97 pp, p = 0.35 |
+| Originally proposed rule (substring names) | 78.6% (1,210) | 80.0% (357) | – | −1.23 pp [−3.13, +0.67], p = 0.23 |
+
+- **Parse failures.** The reader produced 34 JSON parse failures. Under the bundled rules, 21 Cat 5 parse
+  failures are counted as correct abstentions, so the jump from 67.7% to 80.0% is mostly no-citation and
+  parse-failure credit, not speaker evidence. Variant A never turns a parse failure into an abstention.
+- **The 13 Cat 1–4 answers lost by the original rule:**
+  - 7 dataset speaker mislabels, where the gold evidence was authored by the other speaker
+  - 2 with empty notes or invalid IDs
+  - 2 JSON parse failures
+  - 2 two-speaker or nickname questions (conv-48-122 and conv-48-179)
+
+  The word-boundary and alias matcher plus the repaired parser recover 4 of the 13. Variant A loses 7, and all 7
+  are mislabels.
+- **Fires mostly hit answers that were already wrong.** Under A, 15 Cat 1–4 fires include only 7 correct answers.
+  The rule holds in both halves (dev5 Cat 5 14.8 → 63.7%, other5 18.2 → 72.3%) and replicates on dev5 `t1ar`
+  (16 kB, different retrieval): Cat 1–4 82.7 → 81.9% and Cat 5 16.9 → 69.2% under A.
+- **Out of scope:**
+  - On LongMemEval-S the gate cannot fire (0/500), because questions never name one of two speakers. That says
+    nothing about generality.
+  - On LoCoMo-Plus the gate is not applied, because the items are conversational updates. A misapplication would
+    fire on 9/80 `heldout-80` replies.
+- This is the **second** post hoc abstention patch. The first was the v2 premise check, which was tuned on LME's
+  30 abstention questions.
+
+### Step B: `tuning-ids.json` is not recoverable
+
+`artifacts/pledgemem-bench/results/locomo-plus/branch-only-80/analyze.py:44` loads `tuning-ids.json`. I searched
+the repository and its full git history, `~/Developer`, the home directory, Spotlight, `/Volumes` and Nowledge Mem
+without finding it. The upstream run directories it compared against (`locomo-plus-401-v41`,
+`locomo-plus-401-ds-gemini`) are absent too.
+
+The archived abduction prompt and `SELECTION` contract were therefore tuned on an **unrecovered subset of the 321
+non-heldout questions**. Any run on those 321 must call them *port-unseen*, not *pristine-unseen*, and its
+pre-registration must say so. This run never reached P3, so the issue did not come up here.
+
+### Step C: LoCoMo-Plus faithful 12-lane window + HyDE/keywords abduction (staged gates)
+
+[`plus_v2_faithful_hyde_report.json`](plus_v2_faithful_hyde_report.json). Parts ported verbatim from
+`branch-only-80-thinking/lab/`:
+
+- `evidence_window()`: 12 lanes (an FTS5-porter BM25 lane and a dense lane per hypothesis, depth 48,
+  session-diversified), `zip_longest`, a 600-char per-turn cap, an 8,192 B compact-JSON cap, and no ±1
+  neighbours
+- the `SELECTION` contract and the `selections()` validator
+- the selector view and request (no current date)
+- the branch-only main-reader prompt
+
+| Gate | Measured on `heldout-80` | Threshold | Outcome | USD |
+| :--- | :--- | :--- | :--- | ---: |
+| P0: 480 archived DeepSeek queries embedded with 3-small | cue in window **71/80** (BM25 lanes alone 54, dense alone 69) | sets P1 gate = 60 | ceiling | 0.0001 |
+| P1: `gpt-4o` abduction, 6 × {keywords → BM25, past_message → dense} | cue in window **73/80** (sentence-only 71, keywords-only 66) | ≥ 60 | **PASS** | 0.29 |
+| P2a: `gpt-4o` selector, verbatim `SELECTION` | cue selected **26/80**; empty `[]` 52/80 (46 with the cue in the window); 2 wrong quotes | ≥ 46 | **FAIL → STOP** | 0.42 |
+| P2b: reader + official judge | not run | ≥ 44 | – | 0 |
+| P3: pre-registered 321 | not run; **0 calls on the 321** | – | – | 0 |
+
+**Diagnosis.** Retrieval is no longer the bottleneck: HyDE abduction beats the P0 ceiling set with the archived
+queries. The bottleneck has moved to the selector.
+
+- The cue's first window position has median index 1 and is in the top 5 for 55/80 cases.
+- Yet `gpt-4o` selects it in only 26/73 windows that contain it (36%), against 55/66 (83%) for the archived
+  DeepSeek selector (thinking = low).
+- Every gpt-4o cue selection is also a DeepSeek cue selection (26 both, 29 DeepSeek only, 0 gpt-4o only).
+- The verbatim contract is fail-closed ('If the link requires a missing premise, return []'), and `gpt-4o` at
+  temperature 0 without a reasoning phase applies it far more strictly.
+- **Not attempted:** loosening the contract, adding a reasoning field, or switching the controller. Each would be
+  post hoc on `heldout-80` after seeing the gate, and needs a fresh pre-registered split.
+
+**Disclosed port deviations:**
+
+- The dense lane uses the cached 3-small vectors of the Step 7 contextualised turn text.
+- A one-line output schema (`[{index, quote}]`) was added to the selector input after a one-case smoke test, in
+  which gpt-4o keyed the quote as `text` and the archived validator rejected it. That smoke call ($0.006) is
+  included in the spend.
 
 ## Comparability tiers
 
