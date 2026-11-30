@@ -26,6 +26,7 @@ unnoticed.
 | **LoCoMo-Plus v2 CoT selector** (addendum v3) | P2a-cot ≥ 50/80, P2b-cot ≥ 44/80 | P2a-cot **PASS** (cue selected 57/80); P2b-cot **FAIL** (40/80, 50.0% dev) → STOP, no pre-registration, 0 calls on the 321, $0.78 |
 | **LoCoMo-Plus v2 1-quote CoT reader** (addendum v4) | P2b-v2 ≥ 48/80 (or ≥ 46/80 with ≥ 80% on top-1 cue hits) | **FAIL** (38/80, 47.5% dev; 37/54 = 68.5% on top-1 cue hits) → STOP, no pre-registration, 0 calls on the 321, $0.26 |
 | **LoCoMo-Plus v2 Concrete-Detail reader** (addendum v5, fresh `dev40`) | dev40 ≥ 23/40 AND ≥ 78% on top-1 cue hits AND 0 replies > 60 words AND mean ≤ 45 words | **FAIL** (22/40, 55.0%; 22/28 = 78.6% on top-1 cue hits) → STOP, no pre-registration, 0 calls on `test281`, $0.55 |
+| **LoCoMo-Plus v2 pre-registered `test281`** (addendum v6; disclosed dev40 22/40 boundary override) | primary: `test281` accuracy, two-proportion z vs 45.7% + paired McNemar vs Step 7 E2; 0 replies > 60 words | **155/281 (55.2%)**, Wilson [49.3, 60.9]; z = 2.45 vs 45.7% (one-sided p = 0.0072); McNemar vs Step 7 E2 79 vs 31, p = 5.3×10⁻⁶; homogeneous full-401 **216/401 (53.9%)**; 0 replies > 60 words; $4.16 of a $6.00 cap |
 | **LoCoMo subject-author gate** (addendum, $0) | disclosed post hoc gate | Cat 1–4 79.0% / Cat 5 67.7% (speaker mismatch only); 78.8% / 80.0% if no-citation and parse failures also abstain |
 | Harness calibration | Mem0 published full-context 72.9% | **72.3%** (1113/1540) with Mem0's verbatim prompt: calibrated |
 
@@ -333,10 +334,58 @@ Report: [`plus_v2_sota_dev40_report.json`](plus_v2_sota_dev40_report.json). Spli
 - The contract also had a STOP rule at < 22/40, so 22 falls in a band neither rule covers. The pre-stated Go gate
   (≥ 23) was not relaxed after seeing the result.
 
+## Addendum v6: pre-registered LoCoMo-Plus `test281` run + homogeneous `full-401` (disclosed dev40 override)
+
+Pre-registration: [`preregistration_plus281.json`](preregistration_plus281.json), committed in `fb4e0332` before
+any `test281` API call. Report: [`plus_v2_sota_401_report.json`](plus_v2_sota_401_report.json). Script:
+[`scripts/plus_v2/run_sota.py`](scripts/plus_v2/run_sota.py) (`prereg --override-dev40-boundary`, then
+`p3 --confirm-prereg`, then `report`).
+
+- **Disclosed override.** dev40 missed the ≥ 23/40 Go gate by one question (22/40). Every other check passed:
+  top-1 cue hits 22/28 = 78.6% (≥ 78%), 0 replies > 60 words, mean 43.1 words; dev40 vs Step 7 E2 was 22 vs 11
+  (McNemar p = 0.019). The user explicitly authorized going to `test281` before any `test281` call, and the
+  pre-registration records this as `dev40_override`. No pipeline component changed after dev40: `run_sota.py` only
+  gained the override flag, the split-file hash and a fresh `$6.00` ledger. All frozen-code, split and shared-lib
+  hashes were checked against the committed pre-registration before the run and match in the report.
+- **Run once.** The full pipeline (P1 abduction → 12-lane 8 kB window → P2a-cot v1 selector → Concrete-Detail
+  1-quote reader → official `gpt-4o-2024-08-06` Cognitive judge) ran once on all 281 `test281` questions. The
+  same frozen reader and judge also ran on the cached `heldout-80` P2a-cot selections, so all 401 questions share
+  one frozen pipeline. 0 error rows, 0 fallbacks, 0 selector/reader/judge parse failures. Only
+  `gpt-4o-2024-08-06` and `text-embedding-3-small` were seen in the ledger (1,311 calls, **$4.16** of a $6.00
+  cap; $4.71 including dev40).
+
+| Slice | Correct | Acc. (Wilson 95%) | causal / state / goal / value | z vs 45.7% (p one-sided / two-sided) | z vs 41.9% (p one-sided) | McNemar vs Step 7 E2 `gpt-4o` |
+| :--- | ---: | :--- | :--- | :--- | :--- | :--- |
+| **`test281` (primary)** | **155/281** | **55.2%** [49.3, 60.9] | 46/71, 38/70, 32/70, 39/70 | 2.45 (0.0072 / 0.014) | 3.42 (3.2×10⁻⁴) | 79 vs 31, p = 5.3×10⁻⁶ (E2 107/281) |
+| `port-unseen-321` (dev40 + test281) | 177/321 | 55.1% [49.7, 60.5] | 53/81, 46/80, 36/80, 42/80 | 2.54 (0.0056 / 0.011) | 3.54 (2.0×10⁻⁴) | 94 vs 35, p = 2.0×10⁻⁷ (E2 118/321) |
+| `full-401` (homogeneous) | 216/401 | 53.9% [49.0, 58.7] | 62/101, 60/100, 44/100, 50/100 | 2.33 (0.0099 / 0.020) | 3.39 (3.5×10⁻⁴) | 112 vs 44, p = 5.0×10⁻⁸ (E2 148/401) |
+| `dev40` (dev) | 22/40 | 55.0% [39.8, 69.3] | 7, 8, 4, 3 | 1.13 (0.13 / 0.26) | 1.60 (0.055) | 15 vs 4, p = 0.019 |
+| `heldout-80` (dev) | 39/80 | 48.8% [38.1, 59.5] | 9, 14, 8, 8 | 0.51 (0.31 / 0.61) | 1.13 (0.13) | 18 vs 9, p = 0.12 |
+
+| Slice | Cue in window | Top-1 = cue | Correct on top-1 cue hits | Correct when top-1 is not the cue | Reply words (mean / median / max / > 60) |
+| :--- | ---: | ---: | :--- | ---: | :--- |
+| `test281` | 263/281 | 204/281 | 152/204 = 74.5% [68.1, 80.0] | 3/77 | 43.9 / 44 / 55 / 0 |
+| `full-401` | 374/401 | 286/401 | 212/286 = 74.1% [68.8, 78.9] | 4/115 | 43.9 / 44 / 55 / 0 |
+
+**Reading the result.**
+
+- The primary endpoint passes: 55.2% on `test281` is above the ACL'26 best published 45.7% (one-sided
+  p = 0.0072) and above Step 7 E2 `gpt-4o` on the same 281 questions (38.1%; paired p = 5.3×10⁻⁶).
+- The z-tests against 45.7% and 41.9% are **unpaired** comparisons with published numbers from a different
+  harness (Tier 3 context). Only the McNemar test against Step 7 E2 is paired on identical questions and judge.
+- `test281` is **port-unseen**, not pristine: `tuning-ids.json` is unrecoverable, so some of these ids may have been
+  in the archived prompt's tuning subset. They had 0 prior calls under this v2 pipeline and were never used to
+  tune the selector or reader.
+- `full-401` pools 120 dev questions (`heldout-80`, `dev40`) with `test281`; the pre-registered primary endpoint
+  is `test281` alone. `heldout-80` is the weakest slice (48.8%).
+- Top-1 selection is still the bottleneck: when the top-1 quote is not the cue, the reader is almost always wrong
+  (3/77 on `test281`). `goal` is the weakest category (32/70).
+
 ## Comparability tiers
 
 1. **Tier 1 (official judge, pinned OpenAI reader and embeddings):** LME-S full-500 / unseen-246; LoCoMo
-   Mem0-prompt calibration; LoCoMo `e2r` operating point; LoCoMo-Plus `heldout-80` pilot.
+   Mem0-prompt calibration; LoCoMo `e2r` operating point; LoCoMo-Plus `heldout-80` pilot; LoCoMo-Plus v2
+   pre-registered `test281` / homogeneous `full-401` (addendum v6).
 2. **Tier 1 with a non-OpenAI component:** LoCoMo dev5 `t1ar` (qwen3 embeddings + deepseek decompositions).
 3. **Published numbers** (EverMemOS, Mem0, ACL'26 LoCoMo-Plus): unpaired context only; their harnesses differ.
 
