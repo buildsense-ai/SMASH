@@ -506,6 +506,14 @@ A depth effect appeared for one model run without reasoning and disappeared when
 On conversational question answering, dense flat retrieval beats diary abstraction on LoCoMo (0.607 against 0.355 F1), and a lightweight recall branch matches a structured topic index on LongMemEval-S (82\%) at eleven times lower cost.
 The same appendix covers edge authoring on three further suites, the closure-aware gate in a live database (all 64 cross-track leaks observed in 90 cells removed), and closure encoding at scale.
 
+\paragraph{Pinned-OpenAI conversational parity: indexing necessity vs.\ \textsc{PledgeMem}'s architecture.}
+Post-manuscript follow-up experiments under pinned official OpenAI snapshots (\texttt{gpt-4o-2024-08-06}, \texttt{gpt-4o-mini-2024-07-18}, \texttt{text-embedding-3-small}; full protocol, pre-registrations, and disclosures in Appendix~\ref{sec:eval_qa_parity}) clarify the distinct role of dense embeddings.
+Embeddings and BM25 act strictly as a deterministic, zero-write-LLM \emph{index substrate} (\$0.015 for all 5,882 LoCoMo turns; \$1.64 for all 247k LongMemEval-S turns) that is empirically necessary to bridge lexical gaps---adding dense lanes to identical queries raises LoCoMo-Plus 8\,kB cue recall by $+20$\,pp (55/80$\to$71/80), and upgrading embeddings lifts LoCoMo by $+2.53$\,pp ($p{=}0.0012$).
+Using dense indexing does \emph{not} reduce \textsc{PledgeMem} to plain RAG:
+(i)~on operational safety, flat RAG remains 25--40/48 unsafe under source invalidation because relevance ignores validity, whereas \textsc{PledgeMem}'s $\Dgraph$ closure guard reaches 0/48;
+(ii)~on implicit cognitive memory (LoCoMo-Plus, 401\,q), standard RAG scores 29.8\% and single-pass hybrid retrieval scores 36.9\%, whereas \textsc{PledgeMem}'s 6-hypothesis abductive branch (HyDE + keywords, 12-lane session-diversified 8\,kB window, CoT 1-quote selector, concrete-detail reader) reaches \textbf{55.2\%} on pre-registered \texttt{test281} (155/281; two-proportion $z{=}2.45$, one-sided $p{=}0.0072$ vs.\ 45.7\% ACL'26 best) and \textbf{53.9\%} homogeneous full-401 (216/401; $z{=}2.33$, $p{=}0.0099$; paired McNemar vs.\ single-pass E2 $p{=}5.0{\times}10^{-8}$); and
+(iii)~on full LongMemEval-S (500\,q), lossless $\Mgraph$ + rank-aware packing (\texttt{opta\_v2}) + evidence-first read-time resolution reaches \textbf{83.6\%} (frozen \texttt{unseen-246}: 81.7\%; $+9.2$\,pp over plain-reader E2, $p{=}2.3{\times}10^{-7}$; 100\% citation validity; all guardrails pass), matching EverMemOS's 83.0\% ($z{=}0.36$) at \$0 write-time LLM cost, while zero-write LoCoMo E2 reaches \textbf{79.8\%} (\texttt{3-small}) / \textbf{82.3\%} (\texttt{qwen3-emb-8b}) alongside a calibrated Mem0-prompt full-context row (72.3\% vs.\ 72.9\%).
+
 % ============================================================================
 % SECTION 5: RELATED WORK
 % ============================================================================
@@ -1167,6 +1175,44 @@ These results motivate routing rather than always-on Diary synthesis.
 On LongMemEval-S, \texttt{Branch-Only} matches \texttt{Topic-Wiki} (82.0\%) at $11\times$ lower cost (\$0.0041 vs.\ \$0.0445/q).
 Restricting Diary writes to procedural sessions (only 2.96\% of diagnostic LME sessions contain code, tool roles, or shell prompts) would cut Diary write cost by $35\times$.
 On 150 fresh zero-overlap OOD questions (P1 $n{=}100$ + P2 $n{=}50$), zero-LLM \texttt{Selective-R1} reaches 89.0\% on P1 ($p{=}0.0018$ vs.\ Flat 77.0\%) at a 75.3\% pooled fire rate, while sufficiency-gated \texttt{Selective-3Way} lowers Branch fire rate to 31.3\% and cuts shared-index total cost by 26.8\% versus Always-On Branch, trading $-2.7$\,pp pooled accuracy (81.3\% vs.\ 84.0\% across P1+P2; P1 83.0\%, P2 78.0\%).
+
+\subsubsection*{Official OpenAI Tier-1 Parity: Indexing Necessity vs.\ \textsc{PledgeMem}'s Unique Mechanisms}
+\label{sec:eval_qa_parity}
+
+To enable direct comparison with published full-benchmark protocols \citep{wu2025longmemeval,chhikara2025mem0,evermemos2026,locomoplus2026}, we archive a post-manuscript Tier-1 parity suite (\texttt{experiments/official-parity/} and \texttt{experiments/tier1-sota/}) using exclusively pinned official OpenAI snapshots (\texttt{gpt-4o-2024-08-06}, \texttt{gpt-4o-mini-2024-07-18}, \texttt{text-embedding-3-small}) with per-call model-pin checks and spend ledgers (Table~\ref{tab:tier1_qa_parity}).
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Pinned Official OpenAI Tier-1 Conversational QA Summary (\$0 Write-Time LLM).} Every row uses pinned OpenAI snapshots and the verbatim upstream judge prompt. Published baselines are cited for unpaired cross-harness context only.}
+\label{tab:tier1_qa_parity}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Benchmark (Official Judge)} & \textbf{System (Pinned OpenAI)} & \textbf{Scope} & \textbf{Score} & \textbf{Published Reference} & \textbf{Guardrails / Key Test} \\
+\midrule
+\textbf{LongMemEval-S} & E2 16\,kB + plain reader & Full 500 & 74.4\% (372/500) & \citet{evermemos2026}: 83.0\% & 69 false refusals (0 reasoning) \\
+(\texttt{gpt-4o-2024-08-06}) & \textbf{\texttt{opta\_v2} ($K{=}5$) + Evid.-First v2} & \textbf{Full 500} & \textbf{83.6\% (418/500)} & Parity ($z{=}0.36$, \$0 write) & Abs 26/30, SSA 54/56, cite 100\% \\
+ & \quad frozen \texttt{unseen-246} slice & 246 holdout$^\dagger$ & \textbf{81.7\% (201/246)} & Reweighted 84.9\% vs.\ 85.3\% & McNemar vs.\ E2: $+30/-6$, $p{=}7{\times}10^{-5}$ \\
+\midrule
+\textbf{LoCoMo-Plus} & Single-pass E2 8\,kB + Q-expand & Full 401 & 36.9\% (148/401) & ACL'26 Std.\ RAG: 29.8\% & Cue-in-ctx 58.1\% \\
+(\texttt{gpt-4o-2024-08-06}) & \textbf{12-Lane HyDE + CoT 1-Quote} & \textbf{\texttt{test281}}$^\ddagger$ & \textbf{55.2\% (155/281)} & ACL'26 Best: 45.7\% (Gem-2.5) & $z{=}2.45$, $p_{1}{=}0.0072$; McNemar $5{\times}10^{-6}$ \\
+ & \textbf{+ Concrete-Detail Reader} & \textbf{Full 401} & \textbf{53.9\% (216/401)} & ACL'26 \texttt{4o} FC: 41.9\% & $z{=}2.33$/$3.39$; 0 replies $>60$\,w \\
+\midrule
+\textbf{LoCoMo} Cat 1--4 & Mem0 verbatim FC (calibration) & 1,540\,q & 72.3\% (1113/1540) & \citet{chhikara2025mem0}: 72.9\% & Harness calibrated ($-0.6$\,pp) \\
+(\texttt{gpt-4o-mini-2024-07-18}) & E2 8\,kB (\texttt{text-emb-3-small}) & 1,540\,q & \textbf{79.8\%} (Cat5 60.3\%) & Mem0 61.0\%, MemOS 75.9\%, & Beats \texttt{4o-mini} FC by $+7.5$\,pp \\
+ & E2 8\,kB (\texttt{qwen3-emb-8b} abl.) & 1,540\,q & \textbf{82.3\%} (Cat5 57.6\%) & Zep 81.1\%, EverMemOS 86.8\% & Emb.\ lift $+2.53$\,pp ($p{=}0.0012$) \\
+ & \texttt{e2r} + \$0 subject-author gate & 1,540\,q & 79.0\% (Cat5 67.7\%/80.0\%) & Disclosed post hoc gate & Cat 1--4 vs.\ Step 6: $p{=}0.42$ \\
+\bottomrule
+\multicolumn{6}{@{}l}{\footnotesize $^\dagger$Second-use holdout (used once earlier for Opt~A$'$ vs.\ E2; never used to tune reader or $K$). $^\ddagger$Pre-registered before any \texttt{test281} call; \texttt{port-unseen} (\texttt{tuning-ids.json} unrecoverable) with disclosed \texttt{dev40}{=}22/40 boundary override.}
+\end{tabular}
+\end{table*}
+
+\paragraph{Why dense embeddings are necessary yet distinct from plain RAG.}
+Our ablations isolate the exact role of dense embeddings as a low-cost, deterministic \emph{index layer} (analogous to a database B-tree) rather than a memory architecture:
+(1)~\emph{Necessity:} on LoCoMo-Plus \texttt{heldout-80}, replaying the identical 480 archived DeepSeek queries with BM25 alone places the implicit cue in the 8\,kB window on only 55/80 questions (68.8\%), whereas adding \texttt{text-embedding-3-small} dense lanes raises recall to 71/80 (88.8\%, $+20$\,pp); replacing \texttt{3-small} with \texttt{qwen3-embedding-8b} on LoCoMo adds $+2.53$\,pp ($p{=}0.0012$). Corpus embedding costs \$0.015 on LoCoMo and \$1.64 on all 500 LongMemEval-S haystacks.
+(2)~\emph{Distinctiveness from plain RAG:} plain RAG stops at top-$k$ similarity retrieval and fails along three axes where \textsc{PledgeMem}'s upper mechanisms operate independently of the index---(a)~under source invalidation, flat RAG causes 25--40/48 unsafe tool writes whereas $\Dgraph$ closure enforcement reaches 0/48; (b)~on LoCoMo-Plus, direct similarity search stalls at 29.8\% (standard RAG) and 36.9\% (single-pass E2), whereas 6-hypothesis abductive retrieval (HyDE \texttt{past\_message} for dense lanes + \texttt{keywords} for BM25, 12-lane session-diversified 8\,kB window) lifts cue recall to 73/80 (91.25\%) and 38/40 (95.0\% on fresh \texttt{dev40}), and pairing it with a CoT 1-quote selector (57/80 vs.\ 26/80 bare selection) and concrete-detail reader reaches 55.2\% on pre-registered \texttt{test281} (53.9\% homogeneous full-401); and (c)~on LongMemEval-S, single-shot \texttt{gpt-4o} refuses 69 answerable questions (74.4\%), whereas rank-aware packing (\texttt{opta\_v2}, preserving high-rank $\pm 1$ neighbors to protect SSA) plus unified evidence-first JSON resolution (the read-time counterpart of $\Dgraph$ \texttt{corrects}) lifts \texttt{gpt-4o} by $+9.2$\,pp to 83.6\% with 100\% citation validity and zero write-time LLM calls.
+Remaining trade-offs are reported transparently: LoCoMo Cat~3 open-domain synthesis still trails write-heavy EverMemOS (which runs $\sim$5,250 write-time LLM calls plus a dedicated reranker), LongMemEval-S preference questions remain weak under \texttt{gpt-4o} (10/30 despite 29/30 evidence in context), and the LoCoMo \$0 subject-author gate is a disclosed post hoc operating point rather than a universal provenance invariant.
 
 \subsection{Scope Notes on the Earlier Runs}
 \label{app:history_limits}

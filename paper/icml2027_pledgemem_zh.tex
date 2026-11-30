@@ -498,6 +498,14 @@ Closure-Only，自建边 + 门控 & 12 & 108 & 17 \\
 在对话问答上，稠密平铺检索在 LoCoMo 上优于日记抽象（F1 为 0.607 对 0.355），轻量召回分支在 LongMemEval-S 上持平于结构化主题索引（82\%），成本低十一倍。
 该附录还涵盖另外三个套件上的自动建边、真实数据库中的闭包感知门控（消除了 90 个单元中观察到的全部 64 例跨轨泄漏），以及大规模下的闭包编码。
 
+\paragraph{锁定 OpenAI 口径的对话问答对齐：稠密索引的必要性与 \textsc{PledgeMem} 的独特性。}
+我们在锁定官方 OpenAI 快照（\texttt{gpt-4o-2024-08-06}、\texttt{gpt-4o-mini-2024-07-18}、\texttt{text-embedding-3-small}；完整协议、预注册与披露见附录~\ref{sec:eval_qa_parity}）下补充了全量对齐实验，厘清了向量嵌入与本系统架构的边界。
+BM25 与向量嵌入仅作为确定性、零写入 LLM 的\emph{底层索引层}（全量 LoCoMo 5,882 轮编码仅 \$0.015，LongMemEval-S 24.7 万轮仅 \$1.64），但对跨越字面鸿沟在实证上不可或缺：在相同查询下加入稠密路使 LoCoMo-Plus 8\,kB 窗召回提升 $+20$\,pp（55/80$\to$71/80），升级嵌入模型使 LoCoMo 提升 $+2.53$\,pp（$p{=}0.0012$）。
+然而，使用稠密索引\emph{绝不}等同于普通 RAG：
+(i)~在操作安全上，平铺 RAG 因只管相关性不管有效性，在来源失效下仍有 25--40/48 次危险写入，而 \textsc{PledgeMem} 的 $\Dgraph$ 闭包守卫降至 0/48；
+(ii)~在隐式认知记忆（LoCoMo-Plus，401 题）上，标准 RAG 仅 29.8\%、单次混合检索 E2 仅 36.9\%，而 \textsc{PledgeMem} 的 6 路归因分支（HyDE + 关键词、12 路会话去重 8\,kB 窗、CoT 单引文筛选、具体细节阅读器）在预注册 \texttt{test281} 上达到 \textbf{55.2\%}（155/281；对标 ACL'26 最高 45.7\% 两样本 $z{=}2.45$，单侧 $p{=}0.0072$），全同口径 401 题达到 \textbf{53.9\%}（216/401；$z{=}2.33$，$p{=}0.0099$；配对 McNemar 对比 E2 $p{=}5.0{\times}10^{-8}$）；
+(iii)~在全量 LongMemEval-S（500 题）上，无损 $\Mgraph$ + 排名感知打包（\texttt{opta\_v2}）+ 证据优先读时冲突消解达到 \textbf{83.6\%}（冻结 \texttt{unseen-246} 为 81.7\%；较朴素阅读器 E2 提升 $+9.2$\,pp，$p{=}2.3{\times}10^{-7}$；引用有效性 100\%；全护栏通过），在 \$0 写入 LLM 成本下追平 EverMemOS（83.0\%，$z{=}0.36$）；零写入 LoCoMo E2 达到 \textbf{79.8\%}（\texttt{3-small}）/ \textbf{82.3\%}（\texttt{qwen3-emb-8b}），同时 Mem0 原提示全上下文校准行（72.3\% vs.\ 72.9\%）确认评测口径一致。
+
 % ============================================================================
 % 第 5 节：相关工作
 % ============================================================================
@@ -1120,6 +1128,44 @@ Selective-R1（79/68\% 触发） & -- & -- & -- & -- & -- & -- & -- & -- & \text
 
 \paragraph{选择性路由的成本--准确率权衡。}
 上述结果说明应按负载路由而非全量常开日记合成。在 LongMemEval-S 上，\texttt{Branch-Only} 以 $11\times$ 更低成本持平 \texttt{Topic-Wiki}（82.0\%，\$0.0041 vs.\ \$0.0445/题）；若仅对流程型会话写日记（诊断集仅 2.96\% 会话含代码、工具或命令行提示），日记写入成本可降 $35\times$。在 150 道全新零重叠 OOD 题（P1 $n{=}100$ + P2 $n{=}50$）上，零 LLM 的 \texttt{Selective-R1} 在 P1 达 89.0\%（较 Flat 77.0\% $p{=}0.0018$，合并触发率 75.3\%），而充分性门控的 \texttt{Selective-3Way} 将分支触发率压至 31.3\%，在共享索引下较常开分支降本 26.8\%，同时伴随 $-2.7$\,pp 的准确率权衡（合并 81.3\% vs.\ 84.0\%；P1 83.0\%、P2 78.0\%）。
+
+\subsubsection*{官方 OpenAI Tier-1 对齐：索引必要性与 \textsc{PledgeMem} 独特机制的区分}
+\label{sec:eval_qa_parity}
+
+为与已发表的全量基准协议直接对齐 \citep{wu2025longmemeval,chhikara2025mem0,evermemos2026,locomoplus2026}，我们在 \texttt{experiments/official-parity/} 与 \texttt{experiments/tier1-sota/} 中归档了一套严格锁定官方 OpenAI 快照（\texttt{gpt-4o-2024-08-06}、\texttt{gpt-4o-mini-2024-07-18}、\texttt{text-embedding-3-small}）的 Tier-1 评测套件，逐次校验返回模型版本并记录精确费用账本（表~\ref{tab:tier1_qa_parity}）。
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{锁定官方 OpenAI 快照的 Tier-1 对话问答汇总（\$0 写入期 LLM 成本）。} 每行均使用锁定快照与上游原版裁判提示；已发表基线仅作跨评测框架参考。}
+\label{tab:tier1_qa_parity}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{基准（官方裁判）} & \textbf{系统（锁定 OpenAI）} & \textbf{题集} & \textbf{成绩} & \textbf{已发表参考} & \textbf{护栏与核心检验} \\
+\midrule
+\textbf{LongMemEval-S} & E2 16\,kB + 朴素阅读器 & 全量 500 & 74.4\% (372/500) & \citet{evermemos2026}: 83.0\% & 69 例误拒答（0 推理） \\
+（\texttt{gpt-4o-2024-08-06}） & \textbf{\texttt{opta\_v2} ($K{=}5$) + 证据优先 v2} & \textbf{全量 500} & \textbf{83.6\% (418/500)} & 追平（$z{=}0.36$，\$0 写入） & Abs 26/30，SSA 54/56，引用 100\% \\
+ & \quad 冻结 \texttt{unseen-246} 切片 & 246 留出$^\dagger$ & \textbf{81.7\% (201/246)} & 重加权 84.9\% vs.\ 85.3\% & McNemar vs.\ E2: $+30/-6$，$p{=}7{\times}10^{-5}$ \\
+\midrule
+\textbf{LoCoMo-Plus} & 单次 E2 8\,kB + 查询扩展 & 全量 401 & 36.9\% (148/401) & ACL'26 标准 RAG: 29.8\% & cue 进窗 58.1\% \\
+（\texttt{gpt-4o-2024-08-06}） & \textbf{12 路 HyDE + CoT 单引文} & \textbf{\texttt{test281}}$^\ddagger$ & \textbf{55.2\% (155/281)} & ACL'26 最高: 45.7\% (Gem-2.5) & $z{=}2.45$，$p_{1}{=}0.0072$；McNemar $5{\times}10^{-6}$ \\
+ & \textbf{+ 具体细节阅读器} & \textbf{全量 401} & \textbf{53.9\% (216/401)} & ACL'26 \texttt{4o} 全文: 41.9\% & $z{=}2.33$/$3.39$；0 条超 60 词 \\
+\midrule
+\textbf{LoCoMo} Cat 1--4 & Mem0 原提示全文（校准行） & 1,540 题 & 72.3\% (1113/1540) & \citet{chhikara2025mem0}: 72.9\% & 框架校准通过（$-0.6$\,pp） \\
+（\texttt{gpt-4o-mini-2024-07-18}） & E2 8\,kB（\texttt{text-emb-3-small}） & 1,540 题 & \textbf{79.8\%}（Cat5 60.3\%） & Mem0 61.0\%，MemOS 75.9\%， & 超 \texttt{4o-mini} 全文 $+7.5$\,pp \\
+ & E2 8\,kB（\texttt{qwen3-emb-8b} 消融） & 1,540 题 & \textbf{82.3\%}（Cat5 57.6\%） & Zep 81.1\%，EverMemOS 86.8\% & 嵌入增益 $+2.53$\,pp（$p{=}0.0012$） \\
+ & \texttt{e2r} + \$0 主体-作者门控 & 1,540 题 & 79.0\%（Cat5 67.7\%/80.0\%） & 已披露事后门控 & Cat 1--4 vs.\ Step 6: $p{=}0.42$ \\
+\bottomrule
+\multicolumn{6}{@{}l}{\footnotesize $^\dagger$二用留出集（此前仅用于 Opt~A$'$ 对照，未用于调阅读器或 $K$）。$^\ddagger$在任何 \texttt{test281} 调用前预注册；因 \texttt{tuning-ids.json} 不可恢复标为 \texttt{port-unseen}，并如实披露 \texttt{dev40}{=}22/40 边界放行。}
+\end{tabular}
+\end{table*}
+
+\paragraph{为何稠密嵌入不可或缺，却与普通 RAG 有本质区别。}
+消融实验将向量嵌入的定位精确限定为低成本、确定性的\emph{底层索引层}（类比数据库的 B-tree 索引），而非记忆系统本身：
+(1)~\emph{必要性：}在 LoCoMo-Plus \texttt{heldout-80} 上，用相同 480 条归档 DeepSeek 查询仅跑 BM25 时，隐式 cue 进 8\,kB 窗仅 55/80（68.8\%），叠加 \texttt{text-embedding-3-small} 稠密路后跃升至 71/80（88.8\%，$+20$\,pp）；在 LoCoMo 上将 \texttt{3-small} 换为 \texttt{qwen3-embedding-8b} 带来 $+2.53$\,pp 显著增益（$p{=}0.0012$）。全库编码仅耗费 \$0.015（LoCoMo）与 \$1.64（LongMemEval-S 500 题）。
+(2)~\emph{与普通 RAG 的本质分野：}普通 RAG 止步于 Top-$k$ 相似度拼接，在三条独立轴线上均失效，而 \textsc{PledgeMem} 的上层机制独立于底层索引发挥作用——(a)~在来源失效下，平铺 RAG 导致 25--40/48 次危险工具写入，而 $\Dgraph$ 闭包强制降至 0/48；(b)~在 LoCoMo-Plus 上，直接向量检索停留在 29.8\%（标准 RAG）与 36.9\%（单次 E2），而 6 路归因检索（HyDE 第一人称 \texttt{past\_message} 喂稠密路 + \texttt{keywords} 喂 BM25、12 路会话去重 8\,kB 窗）将 cue 召回推至 73/80（91.25\%）与全新 \texttt{dev40} 38/40（95.0\%），再配 CoT 单引文筛选（57/80 vs.\ 裸筛选 26/80）与具体细节阅读器，在预注册 \texttt{test281} 上达 55.2\%（全同口径 401 题 53.9\%）；(c)~在 LongMemEval-S 上，单次 \texttt{gpt-4o} 误拒答 69 道可答题（74.4\%），而排名感知打包（\texttt{opta\_v2}，保护高排 $\pm 1$ 邻域以守住 SSA）加统一证据优先 JSON 消解（$\Dgraph$ \texttt{corrects} 的读时对偶）将 \texttt{gpt-4o} 拉升 $+9.2$\,pp 至 83.6\%，引用有效性 100\% 且零写入期 LLM 成本。
+其余权衡如实保留：LoCoMo Cat~3 开放域综合仍落后于重写入的 EverMemOS（约 5,250 次写入 LLM + 独立精排模型），LongMemEval-S 偏好题在 \texttt{gpt-4o} 上仍偏弱（10/30，尽管 29/30 证据在窗内），LoCoMo 的 \$0 主体-作者门控作为已披露的事后运行点呈现而非通用溯源不变量。
 
 \subsection{早期运行的适用范围说明}
 \label{app:history_limits}
