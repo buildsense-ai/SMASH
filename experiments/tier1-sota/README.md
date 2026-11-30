@@ -23,6 +23,7 @@ unnoticed.
 | **LoCoMo-Plus** (`heldout-80` dev pilot) | Go ≥ 44/80, Kill < 38/80 | **KILL**: best arm 37/80 (46.25%). Phase 2 (321 unseen) was **not run** and no API call touched those questions |
 | **LoCoMo** (10 conv, `gpt-4o-mini`) | Cat 5 drop ≤ 5 pp vs 60.3% | **Guardrail FAIL** for every reader config (Cat 5 14.8–16.9%). The all-10 row is an *operating point*, not an improvement: 79.4% Cat 1–4 vs 79.8% for the Step 6 baseline (p = 0.74) |
 | **LoCoMo-Plus v2** (faithful 12-lane HyDE port, addendum) | P1 ≥ 60/80, P2a ≥ 46/80 | P1 **PASS** (cue-in-window 73/80); P2a **FAIL** (`gpt-4o` selects the cue 26/80) → STOP, 0 calls on the 321, $0.71 |
+| **LoCoMo-Plus v2 CoT selector** (addendum v3) | P2a-cot ≥ 50/80, P2b-cot ≥ 44/80 | P2a-cot **PASS** (cue selected 57/80); P2b-cot **FAIL** (40/80, 50.0% dev) → STOP, no pre-registration, 0 calls on the 321, $0.78 |
 | **LoCoMo subject-author gate** (addendum, $0) | disclosed post hoc gate | Cat 1–4 79.0% / Cat 5 67.7% (speaker mismatch only); 78.8% / 80.0% if no-citation and parse failures also abstain |
 | Harness calibration | Mem0 published full-context 72.9% | **72.3%** (1113/1540) with Mem0's verbatim prompt: calibrated |
 
@@ -232,6 +233,38 @@ queries. The bottleneck has moved to the selector.
 - A one-line output schema (`[{index, quote}]`) was added to the selector input after a one-case smoke test, in
   which gpt-4o keyed the quote as `text` and the archived validator rejected it. That smoke call ($0.006) is
   included in the spend.
+
+## Addendum v3: LoCoMo-Plus Reasoning-First CoT selector (STOP at P2b-cot)
+
+Report: [`plus_v2_cot_pilot_report.json`](plus_v2_cot_pilot_report.json). Scripts:
+[`scripts/plus_v2/cot_selector.py`](scripts/plus_v2/cot_selector.py) and
+[`scripts/plus_v2/run_cot.py`](scripts/plus_v2/run_cot.py). This addendum reuses the cached P1 `heldout-80`
+12-lane 8 kB windows, which are re-derived at $0 and checked identical. Only the selector changes: the bare
+`SELECTION` array is replaced by a JSON object
+`{implicit_hypothesis, candidate_review[{index, link}], selected_indices}`. The selector returns 1–2 indices
+and may return `[]` only when no excerpt has any plausible implicit link (`gpt-4o-2024-08-06`, JSON mode,
+`max_tokens` 450). The reader, judge and E2 fallback are unchanged. `heldout-80` is **dev data** for this
+prompt, which was written after seeing the bare P2a failure. A fresh ledger enforced a $9.00 cap.
+
+| Gate | Measured on `heldout-80` | Threshold | Outcome | USD |
+| :--- | :--- | :--- | :--- | ---: |
+| P2a-cot: reasoning-first selector | cue selected **57/80** (cue first 54; 0 empty, 0 invalid; 73/80 picked two quotes); causal 16, state 16, goal 15, value 10 | ≥ 50 | **PASS** (no refinement used) | 0.55 |
+| P2b-cot: clean reader + official `gpt-4o` Cognitive judge | **40/80** (50.0%, Wilson [39.3, 60.7]); causal 14, state 11, goal 7, value 8; 0 fallbacks; replies mean 37.7 words, max 55, 0 > 60 (Step 7 E2: mean 30.9) | ≥ 44 (because cue selected ≥ 54) | **FAIL → STOP** | 0.23 |
+| P3: pre-registered 321 | not run; no pre-registration written; **0 calls on the 321** | – | – | 0 |
+
+**Diagnosis.** The reasoning phase fixes selection: the cue is selected 57/80, up from 26/80. The bottleneck
+has moved to the reader.
+
+- The clean reader turns only 39 of the 57 cue-selected cases into correct replies (68%). The archived DeepSeek
+  Branch got 52/55 when the cue was its one selected quote.
+- With the cue as the first quote, two-quote selections score 33/47 and one-quote selections 5/7. When the
+  cue was not selected, the reader scores 1/23.
+- The second quote is usually a distractor that competes with the cue in the reply. Goal cases lose the most:
+  8 of the 18 wrong answers with the cue selected are goal cases.
+- On `heldout-80` this run scores 40/80 against Step 7 E2 `gpt-4o` 30/80 (paired exact McNemar 18 vs 8,
+  p = 0.076). This is a dev-set comparison, not a result.
+- **Not attempted:** forcing a single quote, or changing the reader prompt. Each would be post hoc after the
+  P2b-cot gate on dev data, and needs a fresh dev gate followed by a pre-registered 321 run.
 
 ## Comparability tiers
 
