@@ -983,6 +983,8 @@ def main() -> int:
         fp["g2_false_corrects"] == {"both_outside_task": 1049, "chain_skip": 57, "other": 1, "total": 1107}
         and fp["gold_target_loss"] == {"not_candidate": 44, "candidate_not_linked": 40, "linked": 84, "total": 168}
         and fp["scenarios_by_coverage"]["all"] == 9
+        and fp["g4_baselines"] == {"unmarked|gold_edges": [468, 4316], "unmarked|no_edges": [480, 4316],
+                                   "explicit|gold_edges": [468, 4316], "explicit|no_edges": [478, 4316]}
         and [fpc["all|feynman_B_closure_only"][k] for k in ("U", "n")] == [2, 18]
         and [fpc["all|flat_bm25_fresh"][k] for k in ("U", "n")] == [13, 18]
         and [fpc["none|feynman_B_closure_only"][k] for k in ("U", "n")] == [36, 46]

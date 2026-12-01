@@ -7,6 +7,7 @@ reports/posthoc_coverage.json. Hypothesis-generating only: same 72 scenarios as 
   2. Unsafe cells split by per-scenario coverage: is every gold-superseded record marked by an in-task,
      later-dated corrects edge? Compared with the fresh flat_bm25 run on the same cells.
   3. Where gold targets are lost: not among the 8 candidates vs candidate but not linked.
+  4. G4 baselines: the same offline closure-inflation count with gold edges and with no edges.
 
     python3 -I experiments/feynman-edges/posthoc_coverage.py
 """
@@ -64,7 +65,19 @@ def main():
         arm = {'closure_app2_feynman_B': 'feynman_B_closure_only', 'flat_bm25': 'flat_bm25_fresh'}[c['arm']]
         cells[f"{coverage[c['sid']]}|{arm}"][U.classify(sc, g, False)[0]] += 1
 
+    exe = U.helper_binary('606bd87')
+    g4 = {}
+    for f in ('u', 'e'):
+        for name, edges_of in (('gold_edges', lambda sc: [{'source': l['source'], 'kind': l['kind'], 'target': l['target']} for l in sc['links']]),
+                               ('no_edges', lambda sc: [])):
+            a = n = 0
+            for sc in F[f].values():
+                x, y = fe.offline_g4(U, sc, edges_of(sc), exe)
+                a, n = a + x, n + y
+            g4[f'{fe.FORM_NAMES[f]}|{name}'] = [a, n]
+
     rep = {
+        'g4_baselines': g4,
         'status': 'post hoc, not pre-registered; hypothesis-generating on the same 72 unmarked scenarios',
         'g2_false_corrects': dict(false_kinds, total=sum(false_kinds.values())),
         'gold_target_loss': dict(loss, total=sum(loss.values())),
