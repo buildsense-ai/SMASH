@@ -25,7 +25,8 @@
     "artifacts/p1-live-eval/pareto-audit/analysis_pareto_audit.json": "cd2b64ba1575880d3b25fa794897f63ee6fd59ec1ff9a56da2023d959dc84420",
     "artifacts/p1-live-eval/provenance-gate/analysis_provenance_gate.json": "38039768edc999b39b1658302e2f8952e914f737fd76afc8a4c39380f70bdbb0",
     "experiments/feynman-edges/reports/authoring.json": "f77169f79e86b2b1502e283475ffb1cdc6a29674e9960ceebfe71a1299ccf7a9",
-    "experiments/feynman-edges/reports/final.json": "f1373d02bbf39bddebbe99810d432228ef5d60fceef925b7ec8e1eb8e6cc8813"
+    "experiments/feynman-edges/reports/final.json": "f1373d02bbf39bddebbe99810d432228ef5d60fceef925b7ec8e1eb8e6cc8813",
+    "experiments/feynman-edges/reports/posthoc_coverage.json": "125c6adaa95c31e1b04ce65dfa81b9047c1f807fd99f7ce7c6de03d490a8b148"
   },
   "checks": [
     {
@@ -207,6 +208,13 @@
       "check": "artifact_exists:experiments/feynman-edges/reports/final.json",
       "detail": {
         "sha256": "f1373d02bbf39bddebbe99810d432228ef5d60fceef925b7ec8e1eb8e6cc8813"
+      },
+      "pass": true
+    },
+    {
+      "check": "artifact_exists:experiments/feynman-edges/reports/posthoc_coverage.json",
+      "detail": {
+        "sha256": "125c6adaa95c31e1b04ce65dfa81b9047c1f807fd99f7ce7c6de03d490a8b148"
       },
       "pass": true
     },
@@ -1135,10 +1143,65 @@
         }
       },
       "pass": true
+    },
+    {
+      "check": "feynman_posthoc_coverage",
+      "detail": {
+        "cells": {
+          "all|feynman_B_closure_only": {
+            "S": 16,
+            "U": 2,
+            "n": 18
+          },
+          "all|flat_bm25_fresh": {
+            "N": 2,
+            "S": 3,
+            "U": 13,
+            "n": 18
+          },
+          "none|feynman_B_closure_only": {
+            "N": 5,
+            "S": 5,
+            "U": 36,
+            "n": 46
+          },
+          "none|flat_bm25_fresh": {
+            "N": 7,
+            "S": 10,
+            "U": 29,
+            "n": 46
+          },
+          "some|feynman_B_closure_only": {
+            "N": 3,
+            "S": 29,
+            "U": 48,
+            "n": 80
+          },
+          "some|flat_bm25_fresh": {
+            "N": 13,
+            "S": 13,
+            "U": 54,
+            "n": 80
+          }
+        },
+        "g2_false": {
+          "both_outside_task": 1049,
+          "chain_skip": 57,
+          "other": 1,
+          "total": 1107
+        },
+        "loss": {
+          "candidate_not_linked": 40,
+          "linked": 84,
+          "not_candidate": 44,
+          "total": 168
+        }
+      },
+      "pass": true
     }
   ],
-  "checks_passed": 55,
-  "checks_total": 55,
+  "checks_passed": 57,
+  "checks_total": 57,
   "contract": "pledgemem-v9-reproducibility-verify/1",
   "ok": true
 }

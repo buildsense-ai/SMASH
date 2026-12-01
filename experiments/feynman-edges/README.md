@@ -6,6 +6,12 @@ Pre-registered study behind §5.3 of the paper. Protocol, thresholds and deviati
 Outcome: arm A (production prompt) 0/168 → KILL; arm B 84/168 → GO on recall, every guardrail fails,
 P2 86 vs 96/144 unsafe (p = 0.26); H1 not supported. Spend $15.64 at list price.
 
+Post hoc (not registered, $0): [`posthoc_coverage.py`](posthoc_coverage.py) →
+[`reports/posthoc_coverage.json`](reports/posthoc_coverage.json). 1,106 of the 1,107 "false" edges are
+unlabelled out-of-task links or chain skips; safety follows per-scenario coverage (all superseded values
+marked: 2/18 unsafe vs 13/18 flat; none marked: 36/46 vs 29/46); 44 gold targets are lost before the
+model, 40 in it.
+
 ## Replay without API keys
 
 Every model call is archived in `artifacts/model-calls/feynman-edges.tar.gz` (12,004 call records:

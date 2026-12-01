@@ -552,8 +552,12 @@ Every guardrail fails: precision is 0.07 (1,191 proposed \texttt{corrects} edges
 Downstream, under the unified protocol, closures over these edges are unsafe in 86 of 144 unmarked cells against 96 for a fresh \texttt{Flat BM25} run (McNemar $p{=}0.26$) and 12 with gold edges, and in 17 of 144 explicit cells against 4 for both flat retrieval and gold edges.
 Comparisons use the production token cap, and 8.6\% of them ran out of it and were rejected, as in deployment.
 By the rule fixed in advance the hypothesis is not supported.
-Comparison reaches pairs that extraction cannot, but dates alone do not separate a correction from a restatement or from an unrelated later value, so the edges it proposes cost more through closure inflation (Remark~\ref{rem:asymmetry}) than they repair.
-JEV, the intended second stage, was not run; as a filter it cannot raise recall, and whether it would cut enough false edges to reduce closure inflation is untested.
+A post hoc reading of the archived calls, not a registered test, places the limit at coverage rather than precision.
+Of the 1,107 edges counted as false, 1,049 join two records outside the task, which the gold labels do not cover, and 57 skip a link of a gold correction chain, so 0.07 is a lower bound on precision.
+Safety follows whether every superseded value in the task is marked: in the 9 of 72 scenarios where it is, closures over Feynman edges are unsafe in 2 of 18 cells against 13 for flat retrieval, and where none is marked, in 36 of 46 against 29, because this study delivered the closure without the Memory Branch and an unlinked correction never enters it.
+Coverage is lost before the model (44 of 168 targets are not among the candidates) and in it (40 more are candidates but are not linked).
+JEV, the intended second stage, was not run; as a filter it cannot raise coverage.
+Whether candidates chosen by shared identifiers and delivery through \texttt{Closure-Aware Dual} close this gap is untested.
 Recording the supersession when the revision is written remains the remedy that works.
 
 \subsection{Recall Where Structure Is Not Needed}

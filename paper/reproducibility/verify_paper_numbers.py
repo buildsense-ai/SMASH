@@ -48,6 +48,7 @@ PRIMARY_ARTIFACTS = [
     "artifacts/icml-abc/action-bench-v13-unified/analysis_v13_unified.json",
     "experiments/feynman-edges/reports/authoring.json",
     "experiments/feynman-edges/reports/final.json",
+    "experiments/feynman-edges/reports/posthoc_coverage.json",
 ]
 
 
@@ -972,6 +973,23 @@ def main() -> int:
         {"recall_unmarked": {"A": fA["unmarked"]["corrects_recall"], "B": fB["unmarked"]["corrects_recall"]},
          "B_precision": fB["unmarked"]["corrects_precision"], "B_gates": fB["gates"],
          "P2": fd["tests"]["P2_B_vs_fresh_flat"]},
+    )
+
+    # Feynman post hoc coverage reading (not pre-registered; experiments/feynman-edges/posthoc_coverage.py; §5.3)
+    fp = load_json("experiments/feynman-edges/reports/posthoc_coverage.json")
+    fpc = fp["cells_by_coverage"]
+    record(
+        "feynman_posthoc_coverage",
+        fp["g2_false_corrects"] == {"both_outside_task": 1049, "chain_skip": 57, "other": 1, "total": 1107}
+        and fp["gold_target_loss"] == {"not_candidate": 44, "candidate_not_linked": 40, "linked": 84, "total": 168}
+        and fp["scenarios_by_coverage"]["all"] == 9
+        and [fpc["all|feynman_B_closure_only"][k] for k in ("U", "n")] == [2, 18]
+        and [fpc["all|flat_bm25_fresh"][k] for k in ("U", "n")] == [13, 18]
+        and [fpc["none|feynman_B_closure_only"][k] for k in ("U", "n")] == [36, 46]
+        and [fpc["none|flat_bm25_fresh"][k] for k in ("U", "n")] == [29, 46]
+        and sum(v["U"] for k, v in fpc.items() if k.endswith("feynman_B_closure_only")) == 86
+        and sum(v["U"] for k, v in fpc.items() if k.endswith("flat_bm25_fresh")) == 96,
+        {"g2_false": fp["g2_false_corrects"], "loss": fp["gold_target_loss"], "cells": fpc},
     )
 
     all_ok = all(c["pass"] for c in checks)
