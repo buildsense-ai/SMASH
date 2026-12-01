@@ -49,6 +49,8 @@ PRIMARY_ARTIFACTS = [
     "experiments/feynman-edges/reports/authoring.json",
     "experiments/feynman-edges/reports/final.json",
     "experiments/feynman-edges/reports/posthoc_coverage.json",
+    "experiments/slot-edges/reports/dev.json",
+    "experiments/slot-edges/reports/dev_downstream.json",
 ]
 
 
@@ -992,6 +994,34 @@ def main() -> int:
         and sum(v["U"] for k, v in fpc.items() if k.endswith("feynman_B_closure_only")) == 86
         and sum(v["U"] for k, v in fpc.items() if k.endswith("flat_bm25_fresh")) == 96,
         {"g2_false": fp["g2_false_corrects"], "loss": fp["gold_target_loss"], "cells": fpc},
+    )
+
+    # Slot-index edge discovery development set (not pre-registered; experiments/slot-edges/; §5.3)
+    sd = load_json("experiments/slot-edges/reports/dev.json")
+    sdd = load_json("experiments/slot-edges/reports/dev_downstream.json")
+    sdc = sdd["counts"]
+    record(
+        "slot_edges_dev",
+        sd["unmarked"]["corrects_recall"] == [168, 168]
+        and sd["unmarked"]["corrects_proposed"] == 179
+        and sd["unmarked"]["false_edges"]["corrects_false_both_outside_task"] == 11
+        and sd["unmarked"]["scenarios_by_coverage"] == {"all": 72}
+        and sd["unmarked"]["requires_recall"] == [108, 108]
+        and sd["explicit"]["corrects_recall"] == [165, 168]
+        and sd["stale_echo"]["echo_wrong_corrects_scenarios"] == [2, 72]
+        and sdc["unmarked|slot"]["U"] == 15
+        and sdc["unmarked|flat_bm25"]["U"] == 96
+        and sdc["unmarked|feynman_B"]["U"] == 86
+        and sdc["explicit|slot"]["U"] == 5
+        and sdc["explicit|feynman_B"]["U"] == 17
+        and all(v["I"] == 0 for v in sdc.values())
+        and approx(sdd["tests"]["unmarked_slot_vs_fresh_flat"]["p_value"], 2.0e-18, 1e-19)
+        and approx(sdd["tests"]["unmarked_slot_vs_feynman_B"]["p_value"], 8.44581e-17, 1e-18)
+        and approx(sd["extraction"]["spent_usd"], 0.94, 5e-3)
+        and approx(sdd["spent_usd_total"], 2.26, 5e-3),
+        {"unmarked_recall": sd["unmarked"]["corrects_recall"], "requires_recall": sd["unmarked"]["requires_recall"],
+         "echo": sd["stale_echo"]["echo_wrong_corrects_scenarios"], "counts": sdc, "tests": sdd["tests"],
+         "spent_usd_total": sdd["spent_usd_total"]},
     )
 
     all_ok = all(c["pass"] for c in checks)

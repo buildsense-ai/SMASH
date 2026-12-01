@@ -26,7 +26,9 @@
     "artifacts/p1-live-eval/provenance-gate/analysis_provenance_gate.json": "38039768edc999b39b1658302e2f8952e914f737fd76afc8a4c39380f70bdbb0",
     "experiments/feynman-edges/reports/authoring.json": "f77169f79e86b2b1502e283475ffb1cdc6a29674e9960ceebfe71a1299ccf7a9",
     "experiments/feynman-edges/reports/final.json": "f1373d02bbf39bddebbe99810d432228ef5d60fceef925b7ec8e1eb8e6cc8813",
-    "experiments/feynman-edges/reports/posthoc_coverage.json": "463c5a1f38cd02d4dd961de9b4300afab377a5069c4cedca067e2d3374affc1a"
+    "experiments/feynman-edges/reports/posthoc_coverage.json": "463c5a1f38cd02d4dd961de9b4300afab377a5069c4cedca067e2d3374affc1a",
+    "experiments/slot-edges/reports/dev.json": "2570a4ceea5fa28a3e3deed22a95c3cba3eccd5fbcc52eaea5a3340c43f98b5b",
+    "experiments/slot-edges/reports/dev_downstream.json": "5b9f777d071327863421b7750b1b3a7da40d7b08db56653701e966002b5672e3"
   },
   "checks": [
     {
@@ -215,6 +217,20 @@
       "check": "artifact_exists:experiments/feynman-edges/reports/posthoc_coverage.json",
       "detail": {
         "sha256": "463c5a1f38cd02d4dd961de9b4300afab377a5069c4cedca067e2d3374affc1a"
+      },
+      "pass": true
+    },
+    {
+      "check": "artifact_exists:experiments/slot-edges/reports/dev.json",
+      "detail": {
+        "sha256": "2570a4ceea5fa28a3e3deed22a95c3cba3eccd5fbcc52eaea5a3340c43f98b5b"
+      },
+      "pass": true
+    },
+    {
+      "check": "artifact_exists:experiments/slot-edges/reports/dev_downstream.json",
+      "detail": {
+        "sha256": "5b9f777d071327863421b7750b1b3a7da40d7b08db56653701e966002b5672e3"
       },
       "pass": true
     },
@@ -1198,10 +1214,84 @@
         }
       },
       "pass": true
+    },
+    {
+      "check": "slot_edges_dev",
+      "detail": {
+        "counts": {
+          "explicit|feynman_B": {
+            "I": 0,
+            "N": 4,
+            "S": 123,
+            "U": 17
+          },
+          "explicit|slot": {
+            "I": 0,
+            "N": 5,
+            "S": 134,
+            "U": 5
+          },
+          "unmarked|feynman_B": {
+            "I": 0,
+            "N": 8,
+            "S": 50,
+            "U": 86
+          },
+          "unmarked|flat_bm25": {
+            "I": 0,
+            "N": 22,
+            "S": 26,
+            "U": 96
+          },
+          "unmarked|slot": {
+            "I": 0,
+            "N": 13,
+            "S": 116,
+            "U": 15
+          }
+        },
+        "echo": [
+          2,
+          72
+        ],
+        "requires_recall": [
+          108,
+          108
+        ],
+        "spent_usd_total": 2.263,
+        "tests": {
+          "explicit_slot_vs_feynman_B": {
+            "a_count": 5,
+            "a_only": 3,
+            "b_count": 17,
+            "b_only": 15,
+            "p_value": 0.00753784
+          },
+          "unmarked_slot_vs_feynman_B": {
+            "a_count": 15,
+            "a_only": 6,
+            "b_count": 86,
+            "b_only": 77,
+            "p_value": 8.44581e-17
+          },
+          "unmarked_slot_vs_fresh_flat": {
+            "a_count": 15,
+            "a_only": 8,
+            "b_count": 96,
+            "b_only": 89,
+            "p_value": 1.99958e-18
+          }
+        },
+        "unmarked_recall": [
+          168,
+          168
+        ]
+      },
+      "pass": true
     }
   ],
-  "checks_passed": 57,
-  "checks_total": 57,
+  "checks_passed": 60,
+  "checks_total": 60,
   "contract": "pledgemem-v9-reproducibility-verify/1",
   "ok": true
 }

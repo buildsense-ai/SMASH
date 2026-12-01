@@ -188,7 +188,7 @@ All conditions run on \texttt{AgentAction-Bench}, a deterministic tool-execution
     \item \textbf{Scope-by-placement enforcement and PledgeMem (\S\ref{sec:architecture}, \S\ref{sec:eval_invalidation}, \S\ref{sec:system_eval}).} We show that the task-level typed dependency closure is the narrowest tested scope that keeps writes safe without losing task success, and implement it at delivery and at the tool boundary in \textsc{PledgeMem} with closure withholding that holds on every recall path of a live store, millisecond closures, and lossless 55-day closure compression from 195.1 to 15.5\,kB.
     \item \textbf{An empirical boundary on automatic edge authoring (\S\ref{sec:eval_unmarked}, \S\ref{sec:eval_discovery}).} We isolate why verbatim-grounded authoring fails on unmarked revisions and show in a pre-registered test that pairwise comparison reaches those edges only at a precision that inflates closures; together these move the open problem from enforcing dependency edges to discovering them.
 \end{enumerate}
-Beyond pairwise comparison (\S\ref{sec:eval_discovery}), we do not measure where such undeclared edges could come from.
+Beyond pairwise comparison and a non-confirmatory development-set slot-index prototype on the same 72 scenarios (\S\ref{sec:eval_discovery}), we do not measure where such undeclared edges could come from.
 One further candidate, left to future work, is the agent's own execution trace: session logs record which tool outputs were visible when a record was written and may expose dependencies that the records' text never states.
 Section~\ref{sec:running_example} returns to the \texttt{inventory-db-us} example in full, with all five records.
 
@@ -558,7 +558,10 @@ Safety follows whether every superseded value in the task is marked: in the 9 of
 Coverage is lost before the model (44 of 168 targets are not among the candidates) and in it (40 more are candidates but are not linked).
 JEV, the intended second stage, was not run; as a filter it cannot raise coverage.
 Whether candidates chosen by shared identifiers and delivery through \texttt{Closure-Aware Dual} close this gap is untested.
-Recording the supersession when the revision is written remains the remedy that works.
+Following this coverage diagnosis, a development-set prototype on the same 72 scenarios---not a pre-registered confirmatory test---replaces pairwise comparison and embeddings with one closed-schema claim extraction call per record (\texttt{plan}, \texttt{retract}, \texttt{precondition}, \texttt{event}) verified for verbatim quotes and values, followed by a deterministic slot index over \texttt{(tool, identity args, argument)} in date order and the same deterministic edge validator.
+On this development set (after one post-development fix permitting domain identity arguments in \texttt{precondition.on}, which raised \texttt{requires} recall from 90 to 108/108), the slot index recovers 168/168 unmarked \texttt{corrects} edges (179 proposed, 11 outside-task; all 72/72 scenarios fully covered), 108/108 \texttt{requires} edges, and 165/168 explicit \texttt{corrects} edges, while reducing stale-echo misattributions from 33/72 to 2/72.
+Downstream under the same Closure-Only protocol, unsafe cells drop to 15/144 on unmarked revisions against 96/144 for fresh \texttt{Flat BM25} (McNemar $p{=}2.0{\times}10^{-18}$) and 86/144 for pairwise Feynman ($p{=}8.4{\times}10^{-17}$; gold edges 12/144), and to 5/144 on explicit revisions against 17/144 (gold 4/144), at \$2.26 total cost (\$0.94 extraction, \$1.32 action).
+Because this design was developed on the 72 scenarios and relies on exact-string matching against a closed tool schema, a pre-registered test on fresh scenarios with alias and paraphrase variation remains required before treating it as confirmed; recording the supersession when the revision is written remains the confirmed remedy.
 
 \subsection{Recall Where Structure Is Not Needed}
 \label{sec:eval_qa_main}
@@ -1526,7 +1529,7 @@ In isolation checks of write-time admission controls, fine-grained link dropping
 
 \paragraph{Model Routing Aliases and Artifact Mapping.}
 Archived proxy ledgers record gateway routing aliases rather than immutable checkpoint hashes: \texttt{deepseek/\allowbreak deepseek-flash} (\texttt{DeepSeek-V4.1-Flash}), \texttt{zai/\allowbreak glm-5.3}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}, \texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}, \texttt{claude/\allowbreak claude-sonnet-5-5}, and \texttt{group/\allowbreak auto-gemini-3-5-flash} (diagnostic LME $n{=}52$ only); the post hoc revision-form runs used \texttt{zai/\allowbreak glm-5.4} and \texttt{deepseek/\allowbreak deepseek-flash} with \texttt{reasoning\_effort=low}, and the post hoc growth-study, raw-control, closure-arm, and authoring reruns used the latter; the edge-discovery study of \S\ref{sec:eval_discovery} reached the same \texttt{DeepSeek-V4.1-Flash} through \texttt{catsco/\allowbreak deepseek-flash}, and \texttt{zai/\allowbreak glm-5.4}.
-All paper numbers are checked by a zero-API verification script in the code release (\nolinkurl{paper/reproducibility/verify_paper_numbers.py}, 55/55 checks passing), which also records the SHA-256 of every primary artifact.
+All paper numbers are checked by a zero-API verification script in the code release (\nolinkurl{paper/reproducibility/verify_paper_numbers.py}, 60/60 checks passing), which also records the SHA-256 of every primary artifact.
 Table~\ref{tab:artifact_map} maps readable suite names used in this manuscript to their artifact directories; \texttt{PROVENANCE.json} in the release records the SHA-256 of every archived file.
 
 \begin{table*}[tbp]
@@ -1547,6 +1550,7 @@ AgentAction-Bench Reasoning Rerun (60) & \nolinkurl{icml-abc/action-bench-v12-re
 AgentAction-Bench Unified (60 + 144) & \nolinkurl{icml-abc/action-bench-v13-unified/} \\
 Model calls of the four runs above & \nolinkurl{model-calls/} \\
 Feynman edge discovery (\S\ref{sec:eval_discovery}) & \nolinkurl{experiments/feynman-edges/} at the release root (pre-registration, harness, reports); model calls in \nolinkurl{model-calls/feynman-edges.tar.gz} \\
+Slot-index edge discovery (dev, \S\ref{sec:eval_discovery}) & \nolinkurl{experiments/slot-edges/} at the release root (deterministic index, harness, dev reports); model calls in \nolinkurl{model-calls/slot-edges.tar.gz} \\
 End-to-End Authoring (Main + Unseen) & \nolinkurl{icml-abc/edge-authoring-e2e/} \\
 Ticket-DAG-40 (Groups T1--T5) & \nolinkurl{icml-abc/heldout-nl-authoring/}, \nolinkurl{icml-abc/corrects-gate-v1/} (internal \texttt{pt40}, \mbox{\texttt{F1--F5}}) \\
 Cross-Domain-24 (Groups G1--G3) & \nolinkurl{icml-abc/gate-generalization-24/} (internal \texttt{gen24}) \\

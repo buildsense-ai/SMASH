@@ -183,7 +183,7 @@
     \item \textbf{范围 $\times$ 位置强制研究与 PledgeMem（第~\ref{sec:architecture}、\ref{sec:eval_invalidation}、\ref{sec:system_eval} 节）。} 表明任务级类型化依赖闭包是在不损失任务成功率前提下保证写入安全的最小受测范围，并在 \textsc{PledgeMem} 中实现交付与工具边界两处强制；闭包扣留在真实存储的每条召回路径上都成立，闭包耗时在毫秒级，55 天长链由 195.1 至 15.5\,kB 无损压缩。
     \item \textbf{自动建边的实证边界（第~\ref{sec:eval_unmarked}、\ref{sec:eval_discovery} 节）。} 剖析逐字引用建边在无标记修订上失效的结构原因，并以预注册实验表明两两比对只能以使闭包膨胀的精确率触及这些边；二者合起来将开放问题由“如何强制依赖边”推进至“如何发现依赖边”。
 \end{enumerate}
-除两两比对（第~\ref{sec:eval_discovery} 节）之外，本文尚未评测这类未声明依赖边还可从何处自动获取。
+除两两比对以及同一批 72 个场景上的非确认性开发集槽位索引原型（第~\ref{sec:eval_discovery} 节）之外，本文尚未评测这类未声明依赖边还可从何处自动获取。
 另一个留待后续工作的候选来源是智能体自身的执行轨迹：会话日志原生记录了写入某条记录时哪些工具输出处于可见状态，有望揭示记录正文本身从未明言的依赖关系。
 第~\ref{sec:running_example} 节将展开完整的 \texttt{inventory-db-us} 五条记录运行示例。
 
@@ -550,7 +550,10 @@ Feynman 把 72 个无标记场景中的每条记录与其按生产排序选出�
 覆盖在模型之前就有损失（168 个目标中有 44 个不在候选中），在模型中也有损失（另有 40 个在候选中却未被链接）。
 原定作为第二阶段的 JEV 未运行；作为过滤器它无法提高覆盖。
 按共享标识符选取候选、并经 \texttt{Closure-Aware Dual} 交付能否弥补这一缺口，尚未检验。
-在写下修订时记录取代关系，仍是行之有效的补救。
+顺着上述覆盖率诊断，我们在同一批 72 个场景上构建了一项开发集原型（并非预注册的确认性检验）：去掉两两比对与嵌入，改为对每条记录做一次封闭工具模式下的单记录声明抽取（\texttt{plan}、\texttt{retract}、\texttt{precondition}、\texttt{event}）并逐字校验引文与参数值，再按日期顺序在 \texttt{(tool, identity args, argument)} 槽位上用确定性规则建边，最后经同一确定性边校验器准入。
+在该开发集上（在查看结果后仅做过一处修补：允许 \texttt{precondition.on} 使用域级标识参数，使 \texttt{requires} 召回从 90 升至 108/108），槽位索引找回 168/168 条无标记 \texttt{corrects} 边（共提议 179 条，其中 11 条位于任务之外；72/72 个场景全部覆盖）、108/108 条 \texttt{requires} 边与 165/168 条显式 \texttt{corrects} 边，并将陈旧复述误判从 33/72 降至 2/72。
+在相同的仅闭包交付下游协议下，无标记修订的不安全单元降至 15/144，对照新跑的 \texttt{Flat BM25} 为 96/144（McNemar $p{=}2.0{\times}10^{-18}$）、两两比对 Feynman 为 86/144（$p{=}8.4{\times}10^{-17}$；金标边为 12/144），显式修订降至 5/144 对 17/144（金标边 4/144），总成本 \$2.26（抽取 \$0.94、执行 \$1.32）。
+由于该方案是在这 72 个场景上开发调试的，且依赖封闭工具模式下的字面精确匹配，在作为确认结论之前仍需在含别名与改写变体的新场景上完成预注册检验；在写下修订时记录取代关系，仍是已确认行之有效的补救。
 
 \subsection{不需要结构之处的召回}
 \label{sec:eval_qa_main}
@@ -1459,7 +1462,7 @@ GIN / 前置重证检索（1.2 万行） & 预过滤 / \texttt{LIMIT} 前排序 
 在 $n{=}21$ 生产目标（$T{=}0$）上，同厂商裁判（\texttt{MiniMax-M3}）在重复评估中翻转了 7/21 结论，印证结构不变量必须由确定性代码守护。在对话问答上，\texttt{qwen4-max} 三轮多数投票相对 \texttt{Claude Sonnet 5.5}（$n{=}60$ 盲审）在 LongMemEval-S 上一致率达 97.5\%（$\kappa{=}0.942$，0/40 翻转），总体 90.0\%（$\kappa{=}0.757$），但在 20 题 \texttt{Provenance-Trap-20} 上一致率偏低（75.0\%，$\kappa{=}0.342$；准则级 85.4\%，$\kappa{=}0.492$）。写时准入控制隔离核验显示，细粒度链接丢弃单次修复 10/10 链接缺陷，新颖性门控拦截 8/8 重复改写。
 
 \paragraph{模型路由别名与产物目录映射。}
-归档代理账本记录网关路由别名而非不可变权重哈希：\texttt{deepseek/\allowbreak deepseek-flash}（\texttt{DeepSeek-V4.1-Flash}）、\texttt{zai/\allowbreak glm-5.3}、\texttt{zai/\allowbreak glm-5.4}（仅用于修订形式实验的事后复现；同一实验的事后推理检验以及增长实验、原始对照、闭包系统与自动建边的事后重跑使用 \texttt{deepseek/\allowbreak deepseek-flash} 并设 \texttt{reasoning\_effort=low}）、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}、\texttt{claude/\allowbreak claude-sonnet-5-5} 与 \texttt{group/\allowbreak auto-gemini-3-5-flash}（仅用于诊断集 $n{=}52$）；第~\ref{sec:eval_discovery} 节的边发现实验经 \texttt{catsco/\allowbreak deepseek-flash} 调用同一 \texttt{DeepSeek-V4.1-Flash}，并使用 \texttt{zai/\allowbreak glm-5.4}。全文数字经代码发布中的零 API 脚本 \nolinkurl{paper/reproducibility/verify_paper_numbers.py} 核验（55/55 全部通过），该脚本同时记录每个主要产物的 SHA-256；表~\ref{tab:artifact_map} 给出本文可读套件名与产物目录的对应关系，代码发布中的 \texttt{PROVENANCE.json} 记录了每个归档文件的 SHA-256。
+归档代理账本记录网关路由别名而非不可变权重哈希：\texttt{deepseek/\allowbreak deepseek-flash}（\texttt{DeepSeek-V4.1-Flash}）、\texttt{zai/\allowbreak glm-5.3}、\texttt{zai/\allowbreak glm-5.4}（仅用于修订形式实验的事后复现；同一实验的事后推理检验以及增长实验、原始对照、闭包系统与自动建边的事后重跑使用 \texttt{deepseek/\allowbreak deepseek-flash} 并设 \texttt{reasoning\_effort=low}）、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen3-embedding-8b}、\texttt{openrouter/\allowbreak qwen/\allowbreak qwen4-max}、\texttt{claude/\allowbreak claude-sonnet-5-5} 与 \texttt{group/\allowbreak auto-gemini-3-5-flash}（仅用于诊断集 $n{=}52$）；第~\ref{sec:eval_discovery} 节的边发现实验经 \texttt{catsco/\allowbreak deepseek-flash} 调用同一 \texttt{DeepSeek-V4.1-Flash}，并使用 \texttt{zai/\allowbreak glm-5.4}。全文数字经代码发布中的零 API 脚本 \nolinkurl{paper/reproducibility/verify_paper_numbers.py} 核验（60/60 全部通过），该脚本同时记录每个主要产物的 SHA-256；表~\ref{tab:artifact_map} 给出本文可读套件名与产物目录的对应关系，代码发布中的 \texttt{PROVENANCE.json} 记录了每个归档文件的 SHA-256。
 
 \begin{table*}[tbp]
 \centering
@@ -1479,6 +1482,7 @@ AgentAction-Bench 推理重跑（60） & \nolinkurl{icml-abc/action-bench-v12-re
 AgentAction-Bench 统一协议（60 + 144） & \nolinkurl{icml-abc/action-bench-v13-unified/} \\
 以上四次运行的模型调用 & \nolinkurl{model-calls/} \\
 Feynman 边发现（第~\ref{sec:eval_discovery} 节） & 发布根目录下的 \nolinkurl{experiments/feynman-edges/}（预注册、实验脚本、结果报告）；模型调用见 \nolinkurl{model-calls/feynman-edges.tar.gz} \\
+槽位索引边发现（开发集，第~\ref{sec:eval_discovery} 节） & 发布根目录下的 \nolinkurl{experiments/slot-edges/}（确定性索引、实验脚本、开发集报告）；模型调用见 \nolinkurl{model-calls/slot-edges.tar.gz} \\
 端到端自建边（主套件 + 未见） & \nolinkurl{icml-abc/edge-authoring-e2e/} \\
 Ticket-DAG-40（T1--T5 组） & \nolinkurl{icml-abc/heldout-nl-authoring/}、\nolinkurl{icml-abc/corrects-gate-v1/}（内部 \texttt{pt40}、\mbox{\texttt{F1--F5}}） \\
 Cross-Domain-24（G1--G3 组） & \nolinkurl{icml-abc/gate-generalization-24/}（内部 \texttt{gen24}） \\
