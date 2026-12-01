@@ -1,0 +1,61 @@
+# Slot claims + deterministic slot index (development run)
+
+Successor design to the Feynman pairwise study in [`../feynman-edges/`](../feynman-edges/), motivated by its
+post hoc reading ([`posthoc_coverage.json`](../feynman-edges/reports/posthoc_coverage.json)): safety follows
+per-scenario coverage, and coverage was lost in candidate selection and pairwise judgement.
+
+**Status: development set.** These are the same 72 scenarios (× unmarked, explicit, stale-echo forms) that
+the design was built and debugged on. Nothing here is confirmatory; the confirmatory test is a
+pre-registered run on fresh scenarios with an alias/paraphrase variant.
+
+## Design (no embeddings, no pairwise model call)
+
+| Step | Owner |
+|---|---|
+| What does this record claim? Partial tool calls typed `plan`, `retract`, `precondition` or `event`, with verbatim quotes and the tool schema as a closed vocabulary | Feynman, one call per record ([`slot_edges.py`](slot_edges.py) `PROMPT`) |
+| Is the claim grounded? Tool and argument names in the schema; quote and every value verbatim in the record | code ([`slot_index.py`](slot_index.py) `validate_claims`) |
+| Which records share a slot? (tool, identity args, argument) | code |
+| Which value is current? Later date wins; events never supersede; same-day or in-record conflicts stay unordered; an explicitly retracted value cannot be revived | code (`slot_edges`) |
+| `requires`: a record planning T on S requires every record stating a precondition for T on S | code |
+| Is the edge admissible? | the frozen v13 validator (`C9.validate_edges`), unchanged |
+
+Unit tests: `python3 -I experiments/slot-edges/test_slot_index.py` (16 tests).
+
+## Development results ([`reports/dev.json`](reports/dev.json), [`reports/dev_downstream.json`](reports/dev_downstream.json))
+
+| | Slot index | Feynman B (registered) | Author + Verifier |
+|---|---|---|---|
+| Unmarked `corrects` recall | **168/168** | 84/168 | 0/168 |
+| Unmarked `corrects` proposed | 179 (11 non-gold, all later values of an out-of-task item on inspection) | 1,191 | — |
+| Scenarios with every superseded value marked | **72/72** | 9/72 | — |
+| Explicit `corrects` recall | 165/168 | 118/168 | 168/168 |
+| Stale echo taken as the correction | 2/72 | 33/72 | — |
+| `requires` recall | 108/108 | — | 44/108 |
+| Unmarked unsafe, Closure-Only, 144 cells | **15** (flat BM25 fresh 96, McNemar p = 2.0e-18; gold edges 12, archived) | 86 | 108 (archived) |
+| Explicit unsafe, 144 cells | 5 (gold 4) | 17 | — |
+
+Remaining errors are extractor errors that the deterministic rules then cannot repair:
+the 3 explicit misses put the namespace into `route` (no identity, so no slot); the 2 echo errors lost the
+retraction (missing identity; non-verbatim quote). The 165 in-task `requires` edges outside gold point from a
+correction to the runbook whose own "first run X, then Y" states the precondition for Y.
+
+G4 (closure inflation) is not reported as an edge property: the same offline count is 10.8% with gold edges
+and 11.1% with no edges, so it measures closure seeding.
+
+One fix was made after seeing development output: `precondition.on` may name the domain's identity args even
+when the `before_tool` lacks them ("Before running check_flag_state on X in prod-us"); it had dropped 14
+preconditions and 18 `requires` edges (90 → 108/108). The resolver rules and the prompt were not changed.
+
+Cost: 4,898 extraction calls $0.94 (mean 841 prompt / 298 completion tokens) + 288 act calls $1.32 = $2.26.
+The first pilot attempt crashed before the run directory existed; the few calls in flight then were not
+written to the ledger (< $0.01) and were re-run.
+
+## Replay without API keys
+
+```sh
+mkdir -p runs && tar xzf artifacts/model-calls/slot-edges.tar.gz -C runs/
+tar xzf artifacts/model-calls/feynman-edges.tar.gz -C runs/        # comparison rows
+python3 -I reproduce/run.py setup v13 runs/feynman-edges/tree
+python3 -I experiments/slot-edges/slot_edges.py evaluate           # -> reports/dev.json
+python3 -I experiments/slot-edges/slot_edges.py analyze            # -> reports/dev_downstream.json
+```

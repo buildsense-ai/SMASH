@@ -10,6 +10,7 @@ with a manifest of every member's SHA-256.
 
     python3 -I reproduce/tools/pack_model_calls.py <internal-checkout>
     python3 -I reproduce/tools/pack_model_calls.py --feynman     # runs/feynman-edges/ of this repository
+    python3 -I reproduce/tools/pack_model_calls.py --slot-edges  # runs/slot-edges/ of this repository
 
 Only `calls/**`, `ledger.jsonl` and `prepared.json` are packed. Logs, helper binaries and Go
 sources are left out. The archives are deterministic (sorted members, zeroed owners and times,
@@ -74,21 +75,25 @@ def pack(work: pathlib.Path, prefix: str, files: list[pathlib.Path] | None = Non
 # The Feynman edge-discovery study (experiments/feynman-edges/) ran in this repository, not upstream.
 # Its run state lives in runs/feynman-edges/ (gitignored). `tree/` is rebuilt by `reproduce/run.py setup v13`
 # and is not packed; `unused-direct-route/` holds the calls set aside by deviation D2 and is packed for disclosure.
-FEYNMAN_KEEP = ('ledger.jsonl', 'candidates.json')
+# The slot-edge study (experiments/slot-edges/) also ran here; derived files (edges_slot.json, logs) are not packed.
+LOCAL_STUDIES = {
+    'feynman-edges': (('ledger.jsonl', 'candidates.json'), ('calls', 'unused-direct-route')),
+    'slot-edges': (('ledger.jsonl',), ('calls',)),
+}
 
 
-def pack_feynman() -> int:
-    work = HERE.parents[1] / 'runs' / 'feynman-edges'
-    files = [work / f for f in FEYNMAN_KEEP] + [p for d in ('calls', 'unused-direct-route') for p in (work / d).rglob('*') if p.is_file()]
+def pack_local(name: str) -> int:
+    keep, dirs = LOCAL_STUDIES[name]
+    work = HERE.parents[1] / 'runs' / name
+    files = [work / f for f in keep] + [p for d in dirs for p in (work / d).rglob('*') if p.is_file()]
     files = sorted(files, key=lambda p: p.relative_to(work).as_posix())
-    blob, listing = pack(work, 'feynman-edges', files)
-    name = 'feynman-edges'
+    blob, listing = pack(work, name, files)
     (OUT / f'{name}.tar.gz').write_bytes(blob)
     mpath = OUT / 'MANIFEST.json'
     manifest = json.loads(mpath.read_text())
-    n_calls = sum(m['path'].startswith('feynman-edges/calls/') for m in listing)
-    manifest['archives'][name] = {'file': f'{name}.tar.gz', 'sha256': sha(blob), 'suite': 'experiments/feynman-edges (this repository)',
-                                  'work_dir': 'runs/feynman-edges', 'call_records': n_calls, 'members': listing}
+    n_calls = sum(m['path'].startswith(f'{name}/calls/') for m in listing)
+    manifest['archives'][name] = {'file': f'{name}.tar.gz', 'sha256': sha(blob), 'suite': f'experiments/{name} (this repository)',
+                                  'work_dir': f'runs/{name}', 'call_records': n_calls, 'members': listing}
     mpath.write_text(json.dumps(manifest, indent=1, sort_keys=True) + '\n')
     print(f'{name}: {n_calls} call records, {len(blob) / 1e6:.1f} MB')
     return 0
@@ -96,7 +101,9 @@ def pack_feynman() -> int:
 
 def main() -> int:
     if sys.argv[1:] == ['--feynman']:
-        return pack_feynman()
+        return pack_local('feynman-edges')
+    if sys.argv[1:] == ['--slot-edges']:
+        return pack_local('slot-edges')
     if len(sys.argv) != 2:
         print(__doc__)
         return 2
