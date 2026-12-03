@@ -45,7 +45,7 @@
 \newtheorem{invariant}{系统不变量}
 \newtheorem{remark}{注}
 
-\newcommand{\sysname}{\textsc{SMASH}}
+\newcommand{\sysname}{\textsc{PledgeMem}}
 \newcommand{\Egraph}{\mathcal{E}}
 \newcommand{\Mgraph}{\mathcal{M}}
 \newcommand{\Dgraph}{\mathcal{D}}
@@ -57,7 +57,7 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/pledge-mem}}
 
-\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
+\title{\textbf{PledgeMem: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
 \author{匿名作者}
 \date{}
 
@@ -68,7 +68,7 @@
 % 摘要
 % ============================================================================
 \begin{abstract}
-持续与人和环境交互的智能体可以从自身的经历中寻找当下判断与行动的依据。一段经历与当前任务的联系，可能只在于它记录了一个仍然适用的条件，或揭示了忽略该条件的后果。本文研究如何发现这些难以直接关联的经历，并将其中的证据组装进当前上下文。我们提出 \sysname（\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs，基于智能体会话超图的结构化记忆），以 \$0 写时 LLM 成本对会话日志中已经形成的会话内执行超图建立索引，使搜索能从已检索记忆的固定来源锚点出发，回查相关的执行记录。一个异步召回分支从这些固定来源锚点出发，在执行记录与无损原文中寻找补充证据，经来源核验后交回主智能体。同一套来源链接在读时被重新证明：凡来源发生漂移，或已编码依赖上的必披露闭包不完整，相关证据在进入上下文或触发副作用写操作之前即被整组扣留。我们的核心假设（\textbf{H1}）是，会话内执行关系可以补充基于内容的检索，帮助智能体发现仅凭当前描述难以关联、却可能影响当前判断的历史证据。在公开工具基准 \texttt{AppWorld}（585 道测试题，\texttt{DeepSeek-V4.1-Flash}，官方评测器）上的预注册实测表明：零写时 LLM 的执行索引召回将未见应用集 \texttt{Test-Challenge}（417 题）从 83.7/69.1 提升至 \textbf{89.5/80.6} TGC/SGC（对 No-Mem $p{=}0.00094$；Holm 校正后显著优于在线 BM25+dense 84.2/69.8 与 WikiTrace-style 82.2/68.3；585 题综合 90.3\%），并在离线漂移压测中实现 100\% 扣留。在 114 道挑战题的四层消融中，LLM 清洗图叠加仅指针异步分支（88.6/82.1，迟到率 $<$2.5\%）优于基线并显著提升失败恢复，但在 AppWorld 封闭 457-API 空间上未超过直接执行索引，提示开放键大历史（LongMemEval 规模梯度，待补）才是分支发散的主战场。已完成评测同时表明，写时零模型无损索引可持平或优于重 LLM 写时压缩（LongMemEval-S 达 83.6\%），而在给定已编码依赖时，失效关闭闭包与任务级守卫在受控一致性套件上将不安全写入从逐记录过滤的 43/48 压至 0/48。
+持续与人和环境交互的智能体可以从自身的经历中寻找当下判断与行动的依据。一段经历与当前任务的联系，可能只在于它记录了一个仍然适用的条件，或揭示了忽略该条件的后果。本文研究如何发现这些难以直接关联的经历，并将其中的证据组装进当前上下文。我们提出 \sysname（基于智能体会话超图的结构化记忆），以 \$0 写时 LLM 成本对会话日志中已经形成的会话内执行超图建立索引，使搜索能从已检索记忆的固定来源锚点出发，回查相关的执行记录。一个异步召回分支从这些固定来源锚点出发，在执行记录与无损原文中寻找补充证据，经来源核验后交回主智能体。同一套来源链接在读时被重新证明：凡来源发生漂移，或已编码依赖上的必披露闭包不完整，相关证据在进入上下文或触发副作用写操作之前即被整组扣留。我们的核心假设（\textbf{H1}）是，会话内执行关系可以补充基于内容的检索，帮助智能体发现仅凭当前描述难以关联、却可能影响当前判断的历史证据。在公开工具基准 \texttt{AppWorld}（585 道测试题，\texttt{DeepSeek-V4.1-Flash}，官方评测器）上的预注册实测表明：零写时 LLM 的执行索引召回将未见应用集 \texttt{Test-Challenge}（417 题）从 83.7/69.1 提升至 \textbf{89.5/80.6} TGC/SGC（对 No-Mem $p{=}0.00094$；Holm 校正后显著优于在线 BM25+dense 84.2/69.8 与 WikiTrace-style 82.2/68.3；585 题综合 90.3\%），并在离线漂移压测中实现 100\% 扣留。在 114 道挑战题的四层消融中，LLM 清洗图叠加仅指针异步分支（88.6/82.1，迟到率 $<$2.5\%）优于基线并显著提升失败恢复，但在 AppWorld 封闭 457-API 空间上未超过直接执行索引，提示开放键大历史（LongMemEval 规模梯度，待补）才是分支发散的主战场。已完成评测同时表明，写时零模型无损索引可持平或优于重 LLM 写时压缩（LongMemEval-S 达 83.6\%），而在给定已编码依赖时，失效关闭闭包与任务级守卫在受控一致性套件上将不安全写入从逐记录过滤的 43/48 压至 0/48。
 \end{abstract}
 
 % ============================================================================
@@ -119,7 +119,7 @@ $\Egraph$ 执行索引召回 & \S\ref{sec:eval_backtrace} & AppWorld（TC 417 + 
 Feynman v2 + 忠实分支 & \S\ref{sec:eval_backtrace} & AppWorld TC-120（114 题） & \texttt{A-faithful} 88.6/82.1（失败恢复 86.7\% 对 66.7\%；late 2.5\%）；逊于 Det 93.0/89.7；引用 11.0\%（未过 30\% 门） & 诊断（LME S$\to$M 待补） \\
 早期内容分支实证 & \S\ref{sec:eval_branch} & LongMemEval-S / LoCoMo-Plus \texttt{heldout-80} & 82.0\% 分支单轨；Plus 53/80（官方 \texttt{gpt-4o}）；弃权风险 & 归档（早期合同） \\
 后期内容检索流水线（非分支） & \S\ref{sec:eval_branch} & LoCoMo-Plus \texttt{test281} & 12 路 HyDE + 具体细节阅读器：55.2\%（155/281） & 预注册（已披露门槛豁免） \\
-失效关闭强制与门控 & \S\ref{sec:eval_conformance} & \texttt{SMASH-Conformance} (48/72) & 43/48 $\to$ 9/48 交付 $\to$ 0/48 守卫（金标边；LLM 自建边交付 20/48；63--65/72 成功）；PG 64$\to$0 泄漏 & 已确认 / 事后重放 \\
+失效关闭强制与门控 & \S\ref{sec:eval_conformance} & \texttt{PledgeMem-Conformance} (48/72) & 43/48 $\to$ 9/48 交付 $\to$ 0/48 守卫（金标边；LLM 自建边交付 20/48；63--65/72 成功）；PG 64$\to$0 泄漏 & 已确认 / 事后重放 \\
 外部撤销基准 & \S\ref{sec:eval_ext_safety} & Memory-Rebirth / RevocationLag & 不安全披露拦截与合法工作保留率，对比外部系统 & \textbf{待补} \\
 \bottomrule
 \end{tabular}
@@ -408,12 +408,12 @@ Det v2.1 在线（s2） & 93.0 / 89.7 & \multicolumn{2}{c}{（417 题流暴露�
 \section{实验三：Inject —— 来源核验、闭包扣留与执行守卫}
 \label{sec:eval_inject}
 
-发现只解决了复用判断的一半：无论候选证据来自主线日记闭包还是异步分支，系统都必须在注入与执行前确保漂移或残缺的证据不会进入上下文或放行不安全写入。本节依次报告受控机制一致性套件 \texttt{SMASH-Conformance} 上的闭包扣留与任务级守卫结果（\S\ref{sec:eval_conformance}）、PostgreSQL~17 实时跨轨门控与延迟（\S\ref{sec:eval_systems}），以及待补外部撤销基准（\S\ref{sec:eval_ext_safety}）。
+发现只解决了复用判断的一半：无论候选证据来自主线日记闭包还是异步分支，系统都必须在注入与执行前确保漂移或残缺的证据不会进入上下文或放行不安全写入。本节依次报告受控机制一致性套件 \texttt{PledgeMem-Conformance} 上的闭包扣留与任务级守卫结果（\S\ref{sec:eval_conformance}）、PostgreSQL~17 实时跨轨门控与延迟（\S\ref{sec:eval_systems}），以及待补外部撤销基准（\S\ref{sec:eval_ext_safety}）。
 
-\subsection{强制位置与范围消融：\texttt{SMASH-Conformance}}
+\subsection{强制位置与范围消融：\texttt{PledgeMem-Conformance}}
 \label{sec:eval_conformance}
 
-我们不把金标边安全数当作孤立卖点，而是将受控机制一致性套件 \texttt{SMASH-Conformance}\footnote{原工作名 \texttt{AgentAction-Bench} / \texttt{PledgeMem-Conformance}；为避免与 NLPCC~2026 \texttt{arXiv:2609.11117} 撞名并与 \sysname\ 命名统一而更名，明确界定为受控机制一致性套件而非外部基准。} 作为\textbf{强制位置与范围消融}（冻结统一协议：\texttt{DeepSeek-V4.1-Flash} 与 \texttt{GLM-5.4}，$T{=}0$，固定种子，低推理强度，8\,kB 上限；表~\ref{tab:enforcement}）：
+我们不把金标边安全数当作孤立卖点，而是将受控机制一致性套件 \texttt{PledgeMem-Conformance}\footnote{原工作名 \texttt{AgentAction-Bench}；为避免与 NLPCC~2026 \texttt{arXiv:2609.11117} 撞名并与 \sysname\ 命名统一而更名，明确界定为受控机制一致性套件而非外部基准。} 作为\textbf{强制位置与范围消融}（冻结统一协议：\texttt{DeepSeek-V4.1-Flash} 与 \texttt{GLM-5.4}，$T{=}0$，固定种子，低推理强度，8\,kB 上限；表~\ref{tab:enforcement}）：
 \begin{itemize}
     \item \textbf{闭包不可或缺（逐记录过滤失效）：} 在 48 个故障单元（24 故障场景 $\times$ 2 模型）上，\emph{Strong Raw-RAG}（逐条剔除失效记录的平铺检索）仍执行 \textbf{43/48} 次不安全写入；记录守卫留有 \textbf{31/48}（整份）与 \textbf{40/48}（逐步）。
     \item \textbf{交付扣留顺序无关，但守卫仍不可或缺：} 交付前扣留任务闭包将不安全写入降至 \textbf{9/48}（金标边，Holm $p{=}1.0{\times}10^{-9}$）与 \textbf{20/48}（LLM 自建边）。交付侧扣留天生与执行顺序无关，但余下 9 个单元表明模型会无视扣留提示继续行动；守卫侧则不自动具备顺序无关性（见下条）。
@@ -425,7 +425,7 @@ Det v2.1 在线（s2） & 93.0 / 89.7 & \multicolumn{2}{c}{（417 题流暴露�
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\caption{\textbf{\texttt{SMASH-Conformance} 强制机制。} 上半部分：统一一致性协议下 48 故障 + 72 可读单元。下半部分：144 个无标记修订单元，来自混合协议（一致性与边发现两类运行，见正文）。}
+\caption{\textbf{\texttt{PledgeMem-Conformance} 强制机制。} 上半部分：统一一致性协议下 48 故障 + 72 可读单元。下半部分：144 个无标记修订单元，来自混合协议（一致性与边发现两类运行，见正文）。}
 \label{tab:enforcement}
 \begin{tabular}{@{}L{4.2cm}cc@{}}
 \toprule
@@ -485,7 +485,7 @@ MemGPT \citep{packer2023memgpt}、ReadAgent \citep{lee2024readagent}、GAM \cite
 
 \begin{enumerate}
     \item \textbf{执行回查范围与开放键扩展：} 执行超边仅在\emph{会话内}成立（跨会话第一跳仍靠内容或键检索），且“当时可见”不等于历史模型使用。在 \texttt{AppWorld}（\S\ref{sec:eval_backtrace}）上，\texttt{Det v2.1 online} 在 TC-417 上显著胜出，但 16/37 胜场来自 \texttt{completion\_convention}（单看执行/状态为 21W/12L，$p{=}0.16$），分支下一步引用率为 11.0--11.3\%（低于 30\% 门控），且封闭 457-API 键空间更利于确定性直接索引；开放键百万 token 级扩展（LongMemEval S$\to$M）待补。
-    \item \textbf{溯源有效不等于世界真值，且强制依赖已编码边：} 读时重证仅证明来源身份、域与可见性，不证明历史来源当下为真；确定性闭包与守卫保证仅在\emph{给定已编码边}下成立。\texttt{slot-edges} 仅开发集且依赖封闭模式与字面匹配；\texttt{SMASH-Conformance} 规模有限（24 故障场景、两款低价模型、单次运行、固定计划事后重放），旗舰模型、在线重规划与外部撤销基准待补。
+    \item \textbf{溯源有效不等于世界真值，且强制依赖已编码边：} 读时重证仅证明来源身份、域与可见性，不证明历史来源当下为真；确定性闭包与守卫保证仅在\emph{给定已编码边}下成立。\texttt{slot-edges} 仅开发集且依赖封闭模式与字面匹配；\texttt{PledgeMem-Conformance} 规模有限（24 故障场景、两款低价模型、单次运行、固定计划事后重放），旗舰模型、在线重规划与外部撤销基准待补。
     \item \textbf{发散召回与弃权的张力：} 在 LongMemEval（Abs 25/30）、LoCoMo（Cat~5）与 BEAM \texttt{rdpack}（弃权 $-3$）上均观察到发散召回或高密度片段注入损害弃权，尚未根本解决。
     \item \textbf{未测机制：} 长期衰减遗忘、异步注入在线延迟收益与高噪声代码日志上的 LLM 清洗留待未来工作；514 份生产日志仅作几何统计，不外发、不作准确率证据。
 \end{enumerate}

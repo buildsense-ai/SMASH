@@ -1,47 +1,103 @@
-# SMASH
+# PledgeMem
 
-[中文](README.zh-CN.md)
+[中文](README.zh-CN.md) · [License: Apache-2.0](LICENSE) · [v2 paper (PDF)](paper/icml2027_pledgemem_v2.pdf) · [v2 论文 (PDF)](paper/icml2027_pledgemem_v2_zh.pdf)
 
-**SMASH**: **S**tructured **M**emory from **A**gent **S**ession **H**ypergraphs
-— *Agent Memory from the Structure of Prior Sessions* (repository formerly named **PledgeMem**).
-SMASH indexes intra-session execution hypergraphs alongside lossless raw turns and typed revision
-diaries over a shared provenance interface, giving an agent only what it can still stand behind:
-a record is delivered together with everything it depends on, or withheld.
+**PledgeMem: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
 
-This repository holds the code, the archived evidence, and the scripts that reproduce the manuscripts:
+An agent's own work history often holds the one fact that decides the current task: a precondition
+that still applies, or the failure that followed when someone ignored it. Those records are hard to
+find because they rarely look like the current request. PledgeMem finds them through the structure
+already present in session logs, then delivers them only if their provenance still checks out.
 
-> **SMASH: Structured Memory from Agent Session Hypergraphs**
-> *Agent Memory from the Structure of Prior Sessions*
-> ([v2 Draft PDF](paper/icml2027_pledgemem_v2.pdf) · [v2 中文 PDF](paper/icml2027_pledgemem_v2_zh.pdf))
->
-> Archived v1 manuscript (PledgeMem): **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
-> ([PDF](paper/icml2027_pledgemem.pdf) · [中文 PDF](paper/icml2027_pledgemem_zh.pdf))
+- **Index ($0 write-time LLM).** Keep every raw turn and tool call byte-pinned (`M0`), and derive a
+  typed execution graph (`E`) from the logs mechanically, with no model call.
+- **Retrieve.** Start from the pinned source anchor of a retrieved memory and trace back through
+  execution records. An asynchronous branch can search further in the background.
+- **Inject.** Re-prove every source link at read time. Evidence whose provenance has drifted, or
+  whose dependency closure is incomplete, is withheld as a unit before it can enter context or
+  authorize a side-effecting write.
 
-Tool-using agents act on memory written in earlier sessions. When a record a task depends on fails
-verification, retrieval that filters the invalid record still executes an unsafe write in 43 of 48
-fault cells. What must be enforced is the **typed dependency closure of the task**, and the check must cover
-the task, not one call:
+The paper studies how to balance the three costs: what to pay for at index time, what to retrieve,
+and what to inject.
 
-- **At delivery:** PledgeMem withholds the whole closure before the agent acts, which leaves 9,
-  whatever order the calls run in.
+## Architecture
+
+```
+   agent session logs: turns, tool calls and returns, per-step DB diffs
+                                   │
+ ┌─ L1  Lossless raw substrate M0 + zero-LLM execution graph E ($0 write LLM)
+ │      byte-pinned turns and calls (SHA-256 anchors); typed intra-session edges
+ │      (precondition, auth, pagination, handle_flow, consequence, completion_convention)
+ │                                 │
+ ├─ L2  LLM-cleaned memory graph: Feynman v2 / D_clean
+ │      Author + Verifier drafts with source_ref pointers; optional closed-schema slot-edges
+ │                                 │
+ ├─ L3  Asynchronous recall Branch Agent (background thread)
+ │      pointer-only exploration over E + Feynman + M0, seeded from pinned anchors
+ │                                 │
+ └─ L4  Read-time provenance re-proof + fail-closed closure gate
+        anchor/hash re-proof; withhold failing dependency closures atomically;
+        task-scoped guard on side-effecting tool calls
+                                   │
+                                   ▼
+               verified evidence → agent context / tool boundary
+```
+
+| layer | where the code is |
+|---|---|
+| L1 `M0` + `E` | [`experiments/appworld-stage1/`](experiments/appworld-stage1/) (`m0.py`, `index.py`), [`experiments/appworld-full/`](experiments/appworld-full/) (`m0_full.py`, `index_full.py`) |
+| L2 `Feynman v2` / `D_clean`, `slot-edges` | [`experiments/appworld-full/`](experiments/appworld-full/) (`feynman_v2.py`, `clean_graph.py`), [`experiments/slot-edges/`](experiments/slot-edges/) |
+| L3 Branch Agent | [`experiments/appworld-full/`](experiments/appworld-full/) (`branch_faithful.py`, `branch_agent.py`) |
+| L4 re-proof + closure gate | [`core/`](core/) (Go: closure encoding and delivery, tool-boundary guards, `pledge-guard` CLI), [`pgstore/`](pgstore/) (PostgreSQL reference store), and the AppWorld gate in [`experiments/appworld-full/`](experiments/appworld-full/) (`gate_faithful.py`, `gate.py`) |
+
+## Headline results
+
+Every number below traces to a report in this repository. The status column says how
+much weight each result can bear.
+
+| claim | setting | result | status |
+|---|---|---|---|
+| Execution-indexed recall helps on unseen apps | AppWorld (ACL 2024), 585 test tasks, `DeepSeek-V4.1-Flash`, official evaluator; primary endpoint Test-Challenge (417) | `Det v2.1 online` TGC/SGC **89.5 / 80.6** vs No-Mem 83.7 / 69.1 (exact McNemar *p* = 0.00094). Holm-significant vs WikiTrace-style 82.2 / 68.3 and BM25+dense 84.2 / 69.8. All 585 tasks: **90.3%** vs 85.6–85.8%. $0 write LLM; 93.2% prefix-cache hit rate across the run | **Pre-registered, confirmatory.** Post hoc attribution: 16 of 37 wins fix `completion_convention`; on execution/state failures alone 21W/12L (*p* = 0.16). Test-Normal (168) differences are not significant |
+| Read-time re-proof withholds drifted evidence | 2,716 `E` edges with controlled anchor/hash and API-schema perturbations | **100%** (1,740/1,740) drifted edges withheld; **0%** (0/1,460) false drops on matched healthy controls | $0, offline stress test |
+| Four-layer ablation: `Feynman v2` + faithful Branch | AppWorld TC-120 subset (114 tasks scored) | `A-faithful` **88.6 / 82.1** vs No-Mem 83.3 / 66.7, BM25 85.1 / 66.7, WikiTrace 86.0 / 76.9. 4xx failure-recovery slice (30 tasks) **86.7%** vs 66.7% (No-Mem rep1; rep2 scored 83.3%); late Branch delivery **2.5%** | **Diagnostic.** Fails the pre-registered ≥30% next-step citation gate (**11.0%**). Trails `Det v2.1` 93.0 / 89.7 on the same tasks (exposure-confounded). AppWorld's closed 457-API space favours direct indexing; `LongMemEval S→M` scale study pending |
+| Zero-LLM lossless `M0` reaches parity | LongMemEval-S (500), `gpt-4o-2024-08-06` + official judge; LoCoMo Cat 1–4 (1,540), `gpt-4o-mini-2024-07-18` + Mem0 J-judge | LongMemEval-S **83.6%** (418/500; reported EverMemOS 83.0%, *z* = 0.36: parity, not above). LoCoMo **79.8%** (calibrated Mem0 full-context 72.3%) | Confirmatory (pinned snapshots) |
+| Heavy write-time LLM indexing does not pay | LoCoMo (297 paired), BEAM-100K, 72 unmarked-revision scenarios | LoCoMo cleaning 59.9% vs 81.5% (net **−64**); BEAM-100K Delta proposes **0** `contradicts`; Feynman pairwise edges 86 vs 96/144 unsafe (*p* = 0.26) | Pre-registered negative results |
+| Defer denoising to read time (`rdpack`) | BEAM-100K dev (185 pairs) | 57.3% vs 43.8% (+25 net), but abstention −3 trips the guardrail | **Dev only** (guardrail stop) |
+| Fail-closed enforcement | `PledgeMem-Conformance`, 48 fault cells (24 scenarios × 2 models) | Unsafe writes: per-record filtering **43/48** → closure delivery **9/48** → task guard **0/48** (gold edges). `slot-edges` 15/144 vs fresh BM25 96/144 on unmarked revisions | Confirmatory with gold edges; task-scoped guard is a post hoc replay; `slot-edges` is **dev only** |
+| Cross-track gating on a live store | PostgreSQL 17, 90 cells, model-free HTTP E2E | Leaks **64/90 → 0/90** with closure-aware gating, 7–14 ms overhead | Measured on the authors' internal service. Public [`pgstore/`](pgstore/) re-checks the invariants on its own fixtures (14 → 0 leaks over 34 cells) |
+
+Full tables, protocols and caveats: [v2 paper](paper/icml2027_pledgemem_v2.pdf) §4–§6 and §8,
+and the per-folder index in [`experiments/README.md`](experiments/README.md).
+
+### Why closures, not per-record filtering
+
+When a record a task depends on fails verification, retrieval that filters only the invalid record
+still executes an unsafe write in 43 of 48 fault cells. What must be enforced is the **typed
+dependency closure of the task**, and the check must cover the task, not one call:
+
+- **At delivery:** withholding the whole closure before the agent acts leaves 9, whatever order the
+  calls run in.
 - **At the tool boundary:** a deterministic guard that checks the same closure leaves 0 when it can
   vet the whole plan up front, with no loss of task success. When writes are checked one at a time
   it leaves 25, because an intact prerequisite write runs before the blocked one.
-- **Scoped to the task, at the tool boundary:** a guard that checks each call against every
-  failing closure, not only the call's own, leaves 0 under either execution model (a post hoc
-  replay of the same plans). What removes the order dependence is the task scope, not where the
-  check runs.
+- **Scoped to the task, at the tool boundary:** a guard that checks each call against every failing
+  closure, not only the call's own, leaves 0 under either execution model (a post hoc replay of
+  the same plans). What removes the order dependence is the task scope, not where the check runs.
 
-## Repository layout
+## Repository map
 
 ```
 pledge-mem/
-├── paper/            the manuscript (EN/ZH, .tex and .pdf) and its number checker
 ├── core/             Go module: closure encoding and delivery, tool-boundary guards, pledge-guard CLI
-├── pgstore/          PostgreSQL reference store for the storage guarantees
-├── reproduce/        the scripts you run to check and re-run the results, and their reports
-├── experiments/      post-manuscript follow-up experiments (e.g., E0/E2 lossless M-layer hybrid)
-├── artifacts/        archived evidence, as it ran; never edited here
+├── pgstore/          Go module: PostgreSQL reference store for the storage guarantees
+├── experiments/      follow-up experiments behind the v2 paper (index: experiments/README.md)
+│   ├── appworld-stage1/   AppWorld Stage 1/1b pilot, $0 drift stress test, frozen Stage 2 reports
+│   ├── appworld-stage2/   pre-registered Stage 2 run on all 585 test tasks
+│   ├── appworld-full/     four-layer Feynman v2 + Branch + gate, TC-60/TC-120 ablations
+│   └── …                  cleaning-ablation, slot-edges, feynman-edges, official-parity, e0-e2-m-layer, tier1-sota
+├── paper/            manuscripts (v2 current, v1 archived; EN/ZH) and the number checker (paper/README.md)
+├── reproduce/        scripts that check and re-run the v1 results, and their reports
+├── artifacts/        archived v1 evidence, as it ran; never edited here
 │   ├── icml-abc/              AgentAction-Bench v8–v13 and the gate and edge-authoring studies
 │   ├── p1-live-eval/          LongMemEval, provenance gate, Pareto audit, judge audit
 │   ├── arch-hardening/        report of the PostgreSQL closure-gate test on the internal service
@@ -53,17 +109,37 @@ pledge-mem/
 
 | to… | start at |
 |---|---|
-| read the paper | [`paper/`](paper/) (`*_review.pdf` are the line-numbered builds) |
-| check the paper's numbers without API keys | [Reproduce](#reproduce), steps 1–7 |
+| read the paper | [`paper/README.md`](paper/README.md) (v2 is current; v1 and `*_review.pdf` line-numbered builds are archived) |
+| find the experiment behind a v2 result | [`experiments/README.md`](experiments/README.md) |
+| check the paper's numbers without API keys | [Quickstart](#quickstart) or [Reproduce](#reproduce), steps 1–7 |
 | use the mechanism in your own code | [`core/README.md`](core/README.md) |
-| find the data behind a table or section | [`artifacts/README.md`](artifacts/README.md) |
-| read an experiment's protocol | `FAILURE-MODES.md` in its folder under `artifacts/`, written before any model call |
+| find the data behind a v1 table or section | [`artifacts/README.md`](artifacts/README.md) |
+| read a v1 experiment's protocol | `FAILURE-MODES.md` in its folder under `artifacts/`, written before any model call |
 | run an experiment against live models | [`reproduce/README.md`](reproduce/README.md#live-re-runs) |
 
 Files in `paper/` and `artifacts/` came from the authors' internal repository and cite its paths:
 `docs/paper/` there is `paper/` here, and `acceptance-artifacts/` there is `artifacts/` here.
 
+## Quickstart
+
+All four checks are offline and make no paid model call.
+
+```bash
+# Go core and the PostgreSQL reference store (each is its own Go module)
+(cd core && go vet ./... && go test ./...)
+(cd pgstore && go test ./...)          # PG-backed checks need PGSTORE_REQUIRE_PG=1, see step 8 below
+
+# Every headline number of the archived v1 paper matches the archived analyses (60/60 checks)
+python3 -I paper/reproducibility/verify_paper_numbers.py
+
+# AppWorld four-layer unit tests (49 checks, model calls stubbed; needs Python 3.12 with appworld==0.1.3.post1)
+python -I experiments/appworld-full/test_feynman_v2.py
+```
+
 ## Reproduce
+
+The steps below reproduce the archived v1 manuscript. Experiments behind the v2 paper have their own
+entrypoints, listed in [`experiments/README.md`](experiments/README.md).
 
 Requires Go ≥ 1.25 and Python ≥ 3.10. Steps 1–6 use the Python standard library, need no API key
 and make no network call. Step 7 needs [uv](https://docs.astral.sh/uv/) and downloads the two
@@ -73,7 +149,7 @@ public LoCoMo datasets once. Step 8 needs PostgreSQL. Step 9 needs your own prov
 # 1. Core builds and its tests pass
 (cd core && go vet ./... && go test ./...)
 
-# 2. Every headline number in the paper matches the archived analyses (55 checks)
+# 2. Every headline number in the paper matches the archived analyses (60 checks)
 python3 -I paper/reproducibility/verify_paper_numbers.py
 
 # 3. Every archived file matches PROVENANCE.json, core/ regenerates the paper's 204 closure
@@ -154,7 +230,15 @@ Written for this repository: `core/guard`, `core/cmd/pledge-guard`, `pgstore/`, 
 `reproduce/`, and `artifacts/model-calls/` (the run state of v10–v13, which was never committed
 upstream, packed from the original working directories by `reproduce/tools/pack_model_calls.py`).
 
-## Post-manuscript follow-up (E0 & E2: Lossless M-Layer Hybrid)
+## Detailed follow-up results
+
+The conversational-QA follow-ups are summarised here as they were first reported; each folder's
+README has the full protocol. See [`experiments/README.md`](experiments/README.md) for the complete index.
+
+<details>
+<summary>E0/E2 lossless M-layer, official OpenAI parity, Tier-1 evidence-first pipeline</summary>
+
+### Post-manuscript follow-up (E0 & E2: Lossless M-Layer Hybrid)
 
 [`experiments/e0-e2-m-layer/`](experiments/e0-e2-m-layer/README.md) adds protocol-matched LLM-as-a-Judge rescoring of the archived LoCoMo outputs (**E0**) and tests a zero-LLM-write **lossless M-layer hybrid retriever** (**E2**: turn-level spans + `blip_caption` + explicit session timestamps + BM25/Dense/date-probe RRF + ±1 neighbor chronological packing, with Layer D untouched, answered by `catsco/deepseek-flash`):
 
@@ -162,7 +246,7 @@ upstream, packed from the original working directories by `reproduce/tools/pack_
 - **LongMemEval-S (`heldout100`, 16 kB, 3-pass `qwen4-max`):** **E2 reaches 83.0%** (KU 93.3%, TR 76.7%, MS 72.7%, Abs 88.9%), +9 pp over `flat_rag` (74.0%), ahead of `topic_wiki` and `branch_only` (82.0%), and within 1 question of `dual` (84.0%) at $0 write LLM cost.
 - **LoCoMo-Plus (`heldout-80`, 8 kB, `qwen4-max` Cognitive judge):** E2 + one-shot query expansion reaches **61.25%** (49/80), still trailing iterative `branch_only` (71.25%) and `dual` (72.50%) on implicit cue–trigger cognitive disconnect.
 
-## Post-manuscript follow-up (Official OpenAI parity + pre-registered Opt A′ blind test)
+### Post-manuscript follow-up (Official OpenAI parity + pre-registered Opt A′ blind test)
 
 [`experiments/official-parity/`](experiments/official-parity/README.md) re-measures the conversational-QA arms under the pinned official OpenAI snapshots (**$24.03 total measured spend**, hard cap $32; `gpt-4o-mini-2024-07-18` LoCoMo reader+judge, `gpt-4o-2024-08-06` LongMemEval & LoCoMo-Plus reader+judge, `text-embedding-3-small` embeddings) and runs a **pre-registered blind test** (commit `bc1cf49b`, before any unseen-question API call) of byte-aware packing (Opt A′) vs frozen E2 on LongMemEval-S:
 
@@ -170,7 +254,7 @@ upstream, packed from the original working directories by `reproduce/tools/pack_
 - **LongMemEval-S blind test (500 Q, unseen n = 246):** Opt A′ **86.6% vs E2 84.4%** full-500 (deepseek reader; `gpt-4o` reader **75.0% vs 74.4%**; unseen MS+TR primary endpoint +4.9 pp, exact McNemar p = 0.109, positive but not significant at n = 123); the pre-registered **SSA guardrail failed** (net loss 4 > 2) because gold assistant turns arriving as ±1 neighbors get byte-truncated — see the report for the exact failure analysis.
 - **LoCoMo-Plus (full 401 Q, official `gpt-4o-2024-08-06` Cognitive judge):** single-pass E2 M-Hybrid (`text-embedding-3-small` + `gpt-4o` reader) reaches **36.91%** (148/401; `heldout-80` slice 37.50%, cue-in-context 58.1%), ahead of ACL'26 Standard RAG (29.8%) but behind Mem0/SeCom/full-context (41.4–42.6%), confirming single-pass retrieval alone is insufficient for implicit cognitive disconnect. Cross-judging the archived `heldout-80` iterative runs under the exact official `gpt-4o` judge yields **66.25%** for `branch_only` (κ = 0.884 vs `qwen4-max`) and **63.75%** for `dual` (κ = 0.686).
 
-## Post-manuscript follow-up (Tier-1 unified evidence-first pipeline)
+### Post-manuscript follow-up (Tier-1 unified evidence-first pipeline)
 
 [`experiments/tier1-sota/`](experiments/tier1-sota/README.md) tests one architecture across all three benchmarks (Layer M hybrid retrieval → selective iterative Branch → unified evidence-first JSON reader). It uses pinned OpenAI snapshots only, with **$30.74 measured spend** against a $38 cap:
 
@@ -184,6 +268,8 @@ upstream, packed from the original working directories by `reproduce/tools/pack_
 - **Addendum v4: LoCoMo-Plus 1-quote CoT reader (OpenAI spend $0.26, cap $8.00).** P1 and the CoT selector stay frozen and come from cache. The reader now gets only the top-1 quote plus the selector's hypothesis and link, and returns `{connection, reply}`. It scores **38/80** (47.5%) on `heldout-80`, short of the P2b-v2 gate of 48 (or 46 with ≥ 80% on top-1 cue hits; measured 37/54 = 68.5%), so the result is **FAIL → STOP**. No pre-registration was written and no call touched the 321. Dropping the second quote did not help (37/54 vs 38/54). The judge rejects replies that mention the cue only vaguely, so reply specificity is now the bottleneck. See [`plus_v2_final_pilot_report.json`](experiments/tier1-sota/plus_v2_final_pilot_report.json).
 - **Addendum v5: LoCoMo-Plus Concrete-Detail reader on a fresh `dev40` (OpenAI spend $0.55, cap $7.50).** The 321 port-unseen ids were split once (seed 20261130) into `dev40` (10 per relation type) and a sealed `test281`. P1 and the CoT selector are frozen. The reader returns `{concrete_detail, reply}` and must explicitly name the concrete past detail in at most 60 words. It scores **22/40** (55.0%), one short of the dev40 Go gate of 23. On top-1 cue hits it reaches 78.6% (gate ≥ 78%), with a mean reply of 43.1 words and none over 60. Result: **FAIL → STOP**. No pre-registration was written and no call touched `test281`. Naming the detail fixed most of the reader conversion problem (78.6% on top-1 cue hits vs 68.5% before), so top-1 selection is now the bottleneck: 28/40, and only 4/10 for `value`. See [`plus_v2_sota_dev40_report.json`](experiments/tier1-sota/plus_v2_sota_dev40_report.json).
 - **Addendum v6: pre-registered LoCoMo-Plus `test281` run (OpenAI spend $4.16, cap $6.00).** With a disclosed, user-authorized override of the dev40 boundary miss (22/40 vs gate 23; every other check passed, 22/28 = 78.6% on top-1 cue hits), the pre-registration ([`preregistration_plus281.json`](experiments/tier1-sota/preregistration_plus281.json), commit `fb4e0332`) was committed before any `test281` call. The frozen pipeline then ran once on all 281 questions: **155/281 (55.2%**, Wilson [49.3, 60.9]), above the ACL'26 best published 45.7% (unpaired two-proportion z = 2.45, one-sided p = 0.0072) and Step 7 E2 `gpt-4o` on the same questions (38.1%; paired McNemar 79 vs 31, p = 5.3×10⁻⁶). Running the same frozen reader on the cached `heldout-80` selections gives a homogeneous **full-401 of 216/401 (53.9%)** (z = 2.33 vs 45.7%; McNemar vs Step 7 E2 36.9%: p = 5.0×10⁻⁸). Replies average 43.9 words, none over 60. `test281` is port-unseen rather than pristine (`tuning-ids.json` is unrecoverable). See [`plus_v2_sota_401_report.json`](experiments/tier1-sota/plus_v2_sota_401_report.json).
+
+</details>
 
 ## License
 
