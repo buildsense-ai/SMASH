@@ -1,4 +1,4 @@
-"""Feynman v2 / catslog-faithful Branch environment. Import this module FIRST (before fenv or any Stage 1 module).
+"""Feynman v2 / pointer-only faithful Branch environment. Import this module FIRST (before fenv or any Stage 1 module).
 
   ledger   runs/appworld-full/ledger_feynman_v2.jsonl, $5.00 HARD cap, 16 in flight x $0.0175 reserve -> new calls refused
            at >= $4.72 (cross-process file lock + thread lock, fenv.setup). Every LLM + embedding call of every phase.

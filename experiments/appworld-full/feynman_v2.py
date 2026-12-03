@@ -1,4 +1,4 @@
-"""Feynman v2: dual-layer, source-grounded experience graph (catslog Feynman bridge, adapted to AppWorld M0 logs).
+"""Feynman v2: dual-layer, source-grounded experience graph (SMASH Feynman bridge, adapted to AppWorld M0 logs).
 
 Nodes (all model assertions are `draft`; anchors are materialised deterministically from M0, never by the LLM):
   episode  one per episode: instruction summary WITH task-specific values (secret-masked only, no forced generalisation),
@@ -14,7 +14,7 @@ Edges: supplements | corrects | requires | continues | related, from a NEW node 
 Per episode, 2 LLM calls (catsco/deepseek-flash, temp 0, seed 0):
   1. AUTHOR   sees the masked call digest + deterministic E edges + the learning_value prior; writes the episode record and
               <= cap rule records (cap from learning_value: failures, 4xx->200 fixes, self-report-vs-actual discrepancies
-              first - catslog JEV learning_value).
+              first - deterministic learning_value prior).
   2. VERIFIER+COMPARER (separate call) sees each new node with the raw M0 calls it cites and its <= 8 candidates;
               returns ONLY (a) source fidelity (`faithful`: every factual statement is shown by the cited calls / the task
               instruction / the given outcome label) - the single fail-closed criterion - (b) scope tag, (c) comparison.
@@ -254,7 +254,7 @@ def digest(ep: dict, status: str, E: list[dict]) -> tuple[str, set]:
     return redact("\n".join(lines), secrets_of(ep)), shown | cited
 
 
-# ------------------------------------------------------------------ learning_value prior (deterministic, catslog JEV analogue)
+# ------------------------------------------------------------------ learning_value prior (deterministic)
 def learning_value(ep: dict, status: str, E: list[dict], known_apps: set) -> dict:
     sc = ix.self_check(ep["traj"], ep["calls"])
     fixes = sum(1 for e in E if e["type"] == "precondition")

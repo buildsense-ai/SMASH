@@ -1,4 +1,4 @@
-"""Feynman v2 + catslog-faithful Branch analysis -> experiments/appworld-full/reports/feynman_v2_tc120_summary.json ($0).
+"""Feynman v2 + pointer-only faithful Branch analysis -> experiments/appworld-full/reports/feynman_v2_tc120_summary.json ($0).
 
 Reads: ledger_feynman_v2.jsonl, fv2 results/eval JSON, M0 trajectories, Feynman v2 graphs, Stage-2 baseline eval JSON (same
 120 tasks), Step 0 audit. Official eval JSON / difficulty metadata are read here for ANALYSIS ONLY (never by an agent).

@@ -1,4 +1,4 @@
-"""Step 0 ($0, no paid call): (a) offline replay of the TC-60 v1/v2 Branch logs through the catslog-faithful gate
+"""Step 0 ($0, no paid call): (a) offline replay of the TC-60 v1/v2 Branch logs through the pointer-only faithful gate
 (gate_faithful: Steps 1-4 source/hash/closure re-proof + Step 5 ordering/tagging only) and (b) Feynman coverage audit inputs.
 
   python -I step0_feynman_v2.py replay      -> runs/appworld-full/feynman_v2/step0_replay.json

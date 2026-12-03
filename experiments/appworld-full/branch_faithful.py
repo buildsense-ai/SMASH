@@ -1,4 +1,4 @@
-"""catslog-faithful async Recall Branch (ADR 0019 / 0023, blog.md:152-158, 314-316, 475).
+"""Pointer-only faithful async Recall Branch (SMASH architecture contract).
 
 * Exclusive divergent channel to memory: Feynman v2 nodes + E + raw M0 (what the main loop may see depends on the arm).
 * Trigger at task_start; afterwards every new main-agent observation is streamed in as a CUE (new app, 4xx error, new

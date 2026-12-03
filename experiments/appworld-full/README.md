@@ -6,9 +6,9 @@ $5.44 (32 in-flight × $0.0175 worst-case reserve). The check is file-locked acr
 Stage 1/2 code (`experiments/appworld-stage1`, `experiments/appworld-stage2/cc21.py`) is imported read-only and patched only at import time.
 All raw outputs, graphs, ledgers and logs go to `runs/appworld-full/` (gitignored).
 
-## Layers → files → catslog contract
+## Layers → files → SMASH architecture contract
 
-| layer | file | catslog counterpart |
+| layer | file | SMASH counterpart |
 |---|---|---|
 | 1. lossless M0 + deterministic E | `m0_full.py`, `index_full.py` | Session/execution graph: immutable source coordinates (`episode, step, call_idx, sha`) |
 | 2. D_clean = SourceMemoryProjection (Author + Verifier) | `clean_graph.py` | `source_memory_projection_node`, Author/Verifier separation (C3), relation kinds `requires / corrects / supports / contradicts` |

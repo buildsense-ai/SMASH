@@ -1,6 +1,6 @@
 """Layer 2: LLM-cleaned Memory Graph D_clean (SourceMemoryProjection: Author + Verifier), catsco/deepseek-flash only.
 
-Node  (catslog `source_memory_projection_node`):
+Node  (SMASH `source_memory_projection_node`):
   {id, kind: condition|consequence|procedure|pitfall, app, apis[], text, source_anchors[{episode, step, call_idx, sha}],
    support_anchors[], support_count, source_status, origin_episode, round, status: active|superseded, superseded_by}
 Relation: {id, from, to, kind: requires|corrects|supports|contradicts, why, origin_episode}

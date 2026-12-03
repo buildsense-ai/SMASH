@@ -1,5 +1,5 @@
 """$0 upper bound: is the gold `corrects` target among Feynman's 8 selected candidates?
-Faithful port of catslog store.RankFeynmanKnowledgeCandidates / SelectFeynmanKnowledgeCandidates (55077dfc).
+Faithful port of internal service store.RankFeynmanKnowledgeCandidates / SelectFeynmanKnowledgeCandidates (55077dfc).
 Each benchmark record = one node; Quotes=[text]; Sources=[session_id]; CreatedMS=day; distinct Work."""
 import json, re, sys, collections
 

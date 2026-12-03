@@ -1,6 +1,6 @@
 # SMASH
 
-[English](README.md) · [许可证：Apache-2.0](LICENSE) · [v2 论文（英文 PDF）](paper/icml2027_pledgemem_v2.pdf) · [v2 论文（中文 PDF）](paper/icml2027_pledgemem_v2_zh.pdf)
+[English](README.md) · [许可证：Apache-2.0](LICENSE) · [v2 论文（英文 PDF）](paper/smash.pdf) · [v2 论文（中文 PDF）](paper/smash_zh.pdf)
 
 **SMASH: Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）—— *Agent Memory from the Structure of Prior Sessions*
 
@@ -59,7 +59,7 @@
 | 失效关闭强制 | `SMASH-Conformance`，48 个故障单元（24 场景 × 2 模型） | 不安全写入：逐记录过滤 **43/48** → 闭包交付 **9/48** → 任务守卫 **0/48**（金标边）。无标记修订下 `slot-edges` 15/144，全新 BM25 为 96/144 | 金标边下已确认；任务级守卫为事后重放；`slot-edges` **仅开发集** |
 | 在线存储跨轨门控 | PostgreSQL 17，90 个单元，无模型 HTTP 端到端测试 | 闭包感知门控下泄漏 **64/90 → 0/90**，额外开销 7–14 ms | 在作者未公开的内部服务上测得。公开的 [`pgstore/`](pgstore/) 在自己的测试数据上复核不变式（34 个单元中泄漏 14 → 0） |
 
-完整表格、协议与注意事项见 [v2 论文](paper/icml2027_pledgemem_v2_zh.pdf) 第 4–6 节与第 8 节，以及 [`experiments/README.md`](experiments/README.md) 中的逐目录索引。
+完整表格、协议与注意事项见 [v2 论文](paper/smash_zh.pdf) 第 4–6 节与第 8 节，以及 [`experiments/README.md`](experiments/README.md) 中的逐目录索引。
 
 ### 为什么要闭包，而不是逐记录过滤
 
@@ -72,7 +72,7 @@
 ## 目录结构
 
 ```
-smash/
+SMASH/
 ├── core/             Go 模块：闭包编码与交付、工具边界守卫、pledge-guard 命令行工具
 ├── pgstore/          Go 模块：存储层保证的 PostgreSQL 参考实现
 ├── experiments/      v2 论文背后的后续实验（索引：experiments/README.md）
@@ -170,7 +170,7 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 
 `core/knowledge`、`paper/` 和 `artifacts/` 的大部分内容来自作者的内部仓库：`core/knowledge` 即 `606bd87` 版本的 `internal/knowledge`，`paper/` 即 `56d3db5` 版本的 `docs/paper`，`artifacts/icml-abc`、`p1-live-eval` 和 `arch-hardening` 即 `443fba3` 版本的 `acceptance-artifacts/`，外加在 `55077df` 中恢复的两个 LongMemEval 辅助脚本。`artifacts/pledgemem-bench/` 来自内部基准仓库的 `8500fb8` 版本，附有自己的清单。除以下五类改动外，文件均保持原样：
 
-- **命名。** 项目和方法的早期名称在文件内容和文件名中统一替换为 PledgeMem。所有指向被改名文件的 SHA-256 固定值（包括五个模型调用归档中的）都已相应更新，因此每个运行脚本仍会校验它的输入。
+- **命名（v1 归档）。** 在已冻结的 v1 归档中，项目和方法的早期名称在文件内容和文件名中统一替换为 PledgeMem（项目在 v2 阶段已正式更名为 **SMASH**）。所有指向被改名文件的 SHA-256 固定值（包括五个模型调用归档中的）都已相应更新，因此每个运行脚本仍会校验它的输入。
 - **本地用户名。** 六个归档文件中原运行机器的本地路径里，用户名替换为 `<user>`，SHA-256 固定值同样相应更新。
 - `core/knowledge` 中的 **Go 导入路径**。
 - `verify_paper_numbers.py` 及其重新生成的报告中的**仓库路径**。
@@ -189,7 +189,7 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 
 ### 稿件后续实验（E0 & E2：无损 M 层混合检索）
 
-[`experiments/e0-e2-m-layer/`](experiments/e0-e2-m-layer/README.md) 归档了对已冻结 LoCoMo 输出的同协议 LLM-as-a-Judge 重评（**E0**），以及不动 D 层、零写入 LLM 成本的**无损 M 层混合检索**实验（**E2**：turn-level 原话 + `blip_caption` + 显式会话时间戳 + BM25/Dense/日期探针 RRF + ±1 邻域时间序打包，生成模型 `catsco/deepseek-flash`）：
+[`experiments/e0-e2-m-layer/`](experiments/e0-e2-m-layer/README.md) 归档了对已冻结 LoCoMo 输出的同协议 LLM-as-a-Judge 重评（**E0**），以及不动 D 层、零写入 LLM 成本的**无损 M 层混合检索**实验（**E2**：turn-level 原话 + `blip_caption` + 显式会话时间戳 + BM25/Dense/日期探针 RRF + ±1 邻域时间序打包，生成模型 `DeepSeek-V4.1-Flash`）：
 
 - **LoCoMo（Cat 1–4，$n = 1{,}540$，`qwen3.8-max` 裁判）：** E0 重评后原 `flat_rag_8k` 为 **80.26%**（`diary_only` 59.35%，`dual` v3 61.75%）；**E2（8 kB）达到 85.84%**（1322/1540，Cat4 93.3%、Cat2 86.9%；全量配对 Exact McNemar 对比 `flat_rag_8k`：+140/−54，$p = 5.47 \times 10^{-10}$），放宽至 16 kB + 规则相对时间提示后 **T1-A 达到 87.08%**（1341/1540，Cat1 80.1%、Cat3 59.4%）。
 - **LongMemEval-S（`heldout100`，16 kB，三轮 `qwen4-max` 多数投票）：** **E2 达到 83.0%**（KU 93.3%、TR 76.7%、MS 72.7%、Abs 88.9%），较 `flat_rag`（74.0%）提升 +9 pp，超过 `topic_wiki` 与 `branch_only`（82.0%），在零写入 LLM 成本下距 `dual`（84.0%）仅差 1 题。

@@ -1,4 +1,4 @@
-"""Feynman v2 + catslog-faithful Branch driver (catsco/deepseek-flash + text-embedding-3-small only;
+"""Feynman v2 + pointer-only faithful Branch driver (DeepSeek-V4.1-Flash + text-embedding-3-small only;
 ledger runs/appworld-full/ledger_feynman_v2.jsonl, $5.00 hard cap, new calls refused at $4.72).
 
   python -I run_feynman_v2.py seed-index                 # $0: D/E of train 90 + dev 57 (official labels) -> index/*_seed147

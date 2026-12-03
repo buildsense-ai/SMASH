@@ -8,8 +8,8 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`icml2027_pledgemem_v2.pdf`](icml2027_pledgemem_v2.pdf)（`.tex`） | v2 稿件，英文 |
-| [`icml2027_pledgemem_v2_zh.pdf`](icml2027_pledgemem_v2_zh.pdf)（`.tex`） | v2 稿件，中文 |
+| [`smash.pdf`](smash.pdf)（`.tex`） | v2 稿件，英文 |
+| [`smash_zh.pdf`](smash_zh.pdf)（`.tex`） | v2 稿件，中文 |
 | `references.bib` | 参考文献（与 v1 共用） |
 
 v2 背后的实验索引见 [`../experiments/README.md`](../experiments/README.md)，其中列出每个目录对应的章节、状态、报告和入口脚本。
@@ -17,10 +17,10 @@ v2 背后的实验索引见 [`../experiments/README.md`](../experiments/README.m
 在本目录下构建（英文需要 `pdflatex`；中文需要 `xelatex` 以及 `xeCJK` 和 `ctex`）：
 
 ```bash
-pdflatex -interaction=nonstopmode icml2027_pledgemem_v2 && bibtex icml2027_pledgemem_v2 \
-  && pdflatex -interaction=nonstopmode icml2027_pledgemem_v2 && pdflatex -interaction=nonstopmode icml2027_pledgemem_v2
-xelatex -interaction=nonstopmode icml2027_pledgemem_v2_zh && bibtex icml2027_pledgemem_v2_zh \
-  && xelatex -interaction=nonstopmode icml2027_pledgemem_v2_zh && xelatex -interaction=nonstopmode icml2027_pledgemem_v2_zh
+pdflatex -interaction=nonstopmode smash && bibtex smash \
+  && pdflatex -interaction=nonstopmode smash && pdflatex -interaction=nonstopmode smash
+xelatex -interaction=nonstopmode smash_zh && bibtex smash_zh \
+  && xelatex -interaction=nonstopmode smash_zh && xelatex -interaction=nonstopmode smash_zh
 ```
 
 已提交的 PDF 构建结果为：0 错误、0 个 Overfull 盒子、0 个未定义引用、0 条 BibTeX 警告。

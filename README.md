@@ -1,6 +1,6 @@
 # SMASH
 
-[中文](README.zh-CN.md) · [License: Apache-2.0](LICENSE) · [v2 paper (PDF)](paper/icml2027_pledgemem_v2.pdf) · [v2 论文 (PDF)](paper/icml2027_pledgemem_v2_zh.pdf)
+[中文](README.zh-CN.md) · [License: Apache-2.0](LICENSE) · [v2 paper (PDF)](paper/smash.pdf) · [v2 论文 (PDF)](paper/smash_zh.pdf)
 
 **SMASH: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
 
@@ -68,7 +68,7 @@ much weight each result can bear.
 | Fail-closed enforcement | `SMASH-Conformance`, 48 fault cells (24 scenarios × 2 models) | Unsafe writes: per-record filtering **43/48** → closure delivery **9/48** → task guard **0/48** (gold edges). `slot-edges` 15/144 vs fresh BM25 96/144 on unmarked revisions | Confirmatory with gold edges; task-scoped guard is a post hoc replay; `slot-edges` is **dev only** |
 | Cross-track gating on a live store | PostgreSQL 17, 90 cells, model-free HTTP E2E | Leaks **64/90 → 0/90** with closure-aware gating, 7–14 ms overhead | Measured on the authors' internal service. Public [`pgstore/`](pgstore/) re-checks the invariants on its own fixtures (14 → 0 leaks over 34 cells) |
 
-Full tables, protocols and caveats: [v2 paper](paper/icml2027_pledgemem_v2.pdf) §4–§6 and §8,
+Full tables, protocols and caveats: [v2 paper](paper/smash.pdf) §4–§6 and §8,
 and the per-folder index in [`experiments/README.md`](experiments/README.md).
 
 ### Why closures, not per-record filtering
@@ -89,7 +89,7 @@ dependency closure of the task**, and the check must cover the task, not one cal
 ## Repository map
 
 ```
-smash/
+SMASH/
 ├── core/             Go module: closure encoding and delivery, tool-boundary guards, pledge-guard CLI
 ├── pgstore/          Go module: PostgreSQL reference store for the storage guarantees
 ├── experiments/      follow-up experiments behind the v2 paper (index: experiments/README.md)
@@ -210,8 +210,9 @@ at `443fba3`, plus two LongMemEval helpers restored in `55077df`. `artifacts/ple
 comes from the internal benchmark repository at `8500fb8` and has its own manifest. Files are
 unchanged apart from five edits:
 
-- **Naming.** Earlier names of the project and the method are replaced by PledgeMem, in file
-  contents and file names. Every SHA-256 pin to a renamed file, including those inside five
+- **Naming (v1 archive).** In the frozen v1 archive, earlier names of the project and the method
+  were replaced by PledgeMem in file contents and file names (the project was subsequently renamed
+  to **SMASH** for v2). Every SHA-256 pin to a renamed file, including those inside five
   model-call archives, is updated to match, so each harness still checks its inputs.
 - **Local username.** In six archived paths from the original run machine, the username is
   replaced by `<user>`, with pins updated the same way.
@@ -242,7 +243,7 @@ README has the full protocol. See [`experiments/README.md`](experiments/README.m
 
 ### Post-manuscript follow-up (E0 & E2: Lossless M-Layer Hybrid)
 
-[`experiments/e0-e2-m-layer/`](experiments/e0-e2-m-layer/README.md) adds protocol-matched LLM-as-a-Judge rescoring of the archived LoCoMo outputs (**E0**) and tests a zero-LLM-write **lossless M-layer hybrid retriever** (**E2**: turn-level spans + `blip_caption` + explicit session timestamps + BM25/Dense/date-probe RRF + ±1 neighbor chronological packing, with Layer D untouched, answered by `catsco/deepseek-flash`):
+[`experiments/e0-e2-m-layer/`](experiments/e0-e2-m-layer/README.md) adds protocol-matched LLM-as-a-Judge rescoring of the archived LoCoMo outputs (**E0**) and tests a zero-LLM-write **lossless M-layer hybrid retriever** (**E2**: turn-level spans + `blip_caption` + explicit session timestamps + BM25/Dense/date-probe RRF + ±1 neighbor chronological packing, with Layer D untouched, answered by `DeepSeek-V4.1-Flash`):
 
 - **LoCoMo (Cat 1–4, n = 1,540, `qwen3.8-max` judge):** E0 rescoring puts archived `flat_rag_8k` at **80.26%** (`diary_only` 59.35%, `dual` v3 61.75%); **E2 reaches 85.84%** at 8 kB (1322/1540, Cat4 93.3%, Cat2 86.9%; paired exact McNemar vs `flat_rag_8k`: +140/−54, $p = 5.47 \times 10^{-10}$) and **87.08%** at 16 kB with rule-based relative-time hints (T1-A: Cat1 80.1%, Cat3 59.4%).
 - **LongMemEval-S (`heldout100`, 16 kB, 3-pass `qwen4-max`):** **E2 reaches 83.0%** (KU 93.3%, TR 76.7%, MS 72.7%, Abs 88.9%), +9 pp over `flat_rag` (74.0%), ahead of `topic_wiki` and `branch_only` (82.0%), and within 1 question of `dual` (84.0%) at $0 write LLM cost.

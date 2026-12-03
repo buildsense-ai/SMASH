@@ -1,6 +1,6 @@
 """Layer 3: Async Recall Branch Agent (catsco/deepseek-flash, read-only tools, <= MAX_BRANCH_STEPS LLM turns).
 
-Interface (catslog Branch contract): input = pinned seed anchors from the main loop (D_clean node ids / E edge ids with
+Interface (SMASH Branch contract): input = pinned seed anchors from the main loop (D_clean node ids / E edge ids with
 their anchors; pointers, never treated as truth) + current goal + trigger context (task_start | new_app | 4xx error |
 write_prep). Output = JSON list of evidence briefs {claim, node_ids, source_anchors[{episode, call_idx, sha}]}; every
 brief is then re-verified by gate.Gate (Layer 4) before anything reaches the main agent.

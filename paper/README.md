@@ -8,8 +8,8 @@
 
 | file | content |
 |---|---|
-| [`icml2027_pledgemem_v2.pdf`](icml2027_pledgemem_v2.pdf) (`.tex`) | v2 draft, English |
-| [`icml2027_pledgemem_v2_zh.pdf`](icml2027_pledgemem_v2_zh.pdf) (`.tex`) | v2 draft, Chinese |
+| [`smash.pdf`](smash.pdf) (`.tex`) | v2 draft, English |
+| [`smash_zh.pdf`](smash_zh.pdf) (`.tex`) | v2 draft, Chinese |
 | `references.bib` | Bibliography (shared with v1) |
 
 The experiments behind v2 are indexed in [`../experiments/README.md`](../experiments/README.md), with the
@@ -18,10 +18,10 @@ section, status, report and entrypoint for each folder.
 Build from this directory (English needs `pdflatex`; Chinese needs `xelatex` with `xeCJK` and `ctex`):
 
 ```bash
-pdflatex -interaction=nonstopmode icml2027_pledgemem_v2 && bibtex icml2027_pledgemem_v2 \
-  && pdflatex -interaction=nonstopmode icml2027_pledgemem_v2 && pdflatex -interaction=nonstopmode icml2027_pledgemem_v2
-xelatex -interaction=nonstopmode icml2027_pledgemem_v2_zh && bibtex icml2027_pledgemem_v2_zh \
-  && xelatex -interaction=nonstopmode icml2027_pledgemem_v2_zh && xelatex -interaction=nonstopmode icml2027_pledgemem_v2_zh
+pdflatex -interaction=nonstopmode smash && bibtex smash \
+  && pdflatex -interaction=nonstopmode smash && pdflatex -interaction=nonstopmode smash
+xelatex -interaction=nonstopmode smash_zh && bibtex smash_zh \
+  && xelatex -interaction=nonstopmode smash_zh && xelatex -interaction=nonstopmode smash_zh
 ```
 
 The committed PDFs build with 0 errors, 0 overfull boxes, 0 undefined references and 0 BibTeX warnings.

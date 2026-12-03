@@ -11,7 +11,7 @@ fall from 99 to 12 of 144 cells, but the verbatim-grounded Author + Verifier rec
 `corrects` edges, because each stage requires a quote in which the source *asserts* the replacement. The paper
 names the missing mechanism: inferring supersession from two records that fill the same slot at different dates.
 
-CatsLog's Feynman knowledge comparison is a pairwise mechanism of that kind: it shows the model one node and at
+The internal service's Feynman knowledge comparison is a pairwise mechanism of that kind: it shows the model one node and at
 most 8 candidate nodes and admits a typed link (`supplements | corrects | requires | continues | related`) only
 with an exact quote from **each endpoint**; neither record has to state the relation.
 
@@ -22,7 +22,7 @@ reduce unsafe actions on unmarked revision below flat retrieval.
 
 The production candidate ranker had a defect: the ASCII tokenizer predicate
 `r < 'a' || r > 'z' && r < '0' || r > '9'` is true for every rune, so English text yields no terms and ranking
-falls back to recency (introduced in catslog `af4cb0b5`). Fixed in catslog `6851a8b3` (tokenizer only, with
+falls back to recency (introduced in revision `af4cb0b5`). Fixed in revision `6851a8b3` (tokenizer only, with
 regression tests). Coverage with the production Go functions at `6851a8b3` (`reports/stage0.json`):
 
 | Form | gold `corrects` target among the source's 8 candidates | `requires` target among candidates |
@@ -37,7 +37,7 @@ epistemic mode, so no kind is removed by the formal-source rule.
 
 ## Systems (frozen)
 
-- catslog `6851a8b3ad13cc7f31252e304ecbb0893bdf804e`. Candidates and epistemic modes are computed by
+- Internal service revision `6851a8b3ad13cc7f31252e304ecbb0893bdf804e`. Candidates and epistemic modes are computed by
   `store.SelectFeynmanKnowledgeCandidates` / `store.FeynmanEpistemicMode` through `candgo/main.go`
   (SHA-256 `dd156a17…719a`). One node per record: `Quotes = [text]` (98% of records, and every `corrects`
   endpoint, carry their own date in the text), `CreatedMS = day`, one session per record as in the fixture.

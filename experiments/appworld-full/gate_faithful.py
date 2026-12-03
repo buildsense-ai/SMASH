@@ -1,6 +1,6 @@
-"""catslog-faithful read-path gate (Steps 1-4 source re-proof only + Step 5 ordering/tagging; NO semantic or relevance veto).
+"""Pointer-only faithful read-path gate (Steps 1-4 source re-proof only + Step 5 ordering/tagging; NO semantic or relevance veto).
 
-Contract (catslog `docs/memory-graph-retrieval.md:70,86`, `agent_knowledge_closure_gate.go:14-24`, ADR 0020:70-77, blog.md:475):
+Contract (SMASH read-path closure gate contract):
   Input  = POINTERS only: D_clean / Feynman node ids and raw M0 call pointers (episode, call_idx). An optional `why` string
            from the Branch is a non-authoritative label; it is never rendered as evidence.
   Step 1 source      every node exists and is active (superseded -> its active successor), its app/apis exist in the

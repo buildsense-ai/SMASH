@@ -3,7 +3,7 @@
 **Status:** Pre-registered pilot (frozen before any paid model call).
 
 ## Research Question
-Does `catslog`'s `SourceMemoryProjection` (`memory_projection_v1`: Author + independent Verifier + `server_turn_omission_v1` + optional Result-Synthesis Delta `delta_relations`) improve downstream performance over lossless raw-turn `M`-layer hybrid retrieval on an external, third-party long-conversation benchmark (`Mohammadta/BEAM`, `100K` split)?
+Does the internal service's `SourceMemoryProjection` (`memory_projection_v1`: Author + independent Verifier + `server_turn_omission_v1` + optional Result-Synthesis Delta `delta_relations`) improve downstream performance over lossless raw-turn `M`-layer hybrid retrieval on an external, third-party long-conversation benchmark (`Mohammadta/BEAM`, `100K` split)?
 
 ## Models & Budget (Strict Constraints)
 - **LLM models (NO GPT models):**
@@ -23,7 +23,7 @@ Does `catslog`'s `SourceMemoryProjection` (`memory_projection_v1`: Author + inde
 
 ## Arms (All 16,384 UTF-8 Byte Pack, Chronological Turn Order)
 - **A0 (Raw Baseline):** Lossless raw-turn BM25 + `text-embedding-3-small` RRF (`k=40`), ±1 neighbour expansion, chronological pack.
-- **A1 (Projection):** Accepted `memory_projection_v1` nodes (8 turn-pairs per cut, `turn_context`, `server_turn_omission_v1`, pinned `catslog` `d08346d7`) as BM25+dense index + 1-line label `[note from chats ...; conditions: ...]`, expanded to **verbatim mapped source turns** via `source_ref`s; remaining bytes filled by A0 ranking.
+- **A1 (Projection):** Accepted `memory_projection_v1` nodes (8 turn-pairs per cut, `turn_context`, `server_turn_omission_v1`, pinned internal service `d08346d7`) as BM25+dense index + 1-line label `[note from chats ...; conditions: ...]`, expanded to **verbatim mapped source turns** via `source_ref`s; remaining bytes filled by A0 ranking.
 - **A3 ($0 Write, Selection-only Control):** Exact turns selected by A1 delivered as raw turns only (labels stripped, freed bytes filled by A0 ranking). Separates routing gain from cleaned-text gain.
 - **A2 (Gated Stage 2, Projection + Delta):** A1 + Result-Synthesis Delta (`delta_relations`: `contradicts`/`qualifies` partner expansion, **annotated only, not resolved**).
 

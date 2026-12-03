@@ -8,7 +8,7 @@ Every evidence item (a Branch brief, or a D_clean node the main loop wants to de
      the claim) and every anchored successful call is still replayable under the current schema
                                                                                                        (endpoint_not_in_docs,
                                                                                                         anchor_not_replayable)
-  4. closure-aware delivery (catslog react-memory-graph-contract "Required disclosure closure"):
+  4. closure-aware delivery (SMASH react-memory-graph-contract "Required disclosure closure"):
        - `A requires B`: B's transitive required closure is delivered together with A, atomically; if any member is
          unverifiable or the closure exceeds MAX_CLOSURE the whole item is withheld          (closure_unverifiable / _over_budget)
        - `N corrects O` (O superseded): O is never delivered; a cited O is replaced by its active successor, or withheld

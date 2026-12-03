@@ -131,7 +131,7 @@ def _words(s: str) -> int:
 
 
 def validate(raw: str, turns: list[dict]) -> tuple[list[dict], dict]:
-    """Server-side validation (catslog contract): turn ordinal exists, quote is an exact substring of that turn
+    """Server-side validation (SMASH contract): turn ordinal exists, quote is an exact substring of that turn
     after plain(), bounded sizes, tags in vocabulary. Card-fatal: unparseable, bad turn, bad/oversized quote.
     Item-level: over-long/over-count questions/implies and out-of-vocabulary tags are dropped and counted."""
     stats = {"parse_ok": True, "cards_returned": 0, "cards_valid": 0, "rej_not_dict": 0, "rej_bad_turn": 0,

@@ -30,4 +30,4 @@ Every cached call is reused, so no request is sent. The replay reproduces both r
 `spent_usd`, which records the ledger total when the report is written: the archived `authoring.json` was
 written before the downstream calls ($13.80), a replay sees the full ledger ($15.64).
 
-Stage 0 (`python3 -I feynman_edges.py stage0`) needs a catslog checkout at `6851a8b3` (`CATSLOG_REPO`).
+Stage 0 (`python3 -I feynman_edges.py stage0`) needs an internal service checkout at `6851a8b3` (`INTERNAL_REPO` / `CATSLOG_REPO`).

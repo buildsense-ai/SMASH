@@ -1,4 +1,4 @@
-"""$0 unit tests for Feynman v2 + catslog-faithful Branch/Gate (LLM + embedding calls are stubbed; nothing is billed).
+"""$0 unit tests for Feynman v2 + pointer-only faithful Branch/Gate (LLM + embedding calls are stubbed; nothing is billed).
 
   python -I test_feynman_v2.py
 """
