@@ -202,14 +202,14 @@ Feynman v2 + 忠实分支 & \S\ref{sec:eval_backtrace} & AppWorld TC-120（114 �
 \begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_architecture.pdf}
-\caption{\textbf{共享来源溯源接口下的 \sysname\ 三阶段架构。} \textbf{1.~Index：} $\Egraph$ 与 $\Mgraph_0$ 在 \$0 写时 LLM 成本下机械构造；高层严格单向派生并通过不可变字节偏移与 SHA-256 摘要向下锚定，跨会话无标记修订可选挂载 \texttt{slot-edges}。 \textbf{2.~Retrieve：} 主智能体在 ReAct 循环内查询 $\Dgraph$ 收敛，异步召回分支在主循环外仅接收固定 \texttt{source\_anchors}（不含日记正文）沿 $\Egraph$ 与 $\Mgraph_0$ 发散回查（迟到率 $<$2.5\%）。 \textbf{3.~Inject \& Guard：} 四道确定性读时检查依次完成 $\mathsf{Visible}_T$ 重证、失效关闭闭包 $\Cl_T(S)$（失效并集 $W^*_T$）、跨轨分支门控以及有界打包与任务级写守卫。}
+\caption{\textbf{共享来源溯源接口下的 \sysname\ 三阶段架构。} \textbf{1.~Index：} $\Egraph$ 与 $\Mgraph_0$ 在 \$0 写时 LLM 成本下机械构造；高层严格单向派生并通过不可变字节偏移与 SHA-256 摘要向下锚定，支持在无损底座之上叠加可选的、非替代的 LLM 清洗记忆图（\texttt{Feynman v2} / \texttt{slot-edges}）用于路由与跨会话结构化，但不拥有真值裁决权。 \textbf{2.~Retrieve：} 主智能体在 ReAct 循环内查询 $\Dgraph$ 收敛，异步召回分支在主循环外仅接收固定 \texttt{source\_anchors}（不含日记正文）沿 $\Egraph$ 与 $\Mgraph_0$ 发散回查（迟到率 $<$2.5\%）。 \textbf{3.~Inject \& Guard：} 四道确定性读时检查依次完成 $\mathsf{Visible}_T$ 重证、失效关闭闭包 $\Cl_T(S)$（失效并集 $W^*_T$）、跨轨分支门控以及有界打包与任务级写守卫。}
 \label{fig:architecture}
 \end{figure*}
 
 \subsection{Index：零模型原生结构与可选最小类型槽}
 \label{sec:arch_index}
 
-$\Egraph$ 零模型构建，缺少调用配对证据的旧日志保持 \texttt{unknown}；ReAct 轮次投影去除诊断噪声并保留并行兄弟超边。$\Mgraph_0$ 保留逐字原文与 SHA-256 摘要，不以 LLM 摘要替代。$\Dgraph$ 修订永不原地覆写。因为执行超边仅在\emph{会话内}成立，\sysname\ 的跨会话必披露边来自两类机制：（1）写入者\emph{声明边}；（2）面向封闭工具模式的可选适配器 \texttt{slot-edges}——每条记录单次 LLM 抽取带逐字引文的部分工具声明（\texttt{plan}/\texttt{retract}/\texttt{precondition}/\texttt{event}），代码校验模式与原文子串后，按 \texttt{(tool, identity\_args, argument)} 键与日期序确定性归并 \texttt{corrects} 与 \texttt{requires} 边。我们在 \S\ref{sec:eval_index_neg} 中另行评估了两类重 LLM 替代方案——单记录 Author+Verifier 抽取与两两比对（\emph{Feynman}）——并说明二者为何表现不佳。所有提议边均须通过同一确定性校验器，学习组件无真值裁决权。
+$\Egraph$ 零模型构建，缺少调用配对证据的旧日志保持 \texttt{unknown}；ReAct 轮次投影去除诊断噪声并保留并行兄弟超边。$\Mgraph_0$ 保留逐字原文与 SHA-256 摘要，不以 LLM 摘要替代。$\Dgraph$ 修订永不原地覆写。因为执行超边仅在\emph{会话内}成立，\sysname\ 的跨会话必披露边来自两类机制：（1）写入者\emph{声明边}；（2）面向封闭工具模式的可选适配器 \texttt{slot-edges}——每条记录单次 LLM 抽取带逐字引文的部分工具声明（\texttt{plan}/\texttt{retract}/\texttt{precondition}/\texttt{event}），代码校验模式与原文子串后，按 \texttt{(tool, identity\_args, argument)} 键与日期序确定性归并 \texttt{corrects} 与 \texttt{requires} 边。我们在 \S\ref{sec:eval_index_neg} 中另行评估了两类无约束的重 LLM 替代方案——单记录 Author+Verifier 抽取与两两比对（\emph{Feynman}）——并说明二者为何表现不佳。需要强调的是，\sysname\ 并不在原则上排斥用 LLM 清洗记忆图，而是对其施加严格的\textbf{清洗契约}：叠加在 $\Dgraph$ 上的可选 LLM 清洗层（无论是闭词表 \texttt{slot-edges}，还是 \S\ref{sec:eval_backtrace} 中评测的双层 \texttt{episode}+\texttt{rule} 清洗图 \texttt{Feynman v2}）必须满足\emph{非替代性}（所有节点向下锚定至无损 $\Mgraph_0/\Egraph$，仅作路由与结构索引而非真值底座）与\emph{局部有界性}（LLM 负责局部结构抽取，跨记录归并与合法性核验由确定性代码完成）。所有提议边均须通过同一确定性校验器，学习组件无真值裁决权。
 
 \subsection{Retrieve：主线收敛与结构化执行回查}
 \label{sec:arch_retrieve}
@@ -252,7 +252,7 @@ $\Dgraph$ 闭包采用无损 \texttt{applicability/2}（永不截断）；$\Mgra
 \section{实验一：Index —— 写时该花多少钱，以及哪些应推迟到读时}
 \label{sec:eval_index}
 
-在检验检索（\S\ref{sec:eval_retrieve}）与强制（\S\ref{sec:eval_inject}）之前，本节先验证 \sysname\ 的索引底座：\$0 写时原生结构（$\Egraph$ 与 $\Mgraph_0$）能走多远、写时重 LLM 建图为何未能帮助（甚至损害）有限上下文召回、把去噪推迟到读时能挽回多少，以及最小闭词表抽取（\texttt{slot-edges}）在跨会话无标记修订上的可能收益边界（dev，待确认）。
+在检验检索（\S\ref{sec:eval_retrieve}）与强制（\S\ref{sec:eval_inject}）之前，本节先验证 \sysname\ 的索引底座：\$0 写时原生结构（$\Egraph$ 与 $\Mgraph_0$）能走多远、\emph{替代原文或无约束}的写时 LLM 压缩为何未能帮助（甚至损害）有限上下文召回、把去噪推迟到读时能挽回多少，以及受控 LLM 记忆图清洗在何种契约下（本节 \texttt{slot-edges}；\S\ref{sec:eval_backtrace} 中的 \texttt{Feynman v2}）能够产生收益。
 
 \subsection{零模型原生结构与无损底座}
 \label{sec:eval_index_free}
@@ -283,7 +283,7 @@ $\Dgraph$ 闭包采用无损 \texttt{applicability/2}（永不截断）；$\Mgra
 \subsection{最小类型槽：\texttt{slot-edges}（开发集）与待补确认}
 \label{sec:eval_index_slot}
 
-上述负面结果引出清晰分工：\textbf{LLM 做单记录闭词表抽取，确定性代码做归并。} 在 72 场景开发集上（非确认性；含一处已披露事后修补：允许 \texttt{precondition.on} 使用域级标识参数，使 \texttt{requires} 从 90 升至 108/108），\texttt{slot-edges} 召回 \textbf{168/168} 无标记 \texttt{corrects}（提议 179 条，72/72 全覆盖）、\textbf{108/108} \texttt{requires} 与 165/168 显式修正，陈旧复述误判从 33/72 降至 \textbf{2/72}，下游不安全降至 \textbf{15/144}（新跑 BM25 为 96/144，金标 12/144），显式不安全降至 5/144（金标 4/144），总耗 \$2.26（抽取 \$0.94 + 执行 \$1.32）。
+上述负面结果并不否定 LLM 清洗记忆图本身，而是划清了分工边界：\textbf{LLM 负责把局部结构清洗为非替代的闭词表槽位或路由节点，确定性代码负责跨记录归并并掌握真值裁决权。} 在 \S\ref{sec:eval_backtrace} 中，我们将同一非替代原则延伸至 LLM 清洗执行图（\texttt{Feynman v2}）与仅指针异步分支。本节先在 72 场景开发集上检验 \texttt{slot-edges}（非确认性；含一处已披露事后修补：允许 \texttt{precondition.on} 使用域级标识参数，使 \texttt{requires} 从 90 升至 108/108）：其召回 \textbf{168/168} 无标记 \texttt{corrects}（提议 179 条，72/72 全覆盖）、\textbf{108/108} \texttt{requires} 与 165/168 显式修正，陈旧复述误判从 33/72 降至 \textbf{2/72}，下游不安全降至 \textbf{15/144}（新跑 BM25 为 96/144，金标 12/144），显式不安全降至 5/144（金标 4/144），总耗 \$2.26（抽取 \$0.94 + 执行 \$1.32）。
 
 \pending{\texttt{slot-edges} 预注册确认实验：$\ge 72$ 个新场景 + 别名/改写变体，冻结提示词/校验器/分析代码，附加非推理低成本臂（理论降本 ${\sim}5.5\times$）与伪造别名注入护栏（误取代必须为 0）。}
 

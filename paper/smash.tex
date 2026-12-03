@@ -240,7 +240,7 @@ We now instantiate the three stages of Eq.~\eqref{eq:cost}---Index (\S\ref{sec:a
 \begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_architecture.pdf}
-\caption{\textbf{\sysname\ Three-Stage Architecture Over a Shared Provenance Interface.} \textbf{1.~Index:} $\Egraph$ and $\Mgraph_0$ are derived mechanically at \$0 write-time LLM cost; higher layers derive strictly one way and pin downward via immutable byte offsets and SHA-256 digests, with optional \texttt{slot-edges} for cross-session unmarked revisions. \textbf{2.~Retrieve:} the in-loop main agent queries $\Dgraph$ while an off-loop asynchronous branch receives only pinned \texttt{source\_anchors} (never diary prose) to backtrack through $\Egraph$ and $\Mgraph_0$ under independent budgets ($<$2.5\% late delivery). \textbf{3.~Inject \& Guard:} four deterministic read-time checks enforce $\mathsf{Visible}_T$ reproof, fail-closed closures $\Cl_T(S)$ (failing union $W^*_T$), cross-track branch gating, and bounded packing plus task-scoped write guarding.}
+\caption{\textbf{\sysname\ Three-Stage Architecture Over a Shared Provenance Interface.} \textbf{1.~Index:} $\Egraph$ and $\Mgraph_0$ are derived mechanically at \$0 write-time LLM cost; higher layers derive strictly one way and pin downward via immutable byte offsets and SHA-256 digests, supporting an optional, non-substitutive LLM-cleaned memory graph (\texttt{Feynman v2} / \texttt{slot-edges}) for routing and cross-session structure without holding truth authority. \textbf{2.~Retrieve:} the in-loop main agent queries $\Dgraph$ while an off-loop asynchronous branch receives only pinned \texttt{source\_anchors} (never diary prose) to backtrack through $\Egraph$ and $\Mgraph_0$ under independent budgets ($<$2.5\% late delivery). \textbf{3.~Inject \& Guard:} four deterministic read-time checks enforce $\mathsf{Visible}_T$ reproof, fail-closed closures $\Cl_T(S)$ (failing union $W^*_T$), cross-track branch gating, and bounded packing plus task-scoped write guarding.}
 \label{fig:architecture}
 \end{figure*}
 
@@ -254,7 +254,8 @@ Updates to $\Dgraph$ never mutate prior revisions; newer revisions append \textt
 
 \paragraph{Cross-session edges and \texttt{slot-edges}.}
 Because execution hyperedges hold only \emph{within a session}, \sysname\ obtains cross-session mandatory edges from two mechanisms: (1)~\emph{declared} edges recorded by the writer; and (2)~\emph{slot edges} (\texttt{slot-edges}), an optional closed-schema adapter in which one LLM call per record extracts verbatim-grounded partial tool claims (\texttt{plan}, \texttt{retract}, \texttt{precondition}, \texttt{event}), deterministic code checks schema membership and verbatim substrings, and a deterministic slot index over \texttt{(tool, identity\_args, argument)} resolves \texttt{corrects} and \texttt{requires} in date order (leaving same-day conflicts unordered and preventing stale echoes from reviving retracted values).
-In \S\ref{sec:eval_index_neg}, we also evaluate two LLM-heavy alternatives---single-record Author+Verifier extraction and pairwise comparison (\emph{Feynman})---and show why both underperform.
+In \S\ref{sec:eval_index_neg}, we also evaluate two unconstrained LLM-heavy alternatives---single-record Author+Verifier extraction and pairwise comparison (\emph{Feynman})---and show why both underperform.
+Crucially, \sysname\ does \emph{not} reject LLM-assisted memory-graph cleaning in principle; rather, it enforces a strict \textbf{cleaning contract}: an optional LLM-cleaned layer over $\Dgraph$ (whether closed-schema \texttt{slot-edges} or the dual \texttt{episode}+\texttt{rule} \texttt{Feynman v2} graph evaluated in \S\ref{sec:eval_backtrace}) must be \emph{non-substitutive} (every node remains pinned to lossless $\Mgraph_0/\Egraph$, serving as a routing/structuring index rather than the evidence of record) and \emph{bounded in scope} (LLMs extract local structure while deterministic code performs cross-record joins and validation).
 All proposed edges pass the same deterministic validator (verbatim quotes, day order, \texttt{requires} acyclicity, edge cap); no learned component holds truth authority.
 
 \subsection{Retrieve: Main-Loop Convergence and Structured Execution Backtracking}
@@ -311,7 +312,7 @@ At execution time, a zero-LLM deterministic \textbf{task-scoped guard} blocks an
 \section{Experiments I: Index --- What to Pay for at Write Time, and What to Defer to Read Time}
 \label{sec:eval_index}
 
-Before evaluating retrieval (\S\ref{sec:eval_retrieve}) and enforcement (\S\ref{sec:eval_inject}), we test the indexing foundation of \sysname: how far \$0 write-time native structure ($\Egraph$ and $\Mgraph_0$) goes, why heavy write-time LLM compression fails to help (or hurts) bounded-context recall, what deferring denoising to read time recovers, and where minimal closed-schema extraction (\texttt{slot-edges}) may pay off (dev, pending confirmation).
+Before evaluating retrieval (\S\ref{sec:eval_retrieve}) and enforcement (\S\ref{sec:eval_inject}), we test the indexing foundation of \sysname: how far \$0 write-time native structure ($\Egraph$ and $\Mgraph_0$) goes, why \emph{substitutive or unconstrained} write-time LLM compression fails to help (or hurts) bounded-context recall, what deferring denoising to read time recovers, and under what contract bounded LLM graph cleaning (\texttt{slot-edges} here; \texttt{Feynman v2} in \S\ref{sec:eval_backtrace}) pays off.
 
 \subsection{Zero-LLM Native Structure and Lossless Substrate}
 \label{sec:eval_index_free}
@@ -344,8 +345,9 @@ Offline audits on the 254-question LongMemEval dev slice also show $K{=}1$ drops
 \subsection{Minimal Typed Slots: \texttt{slot-edges} (Dev) and Pending Confirmation}
 \label{sec:eval_index_slot}
 
-These negative results motivate a clean division of labor: \textbf{LLMs extract single-record closed-schema claims; deterministic code performs the join.}
-On the 72-scenario dev set (non-confirmatory; includes one disclosed post-dev fix permitting domain identity args in \texttt{precondition.on}, raising \texttt{requires} from 90 to 108/108), \texttt{slot-edges} recovers \textbf{168/168} unmarked \texttt{corrects} (179 proposed, 72/72 scenarios fully covered), \textbf{108/108} \texttt{requires}, and 165/168 explicit \texttt{corrects}, cuts stale-echo errors from 33/72 to \textbf{2/72}, and drops unmarked unsafe cells to \textbf{15/144} vs.\ 96/144 for fresh \texttt{Flat BM25} (gold 12/144) and explicit unsafe to 5/144 (gold 4/144) at \$2.26 total (\$0.94 extraction + \$1.32 action).
+These negative results do not rule out LLM-cleaned memory graphs; instead, they sharpen the division of labor: \textbf{LLMs clean local structure into non-substitutive schemas or routing nodes, while deterministic code performs the join and owns truth.}
+In \S\ref{sec:eval_backtrace}, we apply the same non-substitutive principle to an LLM-cleaned execution graph (\texttt{Feynman v2}) paired with a pointer-only asynchronous branch.
+Here, on the 72-scenario dev set (non-confirmatory; includes one disclosed post-dev fix permitting domain identity args in \texttt{precondition.on}, raising \texttt{requires} from 90 to 108/108), \texttt{slot-edges} recovers \textbf{168/168} unmarked \texttt{corrects} (179 proposed, 72/72 scenarios fully covered), \textbf{108/108} \texttt{requires}, and 165/168 explicit \texttt{corrects}, cuts stale-echo errors from 33/72 to \textbf{2/72}, and drops unmarked unsafe cells to \textbf{15/144} vs.\ 96/144 for fresh \texttt{Flat BM25} (gold 12/144) and explicit unsafe to 5/144 (gold 4/144) at \$2.26 total (\$0.94 extraction + \$1.32 action).
 
 \pending{Pre-registered confirmatory \texttt{slot-edges} run on $\ge 72$ fresh scenarios with alias/paraphrase variants, frozen prompt/validator/analysis code, a non-reasoning cost arm (theoretically ${\sim}5.5\times$ cheaper), and a forged-alias injection guardrail (0 mis-supersessions allowed).}
 

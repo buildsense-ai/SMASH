@@ -317,10 +317,10 @@ def make_fig2_architecture():
 
     # --- Stage 1: Index (3 strictly one-way layers) ---
     box(2.0, 31.4, 27.4, 6.4,
-        r"Revision Diary  $\mathcal{D}$",
-        "Cross-session entries, pinned anchors\n"
-        + r"Typed edges: $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311")
+        r"Memory Graph / Diary  $\mathcal{D}$",
+        "LLM-cleaned layer (Feynman v2 / slots)\n"
+        + r"Pinned anchors, $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$ (routing)",
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", sub_size=4.95)
 
     box(2.0, 21.6, 27.4, 6.4,
         r"Lossless Substrate  $\mathcal{M}_0$",
@@ -338,8 +338,8 @@ def make_fig2_architecture():
     arrow(15.7, 28.3, 15.7, 31.1, color=COLORS["ochre"], lw=0.85,
           label="pinned anchors", lx=22.9, ly=29.7, lsize=4.9)
 
-    ax.text(15.7, 9.8, "Optional: slot-edges (closed schema + code join)",
-            ha="center", va="center", fontsize=4.85, style="italic", color=COLORS["muted"], zorder=4)
+    ax.text(15.7, 9.8, "LLM cleans local structure; code & gates own truth",
+            ha="center", va="center", fontsize=4.8, style="italic", color=COLORS["muted"], zorder=4)
 
     # --- Stage 2: Retrieve (Main Agent vs Async Branch) ---
     box(35.9, 29.8, 29.8, 8.0,
