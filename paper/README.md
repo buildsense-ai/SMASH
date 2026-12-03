@@ -4,7 +4,7 @@
 
 ## Current manuscript (v2)
 
-**PledgeMem: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
+**SMASH: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
 
 | file | content |
 |---|---|

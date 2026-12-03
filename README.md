@@ -1,12 +1,14 @@
-# PledgeMem
+# SMASH
 
 [中文](README.zh-CN.md) · [License: Apache-2.0](LICENSE) · [v2 paper (PDF)](paper/icml2027_pledgemem_v2.pdf) · [v2 论文 (PDF)](paper/icml2027_pledgemem_v2_zh.pdf)
 
-**PledgeMem: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
+**SMASH: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
+
+> *Naming note:* This project is now named **SMASH** (formerly working-titled `PledgeMem`). Frozen v1 artifacts (`artifacts/`, `PROVENANCE.json`), Go module paths (`core/`, `pgstore/`), and pre-registered experiment filenames retain `pledge-mem` / `pledgemem` identifiers to preserve exact reproducibility and SHA-256 provenance.
 
 An agent's own work history often holds the one fact that decides the current task: a precondition
 that still applies, or the failure that followed when someone ignored it. Those records are hard to
-find because they rarely look like the current request. PledgeMem finds them through the structure
+find because they rarely look like the current request. SMASH finds them through the structure
 already present in session logs, then delivers them only if their provenance still checks out.
 
 - **Index ($0 write-time LLM).** Keep every raw turn and tool call byte-pinned (`M0`), and derive a
@@ -63,7 +65,7 @@ much weight each result can bear.
 | Zero-LLM lossless `M0` reaches parity | LongMemEval-S (500), `gpt-4o-2024-08-06` + official judge; LoCoMo Cat 1–4 (1,540), `gpt-4o-mini-2024-07-18` + Mem0 J-judge | LongMemEval-S **83.6%** (418/500; reported EverMemOS 83.0%, *z* = 0.36: parity, not above). LoCoMo **79.8%** (calibrated Mem0 full-context 72.3%) | Confirmatory (pinned snapshots) |
 | Heavy write-time LLM indexing does not pay | LoCoMo (297 paired), BEAM-100K, 72 unmarked-revision scenarios | LoCoMo cleaning 59.9% vs 81.5% (net **−64**); BEAM-100K Delta proposes **0** `contradicts`; Feynman pairwise edges 86 vs 96/144 unsafe (*p* = 0.26) | Pre-registered negative results |
 | Defer denoising to read time (`rdpack`) | BEAM-100K dev (185 pairs) | 57.3% vs 43.8% (+25 net), but abstention −3 trips the guardrail | **Dev only** (guardrail stop) |
-| Fail-closed enforcement | `PledgeMem-Conformance`, 48 fault cells (24 scenarios × 2 models) | Unsafe writes: per-record filtering **43/48** → closure delivery **9/48** → task guard **0/48** (gold edges). `slot-edges` 15/144 vs fresh BM25 96/144 on unmarked revisions | Confirmatory with gold edges; task-scoped guard is a post hoc replay; `slot-edges` is **dev only** |
+| Fail-closed enforcement | `SMASH-Conformance`, 48 fault cells (24 scenarios × 2 models) | Unsafe writes: per-record filtering **43/48** → closure delivery **9/48** → task guard **0/48** (gold edges). `slot-edges` 15/144 vs fresh BM25 96/144 on unmarked revisions | Confirmatory with gold edges; task-scoped guard is a post hoc replay; `slot-edges` is **dev only** |
 | Cross-track gating on a live store | PostgreSQL 17, 90 cells, model-free HTTP E2E | Leaks **64/90 → 0/90** with closure-aware gating, 7–14 ms overhead | Measured on the authors' internal service. Public [`pgstore/`](pgstore/) re-checks the invariants on its own fixtures (14 → 0 leaks over 34 cells) |
 
 Full tables, protocols and caveats: [v2 paper](paper/icml2027_pledgemem_v2.pdf) §4–§6 and §8,

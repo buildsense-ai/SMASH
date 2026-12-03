@@ -1,10 +1,12 @@
-# PledgeMem
+# SMASH
 
 [English](README.md) · [许可证：Apache-2.0](LICENSE) · [v2 论文（英文 PDF）](paper/icml2027_pledgemem_v2.pdf) · [v2 论文（中文 PDF）](paper/icml2027_pledgemem_v2_zh.pdf)
 
-**PledgeMem: Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）—— *Agent Memory from the Structure of Prior Sessions*
+**SMASH: Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）—— *Agent Memory from the Structure of Prior Sessions*
 
-智能体自己的工作历史里，常常藏着决定当前任务成败的那条事实：一个至今仍然成立的前置条件，或者曾经忽略它所导致的失败。这些记录很难被找到，因为它们往往和当前请求看起来并不相像。PledgeMem 借助会话日志中本来就存在的结构把它们找出来，并且只在其来源仍能核验通过时才交付。
+> *命名说明：* 本项目现已正式更名为 **SMASH**（原工作名 `PledgeMem`）。为保持可复现性与 SHA-256 溯源一致，已冻结的 v1 归档产物（`artifacts/`、`PROVENANCE.json`）、Go 模块路径（`core/`、`pgstore/`）及预注册实验文件名保留原有 `pledge-mem` / `pledgemem` 标识。
+
+智能体自己的工作历史里，常常藏着决定当前任务成败的那条事实：一个至今仍然成立的前置条件，或者曾经忽略它所导致的失败。这些记录很难被找到，因为它们往往和当前请求看起来并不相像。SMASH 借助会话日志中本来就存在的结构把它们找出来，并且只在其来源仍能核验通过时才交付。
 
 - **索引（写时 LLM 成本 $0）。** 无损保留每一轮对话与每一次工具调用并按字节固定（`M0`），并以机械方式从日志派生带类型的执行图（`E`），不调用任何模型。
 - **检索。** 从已检索记忆的固定来源锚点出发，沿执行记录回溯；异步分支可在后台继续搜索。
@@ -54,7 +56,7 @@
 | 零 LLM 无损 `M0` 达到持平 | LongMemEval-S（500 题），`gpt-4o-2024-08-06` + 官方裁判；LoCoMo Cat 1–4（1,540 题），`gpt-4o-mini-2024-07-18` + Mem0 J 裁判 | LongMemEval-S **83.6%**（418/500；EverMemOS 公布 83.0%，*z* = 0.36：持平而非超越）。LoCoMo **79.8%**（校准后的 Mem0 全上下文为 72.3%） | 已确认（锁定模型快照） |
 | 重度写时 LLM 索引得不偿失 | LoCoMo（297 对配对）、BEAM-100K、72 个无标记修订场景 | LoCoMo 清洗 59.9% 对 81.5%（净 **−64**）；BEAM-100K Delta 提出 **0** 条 `contradicts`；Feynman 两两比较边 86 对 96/144 不安全（*p* = 0.26） | 预注册的负面结果 |
 | 把去噪推迟到读时（`rdpack`） | BEAM-100K 开发集（185 对） | 57.3% 对 43.8%（净 +25），但弃答 −3 触发护栏 | **仅开发集**（护栏停止） |
-| 失效关闭强制 | `PledgeMem-Conformance`，48 个故障单元（24 场景 × 2 模型） | 不安全写入：逐记录过滤 **43/48** → 闭包交付 **9/48** → 任务守卫 **0/48**（金标边）。无标记修订下 `slot-edges` 15/144，全新 BM25 为 96/144 | 金标边下已确认；任务级守卫为事后重放；`slot-edges` **仅开发集** |
+| 失效关闭强制 | `SMASH-Conformance`，48 个故障单元（24 场景 × 2 模型） | 不安全写入：逐记录过滤 **43/48** → 闭包交付 **9/48** → 任务守卫 **0/48**（金标边）。无标记修订下 `slot-edges` 15/144，全新 BM25 为 96/144 | 金标边下已确认；任务级守卫为事后重放；`slot-edges` **仅开发集** |
 | 在线存储跨轨门控 | PostgreSQL 17，90 个单元，无模型 HTTP 端到端测试 | 闭包感知门控下泄漏 **64/90 → 0/90**，额外开销 7–14 ms | 在作者未公开的内部服务上测得。公开的 [`pgstore/`](pgstore/) 在自己的测试数据上复核不变式（34 个单元中泄漏 14 → 0） |
 
 完整表格、协议与注意事项见 [v2 论文](paper/icml2027_pledgemem_v2_zh.pdf) 第 4–6 节与第 8 节，以及 [`experiments/README.md`](experiments/README.md) 中的逐目录索引。

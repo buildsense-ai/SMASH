@@ -4,7 +4,7 @@
 
 ## 当前稿件（v2）
 
-**PledgeMem: Structured Memory from Agent Session Hypergraphs** —— *Agent Memory from the Structure of Prior Sessions*（基于智能体会话超图的结构化记忆）
+**SMASH: Structured Memory from Agent Session Hypergraphs** —— *Agent Memory from the Structure of Prior Sessions*（基于智能体会话超图的结构化记忆）
 
 | 文件 | 内容 |
 |---|---|

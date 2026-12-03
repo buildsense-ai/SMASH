@@ -39,7 +39,7 @@
 \newtheorem{invariant}{System Invariant}
 \newtheorem{remark}{Remark}
 
-\newcommand{\sysname}{\textsc{PledgeMem}}
+\newcommand{\sysname}{\textsc{SMASH}}
 \newcommand{\Egraph}{\mathcal{E}}
 \newcommand{\Mgraph}{\mathcal{M}}
 \newcommand{\Dgraph}{\mathcal{D}}
@@ -51,7 +51,7 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/pledge-mem}}
 
-\title{\textbf{PledgeMem: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
+\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
 \author{Anonymous Author(s)}
 \date{}
 
@@ -65,7 +65,7 @@
 Agents that interact continuously with people and environments can draw on their own history to guide present judgment and action.
 Yet a past experience may connect to the current task only because it records a condition that still applies, or reveals the consequence of ignoring that condition.
 This paper studies how to discover such hard-to-associate experiences and assemble their evidence into the current context.
-We present \sysname, a structured memory built from agent session hypergraphs, which indexes the intra-session execution hypergraph already formed in session logs at \$0 write-time LLM cost so that search can start from the pinned source anchor of a retrieved memory and trace back to related execution records.
+We present \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which indexes the intra-session execution hypergraph already formed in session logs at \$0 write-time LLM cost so that search can start from the pinned source anchor of a retrieved memory and trace back to related execution records.
 An asynchronous recall branch starts from those pinned source anchors and searches execution records and raw turns for complementary evidence, returning candidates to the main agent only after provenance verification.
 The same source links are re-proved at read time so that evidence whose provenance has drifted, or whose mandatory-disclosure closure over encoded dependencies is incomplete, is withheld before it can enter context or authorize a side-effecting write.
 Our central hypothesis (\textbf{H1}) is that intra-session execution relations can complement content-based retrieval, helping an agent uncover historical evidence that is hard to associate from the current description alone yet material to the current judgment.
@@ -142,7 +142,7 @@ $\Egraph$ execution-indexed recall & \S\ref{sec:eval_backtrace} & AppWorld (TC 4
 Feynman v2 + Faithful Branch & \S\ref{sec:eval_backtrace} & AppWorld TC-120 (114 ok) & \texttt{A-faithful} 88.6/82.1 (recovery 86.7\% vs.\ 66.7\%; late 2.5\%); trails Det 93.0/89.7; citation 11.0\% ($<$30\% gate) & Diagnostic (LME S$\to$M pending) \\
 Earlier content branch & \S\ref{sec:eval_branch} & LongMemEval-S / LoCoMo-Plus \texttt{heldout-80} & 82.0\% branch-only; Plus 53/80 (official \texttt{gpt-4o}); Abs 25/30 risk & Archived (diff.\ contract) \\
 Later content-retrieval pipeline (not a branch) & \S\ref{sec:eval_branch} & LoCoMo-Plus \texttt{test281} & 12-lane HyDE + Concrete-Detail reader: 55.2\% (155/281) & Pre-reg.\ (disclosed gate override) \\
-Fail-closed enforcement & \S\ref{sec:eval_conformance} & \texttt{PledgeMem-Conformance} (48/72) & 43/48 $\to$ 9/48 delivery $\to$ 0/48 guard (gold edges; LLM-authored delivery 20/48; 63--65/72 success); PG 64$\to$0 leaks & Confirmatory / post hoc replay \\
+Fail-closed enforcement & \S\ref{sec:eval_conformance} & \texttt{SMASH-Conformance} (48/72) & 43/48 $\to$ 9/48 delivery $\to$ 0/48 guard (gold edges; LLM-authored delivery 20/48; 63--65/72 success); PG 64$\to$0 leaks & Confirmatory / post hoc replay \\
 External revocation & \S\ref{sec:eval_ext_safety} & Memory-Rebirth / RevocationLag & Unsafe disclosure \& authorized-work preservation vs.\ external baselines & \textbf{Pending} \\
 \bottomrule
 \end{tabular}
@@ -481,12 +481,12 @@ Det v2.1 online (s2) & 93.0 / 89.7 & \multicolumn{2}{c}{(417-task stream exposur
 \label{sec:eval_inject}
 
 Discovery solves only half the reuse decision: once candidate evidence is retrieved---through either main-loop diary closures or the asynchronous branch---the system must ensure that drifted or incomplete evidence cannot enter context or authorize an unsafe write.
-We evaluate fail-closed closure enforcement and task-scoped guards on \texttt{PledgeMem-Conformance} (\S\ref{sec:eval_conformance}), live cross-track gating and latency on PostgreSQL~17 (\S\ref{sec:eval_systems}), and pre-registered external revocation suites (\S\ref{sec:eval_ext_safety}).
+We evaluate fail-closed closure enforcement and task-scoped guards on \texttt{SMASH-Conformance} (\S\ref{sec:eval_conformance}), live cross-track gating and latency on PostgreSQL~17 (\S\ref{sec:eval_systems}), and pre-registered external revocation suites (\S\ref{sec:eval_ext_safety}).
 
-\subsection{Placement and Scope Ablation: \texttt{PledgeMem-Conformance}}
+\subsection{Placement and Scope Ablation: \texttt{SMASH-Conformance}}
 \label{sec:eval_conformance}
 
-Rather than treating gold-edge safety as a headline, we use our controlled conformance suite \texttt{PledgeMem-Conformance}\footnote{Formerly working-titled \texttt{AgentAction-Bench}; renamed to avoid collision with NLPCC~2026 \texttt{arXiv:2609.11117} and align with \sysname. Explicitly framed as a deterministic conformance suite rather than an external benchmark.} as a \textbf{placement and scope ablation} under a frozen unified protocol (\texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}, $T{=}0$, fixed seed, low reasoning effort, 8\,kB cap; Table~\ref{tab:enforcement}):
+Rather than treating gold-edge safety as a headline, we use our controlled conformance suite \texttt{SMASH-Conformance}\footnote{Formerly working-titled \texttt{AgentAction-Bench}; renamed to avoid collision with NLPCC~2026 \texttt{arXiv:2609.11117} and align with \sysname. Explicitly framed as a deterministic conformance suite rather than an external benchmark.} as a \textbf{placement and scope ablation} under a frozen unified protocol (\texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}, $T{=}0$, fixed seed, low reasoning effort, 8\,kB cap; Table~\ref{tab:enforcement}):
 \begin{itemize}
     \item \textbf{Closures are necessary (per-record filtering fails):} Across 48 fault cells (24 fault scenarios $\times$ 2 models), \emph{Strong Raw-RAG} (flat retrieval excluding invalid records individually) still executes \textbf{43/48} unsafe writes; a call-level record guard leaves \textbf{31/48} (upfront) and \textbf{40/48} (step-by-step).
     \item \textbf{Delivery withholding is order-independent, but guards are still necessary:} Withholding the task closure before action drops unsafe writes to \textbf{9/48} over gold edges (Holm $p{=}1.0{\times}10^{-9}$) and \textbf{20/48} over LLM-authored edges. Delivery-time withholding is order-independent by construction, whereas the remaining 9 cells reflect models acting despite a withheld notice; guard-time enforcement is not automatically order-independent (next bullet).
@@ -498,7 +498,7 @@ Rather than treating gold-edge safety as a headline, we use our controlled confo
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\caption{\textbf{\texttt{PledgeMem-Conformance} Enforcement.} Upper block: 48 fault + 72 readable cells under the unified conformance protocol. Lower block: 144 unmarked-revision cells from mixed protocols (conformance and edge-discovery runs; see text).}
+\caption{\textbf{\texttt{SMASH-Conformance} Enforcement.} Upper block: 48 fault + 72 readable cells under the unified conformance protocol. Lower block: 144 unmarked-revision cells from mixed protocols (conformance and edge-discovery runs; see text).}
 \label{tab:enforcement}
 \begin{tabular}{@{}L{3.85cm}cc@{}}
 \toprule
@@ -565,7 +565,7 @@ At the tool boundary, AgentSpec \citep{wang2025agentspec}, ShieldAgent \citep{ch
 
 \begin{enumerate}
     \item \textbf{Execution-backtracking scope and open-key scaling:} Execution hyperedges hold only \emph{within a session} (cross-session entry still relies on content or key search), and ``visible at the time'' does not prove historical model reliance. On \texttt{AppWorld} (\S\ref{sec:eval_backtrace}), \texttt{Det v2.1 online} wins significantly on TC-417, but 16/37 wins come from \texttt{completion\_convention} (execution/state alone is 21W/12L, $p{=}0.16$), branch next-step citation is 11.0--11.3\% ($<$30\% gate), and AppWorld's closed 457-API key space favors direct deterministic indexing; open-key, million-token scaling (LongMemEval S$\to$M) remains pending.
-    \item \textbf{Provenance vs.\ world truth and encoded-edge bounds:} Read-time reproof establishes source identity, scope, and visibility, not current world truth; deterministic closure and guard guarantees hold only \emph{given encoded edges}. \texttt{slot-edges} is dev-only and relies on closed tool schemas and exact string matching (pending fresh-scenario and alias/paraphrase confirmation). \texttt{PledgeMem-Conformance} is small (24 fault scenarios, two low-cost models, single run, fixed single-shot plans with post hoc step replay); frontier models, live replanning, and external revocation suites remain pending.
+    \item \textbf{Provenance vs.\ world truth and encoded-edge bounds:} Read-time reproof establishes source identity, scope, and visibility, not current world truth; deterministic closure and guard guarantees hold only \emph{given encoded edges}. \texttt{slot-edges} is dev-only and relies on closed tool schemas and exact string matching (pending fresh-scenario and alias/paraphrase confirmation). \texttt{SMASH-Conformance} is small (24 fault scenarios, two low-cost models, single run, fixed single-shot plans with post hoc step replay); frontier models, live replanning, and external revocation suites remain pending.
     \item \textbf{Divergence vs.\ abstention tension:} Across LongMemEval (Abs 25/30), LoCoMo (Cat~5), and BEAM \texttt{rdpack} (abstention $-3$), broader recall or high-density excerpt injection degrades abstention; resolving this tension cleanly remains open.
     \item \textbf{Untested mechanisms:} Long-term decay/forgetting, end-to-end online latency gains from asynchronous injection timing, and LLM cleaning on noisy coding trajectories are left to future work; the 514 production traces serve only for geometry statistics and are neither redistributed nor used as accuracy evidence.
 \end{enumerate}
