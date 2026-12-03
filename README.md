@@ -89,7 +89,7 @@ dependency closure of the task**, and the check must cover the task, not one cal
 ## Repository map
 
 ```
-pledge-mem/
+smash/
 ├── core/             Go module: closure encoding and delivery, tool-boundary guards, pledge-guard CLI
 ├── pgstore/          Go module: PostgreSQL reference store for the storage guarantees
 ├── experiments/      follow-up experiments behind the v2 paper (index: experiments/README.md)

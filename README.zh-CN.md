@@ -72,7 +72,7 @@
 ## 目录结构
 
 ```
-pledge-mem/
+smash/
 ├── core/             Go 模块：闭包编码与交付、工具边界守卫、pledge-guard 命令行工具
 ├── pgstore/          Go 模块：存储层保证的 PostgreSQL 参考实现
 ├── experiments/      v2 论文背后的后续实验（索引：experiments/README.md）
