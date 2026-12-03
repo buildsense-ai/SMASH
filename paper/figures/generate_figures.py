@@ -311,14 +311,14 @@ def make_fig2_architecture():
                     zorder=6)
 
     # Three stage swimlanes with generous inter-lane gaps (3.6 units)
-    lane(0.6,  8.6, 30.2, 34.4, "1. Index", "$0 write LLM", "#F6FAF9", COLORS["teal"])
+    lane(0.6,  8.6, 30.2, 34.4, "1. Index", "$0 native (+ opt. LLM)", "#F6FAF9", COLORS["teal"])
     lane(34.4, 8.6, 32.8, 34.4, "2. Retrieve", "Dual-track", "#F5F7FB", COLORS["blue"])
     lane(70.8, 8.6, 32.6, 34.4, "3. Inject & Guard", "Fail-closed", "#FDF7F6", COLORS["red"])
 
     # --- Stage 1: Index (3 strictly one-way layers) ---
     box(2.0, 31.4, 27.4, 6.4,
         r"Memory Graph / Diary  $\mathcal{D}$",
-        "LLM-cleaned layer (Feynman v2 / slots)\n"
+        "Opt. LLM-cleaned (Feynman v2 / slots)\n"
         + r"Pinned anchors, $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$ (routing)",
         fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", sub_size=4.95)
 
@@ -344,7 +344,7 @@ def make_fig2_architecture():
     # --- Stage 2: Retrieve (Main Agent vs Async Branch) ---
     box(35.9, 29.8, 29.8, 8.0,
         "Main Agent  (Converge, in-loop)",
-        r"Queries $\mathcal{D}$ during ReAct loop" + "\nConsumes verified closures & judges reuse",
+        r"Queries $\mathcal{D}$ closures or direct $\mathcal{E}/\mathcal{M}_0$ index" + "\nConsumes verified evidence & judges reuse",
         fc="white", ec=COLORS["charcoal"], lw=0.85)
 
     box(35.9, 12.2, 29.8, 11.2,
@@ -360,7 +360,8 @@ def make_fig2_architecture():
 
     # Links from Stage 1 -> Stage 2
     arrow(29.7, 34.4, 35.6, 34.4, color=COLORS["ochre"], lw=0.85)
-    arrow(29.7, 24.4, 35.6, 19.6, color=COLORS["teal"], lw=0.85, rad=-0.06)
+    arrow(29.7, 26.2, 35.6, 31.8, color=COLORS["teal"], lw=0.80, ls="--", rad=0.08)
+    arrow(29.7, 23.8, 35.6, 19.6, color=COLORS["teal"], lw=0.85, rad=-0.06)
     arrow(29.7, 15.0, 35.6, 15.8, color=COLORS["blue"], lw=0.85, rad=0.05)
 
     ax.text(50.8, 9.8, "Off-loop budgets  (<2.5% late delivery)",
@@ -425,9 +426,9 @@ def make_fig3_index_tradeoff():
 
     # --- Panel a: Write-time compression hurts vs Read-time rdpack recovers ---
     benchmarks = [
-        "LoCoMo\n(n=297, 8 kB)\nWrite cleaning (C1)",
-        "LoCoMo-Plus\n(n=80, heldout)\nWrite index cards",
-        "BEAM-100K dev\n(n=185, 16 kB)\nRead-time rdpack",
+        "LoCoMo (n=297, 8 kB)\nWrite cleaning (C1, QA)",
+        "LoCoMo-Plus (n=80)\nIndex cards (8 kB cue rec.)",
+        "BEAM-100K dev (n=185)\nRead-time rdpack (QA)",
     ]
     y = np.arange(len(benchmarks))[::-1]
     base_vals = [81.5, 91.25, 43.8]
@@ -475,7 +476,7 @@ def make_fig3_index_tradeoff():
     ax1.set_yticklabels(benchmarks, fontsize=6.4)
     ax1.set_xlim(28, 105)
     ax1.set_ylim(-0.55, 2.75)
-    ax1.set_xlabel("Task accuracy / pass rate (%)")
+    ax1.set_xlabel("QA accuracy / 8 kB cue-in-window recall (%)")
     ax1.set_title("Write-time compression vs. read-time packing", fontsize=7.4, fontweight="bold", pad=18)
     despine(ax1)
 
@@ -628,13 +629,13 @@ def make_fig4_appworld():
     abl_tgc = [93.0, 88.6, 87.7, 86.8, 86.0, 85.1, 83.3]
     abl_sgc = [89.7, 82.1, 71.8, 74.4, 76.9, 66.7, 66.7]
     notes   = [
-        "$0 write",
+        "$0 write | 4xx: 90.0%",
         "4xx: 86.7% | late 2.5%",
-        "482 nodes",
+        "4xx: 80.0% | 482n",
         "4xx: 86.7% | late 1.1%",
-        "",
-        "",
-        "4xx: 66.7%",
+        "4xx: 86.7%",
+        "4xx: 76.7%",
+        "4xx: 66.7% (r2: 83.3%)",
     ]
     row_cols = [
         COLORS["teal"],
@@ -657,19 +658,20 @@ def make_fig4_appworld():
         ax2.plot([sv, tv], [yi, yi], color=col, lw=1.6, alpha=0.75, zorder=3)
         ax2.scatter([sv], [yi], s=30, marker="D", facecolor="white", edgecolor=col, lw=1.1, zorder=4)
         ax2.scatter([tv], [yi], s=36, marker="o", facecolor=col, edgecolor="white", lw=0.6, zorder=5)
-        ax2.text(tv + 1.2, yi, f"{tv:.1f}", va="center", ha="left", fontsize=5.85,
+        ax2.text(tv + 1.9, yi, f"{tv:.1f}", va="center", ha="left", fontsize=5.85,
                  fontweight="bold" if col in (COLORS["teal"], COLORS["blue"]) else "normal",
                  color=col if col in (COLORS["teal"], COLORS["blue"]) else COLORS["charcoal"])
-        ax2.text(sv - 1.2, yi, f"{sv:.1f}", va="center", ha="right", fontsize=5.65,
+        ax2.text(sv - 1.8, yi, f"{sv:.1f}", va="center", ha="right", fontsize=5.65,
                  color=COLORS["muted"])
         if nt:
-            ax2.text(101.0, yi, nt, va="center", ha="left", fontsize=5.35,
-                     color=COLORS["blue"] if "86.7%" in nt else COLORS["muted"],
-                     fontweight="bold" if "86.7%" in nt else "normal")
+            is_branch = ("late" in nt)
+            ax2.text(103.5, yi, nt, va="center", ha="left", fontsize=5.15,
+                     color=COLORS["blue"] if is_branch else COLORS["muted"],
+                     fontweight="bold" if is_branch else "normal")
 
     ax2.set_yticks(y2)
     ax2.set_yticklabels(abl_arms, fontsize=6.15)
-    ax2.set_xlim(60, 126)
+    ax2.set_xlim(58, 139)
     ax2.set_xticks([65, 75, 85, 95])
     ax2.set_xlabel("Completion rate (%)")
     ax2.set_title("TC-114 four-layer ablation & 4xx recovery", fontsize=7.4, fontweight="bold", pad=18)
@@ -759,9 +761,9 @@ def make_fig5_enforcement_scaling():
     ax_b.set_axisbelow(True)
 
     ax_b.plot([2.0, 55.5], [16.0, 16.0], color=COLORS["red"], linestyle="--", linewidth=0.85, zorder=2)
-    ax_b.text(28.0, 17.5, "16 kB cap", fontsize=5.5, fontweight="bold", color=COLORS["red"],
+    ax_b.text(43.5, 17.2, "16 kB cap", fontsize=5.4, fontweight="bold", color=COLORS["red"],
               va="bottom", ha="center",
-              bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none", alpha=0.85))
+              bbox=dict(boxstyle="round,pad=0.06", fc="white", ec="none", alpha=0.88))
 
     ax_b.plot(days, full_json, marker="s", ms=3.0, lw=1.1, color=COLORS["slate"])
     ax_b.plot(days, app1,      marker="o", ms=3.0, lw=1.1, color=COLORS["blue"])

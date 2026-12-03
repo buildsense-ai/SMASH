@@ -8,9 +8,10 @@
 
 | file | content |
 |---|---|
-| [`smash.pdf`](smash.pdf) (`.tex`) | v2 draft, English |
-| [`smash_zh.pdf`](smash_zh.pdf) (`.tex`) | v2 draft, Chinese |
+| [`smash.pdf`](smash.pdf) (`.tex`) | v2 preprint, English |
+| [`smash_zh.pdf`](smash_zh.pdf) (`.tex`) | v2 preprint, Chinese |
 | `references.bib` | Bibliography (shared with v1) |
+| `reproducibility/verify_v2_paper_numbers.py` | Zero-API verifier checking v2 headline tables, p-values, costs, and citation parity |
 
 The experiments behind v2 are indexed in [`../experiments/README.md`](../experiments/README.md), with the
 section, status, report and entrypoint for each folder.

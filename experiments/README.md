@@ -45,6 +45,7 @@ Section numbers refer to the v2 paper: §4 Index, §5 Retrieve, §6 Inject, §8 
 
 ## Where the numbers are checked
 
-- The v2 paper's numbers come from the reports linked above.
+- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py)
+  checks the v2 paper's headline numbers, p-values, costs, and citation parity against the reports linked above.
 - [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py)
   checks the archived v1 paper's headline numbers and the `feynman-edges` / `slot-edges` reports (60/60).

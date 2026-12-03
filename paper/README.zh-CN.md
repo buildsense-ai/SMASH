@@ -8,9 +8,10 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`smash.pdf`](smash.pdf)（`.tex`） | v2 稿件，英文 |
-| [`smash_zh.pdf`](smash_zh.pdf)（`.tex`） | v2 稿件，中文 |
+| [`smash.pdf`](smash.pdf)（`.tex`） | v2 预印本稿件，英文 |
+| [`smash_zh.pdf`](smash_zh.pdf)（`.tex`） | v2 预印本稿件，中文 |
 | `references.bib` | 参考文献（与 v1 共用） |
+| `reproducibility/verify_v2_paper_numbers.py` | 零 API 校验脚本，核验 v2 核心表格、p 值、成本与中英文引用对称性 |
 
 v2 背后的实验索引见 [`../experiments/README.md`](../experiments/README.md)，其中列出每个目录对应的章节、状态、报告和入口脚本。
 

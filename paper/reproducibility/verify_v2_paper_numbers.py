@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""
+Zero-API verification of all v2 SMASH manuscript (paper/smash.tex & paper/smash_zh.tex)
+headline numbers, p-values, cost cells, and manuscript hygiene against committed JSON reports.
+
+Complements paper/reproducibility/verify_paper_numbers.py (which locks the frozen v1
+manuscript + feynman-edges / slot-edges reports, 60/60 checks).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+class Verifier:
+    def __init__(self) -> None:
+        self.passed = 0
+        self.failed: list[str] = []
+
+    def check(self, name: str, cond: bool, detail: str = "") -> None:
+        if cond:
+            self.passed += 1
+            print(f"[PASS] {name}")
+        else:
+            msg = f"[FAIL] {name}" + (f": {detail}" if detail else "")
+            self.failed.append(msg)
+            print(msg)
+
+    def close(self, a: float, b: float, tol: float = 1e-3) -> bool:
+        return math.isclose(a, b, abs_tol=tol)
+
+
+def load_json(rel: str) -> dict:
+    path = ROOT / rel
+    if not path.exists():
+        raise FileNotFoundError(rel)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def cited_keys(tex: str) -> set[str]:
+    out: set[str] = set()
+    for m in re.findall(r"\\cite[a-z]*\{([^}]+)\}", tex):
+        for k in m.split(","):
+            out.add(k.strip())
+    return out
+
+
+def main() -> int:
+    v = Verifier()
+
+    # 1. Manuscript hygiene & EN/ZH symmetry
+    en_tex = (ROOT / "paper/smash.tex").read_text(encoding="utf-8")
+    zh_tex = (ROOT / "paper/smash_zh.tex").read_text(encoding="utf-8")
+    bib_tex = (ROOT / "paper/references.bib").read_text(encoding="utf-8")
+    bib_keys = set(re.findall(r"@\w+\{([^,]+),", bib_tex))
+
+    v.check("hygiene:no_pending_macro_en", "\\pending" not in en_tex and "PENDING EXPERIMENT" not in en_tex)
+    v.check("hygiene:no_pending_macro_zh", "\\pending" not in zh_tex and "待补实验" not in zh_tex)
+    v.check("hygiene:authors_en", all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang"]))
+    v.check("hygiene:authors_zh", all(a in zh_tex for a in ["林益", "李冠烨", "朱汉元", "方快"]))
+    c_en, c_zh = cited_keys(en_tex), cited_keys(zh_tex)
+    v.check("hygiene:citations_in_bib", (c_en | c_zh).issubset(bib_keys), str((c_en | c_zh) - bib_keys))
+    v.check("hygiene:en_zh_citation_parity", c_en == c_zh, f"diff={c_en ^ c_zh}")
+    v.check(
+        "hygiene:core_benchmarks_cited",
+        {
+            "yao2023react",
+            "maharana2024locomo",
+            "wu2025longmemeval",
+            "chhikara2025mem0",
+            "evermemos2026",
+            "locomoplus2026",
+            "xiao2026zeromem",
+            "lee2026wikitrace",
+        }.issubset(c_en),
+    )
+
+    # 2. Section 4.1: 1,469-session structural geometry
+    geom = load_json("paper/reproducibility/session_geometry_1469.json")
+    v.check("geom1469:sessions_and_steps", geom["sessions"] == 1469 and geom["tool_steps"] == 296953)
+    v.check("geom1469:parallel_pct", geom["parallel_steps"] == 34144 and v.close(geom["parallel_step_pct"], 11.5, 0.05))
+    v.check("geom1469:pairing_pct", v.close(geom["pairing_pct"], 98.5, 0.05))
+    v.check(
+        "geom1469:compactions",
+        geom["sessions_with_compaction"] == 309
+        and v.close(geom["sessions_with_compaction_pct"], 21.0, 0.05)
+        and geom["compactions"] == 1195
+        and geom["sessions_with_tree_fork"] == 125,
+    )
+
+    # 3. Section 4.1: Zero-LLM M0 parity (LongMemEval-S & LoCoMo)
+    lme = load_json("experiments/tier1-sota/lme_report.json")
+    full500 = lme["populations"]["full500"]["tier1_optav2r_evidence_first_v2"]
+    unseen246 = lme["populations"]["unseen246_second_use_holdout"]["tier1_optav2r_evidence_first_v2"]
+    v.check("lme_s:full500_83_6", full500["correct"] == 418 and full500["n"] == 500 and v.close(full500["accuracy"], 0.836))
+    v.check("lme_s:unseen246_81_7", v.close(unseen246["accuracy"], 0.8171, 0.001))
+
+    locomo = load_json("experiments/official-parity/locomo_gpt4omini_3small_report.json")
+    v.check(
+        "locomo:cat1_4_79_8",
+        locomo["cat1_4"]["correct"] == 1229
+        and locomo["cat1_4"]["n"] == 1540
+        and v.close(locomo["cat1_4"]["accuracy"], 0.7981, 0.001),
+    )
+
+    # 4. Section 4.2: Write-time LLM indexing negatives + Read-time rdpack
+    c1 = load_json("experiments/cleaning-ablation/reports/locomo_lme_noregression.json")
+    p_ds = c1["paired_ds"]
+    v.check(
+        "index_neg:c1_locomo",
+        p_ds["n_paired"] == 297
+        and p_ds["A0_correct"] == 242
+        and p_ds["A1_correct"] == 178
+        and p_ds["net_A1_minus_A0"] == -64,
+    )
+
+    s1_beam = load_json("experiments/cleaning-ablation/reports/stage1.json")
+    s2_beam = load_json("experiments/cleaning-ablation/reports/stage2.json")
+    v.check("index_neg:c2_beam_s1_net0", s1_beam["paired_ds"]["A1_vs_A0_T"]["net"] == 0)
+    v.check("index_neg:c2_beam_s2_zero_contradicts", "contradicts" not in s2_beam["delta_write_health"]["relation_kinds_accepted"])
+
+    cards = load_json("experiments/tier1-sota/feynman_vs_dense_pilot_report.json")
+    h80 = cards["splits"]["heldout80"]["arms"]
+    v.check(
+        "index_neg:cards_cue_recall",
+        h80["arm2_bm25_dense"]["cue_in_window"] == 73
+        and h80["arm3_bm25_cards"]["cue_in_window"] == 55
+        and h80["arm3b_cards_tags"]["cue_in_window"] == 58
+        and cards["cards"]["all"]["cards_valid"] == 1623
+        and cards["cards"]["all"]["cards_returned"] == 1659,
+    )
+
+    rdpack = load_json("experiments/cleaning-ablation/reports/beam_rdpack_dev.json")
+    ov_rd = rdpack["overall_ds"]
+    v.check(
+        "rdpack:beam_dev_185",
+        ov_rd["n_paired"] == 185
+        and ov_rd["A0_pass"] == 81
+        and ov_rd["rdpack_pass"] == 106
+        and ov_rd["net_rdpack_minus_A0"] == 25
+        and v.close(ov_rd["mcnemar_exact_p"], 0.00047, 1e-5)
+        and rdpack["per_category_ds"]["abstention"]["net_rdpack_minus_A0"] == -3,
+    )
+
+    # 5. Section 5.1: AppWorld Stage 2 (585 tasks) & offline drift stress test
+    stress = load_json("experiments/appworld-stage1/reports/stage1b_stress_test.json")
+    v.check(
+        "appworld:drift_stress_100pct",
+        stress["n_edges"] == 2716
+        and stress["v2"]["n_withheld"] == 1740
+        and stress["v2"]["n_drifted_cases"] == 1740
+        and stress["v2"]["drifted_edge_withholding_rate"] == 1.0,
+    )
+
+    s2 = load_json("experiments/appworld-stage1/reports/stage2_summary.json")
+    tc = s2["splits"]["tc"]
+    tn = s2["splits"]["tn"]
+    v.check("appworld_s2:tc_nomem", tc["nomem"]["TGC"] == 83.7 and tc["nomem"]["SGC"] == 69.1)
+    v.check("appworld_s2:tc_nomem_rep2", tc["nomem_rep2"]["TGC"] == 84.2 and tc["nomem_rep2"]["SGC"] == 69.8)
+    v.check("appworld_s2:tc_bm25", tc["bm25_online"]["TGC"] == 84.2 and tc["bm25_online"]["SGC"] == 69.8)
+    v.check("appworld_s2:tc_wikitrace", tc["wikitrace_online"]["TGC"] == 82.2 and tc["wikitrace_online"]["SGC"] == 68.3)
+    v.check("appworld_s2:tc_det_v21", tc["pledgemem_online"]["TGC"] == 89.5 and tc["pledgemem_online"]["SGC"] == 80.6)
+    v.check("appworld_s2:tn_det_v21", tn["pledgemem_online"]["TGC"] == 92.3 and tn["pledgemem_online"]["SGC"] == 87.5)
+    v.check("appworld_s2:combined_585", s2["combined_585"]["pledgemem_online"]["TGC"] == 90.3)
+    v.check(
+        "appworld_s2:primary_mcnemar",
+        s2["primary"]["wins"] == 37
+        and s2["primary"]["losses"] == 13
+        and v.close(s2["primary"]["p"], 0.000936, 1e-5),
+    )
+    sec_fam = s2["holm"]["secondary_family"]
+    v.check(
+        "appworld_s2:holm_secondary",
+        v.close(sec_fam["tc:pledgemem_online_vs_wikitrace_online"]["p_holm"], 0.00073, 1e-5)
+        and v.close(sec_fam["tc:pledgemem_online_vs_bm25_online"]["p_holm"], 0.01477, 5e-4),
+    )
+    attr_det = s2["attribution"]["tc:pledgemem_online_vs_nomem"]
+    v.check(
+        "appworld_s2:honest_attribution",
+        attr_det["wins_by_nomem_failure"]["answer_mismatch"] == 16
+        and attr_det["execution_only"]["wins"] == 21
+        and attr_det["execution_only"]["losses"] == 12
+        and v.close(attr_det["execution_only"]["p"], 0.16, 0.01),
+    )
+
+    # 6. Section 5.1: TC-114 four-layer Feynman v2 + Branch ablation
+    fv2 = load_json("experiments/appworld-full/reports/feynman_v2_tc120_summary.json")
+    m114 = fv2["metrics"]
+    v.check(
+        "appworld_tc114:tgc_sgc",
+        fv2["n_tasks_scored"] == 114
+        and m114["nomem (s2)"]["TGC"] == 83.3
+        and m114["nomem_rep2 (s2)"]["TGC"] == 84.2
+        and m114["bm25_online (s2)"]["TGC"] == 85.1
+        and m114["wikitrace_online (s2)"]["TGC"] == 86.0
+        and m114["pledgemem_det_v21_online (s2)"]["TGC"] == 93.0
+        and m114["fv2_llmclean_tc120"]["TGC"] == 87.7
+        and m114["fv2_branch_faithful_tc120"]["TGC"] == 88.6
+        and m114["fv2_branch_faithful_tc120"]["SGC"] == 82.1
+        and m114["fv2_branch_hybrid_tc120"]["TGC"] == 86.8,
+    )
+    fr30 = fv2["metrics_by_subset"]["failure_recovery"]
+    v.check(
+        "appworld_tc114:failure_recovery_all_arms",
+        fr30["nomem (s2)"]["TGC"] == 66.7
+        and fr30["nomem_rep2 (s2)"]["TGC"] == 83.3
+        and fr30["bm25_online (s2)"]["TGC"] == 76.7
+        and fr30["wikitrace_online (s2)"]["TGC"] == 86.7
+        and fr30["pledgemem_det_v21_online (s2)"]["TGC"] == 90.0
+        and fr30["fv2_llmclean_tc120"]["TGC"] == 80.0
+        and fr30["fv2_branch_faithful_tc120"]["TGC"] == 86.7
+        and fr30["fv2_branch_hybrid_tc120"]["TGC"] == 86.7,
+    )
+    gc = fv2["gate_check"]
+    v.check(
+        "appworld_tc114:gate_late_and_citation",
+        v.close(gc["fv2_branch_faithful_tc120"]["late_pct"], 2.46, 0.02)
+        and v.close(gc["fv2_branch_hybrid_tc120"]["late_pct"], 1.12, 0.02)
+        and v.close(gc["fv2_branch_faithful_tc120"]["cited_pct"], 11.0, 0.1)
+        and v.close(gc["fv2_branch_hybrid_tc120"]["cited_pct"], 11.3, 0.1),
+    )
+    v.check(
+        "appworld_tc114:seed_and_online_write_costs",
+        v.close(fv2["ledger"]["by_exp"]["fv2graph_seed147"]["feynman_v2_seed_build (incl. pilot4 + repair)"]["usd"], 0.702, 0.01)
+        and v.close(fv2["ledger"]["by_exp"]["fv2_llmclean_tc120"]["feynman_v2_online_clean"]["usd"], 0.373, 0.01)
+        and v.close(fv2["ledger"]["by_exp"]["fv2_branch_faithful_tc120"]["feynman_v2_online_clean"]["usd"], 0.428, 0.01)
+        and v.close(fv2["ledger"]["by_exp"]["fv2_branch_hybrid_tc120"]["feynman_v2_online_clean"]["usd"], 0.399, 0.01),
+    )
+
+    # 7. Section 5.2: LoCoMo-Plus test281
+    plus = load_json("experiments/tier1-sota/plus_v2_sota_401_report.json")
+    t281 = plus["primary_endpoint_test281"]
+    v.check("locomo_plus:test281_155_281", t281["correct"] == 155 and t281["n"] == 281 and v.close(t281["accuracy"], 0.5516, 0.001))
+
+    print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")
+    if v.failed:
+        for f in v.failed:
+            print(" ", f, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
