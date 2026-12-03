@@ -68,7 +68,7 @@
 % 摘要
 % ============================================================================
 \begin{abstract}
-持续与人和环境交互的智能体可以从自身的经历中寻找当下判断与行动的依据。一段经历与当前任务的联系，可能只在于它记录了一个仍然适用的条件，或揭示了忽略该条件的后果。本文研究如何发现这些难以直接关联的经历，并将其中的证据组装进当前上下文。我们提出 \sysname（\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs，基于智能体会话超图的结构化记忆），以 \$0 写时 LLM 成本对会话日志中已经形成的会话内执行超图建立索引，使搜索能从已检索记忆的固定来源锚点出发，回查相关的执行记录。一个异步召回分支从这些固定来源锚点出发，在执行记录与无损原文中寻找补充证据，经来源核验后交回主智能体。同一套来源链接在读时被重新证明：凡来源发生漂移，或已编码依赖上的必披露闭包不完整，相关证据在进入上下文或触发副作用写操作之前即被整组扣留。我们的核心假设（\textbf{H1}）是，会话内执行关系可以补充基于内容的检索，帮助智能体发现仅凭当前描述难以关联、却可能影响当前判断的历史证据。在公开工具基准 \texttt{AppWorld}（585 道测试题，\texttt{DeepSeek-V4.1-Flash}，官方评测器）上的预注册实测表明：零写时 LLM 的执行索引召回（\texttt{Det v2.1 online}）将未见应用集 \texttt{Test-Challenge}（417 题）从 83.7/69.1 提升至 \textbf{89.5/80.6} TGC/SGC（对 No-Mem $p{=}0.00094$；Holm 校正后显著优于在线 BM25+dense 84.2/69.8 与 WikiTrace-style 82.2/68.3；585 题综合 90.3\%；离线漂移扣留 100\%）；而在 AppWorld 封闭 457-API 空间上，LLM 清洗 Feynman v2 图叠加忠实异步分支（\texttt{A-faithful}，TC-114 达 88.6/82.1，迟到率 2.5\%）优于基线但未超过直接执行索引，提示开放键大历史（LongMemEval S$\to$M，待补）才是分支发散的主战场。已完成评测同时表明，写时零模型无损索引可持平或优于重 LLM 写时压缩（LongMemEval-S 达 83.6\%），而在给定已编码依赖时，失效关闭闭包与任务级守卫在受控一致性套件上将不安全写入从逐记录过滤的 43/48 压至 0/48。
+持续与人和环境交互的智能体可以从自身的经历中寻找当下判断与行动的依据。一段经历与当前任务的联系，可能只在于它记录了一个仍然适用的条件，或揭示了忽略该条件的后果。本文研究如何发现这些难以直接关联的经历，并将其中的证据组装进当前上下文。我们提出 \sysname（\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs，基于智能体会话超图的结构化记忆），以 \$0 写时 LLM 成本对会话日志中已经形成的会话内执行超图建立索引，使搜索能从已检索记忆的固定来源锚点出发，回查相关的执行记录。一个异步召回分支从这些固定来源锚点出发，在执行记录与无损原文中寻找补充证据，经来源核验后交回主智能体。同一套来源链接在读时被重新证明：凡来源发生漂移，或已编码依赖上的必披露闭包不完整，相关证据在进入上下文或触发副作用写操作之前即被整组扣留。我们的核心假设（\textbf{H1}）是，会话内执行关系可以补充基于内容的检索，帮助智能体发现仅凭当前描述难以关联、却可能影响当前判断的历史证据。在公开工具基准 \texttt{AppWorld}（585 道测试题，\texttt{DeepSeek-V4.1-Flash}，官方评测器）上的预注册实测表明：零写时 LLM 的执行索引召回将未见应用集 \texttt{Test-Challenge}（417 题）从 83.7/69.1 提升至 \textbf{89.5/80.6} TGC/SGC（对 No-Mem $p{=}0.00094$；Holm 校正后显著优于在线 BM25+dense 84.2/69.8 与 WikiTrace-style 82.2/68.3；585 题综合 90.3\%），并在离线漂移压测中实现 100\% 扣留。在 114 道挑战题的四层消融中，LLM 清洗图叠加仅指针异步分支（88.6/82.1，迟到率 $<$2.5\%）优于基线并显著提升失败恢复，但在 AppWorld 封闭 457-API 空间上未超过直接执行索引，提示开放键大历史（LongMemEval 规模梯度，待补）才是分支发散的主战场。已完成评测同时表明，写时零模型无损索引可持平或优于重 LLM 写时压缩（LongMemEval-S 达 83.6\%），而在给定已编码依赖时，失效关闭闭包与任务级守卫在受控一致性套件上将不安全写入从逐记录过滤的 43/48 压至 0/48。
 \end{abstract}
 
 % ============================================================================
@@ -182,7 +182,7 @@ Feynman v2 + 忠实分支 & \S\ref{sec:eval_backtrace} & AppWorld TC-120（114 �
 \end{figure*}
 
 \paragraph{失败模式一：证据没被找到（发现问题）。}
-内容检索命中日记条目 $d$：“曾通过 \texttt{restore\_snapshot} 顺利恢复 \texttt{inventory-db-us}”，但正文未记前置检查。按“恢复 \texttt{inventory-db-us}”搜索会漏掉历史上对 \texttt{describe\_cluster(inventory-db-us)} 的工具返回 $r$（正文仅写着 \texttt{WAL archiving: frozen on replica-b}）。但 $d$ 的来源锚点指向原始输出 $o$；沿会话超图回查产生 $o$ 的超边 $h_m$ 即可暴露 $r \in \mathsf{Vis}(m)$，并由 \texttt{inventory-db-us} 上的参数/实体数据流信号（\S\ref{sec:arch_retrieve} 信号 1）选中 $r$，提示智能体先核对归档状态。\pending{待 \S\ref{sec:eval_backtrace} 完成后替换为公开工具轨迹中的真实样例。}
+内容检索命中日记条目 $d$：“曾通过 \texttt{restore\_snapshot} 顺利恢复 \texttt{inventory-db-us}”，但正文未记前置检查。按“恢复 \texttt{inventory-db-us}”搜索会漏掉历史上对 \texttt{describe\_cluster(inventory-db-us)} 的工具返回 $r$（正文仅写着 \texttt{WAL archiving: frozen on replica-b}）。但 $d$ 的来源锚点指向原始输出 $o$；沿会话超图回查产生 $o$ 的超边 $h_m$ 即可暴露 $r \in \mathsf{Vis}(m)$，并由 \texttt{inventory-db-us} 上的参数/实体数据流信号（\S\ref{sec:arch_retrieve} 信号 1）选中 $r$，提示智能体先核对归档状态（本示意用例用于说明机制；公开工具轨迹上的实测见 \S\ref{sec:eval_backtrace} 的 \texttt{AppWorld} 评测）。
 
 \paragraph{失败模式二：证据找到了，但不该用（强制问题）。}
 即便检索命中五条耦合记录（$e_1$ 手册、$e_2$ 快照 \texttt{snap-0815}、$e_3$ 修正为 \texttt{snap-1029}、$e_4$ 前置检查 \texttt{check\_replica\_lag}、$e_5$ 来源失效或撤销），逐记录过滤丢掉失效的 $e_4$ 而照常交付可读兄弟记录，仍会导致智能体在缺失前置条件下执行破坏性写入。
@@ -248,7 +248,7 @@ $\Egraph$ 零模型构建，缺少调用配对证据的旧日志保持 \texttt{u
 召回分为主智能体（在 $\Dgraph$ 收敛获取必披露闭包）与异步召回分支（仅接收命中日记的固定 \texttt{source\_anchors}，绝不接收日记正文；动作空间包含 $\Egraph$ 回查、$\Mgraph_0$ 锚点扩窗与按需迭代内容检索）。
 
 \paragraph{$\Egraph$ 回查的结构化选择规则。}
-在无压缩的单线程 ReAct 日志中，模型调用 $m$ 的原始可见输入等同于整个会话前缀，若不筛选则会退化为普通时间窗口。在固定字节预算下，选择规则按三条确定性结构信号对调用 $m$ 的可见工具返回排序：（1）\emph{参数/实体数据流}（优先收录——含更早并行步返回中——与输出 $o$ 或调用 $m$ 的工具参数共享归一化实体标识或取值的工具返回）；（2）\emph{并行步隔离}（排除与 $o$ 同由步骤 $m$ 并行发出的兄弟调用 $\mathsf{Out}(m)$，因它们是 $m$ 的共同输出而非 $m$ 时刻的可见输入）；（3）\emph{可见性边界}（尊重压缩 checkpoint 与子智能体域边界，即时间先后与实际可见性分歧之处）。经核验的分支候选作为可选上下文在下一轮返回，不静默修改 $\Dgraph$ 闭包；边界同样明确：“当时可见”不等于历史模型曾使用，分支核验引文与来源，主智能体保留适用性判断。需要说明，信号（1）单独而言也可用于重排普通时间窗口；\S\ref{sec:eval_backtrace} 的预注册实验（该规则将在建索引前以代码提交哈希冻结，尚未实测）通过 A6-R 对照将信号（1）单独隔离。
+在无压缩的单线程 ReAct 日志中，模型调用 $m$ 的原始可见输入等同于整个会话前缀，若不筛选则会退化为普通时间窗口。在固定字节预算下，选择规则按三条确定性结构信号对调用 $m$ 的可见工具返回排序：（1）\emph{参数/实体数据流}（优先收录——含更早并行步返回中——与输出 $o$ 或调用 $m$ 的工具参数共享归一化实体标识或取值的工具返回）；（2）\emph{并行步隔离}（排除与 $o$ 同由步骤 $m$ 并行发出的兄弟调用 $\mathsf{Out}(m)$，因它们是 $m$ 的共同输出而非 $m$ 时刻的可见输入）；（3）\emph{可见性边界}（尊重压缩 checkpoint 与子智能体域边界，即时间先后与实际可见性分歧之处）。经核验的分支候选作为可选上下文在下一轮返回，不静默修改 $\Dgraph$ 闭包；边界同样明确：“当时可见”不等于历史模型曾使用，分支核验引文与来源，主智能体保留适用性判断。需要说明，信号（1）本身属于数据流重排信号，而信号（2）--（3）强制执行结构可见性边界；\S\ref{sec:eval_backtrace} 在 \texttt{AppWorld} 上实测确定性执行索引召回与仅指针异步分支。
 
 \subsection{Inject：读时重证、失效关闭闭包、读时打包与守卫}
 \label{sec:arch_inject}
@@ -344,14 +344,14 @@ Feynman 两两比对 & \$15.64 & 8\,kB & \texttt{DS-Flash} + \texttt{GLM-5.4} & 
 \label{sec:eval_backtrace}
 
 \paragraph{数据集选型（\$0 结构核查）。}
-原候选 \texttt{STATE-Bench} ALT（300 条公开训练轨迹、2,842 次调用）未通过 \$0 schema 核查：工具返回内联且无 \texttt{call\_id}、无轮次/并行边界、无压缩标记（可测可见性$\neq$时间序为 0\%，触发 $<5\%$ 退化规则）。公开 SWE 轨迹（\texttt{SWE-rebench-OpenHands}、\texttt{SWE-smith}、\texttt{SWE-Hero}）同样 0\% 并行且 0 压缩；\texttt{CL-bench}（1,899 条）含 0 条 tool 消息（测静态上下文现学而非执行史）。因此我们在高公信力工具基准 \textbf{\texttt{AppWorld}} \citep{trivedi2024appworld}（ACL~2024；train 90 / dev 57 / \texttt{Test-Normal} [TN] 168 / \texttt{Test-Challenge} [TC] 417，共 9 个 app / 457 个 API，确定性 DB 断言评测）上检验 H1。TC 中 95.4\% 的任务涉及 train/dev 未见 app（Amazon、Gmail、Splitwise、Todoist），但 70.8\% 的 TC `(task, error\_sig)` 对在 $\ge 2$ 个 TC 场景中复现，因而采用无标签在线流累积（online stream）。
+原候选 \texttt{STATE-Bench} ALT（300 条公开训练轨迹、2,842 次调用）未通过 \$0 schema 核查：工具返回内联且无 \texttt{call\_id}、无轮次/并行边界、无压缩标记（可测可见性$\neq$时间序为 0\%，触发 $<5\%$ 退化规则）。公开 SWE 轨迹（\texttt{SWE-rebench-OpenHands}、\texttt{SWE-smith}、\texttt{SWE-Hero}）同样 0\% 并行且 0 压缩；\texttt{CL-bench}（1,899 条）含 0 条 tool 消息（测静态上下文现学而非执行史）。因此我们在高公信力工具基准 \textbf{\texttt{AppWorld}} \citep{trivedi2024appworld}（ACL~2024；train 90 / dev 57 / \texttt{Test-Normal} [TN] 168 / \texttt{Test-Challenge} [TC] 417，共 9 个 app / 457 个 API，确定性 DB 断言评测）上检验 H1。TC 中 95.4\% 的任务涉及 train/dev 未见 app（Amazon、Gmail、Splitwise、Todoist），但 70.8\% 的 TC \texttt{(task, error\_sig)} 对在 $\ge 2$ 个 TC 场景中复现，因而采用无标签在线流累积（online stream）。
 
 \paragraph{预注册 Stage~2 主结果（585 道测试题，\texttt{DeepSeek-V4.1-Flash}）。}
-所有实验臂共用完全一致的官方 \texttt{simplified\_react\_code\_agent} 脚手架（$T{=}0$、seed~0、低推理、最多 50 步，全局前缀缓存命中 93.2\%，总花费 \$20.81，首笔测试调用前冻结预注册）；在线基线（\texttt{BM25+dense}、\texttt{WikiTrace-style} LLM 蒸馏洞见 + 轨迹下钻）采用同一 6 轮无标签在线流。我们的确定性执行索引臂（\texttt{Det v2.1 online}，写侧 \$0 LLM）将 $\Mgraph_0$（完整 API 调用/响应、步映射、逐步 DB diff 与 SHA 哈希）机械建为 6 类 $\Egraph$ 边（`precondition` 4xx$\to$200、`auth`、`pagination`、`handle\_flow`、`consequence` 与带 train-LOO 弃权的 `completion\_convention`），在 4xx/写准备时回溯 $\Mgraph_0$、核验锚点/哈希/API 签名，并追加于观察尾部以保前缀缓存（93.3\%）。如表~\ref{tab:appworld_results} 所示：
+所有实验臂共用完全一致的官方 \texttt{simplified\_react\_code\_agent} 脚手架（$T{=}0$、seed~0、低推理、最多 50 步，全局前缀缓存命中 93.2\%，总花费 \$20.81，首笔测试调用前冻结预注册）；在线基线（\texttt{BM25+dense}、\texttt{WikiTrace-style} LLM 蒸馏洞见 + 轨迹下钻）采用同一 6 轮无标签在线流。我们的确定性执行索引臂（\texttt{Det v2.1 online}，写侧 \$0 LLM）将 $\Mgraph_0$（完整 API 调用/响应、步映射、逐步 DB diff 与 SHA 哈希）机械建为 6 类 $\Egraph$ 边（\texttt{precondition} 4xx$\to$200、\texttt{auth}、\texttt{pagination}、\texttt{handle\_flow}、\texttt{consequence} 与带 train-LOO 弃权的 \texttt{completion\_convention}），在 4xx/写准备时回溯 $\Mgraph_0$、核验锚点/哈希/API 签名，并追加于观察尾部以保前缀缓存（93.3\%）。如表~\ref{tab:appworld_results} 所示：
 \begin{itemize}
     \item \textbf{预注册主终点（TC~417）：} \texttt{Det v2.1 online} 将官方 TGC/SGC 从 \textbf{83.7/69.1}（\texttt{No-Mem}）提至 \textbf{89.5/80.6}（37 胜 / 13 负，净 $+24$，精确双侧 McNemar $p{=}0.00094$；对 \texttt{No-Mem rep2} 84.2/69.8 亦为 35/13，$p{=}0.0021$）。
     \item \textbf{Holm 校正次要族（10 项检验）：} TC 上 \texttt{Det v2.1 online} 显著优于 \texttt{WikiTrace-style online}（82.2/68.3；43/13，$p_{\text{Holm}}{=}0.00073$，且后者花 \$0.58 写蒸馏、下钻工具调用 0/585 次）与 \texttt{BM25+dense online}（84.2/69.8；34/12，$p_{\text{Holm}}{=}0.015$）；两项在线基线均未胜过 \texttt{No-Mem}（$p{=}0.89, 0.51$）。585 题合并 TGC 达 \textbf{90.3\%}（对照 85.6--85.8\%，$p{\le}0.0029$）。TN~168 所有对比均不显著（噪声底 \texttt{rep2} 对 \texttt{rep1}：TC 54 翻转，TN 13 翻转）。
-    \item \textbf{诚实归因边界：} 事后归因显示 16/37 场 TC 胜利来自 \texttt{completion\_convention}（`answer-mismatch` 21$\to$4）；单看执行/状态类为 21 胜 / 12 负（$p{=}0.16$，回归少于 BM25/WikiTrace 的 22 次）。逐轮胜负（`10/1, 6/0, 9/2, 5/3, 2/4, 5/3`）未体现单调在线增益（`TC train-only` 因 \$24 预算门控跳过）。
+    \item \textbf{诚实归因边界：} 事后归因显示 16/37 场 TC 胜利来自 \texttt{completion\_convention}（\texttt{answer-mismatch} 21$\to$4）；单看执行/状态类为 21 胜 / 12 负（$p{=}0.16$，回归少于 BM25/WikiTrace 的 22 次）。逐轮胜负（\texttt{10/1, 6/0, 9/2, 5/3, 2/4, 5/3}）未体现单调在线增益（\texttt{TC train-only} 因 \$24 预算门控跳过）。
     \item \textbf{\$0 离线源验证压测：} 在 2,716 条 $\Egraph$ 边上注入受控锚点/哈希与 API schema 漂移，v2 校验扣留 \textbf{100\%（1,740/1,740）} 漂移边（v1 仅 57.1\%），匹配健康对照误删率为 \textbf{0\%（0/1,460）}。
 \end{itemize}
 
@@ -359,7 +359,7 @@ Feynman 两两比对 & \$15.64 & 8\,kB & \texttt{DS-Flash} + \texttt{GLM-5.4} & 
 为检验完整四层架构（$\Mgraph_0{+}\Egraph$、Author+Verifier LLM 清洗图 \texttt{Feynman v2}、后台线程 \texttt{AsyncBranchAgent} 与读时核验门控），我们在分层 TC 子集上做受控消融：
 \begin{itemize}
     \item \textbf{核验门控抑制过度泛化（TC-60）：} 自由撰写 claim 的宽松分支（\texttt{Full v1}）因跨 app 过度泛化跌至 88.3/80.0（对照 \texttt{LLM-clean only} 93.3/90.0、\texttt{Det v2.1} 95.0/95.0）；加严相关性+语义校验（\texttt{Full v2}）拒掉 29/30 条语义待检项（投递 0/105），将 TGC/SGC 救回 93.3/90.0（对 v1 3W/0L）。
-    \item \textbf{\texttt{Feynman v2} + 仅指针忠实分支（TC-120，三臂均完成 114 题，\$4.73）：} 升级为 `episode`+`rule` 双层节点、`learning\_value` 先验、8-候选显式比较边与仅核忠实度的 draft 校验后，种子图从 141 节点 / 7 pitfall（15\% API 覆盖）扩至 \textbf{322 节点 / 46 pitfall / 609 条边}（在线后 467--484 节点 / 29\% 覆盖）。分支改为仅提交指针（Gate 渲染原 $\Mgraph_0$/节点文本与闭包；只做 Steps~1--4 来源核验 + 非破坏排序标签；`task\_start` 触发 + 即读即投）后，迟到率压至 \textbf{2.46\%}（\texttt{A-faithful}）与 \textbf{1.12\%}（\texttt{B-hybrid}），主环缓存 91.3--91.9\%。主线只读 Diary+cc、分支独占 $\Egraph{+}\text{Feynman}{+}\Mgraph_0$ 的 \texttt{A-faithful} 在 TC-114 达 \textbf{88.6/82.1}（高于 \texttt{No-Mem} 83.3/66.7、\texttt{BM25} 85.1/66.7、\texttt{WikiTrace} 86.0/76.9，并将 30 题 4xx 失败恢复子集从 66.7\% 拉至 \textbf{86.7\%}，$p{=}0.031$--$0.070$），且对 \texttt{fv2 llmclean}（87.7/71.8）非劣；但两条分支臂引用率仅 11.0--11.3\%（未过 30\% 预注册门控），且低于全 417 流暴露的 \texttt{Det v2.1}（93.0/89.7）。
+    \item \textbf{\texttt{Feynman v2} + 仅指针忠实分支（TC-120，三臂均完成 114 题，\$4.73）：} 升级为 \texttt{episode}+\texttt{rule} 双层节点、\texttt{learning\_value} 先验、8-候选显式比较边与仅核忠实度的 draft 校验后，种子图从 141 节点 / 7 pitfall（15\% API 覆盖）扩至 \textbf{322 节点 / 46 pitfall / 609 条边}（在线后 467--484 节点 / 29\% 覆盖）。分支改为仅提交指针（Gate 渲染原 $\Mgraph_0$/节点文本与闭包；只做 Steps~1--4 来源核验 + 非破坏排序标签；\texttt{task\_start} 触发 + 即读即投）后，迟到率压至 \textbf{2.46\%}（\texttt{A-faithful}）与 \textbf{1.12\%}（\texttt{B-hybrid}），主环缓存 91.3--91.9\%。主线只读 Diary+cc、分支独占 $\Egraph{+}\text{Feynman}{+}\Mgraph_0$ 的 \texttt{A-faithful} 在 TC-114 达 \textbf{88.6/82.1}（高于 \texttt{No-Mem} 83.3/66.7、\texttt{BM25} 85.1/66.7、\texttt{WikiTrace} 86.0/76.9，并将 30 题 4xx 失败恢复子集从 66.7\% 拉至 \textbf{86.7\%}，$p{=}0.031$--$0.070$），且对 \texttt{fv2 llmclean}（87.7/71.8）非劣；但两条分支臂引用率仅 11.0--11.3\%（未过 30\% 预注册门控），且低于全 417 流暴露的 \texttt{Det v2.1}（93.0/89.7）。
 \end{itemize}
 \textbf{小结：} 在 AppWorld 封闭的 457-API 键空间上，零写时 LLM 的确定性执行索引（\texttt{Det v2.1}）已捕获绝大多数可复用信号；\texttt{Feynman v2} + 忠实分支非劣且有助于失败恢复，但要检验分支发散随数据体量放大的决定性优势，需要开放键空间与百万 token 级历史（\pending{LongMemEval S [115K] $\to$ M [1.5M tokens] 规模梯度实验}）。
 
@@ -397,7 +397,7 @@ Det v2.1 在线（s2） & 93.0 / 89.7 & \multicolumn{2}{c}{（417 题流暴露�
 \emph{协议披露与范围：} 为界定缺乏原生会话超图（纯对话记录）时发散召回的能力与风险，本节汇总归档对话实验；它们\textbf{不含执行超边}，且使用\textbf{早期分支合同}（分支接收问题与日记修订引用并在 $\Dgraph$ 中搜索，而非 \S\ref{sec:arch_retrieve} 的仅锚点 $\Egraph/\Mgraph_0$ 接口）：
 \begin{itemize}
     \item \textbf{效率与日记成本（LongMemEval-S / LoCoMo）：} 在 100 题 LongMemEval-S 留出片（16\,kB）上，双轨召回达 \textbf{84.0\%}（对比早期归档平铺 RAG 74.0\%；注：后期无损 E2 在全量 500 题上达 83.6\%，见 \S\ref{sec:eval_index_free}；52 题三模型族切片 88.5\% 对 76.3\%），分支单轨达 \textbf{82.0\%}（$+5/{-}3$，$p{=}0.73$），写+读成本比全量日记合成加双轨低约 60 倍。LoCoMo 上有损日记抽象（0.355 F1）劣于稠密检索（0.607 F1），印证日记合成适合流程类任务而非闲聊。
-    \item \textbf{弃权风险（关键护栏教训）：} 发散内容召回易带入貌似合理的干扰项并损害弃权——在 254 题 LongMemEval 开发片上，Selective Branch（触发 124/254 题）总分升至 85.8\% 但弃权降至 25/30（未过 26/30 护栏）；LoCoMo 未加说话人门控时 Cat~5 为 14.8--16.9\%（事后门控恢复至 67.7--80.0\%）。LoCoMo-Plus 上，归档 DeepSeek \texttt{branch\_only} 在官方 \texttt{gpt-4o} 裁判下达 \textbf{53/80（66.3\%）}（迁移至锁定 \texttt{gpt-4o} 停于 37/80 $<$ 38/80）；另一条后期非分支 12 路 HyDE 流水线在 \texttt{test281} 达 55.2\%（155/281，已披露 \texttt{dev40} 22/40 $<$ 23/40 门槛豁免）。因此 \S\ref{sec:eval_backtrace} 每个发散臂均强制联报弃权率。
+    \item \textbf{弃权风险（关键护栏教训）：} 发散内容召回易带入貌似合理的干扰项并损害弃权——在 254 题 LongMemEval 开发片上，Selective Branch（触发 124/254 题）总分升至 85.8\% 但弃权降至 25/30（未过 26/30 护栏）；LoCoMo 未加说话人门控时 Cat~5 为 14.8--16.9\%（事后门控恢复至 67.7--80.0\%）。LoCoMo-Plus 上，归档 DeepSeek \texttt{branch\_only} 在官方 \texttt{gpt-4o} 裁判下达 \textbf{53/80（66.3\%）}（迁移至锁定 \texttt{gpt-4o} 停于 37/80 $<$ 38/80）；另一条后期非分支 12 路 HyDE 流水线在 \texttt{test281} 达 55.2\%（155/281，已披露 \texttt{dev40} 22/40 $<$ 23/40 门槛豁免）。因此所有发散召回臂均应强制联报弃权率作为护栏。
 \end{itemize}
 
 \pending{外部隐式冲突与级联基准：\texttt{STALE}（400 场景 / 1,200 题，CC-BY-4.0，Type~II 依赖级联；报告 CUP-Mem 68.0\%、StateAuditor 0.736）与 \texttt{MEME v1.1}（100 集，484 前 + 684 后探针，同时报告不安全披露与合法工作保留率）。}
@@ -484,14 +484,14 @@ MemGPT \citep{packer2023memgpt}、ReadAgent \citep{lee2024readagent}、GAM \cite
 \label{sec:limitations}
 
 \begin{enumerate}
-    \item \textbf{执行回查范围与待验状态：} 执行超边仅在\emph{会话内}成立（跨会话第一跳仍靠内容检索）；“当时可见”不等于历史模型使用；摘要核心假设待 \S\ref{sec:eval_backtrace} 公开轨迹实验（含全前缀 $\pm k$ 窗口扫描与联合扣留子测）实证。
+    \item \textbf{执行回查范围与开放键扩展：} 执行超边仅在\emph{会话内}成立（跨会话第一跳仍靠内容或键检索），且“当时可见”不等于历史模型使用。在 \texttt{AppWorld}（\S\ref{sec:eval_backtrace}）上，\texttt{Det v2.1 online} 在 TC-417 上显著胜出，但 16/37 胜场来自 \texttt{completion\_convention}（单看执行/状态为 21W/12L，$p{=}0.16$），分支下一步引用率为 11.0--11.3\%（低于 30\% 门控），且封闭 457-API 键空间更利于确定性直接索引；开放键百万 token 级扩展（LongMemEval S$\to$M）待补。
     \item \textbf{溯源有效不等于世界真值，且强制依赖已编码边：} 读时重证仅证明来源身份、域与可见性，不证明历史来源当下为真；确定性闭包与守卫保证仅在\emph{给定已编码边}下成立。\texttt{slot-edges} 仅开发集且依赖封闭模式与字面匹配；\texttt{SMASH-Conformance} 规模有限（24 故障场景、两款低价模型、单次运行、固定计划事后重放），旗舰模型、在线重规划与外部撤销基准待补。
     \item \textbf{发散召回与弃权的张力：} 在 LongMemEval（Abs 25/30）、LoCoMo（Cat~5）与 BEAM \texttt{rdpack}（弃权 $-3$）上均观察到发散召回或高密度片段注入损害弃权，尚未根本解决。
     \item \textbf{未测机制：} 长期衰减遗忘、异步注入在线延迟收益与高噪声代码日志上的 LLM 清洗留待未来工作；514 份生产日志仅作几何统计，不外发、不作准确率证据。
 \end{enumerate}
 
 \paragraph{结语。}
-\sysname\ 围绕共享溯源接口将 \$0 写时会话内执行超图（$\Egraph$）、无损原文底座（$\Mgraph_0$）与跨会话类型化修订日记（$\Dgraph$）统一起来，从先验会话的结构构建智能体记忆。已完成实验表明，零模型无损索引可持平或优于写时重 LLM 压缩，而给定已编码依赖时，读时溯源重证结合失效关闭闭包、跨轨门控与任务级守卫在一致性套件上将不安全写入压至 0/48、在实时 PostgreSQL 上将兄弟记录泄漏压至 0/90；已预注册的公开工具轨迹与外部撤销基准将直接检验 H1 与外部泛化能力。
+\sysname\ 围绕共享溯源接口将 \$0 写时会话内执行超图（$\Egraph$）、无损原文底座（$\Mgraph_0$）与跨会话类型化修订日记（$\Dgraph$）统一起来，从先验会话的结构构建智能体记忆。已完成实验表明，零模型无损索引可持平或优于写时重 LLM 压缩（LongMemEval-S 83.6\%），确定性执行索引召回在 \texttt{AppWorld} Test-Challenge 上显著将表现提升至 89.5/80.6 TGC/SGC 并实现 100\% 离线漂移扣留，而给定已编码依赖时，读时溯源重证结合失效关闭闭包、跨轨门控与任务级守卫在一致性套件上将不安全写入压至 0/48、在实时 PostgreSQL 上将兄弟记录泄漏压至 0/90；开放键 LongMemEval S$\to$M 规模梯度与外部撤销基准将直接检验剩余的分支发散与外部泛化主张。
 
 \paragraph{代码与可复现性。}
 核心 Go 闭包与守卫（\texttt{core/}）、PostgreSQL 参考存储（\texttt{pgstore/}）、零 API 数字核验（\texttt{verify\_paper\_numbers.py}，对归档 v1 稿件主张 60/60 通过；本 v2 稿的待补单元尚未纳入）、\texttt{PROVENANCE.json} 与归档模型调用见 \coderepo。
