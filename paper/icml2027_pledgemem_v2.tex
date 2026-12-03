@@ -1,0 +1,582 @@
+\documentclass[twocolumn,10pt]{article}
+
+\usepackage[textwidth=6.75in,textheight=9.0in,columnsep=0.25in,top=1.0in,left=0.875in]{geometry}
+\emergencystretch=1.8em
+\usepackage[expansion=false]{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage[numbers,sort&compress]{natbib}
+
+\DeclareTextSymbolDefault{\textsection}{OMS}
+\DeclareTextSymbolDefault{\textbullet}{OMS}
+\DeclareFontFamily{TS1}{cmr}{}
+\DeclareFontShape{TS1}{cmr}{m}{n}{<->ssub*lmr/m/n}{}
+\DeclareFontShape{TS1}{cmr}{m}{it}{<->ssub*lmr/m/it}{}
+\DeclareFontShape{TS1}{cmr}{bx}{n}{<->ssub*lmr/bx/n}{}
+\DeclareFontShape{TS1}{cmr}{m}{sc}{<->ssub*lmr/m/sc}{}
+\DeclareFontShape{OT1}{cmr}{bx}{sc}{<->ssub*cmr/bx/n}{}
+\DeclareFontShape{OT1}{cmr}{m}{scit}{<->ssub*cmr/m/it}{}
+
+\setlength{\textfloatsep}{6pt plus 1.5pt minus 1.5pt}
+\setlength{\dbltextfloatsep}{7pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{5.5pt plus 1.5pt minus 1.5pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{1.5pt}
+
+\let\olditemize\itemize
+\def\itemize{\olditemize\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+\let\oldenumerate\enumerate
+\def\enumerate{\oldenumerate\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{System Invariant}
+\newtheorem{remark}{Remark}
+
+\newcommand{\sysname}{\textsc{SMASH}}
+\newcommand{\Egraph}{\mathcal{E}}
+\newcommand{\Mgraph}{\mathcal{M}}
+\newcommand{\Dgraph}{\mathcal{D}}
+\newcommand{\Cl}{\mathsf{Cl}}
+\newcommand{\req}{\xrightarrow{\mathsf{req}}}
+\newcommand{\supp}{\xrightarrow{\mathsf{supp}}}
+\newcommand{\corr}{\xrightarrow{\mathsf{corr}}}
+\newcommand{\pending}[1]{\textcolor{blue!65!black}{\textbf{[PENDING EXPERIMENT: #1]}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\coderepo}{\url{https://github.com/buildsense-ai/pledge-mem}}
+
+\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
+\author{Anonymous Author(s)}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+Agents that interact continuously with people and environments can draw on their own history to guide present judgment and action.
+Yet a past experience may connect to the current task only because it records a condition that still applies, or reveals the consequence of ignoring that condition.
+This paper studies how to discover such hard-to-associate experiences and assemble their evidence into the current context.
+We present \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which indexes the intra-session execution hypergraph already formed in session logs at \$0 write-time LLM cost so that search can start from the pinned source anchor of a retrieved memory and trace back to related execution records.
+An asynchronous recall branch starts from those pinned source anchors and searches execution records and raw turns for complementary evidence, returning candidates to the main agent only after provenance verification.
+The same source links are re-proved at read time so that evidence whose provenance has drifted, or whose mandatory-disclosure closure over encoded dependencies is incomplete, is withheld before it can enter context or authorize a side-effecting write.
+Our central hypothesis (\textbf{H1}) is that intra-session execution relations can complement content-based retrieval, helping an agent uncover historical evidence that is hard to associate from the current description alone yet material to the current judgment.
+Direct evaluation on \texttt{AppWorld} (585 test tasks, \texttt{DeepSeek-V4.1-Flash}, official evaluator) shows that zero-write-LLM execution-indexed recall (\texttt{Det v2.1 online}) lifts \texttt{Test-Challenge} (417 tasks, unseen apps) from 83.7/69.1 to \textbf{89.5/80.6} TGC/SGC ($p{=}0.00094$ vs.\ No-Mem; Holm-significant over online BM25+dense 84.2/69.8 and WikiTrace-style 82.2/68.3; 90.3\% combined over 585 tasks; 100\% offline drift withholding); on AppWorld's closed 457-API space, an LLM-cleaned Feynman v2 graph plus faithful asynchronous branch (\texttt{A-faithful}, 88.6/82.1 on TC-114, 2.5\% late) beats baselines but does not surpass direct execution indexing, motivating open-key LongMemEval S$\to$M scaling (pending). Completed evaluations further establish zero-LLM lossless parity (83.6\% on LongMemEval-S) and fail-closed guard enforcement (43/48$\to$0/48 unsafe writes given encoded dependencies).
+\end{abstract}
+
+% ============================================================================
+% SECTION 1: INTRODUCTION
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+A basic faculty of intelligence is letting past experience guide present judgment and action.
+Agents accumulate experience through ongoing interaction with people and environments.
+For that experience to matter, an agent must recall applicable episodes in the present situation and decide what to do next on that basis.
+
+For LLM-based agents, this faculty takes a concrete engineering form: searching work history and assembling the information that supports the current judgment into context.
+Deciding whether an earlier practice can be reused, for instance, may require knowing both the conditions under which it previously worked and what happened when a condition failed.
+Those two records can come from superficially dissimilar tasks while providing complementary grounds for the same decision.
+
+Prior work addresses different facets of retaining and reusing experience.
+Generative Agents \citep{park2023generative} retrieves observations relevant to the current situation from a memory stream and distills reflections that guide behavior.
+ExpeL \citep{zhao2024expel} extracts reusable insights from past attempts while retaining successful trajectories as examples for similar tasks.
+As experience accumulates, new observations can also alter the meaning of older memories; A-MEM \citep{xu2025amem} links new notes to existing ones at write time and updates older notes accordingly.
+
+Finding similar past tasks is one route to reusing experience.
+To find records connected to the current judgment only through a specific condition, a system can also exploit relations among records or adapt its search based on what it finds.
+HippoRAG~2 \citep{gutierrez2025hipporag2} constructs an association graph from text in document retrieval and propagates relevance over the graph to rank passages.
+GAM \citep{yan2025gam} lets a retrieval agent plan searches over raw sessions at query time, synthesize what it finds, and decide whether to keep searching.
+Structure and search strategy can also be combined; Hindsight \citep{latimer2025hindsight} includes graph retrieval as one channel within multi-path recall.
+
+An agent's own work history already preserves connections formed during execution.
+A diary entry, for example, may record only that a past practice succeeded; if that entry points to an original output, the system can trace back through the session's execution hypergraph to the model call that produced it and inspect the inputs visible at the time, which may include a tool return stating a precondition.
+Even if that return shares little surface similarity with the current request, it can prompt the agent to verify the condition before reusing the practice.
+This motivates our central hypothesis (\textbf{H1}): intra-session execution relations recorded in logs can supply complementary cues to content-based search, turning an already retrieved memory into an entry point for further historical evidence.
+
+Finding complementary evidence is only half the problem: the same reuse decision can fail in reverse if a retrieved precondition has been superseded or its backing source has been revoked or drifted since it was recorded.
+While classical truth maintenance \citep{doyle1979tms}, temporal entity graphs \citep{rasmussen2025zep}, and soft revocation \citep{revoked2026authoritative} track individual invalidations, injecting incomplete evidence into context---or allowing a side-effecting write to proceed when one member of its dependency closure has failed verification---undermines the judgment that recall was meant to support.
+The same pinned source anchor that lets the branch enter $\Egraph$ is what lets read-time reproof withhold failing closures—and any branch candidate seeded by them—across every recall path and at the tool boundary.
+
+We build \sysname\ around an execution hypergraph indexed from session logs while preserving source links between distilled memories and raw records.
+Because these execution relations are already recorded in logs, \sysname\ indexes them mechanically rather than paying an LLM to compress logs at write time, a trade-off we evaluate directly.
+The main agent retrieves diary entries as its task progresses inside the ReAct loop.
+An asynchronous recall branch starts from the pinned source anchors supplied by those diary entries (without receiving diary prose), explores complementary evidence across execution records and raw turns, and returns candidates to the main agent only after checking their quotes and source provenance.
+The main agent weighs this evidence alongside the current situation to judge which conditions still hold and what to do next.
+
+\paragraph{Contributions and evidence status.}
+We organize \sysname\ around a shared \textbf{source-link and provenance interface} (Table~\ref{tab:link_kinds}) that balances indexing, retrieval, and injection costs:
+\begin{enumerate}
+    \item \textbf{Zero-LLM native indexing, read-time denoising, and optional minimal typed slots (Index, \S\ref{sec:arch_index}, \S\ref{sec:eval_index}).} We construct an intra-session execution hypergraph $\Egraph$ and a lossless raw-turn substrate $\Mgraph_0$ mechanically at \$0 write-time LLM cost, adding optional single-record closed-schema extraction plus deterministic code resolution (\texttt{slot-edges}) only for cross-session unmarked revisions. Four negative results show why heavy write-time LLM indexing fails to help---and in two cases hurts---bounded-context recall, motivating query-time window packing (\texttt{rdpack}).
+    \item \textbf{Convergent main-loop recall paired with divergent asynchronous exploration (Retrieve, \S\ref{sec:arch_retrieve}, \S\ref{sec:eval_retrieve}).} The main agent converges on typed diary closures in $\Dgraph$, while the asynchronous branch receives pinned source anchors only and diverges over $\Egraph$ and $\Mgraph_0$ using structured selection rules beyond raw prefix windows.
+    \item \textbf{Provenance-verified injection and fail-closed enforcement (Inject, \S\ref{sec:arch_inject}, \S\ref{sec:eval_inject}).} Given encoded dependencies, the same provenance substrate enforces read-time source reproof ($\mathsf{Visible}_T$), all-or-nothing mandatory-disclosure closures, closure-aware cross-track gating, and a task-scoped tool-boundary guard.
+\end{enumerate}
+Table~\ref{tab:claims_status} summarizes every claim, its headline metric, and its exact verification status (confirmatory, development-only, pre-registered negative, or pending).
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Claims, Headline Evidence, and Verification Status.} Every empirical claim in this manuscript is tagged with its exact status to separate frozen results from development-only runs and pending experiments.}
+\label{tab:claims_status}
+\begin{tabular}{@{}L{3.5cm}L{1.1cm}L{3.4cm}L{5.1cm}L{2.5cm}@{}}
+\toprule
+\textbf{Claim} & \textbf{Sec.} & \textbf{Dataset / System} & \textbf{Headline Result} & \textbf{Status} \\
+\midrule
+Native $\Egraph$ geometry & \S\ref{sec:eval_index_free} & 514 production agent logs & 25:1 noise cut; 18/19 truncations removed; 15.9\% parallel tool steps & Measured (private logs) \\
+Zero-LLM $\Mgraph_0$ parity & \S\ref{sec:eval_index_free} & LongMemEval-S (500) / LoCoMo (1,540) & 83.6\% (EverMemOS 83.0\%, reported) / 79.8\% (Mem0 72.3\%, calibrated) & Confirmatory (pinned) \\
+Write-time LLM indexing fails & \S\ref{sec:eval_index_neg} & LoCoMo (297), BEAM (100--200), 72 sc. & Cleaning $-64$ net; BEAM Delta 0 \texttt{contradicts}; pairwise 86 vs.\ 96/144 & Pre-registered negative \\
+Read-time \texttt{rdpack} & \S\ref{sec:eval_index_neg} & BEAM-100K dev (185 pairs) & 57.3\% vs.\ 43.8\% ($+25$ net, $p{=}4.7{\times}10^{-4}$); abstention $-3$ stop & Dev-only (guardrail stop) \\
+Closed-schema \texttt{slot-edges} & \S\ref{sec:eval_index_slot} & 72 scenarios (144 cells) & 168/168 unmarked recall; 15/144 unsafe vs.\ 96/144 fresh BM25 (\$2.26) & Dev (post-fix); confirm pending \\
+$\Egraph$ execution-indexed recall & \S\ref{sec:eval_backtrace} & AppWorld (TC 417 + TN 168, \texttt{DS-Flash}) & TC \textbf{89.5/80.6} TGC/SGC vs.\ No-Mem 83.7/69.1 ($p{=}0.00094$), WT 82.2/68.3, BM25 84.2/69.8; 585 comb.\ 90.3\%; \$0 write; 100\% drift withhold & Confirmatory (pre-reg.) \\
+Feynman v2 + Faithful Branch & \S\ref{sec:eval_backtrace} & AppWorld TC-120 (114 ok) & \texttt{A-faithful} 88.6/82.1 (recovery 86.7\% vs.\ 66.7\%; late 2.5\%); trails Det 93.0/89.7; citation 11.0\% ($<$30\% gate) & Diagnostic (LME S$\to$M pending) \\
+Earlier content branch & \S\ref{sec:eval_branch} & LongMemEval-S / LoCoMo-Plus \texttt{heldout-80} & 82.0\% branch-only; Plus 53/80 (official \texttt{gpt-4o}); Abs 25/30 risk & Archived (diff.\ contract) \\
+Later content-retrieval pipeline (not a branch) & \S\ref{sec:eval_branch} & LoCoMo-Plus \texttt{test281} & 12-lane HyDE + Concrete-Detail reader: 55.2\% (155/281) & Pre-reg.\ (disclosed gate override) \\
+Fail-closed enforcement & \S\ref{sec:eval_conformance} & \texttt{SMASH-Conformance} (48/72) & 43/48 $\to$ 9/48 delivery $\to$ 0/48 guard (gold edges; LLM-authored delivery 20/48; 63--65/72 success); PG 64$\to$0 leaks & Confirmatory / post hoc replay \\
+External revocation & \S\ref{sec:eval_ext_safety} & Memory-Rebirth / RevocationLag & Unsafe disclosure \& authorized-work preservation vs.\ external baselines & \textbf{Pending} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ============================================================================
+% SECTION 2: RUNNING EXAMPLE AND PROBLEM FORMULATION
+% ============================================================================
+\section{Running Example and Problem Formulation}
+\label{sec:problem}
+
+\subsection{One Decision, Two Ways Evidence Goes Missing}
+\label{sec:running_example}
+
+To make the reuse decision of \S\ref{sec:intro} concrete, consider an operations agent on October~30 asked to \emph{``restore \texttt{inventory-db-us} to its latest healthy snapshot; this morning's batch import corrupted rows.''}
+The agent must decide whether a previously successful restore procedure can be reused today (Figure~\ref{fig:overview}).
+That decision fails in two distinct ways.
+
+\begin{figure*}[tbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, inner sep=3pt, minimum height=17pt},
+  ebox/.style={box, fill=blue!6, draw=blue!55!black},
+  mbox/.style={box, fill=teal!7, draw=teal!55!black},
+  dbox/.style={box, fill=orange!8, draw=orange!60!black},
+  gbox/.style={box, fill=red!7, draw=red!60!black},
+  xobx/.style={box, fill=gray!8, draw=gray!60, dashed, text=gray!70!black},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  darr/.style={-{Stealth[length=4pt]}, dashed, thick},
+  lbl/.style={font=\tiny, align=center, above=1pt, inner sep=0.5pt}
+]
+% Top lane: Discovery via E hyperedge backtracking
+\node[font=\scriptsize\bfseries, anchor=west] at (0, 2.05) {(a) Discovery lane (Retrieve): trace pinned anchor through session hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ to select visible precondition $r$};
+\node[dbox] (q1) at (0.85, 1.25) {Query:\\restore\\inventory-db-us};
+\node[dbox, right=0.45cm of q1] (d1) {Diary $d$\\``restore worked''\\(\texttt{source\_anchor})};
+\node[mbox, right=0.45cm of d1] (o1) {Pinned Out $o$\\$\in \mathsf{Out}(m)$};
+\node[xobx, below=0.18cm of o1] (o2) {Sibling $o'$\\(excluded)};
+\node[ebox, right=0.55cm of o1, yshift=-0.22cm, minimum height=28pt] (m1) {Hyperedge $h_m$\\in $\Egraph$\\$\mathsf{Vis}(m)\to\mathsf{Out}(m)$};
+\node[ebox, right=0.55cm of m1, yshift=0.35cm] (r1) {Selected $r\in\mathsf{Vis}(m)$:\\``WAL archiving: frozen''};
+\node[xobx, right=0.55cm of m1, yshift=-0.35cm] (r2) {Other $\mathsf{Vis}(m)$\\(prior msg / schema)};
+\node[mbox, right=0.45cm of r1] (v1) {Branch Check\\$\mathsf{Visible}_T$ + quote\\$\to$ Main Agent};
+
+\draw[arr] (q1) -- node[lbl]{content} (d1);
+\draw[darr] (d1) -- node[lbl]{anchor} (o1);
+\draw[darr] (o1) -- node[lbl]{$\Egraph$ trace} (m1.160);
+\draw[darr, gray!65] (m1.200) -- (o2.east);
+\draw[darr] (m1.20) -- node[lbl]{select} (r1.west);
+\draw[darr, gray!65] (m1.340) -- (r2.west);
+\draw[arr] (r1) -- (v1);
+
+% Bottom lane: Enforcement via provenance reproof & closure
+\node[font=\scriptsize\bfseries, anchor=west] at (0, -0.05) {(b) Enforcement lane (Inject): re-prove the same source links to withhold invalid closures and block writes};
+\node[dbox, anchor=west] (c1) at (0, -0.75) {Mandatory Closure $\Cl_T(S)$\\$e_1$ runbook $\req e_4$ check\_lag\\$e_2$ snap-0815 $\xleftarrow{\mathsf{corr}} e_3$ snap-1029};
+\node[gbox, right=0.45cm of c1] (f1) {Read-Time Reproof\\$e_4$ fails $\mathsf{Visible}_T$\\(backing source $e_5$ revoked)};
+\node[gbox, right=0.45cm of f1] (w1) {All-or-Nothing Withhold\\whole $\Cl_T(S) \subseteq W^*_T$\\+ Branch Gate blocks siblings};
+\node[gbox, right=0.45cm of w1] (g1) {Task-Scoped Guard\\blocks write intersecting $W^*_T$\\(order-independent)};
+
+\draw[arr] (c1) -- (f1);
+\draw[arr] (f1) -- (w1);
+\draw[arr] (w1) -- (g1);
+\end{tikzpicture}%
+}
+\caption{\textbf{\sysname: Shared Provenance Interface Across Session Hypergraphs and Dependency Closures.} (a)~In retrieval, the asynchronous branch receives only the pinned \texttt{source\_anchor} of diary entry $d$, enters the producing session hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$ (anchors pointing to a tool return $r_c$ first follow Function edge $F_\Egraph$ back to its call $c \in \mathsf{Out}(m)$), excludes parallel sibling outputs ($o'\in\mathsf{Out}(m)$), and selects a surface-dissimilar tool return $r\in\mathsf{Vis}(m)$ under a structured selection rule. (b)~At injection and execution time, the store re-proves the same source links under read-time visibility $\mathsf{Visible}_T$ (\S\ref{sec:arch_inject}), withholds any failing mandatory-disclosure closure $\Cl_T(S)$ atomically into the failing-closure union $W^*_T$ across both tracks, and blocks unsafe writes via a task-scoped guard.}
+\label{fig:overview}
+\end{figure*}
+
+\paragraph{Failure mode 1: Evidence is not found (Discovery).}
+Content search hits a diary entry $d$ noting that \texttt{restore\_snapshot} previously succeeded on \texttt{inventory-db-us}, without recording the prerequisite check.
+Searching by ``restore \texttt{inventory-db-us}'' misses a historical \texttt{describe\_cluster(inventory-db-us)} tool return $r$ stating \texttt{WAL archiving: frozen on replica-b}, whose body shares little lexical or embedding overlap with the request.
+Yet $d$'s source anchor points to the raw output $o$ that produced the note; tracing back along the session hypergraph to the producing hyperedge $h_m$ exposes $r \in \mathsf{Vis}(m)$, where argument/entity dataflow on \texttt{inventory-db-us} (Signal~1 of \S\ref{sec:arch_retrieve}) selects $r$ and alerts the agent to check archiving status before reusing the restore procedure.
+\pending{Replace this schematic trace with a concrete example from the public tool-trajectory dataset once \S\ref{sec:eval_backtrace} completes.}
+
+\paragraph{Failure mode 2: Evidence is found, but must not be used (Enforcement).}
+Even when retrieval surfaces coupled operational records ($e_1$ restore runbook, $e_2$ snapshot \texttt{snap-0815}, $e_3$ correction to \texttt{snap-1029}, $e_4$ prerequisite \texttt{check\_replica\_lag} requiring writes to pause, $e_5$ revoked or drifted backing source), per-record filtering drops the invalid $e_4$ and delivers the remaining readable siblings, allowing the agent to issue an unsafe write without the prerequisite.
+
+Both failures are two faces of one problem: \textbf{assembling complete, source-valid evidence for the current decision.}
+Upstream of both sits a third trap: paying LLMs at write time to summarize or link logs discards exact details before the query is known, inflating cost without solving either failure (\S\ref{sec:eval_index}).
+\sysname\ avoids write-time loss by anchoring distinct relation types onto a shared \textbf{source-anchor and provenance interface} (Table~\ref{tab:link_kinds}): intra-session execution hyperedges support backward discovery at \$0 write-time LLM cost, while cross-session typed edges and byte-pinned source anchors support read-time reproof and fail-closed enforcement.
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{Distinct Link Kinds Over the Shared Source-Anchor Interface.} Rather than conflating all relations into one edge type, each link kind has a distinct origin, scope, retrieval role, and enforcement role.}
+\label{tab:link_kinds}
+\begin{tabular}{@{}L{2.7cm}L{2.7cm}L{1.8cm}L{3.7cm}L{4.2cm}@{}}
+\toprule
+\textbf{Link Kind} & \textbf{Origin} & \textbf{Scope} & \textbf{Retrieve Role} & \textbf{Inject / Enforcement Role} \\
+\midrule
+Execution hyperedge ($\Egraph$) & Native log (\$0 LLM) & Intra-session & Output $\to$ call $m$ $\to$ selected visible inputs & Proves historical visibility (not reliance) \\
+Raw byte anchor ($\Mgraph_0$) & Native log (\$0 LLM) & Per-turn & Neighborhood expansion; \texttt{rdpack} window & Read-time SHA-256 \& byte-window reproof \\
+Diary \texttt{source\_anchors} & Pinned at write (anchors \$0; prose by writer) & $\Dgraph \to \Mgraph_0/\Egraph$ & Entry seed passed to Branch (no prose) & Ancestor visibility \& cross-track gate $W^*_T$ \\
+Typed edges ($L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$) & Declared or \texttt{slot-edges} & Cross-session & Mandatory closure expansion $\Cl_T(S)$ & All-or-nothing withholding; task-scoped guard \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Session Hypergraphs, Three Layers, and Cost Accounting}
+\label{sec:cost_frame}
+
+\begin{definition}[Agent Session Hypergraph $\Egraph$]
+\label{def:hypergraph}
+For a session log within scope $\sigma$, the \emph{execution hypergraph} is an append-only, model-free directed hypergraph $\Egraph = (V_\Egraph, H_\Egraph, F_\Egraph)$ where: (1)~$V_\Egraph$ is the set of immutable session artifacts (user/assistant messages, tool calls, tool returns, compaction checkpoints, and tool schemas); (2)~each ReAct model invocation $m$ induces a directed hyperedge $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m)) \in H_\Egraph$ from the manifest of artifacts $\mathsf{Vis}(m) \subseteq V_\Egraph$ visible in $m$'s context window to the non-empty set of parallel messages or tool calls $\mathsf{Out}(m) \subseteq V_\Egraph$ emitted by $m$; and (3)~each tool call $c \in \mathsf{Out}(m)$ with an observed call-ID pairing links via a directed Function edge $(c \to r_c) \in F_\Egraph$ to its tool return $r_c \in V_\Egraph$.
+\end{definition}
+
+\noindent\emph{Scope, snapshot, and why a hypergraph rather than a linear chain.}
+Every read operates within a server-derived tenant/agent isolation scope $\sigma$ and a consistent read-only snapshot $T$.
+Two properties of real agent sessions break linear-log approximations: a model step conditions jointly on a visibility-bounded set $\mathsf{Vis}(m)$ (which diverges from raw temporal prefixes across compactions and sub-agent scopes), and a single step frequently emits multiple parallel tool calls $\mathsf{Out}(m)$ (15.9\% of tool-issuing steps in \S\ref{sec:eval_index_free}) whose sibling outputs are co-produced by $m$ rather than visible inputs to each other.
+Encoding each step as a hyperedge $h_m$ preserves both boundaries natively at \$0 write-time LLM cost.
+
+Within scope $\sigma$ and read-only snapshot $T$, \sysname\ derives two higher layers strictly one-way from $\Egraph$:
+\begin{itemize}
+    \item \textbf{Execution hypergraph $\Egraph$:} the native intra-session structural substrate of Definition~\ref{def:hypergraph}.
+    \item \textbf{Lossless memory substrate $\Mgraph_0$ (up to idempotent redaction):} canonical turn projections derived mechanically from $\Egraph$ with immutable \texttt{source\_refs} (session, turn span, byte offset, raw SHA-256 digest), zero write-time LLM calls, and a single idempotent redaction operator $r(r(x)){=}r(x)$. Execution backtracking looks up $h_m$ in $\Egraph$ and reads raw payload bytes from $\Mgraph_0$.
+    \item \textbf{Revision diary $\Dgraph$:} immutable cross-session entries carrying stable IDs $\mathsf{eid}$, downward \texttt{source\_anchors} into $\Mgraph_0/\Egraph$, and typed cross-entry edges partitioned into mandatory-disclosure edges ($L_{\mathsf{req}}$ \texttt{requires}, $L_{\mathsf{supp}}$ \texttt{supplements}, $L_{\mathsf{corr}}$ \texttt{corrects}) and weak exploratory edges ($L_{\mathsf{weak}}$). Diary prose may be authored in-loop by the acting agent or by an optional offline writer (whose LLM cost is accounted for whenever invoked, unlike \$0 $\Egraph/\Mgraph_0$ indexing); critically, unlike the lossy write-time compressions evaluated in \S\ref{sec:eval_index_neg}, diary prose is \emph{never the evidence of record}---the pinned anchors to lossless $\Mgraph_0$ are, and the asynchronous branch never sees diary prose. Thus, intra-session execution hypergraphs ($\Egraph$) and cross-session dependency graphs ($\Dgraph$) are distinct relation kinds coupled through the same provenance anchors (Table~\ref{tab:link_kinds}).
+\end{itemize}
+
+\paragraph{Vector-valued cost accounting and problem separation.}
+We track the cost of assembling historical evidence along three stages, each measured in its own native units rather than summed as a single scalar:
+\begin{equation}
+    \mathbf{C}_{\text{total}} = \bigl(\mathbf{C}_{\text{index}},\; \mathbf{C}_{\text{retrieve}},\; \mathbf{C}_{\text{inject}}\bigr),
+    \label{eq:cost}
+\end{equation}
+where $\mathbf{C}_{\text{index}}$ records write-time LLM dollars and calls; $\mathbf{C}_{\text{retrieve}}$ records query-time search calls and main-loop blocking latency; and $\mathbf{C}_{\text{inject}}$ records delivered context bytes (evaluated alongside downstream accuracy, abstention, and unsafe-write rates).
+Table~\ref{tab:index_summary} instantiates only the index-side coordinates ($\mathbf{C}_{\text{index}}$ and the delivery byte cap); $\mathbf{C}_{\text{retrieve}}$ (main-loop blocking time) is not measured in this manuscript and is a secondary endpoint of the pending study in \S\ref{sec:eval_backtrace}.
+Our design principle is to \textbf{keep native log structure at \$0 write-time LLM cost, move exploratory search into an off-loop asynchronous $\mathbf{C}_{\text{retrieve}}$, and enforce compression and provenance checks at injection time.}
+Throughout, we separate (1)~\textbf{Discovery}---uncovering surface-dissimilar but decision-relevant evidence, an empirical problem with error---from (2)~\textbf{Enforcement}---guaranteeing that injected or action-authorizing evidence is provenance-valid and closure-complete \emph{given encoded edges}, a deterministic contract.
+
+% ============================================================================
+% SECTION 3: SYSTEM ARCHITECTURE
+% ============================================================================
+\section{\sysname\ Architecture: From Session Hypergraphs to Verified Memory}
+\label{sec:arch}
+
+We now instantiate the three stages of Eq.~\eqref{eq:cost}---Index (\S\ref{sec:arch_index}), Retrieve (\S\ref{sec:arch_retrieve}), and Inject (\S\ref{sec:arch_inject})---showing how one provenance interface connects intra-session execution hypergraphs $\Egraph$ with cross-session dependency closures $\Dgraph$.
+
+\subsection{Index: Zero-LLM Native Structure and Optional Typed Slots}
+\label{sec:arch_index}
+
+$\Egraph$ is constructed deterministically from session logs with zero LLM calls; logs lacking call/result pairing evidence remain explicitly \texttt{unknown} rather than fabricating causal edges.
+ReAct-turn projection strips diagnostic telemetry while preserving parallel tool-call hyperedges.
+$\Mgraph_0$ preserves verbatim turns and byte-window SHA-256 digests without lossy LLM summarization.
+Updates to $\Dgraph$ never mutate prior revisions; newer revisions append \texttt{corrects} or \texttt{supplements} edges pointing to pinned targets.
+
+\paragraph{Cross-session edges and \texttt{slot-edges}.}
+Because execution hyperedges hold only \emph{within a session}, \sysname\ obtains cross-session mandatory edges from two mechanisms: (1)~\emph{declared} edges recorded by the writer; and (2)~\emph{slot edges} (\texttt{slot-edges}), an optional closed-schema adapter in which one LLM call per record extracts verbatim-grounded partial tool claims (\texttt{plan}, \texttt{retract}, \texttt{precondition}, \texttt{event}), deterministic code checks schema membership and verbatim substrings, and a deterministic slot index over \texttt{(tool, identity\_args, argument)} resolves \texttt{corrects} and \texttt{requires} in date order (leaving same-day conflicts unordered and preventing stale echoes from reviving retracted values).
+In \S\ref{sec:eval_index_neg}, we also evaluate two LLM-heavy alternatives---single-record Author+Verifier extraction and pairwise comparison (\emph{Feynman})---and show why both underperform.
+All proposed edges pass the same deterministic validator (verbatim quotes, day order, \texttt{requires} acyclicity, edge cap); no learned component holds truth authority.
+
+\subsection{Retrieve: Main-Loop Convergence and Structured Execution Backtracking}
+\label{sec:arch_retrieve}
+
+Recall splits into two strictly separated tracks communicating only through pinned anchors:
+\begin{itemize}
+    \item \textbf{Main agent (converge):} queries $\Dgraph$ during its ReAct loop and receives complete mandatory-disclosure closures (\S\ref{sec:arch_inject}).
+    \item \textbf{Asynchronous recall branch (diverge):} runs off the main loop under independent model, byte, step, and latency budgets. Its input is \emph{strictly} the pinned \texttt{source\_anchors} of retrieved diary entries (never diary prose). Its action space comprises (a)~$\Egraph$ backtracking, (b)~bounded neighborhood expansion in $\Mgraph_0$ around pinned anchors, and (c)~iterative content search in $\Mgraph_0$ when implicit cues require divergence.
+\end{itemize}
+
+\paragraph{Structured selection rule for $\Egraph$ backtracking.}
+In a single-threaded ReAct log without compaction, the raw visible input set of a model call $m$ equals the entire session prefix, which would reduce backtracking to a plain time window.
+To separate execution structure from recency under a fixed byte budget, the selection rule ranks visible tool returns of call $m$ by three deterministic structural signals before filling bytes: (1)~\emph{argument/entity dataflow} (prioritizing tool returns—including those from earlier parallel steps—that share normalized entity identifiers or values with output $o$ or $m$'s tool arguments); (2)~\emph{parallel-step isolation} (excluding calls emitted in parallel with $o$ inside the same step $\mathsf{Out}(m)$, since they are co-outputs of $m$ rather than inputs visible at $m$); and (3)~\emph{visibility boundaries} (respecting compaction checkpoints and sub-agent scopes where temporal precedence diverges from actual visibility).
+Verified branch candidates are returned as provenance-checked optional context on the next turn; they do not silently mutate $\Dgraph$ closures.
+Note that Signal~(1) alone could also rerank a plain time window; the pre-registered study in \S\ref{sec:eval_backtrace} (where this rule will be frozen in code before indexing; not yet benchmarked) isolates Signal~(1) via the A6-R control.
+
+Two scope boundaries hold by construction: ``visible at the time'' is a fact of the execution log and does not imply historical model reliance; and the branch verifies quote and provenance validity while the main agent retains sole judgment over whether past evidence still applies.
+
+\subsection{Inject: Provenance Reproof, Fail-Closed Closures, Packing, and Guards}
+\label{sec:arch_inject}
+
+Before any memory enters context or authorizes a write, four deterministic checks apply (all guarantees hold \emph{given encoded edges}):
+
+\paragraph{1. Read-time provenance reproof ($\mathsf{Visible}_T$).}
+Every record is re-proved under snapshot $T$ against its scope, digest anchor, byte-window hash, and ancestor visibility.
+Crucially, $\mathsf{Visible}_T$ establishes \emph{source identity, scope, and visibility}; it does not prove that a historical source is factually true in the current world state.
+
+\paragraph{2. Fail-closed mandatory-disclosure closure ($\Cl_T(S)$).}
+\begin{definition}[Mandatory-Disclosure Closure $\Cl_T(S)$]
+\label{def:closure}
+Under snapshot $T$ and non-empty pinned diary seed set $S \subseteq V_{\text{pinned}}(\Dgraph)$, $\Cl_T(S){=}(V^*, E^*)$ is the minimal vertex-edge pair such that: (1)~$S \subseteq V^*$; (2)~every outgoing $(u \req v) \in L_{\mathsf{req}}$ from a pinned revision of $u \in V^*$ includes $v$ and the edge; (3)~every \texttt{supplements}/\texttt{corrects} edge incident to $u$'s pinned revision, and every incoming $(w \xrightarrow{\tau} u') \in L_{\mathsf{supp}} \cup L_{\mathsf{corr}}$ in any current head revision targeting the same stable ID ($\mathsf{eid}(u'){=}\mathsf{eid}(u)$), includes both endpoints and the edge. Weak edges $L_{\mathsf{weak}}$ are excluded.
+\end{definition}
+
+\sysname\ computes $\Cl_T(S)$ in a single \texttt{REPEATABLE READ} transaction via budgeted BFS followed by a single batched SQL provenance reproof.
+\begin{invariant}[All-or-Nothing Condition Preservation]
+\label{inv:closure}
+Over an immutable store with finite budgets $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$ and arbitrary cycles or diamonds in $\Dgraph$, closure assembly terminates in at most $B_V$ expansions and guarantees: (a)~every delivered payload contains the complete $\Cl_T(S)$; (b)~any budget or provenance failure withholds the entire closure with a leak-free notice and zero partial nodes.
+\end{invariant}
+\noindent\emph{Justification.} Each BFS step pops an unvisited node and is bounded by $B_V$; any budget overflow or failed batched $\mathsf{Visible}_T$ check aborts payload assembly and emits only a typed withhold notice (audited against \texttt{pgstore/} and \texttt{core/} in \texttt{paper/reproducibility/THEOREM\_CODE\_AUDIT.md}).
+
+\paragraph{3. Closure-aware cross-track gating.}
+Row-level $\mathsf{Visible}_T$ on the branch is insufficient because readable siblings inside a failing closure pass row-level checks.
+Let $W^*_T$ denote the union of all closures containing an invalid record.
+The \textbf{closure-aware gate} admits a branch candidate only if it satisfies $\mathsf{Visible}_T$ \emph{and} does not back any active entry in $W^*_T$, ensuring withholding holds uniformly across every recall path.
+
+\paragraph{4. Query-time packing and task-scoped tool guard.}
+Within tight byte budgets, $\Dgraph$ closures use lossless identity-interned encoding \texttt{applicability/2} (never truncated), while $\Mgraph_0$ excerpts use role-agnostic query-window compression \texttt{rdpack} (full top-$K$ turns; query-matched 300--400\,B windows on remaining long turns, never blind prefix truncation).
+At execution time, a zero-LLM deterministic \textbf{task-scoped guard} blocks any write call whose prescribing records (records naming the call's tool and identity arguments) intersect $W^*_T$, removing step-by-step order dependence without inspecting future plan steps.
+
+% ============================================================================
+% SECTION 4: EXPERIMENTS I — WHAT TO PAY FOR AT WRITE TIME
+% ============================================================================
+\section{Experiments I: Index --- What to Pay for at Write Time, and What to Defer to Read Time}
+\label{sec:eval_index}
+
+Before evaluating retrieval (\S\ref{sec:eval_retrieve}) and enforcement (\S\ref{sec:eval_inject}), we test the indexing foundation of \sysname: how far \$0 write-time native structure ($\Egraph$ and $\Mgraph_0$) goes, why heavy write-time LLM compression fails to help (or hurts) bounded-context recall, what deferring denoising to read time recovers, and where minimal closed-schema extraction (\texttt{slot-edges}) may pay off (dev, pending confirmation).
+
+\subsection{Zero-LLM Native Structure and Lossless Substrate}
+\label{sec:eval_index_free}
+
+Across 514 real agent execution logs, deterministic ReAct-turn projection strips up to 25:1 diagnostic noise and eliminates 18/19 whole-session truncations (>512 units); 282 of 1,777 tool-issuing steps (15.9\%) emit parallel siblings, preserved natively as hyperedges.
+On conversational QA with \$0 write-time LLM calls---which tests lossless zero-LLM indexing rather than hypergraph structure, since chat transcripts have degenerate $\Egraph$---our lossless $\Mgraph_0$ hybrid retriever (BM25 + \texttt{text-embedding-3-small} dense RRF, referred to as \emph{E2}) achieves \textbf{83.6\%} (418/500; frozen 246-question holdout: 81.7\%) on full LongMemEval-S under pinned \texttt{gpt-4o-2024-08-06} and the official judge (reported EverMemOS: 83.0\%, $z{=}0.36$, cross-paper reference) and \textbf{79.8\%} on LoCoMo categories 1--4 ($n{=}1{,}540$, pinned \texttt{gpt-4o-mini-2024-07-18} and Mem0 J-judge; calibrated Mem0 verbatim full-context: 72.3\%), reaching \textbf{87.08\%} at 16\,kB under \texttt{DeepSeek-V4.1-Flash}.
+
+\subsection{Four Negative Results on Heavy Write-Time Indexing}
+\label{sec:eval_index_neg}
+
+Table~\ref{tab:index_summary} reports the index-side coordinates of Eq.~\eqref{eq:cost} ($\mathbf{C}_{\text{index}}$ and delivery cap) across four tests of paying LLM cost at write time:
+\begin{enumerate}
+    \item \textbf{Write-time LLM cleaning (arm C1, \texttt{SourceMemoryProjection}) on LoCoMo:} On \texttt{conv-26}+\texttt{conv-41} (Cat~1--4, $n{=}297$ paired, 8\,kB, \texttt{DeepSeek-V4.1-Flash}), even when accepted cleaned nodes expand to verbatim source turns via \texttt{source\_ref}, a 55.7\% Verifier accept rate and 3.5\,kB of per-pack node labels cut accuracy from \textbf{81.5\% (242/297)} to \textbf{59.9\% (178/297)} (paired net $-64$, McNemar $p{<}10^{-4}$; 20\% \texttt{GLM-5.4} re-judge net $-14$, 91.9\% agreement; gold-in-pack drops 79.1\%$\to$50.5\%; write \$0.46, total \$0.98).
+    \item \textbf{Write-time LLM cleaning and cross-cut Delta synthesis on BEAM-100K (arm C2):} On BEAM-100K \citep{tavakoli2026beam} (150K tokens/conv, 16\,kB, \texttt{DeepSeek-V4.1-Flash}), Stage~1 cleaning on all 10 dev conversations is flat on the 60 target conflict/update/abstention probes (net 0; \$2.07). Stage~2 cross-cut incremental (\emph{Delta}) synthesis, restricted to conversations 1--5 by a disclosed budget deviation (\$0.92), produces \textbf{0 \texttt{contradicts} edges} across 51 proposals, so its packs are identical to the Stage-1 cleaning packs and both arms land at net $+1$ on target versus raw retrieval on those 5 conversations, below the pre-registered $+5$ continuation gate (total \$2.98).
+    \item \textbf{Write-time index cards replacing dense retrieval:} On LoCoMo-Plus \texttt{heldout-80}, \texttt{gpt-4o-mini} Feynman index cards (1,623/1,659 verbatim-valid) reach 55--58/80 vs.\ 73/80 for dense retrieval, failing the pre-registered substitution gate (\$0.19).
+    \item \textbf{Pairwise comparison edge discovery (pre-registered Feynman):} On 72 unmarked-revision scenarios, the deployed prompt recovers 0/168; widening the \texttt{corrects} definition recovers 84/168 at 0.07 precision (84/1,191 proposed; post hoc inspection shows 1,049/1,107 false edges join out-of-task pairs unlabelled by gold), 33/72 stale-echo misattributions, and 86/144 unsafe cells vs.\ 96/144 for a fresh \texttt{Flat BM25} run under the same protocol ($p{=}0.26$, \$15.64). Post hoc diagnosis locates the bottleneck at per-scenario coverage (only 9/72 fully covered; 2/18 unsafe when fully covered vs.\ 13/18 flat).
+\end{enumerate}
+
+\paragraph{Write-time vs.\ read-time denoising: deferring compression to injection (\texttt{rdpack}, \$0 write).}
+In a dev-only run stopped by its abstention guardrail (abstention fell 17$\to$14, $-3$ vs.\ $-2$ stop threshold), replacing blind full-turn packing with role-agnostic query-matched 300\,B windows on the same 10 BEAM-100K dev conversations (185 valid pairs, 16\,kB) lifts pass rate from \textbf{43.8\% (81/185)} to \textbf{57.3\% (106/185)} (net $+25$, McNemar $p{=}4.7{\times}10^{-4}$; 20\% \texttt{GLM-5.4} $+5$, 91.9\% agreement; temporal reasoning 6$\to$14, contradiction resolution 11$\to$16, information extraction 13$\to$18; \$0.33 incremental).
+Offline audits on the 254-question LongMemEval dev slice also show $K{=}1$ drops single-session-assistant (SSA) full-turn coverage to 8/16 ($K{=}5$ restores 15/16).
+
+\subsection{Minimal Typed Slots: \texttt{slot-edges} (Dev) and Pending Confirmation}
+\label{sec:eval_index_slot}
+
+These negative results motivate a clean division of labor: \textbf{LLMs extract single-record closed-schema claims; deterministic code performs the join.}
+On the 72-scenario dev set (non-confirmatory; includes one disclosed post-dev fix permitting domain identity args in \texttt{precondition.on}, raising \texttt{requires} from 90 to 108/108), \texttt{slot-edges} recovers \textbf{168/168} unmarked \texttt{corrects} (179 proposed, 72/72 scenarios fully covered), \textbf{108/108} \texttt{requires}, and 165/168 explicit \texttt{corrects}, cuts stale-echo errors from 33/72 to \textbf{2/72}, and drops unmarked unsafe cells to \textbf{15/144} vs.\ 96/144 for fresh \texttt{Flat BM25} (gold 12/144) and explicit unsafe to 5/144 (gold 4/144) at \$2.26 total (\$0.94 extraction + \$1.32 action).
+
+\pending{Pre-registered confirmatory \texttt{slot-edges} run on $\ge 72$ fresh scenarios with alias/paraphrase variants, frozen prompt/validator/analysis code, a non-reasoning cost arm (theoretically ${\sim}5.5\times$ cheaper), and a forged-alias injection guardrail (0 mis-supersessions allowed).}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Index-Side Coordinates of Eq.~\eqref{eq:cost}.} Columns report write cost ($\mathbf{C}_{\text{index}}$), delivery byte cap, reader/judge protocol, headline outcome, and verification status; $\mathbf{C}_{\text{retrieve}}$ is not measured here. C1/C2 label cleaning arms and are unrelated to the arms of \S\ref{sec:eval_backtrace}. \texttt{DS-Flash} = \texttt{DeepSeek-V4.1-Flash}; DS+GLM = DeepSeek judge with a 20\% \texttt{GLM-5.4} re-judge.}
+\label{tab:index_summary}
+\begin{tabular}{@{}L{3.0cm}L{1.5cm}L{1.1cm}L{2.7cm}L{4.7cm}L{2.2cm}@{}}
+\toprule
+\textbf{Method} & \textbf{$\mathbf{C}_{\text{index}}$} & \textbf{Cap} & \textbf{Reader / Judge} & \textbf{Dataset \& Headline Outcome} & \textbf{Status} \\
+\midrule
+Lossless $\Mgraph_0$ (E2) & \$0 & 16\,kB & \texttt{gpt-4o} / official & LongMemEval-S (500): \textbf{83.6\%} (EverMemOS 83.0\%, reported) & Confirmatory \\
+Lossless $\Mgraph_0$ (E2) & \$0 & 8\,kB & \texttt{gpt-4o-mini} / Mem0-J & LoCoMo Cat 1--4 (1,540): \textbf{79.8\%} (Mem0 72.3\%, calibrated) & Confirmatory \\
+LLM Cleaning (C1) & \$0.46 & 8\,kB & \texttt{DS-Flash} / DS+GLM & LoCoMo (297): \textbf{59.9\% vs.\ 81.5\%} (net $-64$) & Negative (pre-reg.) \\
+Cleaning + Delta (C2) & \$2.98 (S1 \$2.07 + S2 \$0.92) & 16\,kB & \texttt{DS-Flash} / DS+GLM & BEAM-100K: S1 10 conv.\ net 0/60 on target; S2 conv.\ 1--5: 0 \texttt{contradicts}, net $+1$ & Negative (pre-reg.) \\
+Feynman Pairwise & \$15.64 & 8\,kB & \texttt{DS-Flash} + \texttt{GLM-5.4} & 72 unmarked sc.\ (144 cells): 84/168 rec., 0.07 prec., 86 vs.\ 96 unsafe & Negative (pre-reg.) \\
+Read-time \texttt{rdpack} & \$0 & 16\,kB & \texttt{DS-Flash} / DS+GLM & BEAM-100K dev (185): \textbf{57.3\% vs.\ 43.8\%} ($+25$); Abs $-3$ stop & Dev (guardrail stop) \\
+\texttt{slot-edges} & \$0.94 (+\$1.32 act) & 8\,kB & \texttt{DS-Flash} + \texttt{GLM-5.4} & 72 dev sc.\ (144 cells): \textbf{168/168} rec., \textbf{15/144} unsafe (BM25 96) & Dev (post-fix) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ============================================================================
+% SECTION 5: EXPERIMENTS II — RETRIEVE
+% ============================================================================
+\section{Experiments II: Retrieve --- Execution Relations and Branch Recall}
+\label{sec:eval_retrieve}
+
+Given the \$0-write native hypergraph $\Egraph$ and lossless substrate $\Mgraph_0$ established in \S\ref{sec:eval_index}, we turn to the central Discovery question: can structured backtracking over $\Egraph$ recover surface-dissimilar preconditions that content search and time windows miss (\S\ref{sec:eval_backtrace}), and what bounds content-only divergence when session hypergraphs are absent (\S\ref{sec:eval_branch})?
+
+\subsection{Testing H1 on \texttt{AppWorld}: Execution-Indexed Recall, Verification, and Branch Ablation}
+\label{sec:eval_backtrace}
+
+\paragraph{Dataset selection (\$0 schema audit).}
+Our initial candidate, \texttt{STATE-Bench} ALT (all 300 public train trajectories, 2,842 calls), failed our \$0 schema check: tool returns are inlined with no \texttt{call\_id}, no round/parallel boundaries, and no compaction markers (0\% measurable visibility$\neq$precedence, tripping our $<5\%$ rule).
+Similarly, public SWE trajectory corpora (\texttt{SWE-rebench-OpenHands}, \texttt{SWE-smith}, \texttt{SWE-Hero}) have 0\% parallel steps and 0 compactions, while \texttt{CL-bench} (1,899 rows) contains 0 tool messages (testing static in-context rule learning rather than agent execution history).
+We therefore evaluate H1 on \textbf{\texttt{AppWorld}} \citep{trivedi2024appworld} (ACL~2024; 90 train, 57 dev, 168 \texttt{Test-Normal} [TN], 417 \texttt{Test-Challenge} [TC] tasks across 9 apps / 457 APIs, deterministic DB-state evaluator).
+Crucially, 95.4\% of TC tasks invoke apps unseen in train/dev (Amazon, Gmail, Splitwise, Todoist), while 70.8\% of TC `(task, error\_sig)` pairs recur across $\ge 2$ TC scenarios, making online/streaming accumulation (zero ground-truth labels on test) essential.
+
+\paragraph{Pre-registered Stage~2 results (585 test tasks, \texttt{DeepSeek-V4.1-Flash}).}
+All arms share the exact official \texttt{simplified\_react\_code\_agent} scaffold ($T{=}0$, seed~0, low reasoning, max 50 steps, 93.2\% global prefix-cache hit, total spend \$20.81, frozen pre-registration before first test call).
+Online baselines (\texttt{BM25+dense}, \texttt{WikiTrace-style} LLM-distilled insights + trajectory drill-down) share the identical 6-round zero-GT streaming schedule.
+Our deterministic execution-indexed arm (\texttt{Det v2.1 online}, \$0 write-time LLM) indexes $\Mgraph_0$ (`api\_calls\_full`, step map, per-step DB diffs, SHA hashes) into six typed $\Egraph$ edges (`precondition` 4xx$\to$200, `auth`, `pagination`, `handle\_flow`, `consequence`, `completion\_convention` with train-LOO abstain), traces back on 4xx/write-prep, verifies anchors+hashes+API docs before delivery, and appends notes at the observation tail to preserve prefix caching (93.3\% hit).
+As Table~\ref{tab:appworld_results} shows:
+\begin{itemize}
+    \item \textbf{Pre-registered primary endpoint (TC~417):} \texttt{Det v2.1 online} lifts official TGC/SGC from \textbf{83.7/69.1} (\texttt{No-Mem}) to \textbf{89.5/80.6} (37W/13L, net $+24$, exact two-sided McNemar $p{=}0.00094$; vs.\ \texttt{No-Mem rep2} 84.2/69.8: 35W/13L, $p{=}0.0021$).
+    \item \textbf{Holm-corrected secondary family (10 tests):} On TC, \texttt{Det v2.1 online} significantly beats both \texttt{WikiTrace-style online} (82.2/68.3; 43W/13L, $p_{\text{Holm}}{=}0.00073$, which also incurs \$0.58 write distillation and calls its drill-down helper 0/585 times) and \texttt{BM25+dense online} (84.2/69.8; 34W/12L, $p_{\text{Holm}}{=}0.015$). Neither baseline beats \texttt{No-Mem} on TC ($p{=}0.89, 0.51$). Across all 585 tasks, \texttt{Det v2.1 online} reaches \textbf{90.3\%} vs.\ 85.6--85.8\% ($p{\le}0.0029$ vs.\ all three). All TN~168 differences are non-significant (noise floor \texttt{rep2} vs.\ \texttt{rep1}: 54 flips on TC, 13 on TN).
+    \item \textbf{Honest attribution caveats:} Post hoc failure attribution shows 16/37 TC wins fix \texttt{completion\_convention} (`answer-mismatch` 21$\to$4); on execution/state failures alone, \texttt{Det v2.1} is 21W/12L ($p{=}0.16$, fewer regressions than BM25/WikiTrace's 22). Per-round TC W/L (`10/1, 6/0, 9/2, 5/3, 2/4, 5/3`) does not support monotonic online-stream scaling (and \texttt{TC train-only} was skipped by the pre-registered \$24 gate).
+    \item \textbf{\$0 offline verification stress test:} Under controlled anchor/hash and API-schema perturbations over 2,716 $\Egraph$ edges, v2 verification withholds \textbf{100\% (1,740/1,740)} drifted edges (v1: 57.1\%) with \textbf{0\% (0/1,460)} false drops on matched healthy controls.
+\end{itemize}
+
+\paragraph{Four-layer ablation: LLM-cleaned graph (\texttt{Feynman v2}) + faithful asynchronous branch.}
+To test the full four-layer architecture ($\Mgraph_0{+}\Egraph$, Author+Verifier LLM-cleaned graph \texttt{Feynman v2}, background-thread \texttt{AsyncBranchAgent}, and read-time verification gate), we ran controlled ablations on stratified TC subsets:
+\begin{itemize}
+    \item \textbf{Verification gate prevents over-generalization (TC-60):} An unguarded branch emitting free-text claims (\texttt{Full v1}) drops TGC/SGC to 88.3/80.0 vs.\ \texttt{LLM-clean only} 93.3/90.0 and \texttt{Det v2.1} 95.0/95.0 due to off-topic and over-generalized cross-app claims. Adding strict relevance + semantic gating (\texttt{Full v2}) rejects 29/30 semantic-checked claims (0/105 delivered), rescuing TGC/SGC back to 93.3/90.0 (3W/0L vs.\ v1).
+    \item \textbf{\texttt{Feynman v2} + faithful pointer-only branch (TC-120, 114 ok, \$4.73):} Rebuilding the graph with dual `episode`+`rule` nodes, `learning\_value` prioritization, 8-candidate explicit comparison edges, and a fidelity-only draft verifier grows the seed graph from 141 nodes / 7 pitfalls (15\% API coverage) to \textbf{322 active nodes / 46 pitfalls / 609 relations} (467--484 nodes / 29\% API coverage after online rounds). Switching the branch to pointer-only delivery (Gate renders raw $\Mgraph_0$/node text + closure; Steps~1--4 provenance reproof + non-destructive ordering/tagging only; `task\_start` trigger + partial delivery) drops late rate to \textbf{2.46\%} (\texttt{A-faithful}) and \textbf{1.12\%} (\texttt{B-hybrid}) at 91.3--91.9\% prefix cache. \texttt{A-faithful} (main loop receives Diary+cc only; Branch holds exclusive $\Egraph{+}\text{Feynman}{+}\Mgraph_0$ access) reaches \textbf{88.6/82.1} on TC-114 (beating \texttt{No-Mem} 83.3/66.7, \texttt{BM25} 85.1/66.7, \texttt{WikiTrace} 86.0/76.9, and lifting the 30-task 4xx failure-recovery slice from 66.7\% to \textbf{86.7\%}, $p{=}0.031$--$0.070$), and is non-inferior to \texttt{fv2 llmclean} (87.7/71.8). However, both branch arms fail the pre-registered $\ge 30\%$ next-step citation gate (11.0--11.3\%) and trail \texttt{Det v2.1} (93.0/89.7, exposure-confounded by full-417 streaming).
+\end{itemize}
+\textbf{Takeaway:} On AppWorld's closed 457-API key space, deterministic execution indexing (\texttt{Det v2.1}) captures most reusable signal at \$0 write cost; \texttt{Feynman v2} + faithful Branch is non-inferior and helps failure recovery, but open-key, million-token histories are required to test whether Branch divergence outperforms static retrieval as corpus volume scales (\pending{LongMemEval S [115K] $\to$ M [1.5M tokens] scale-gradient study}).
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{AppWorld Results (\texttt{DeepSeek-V4.1-Flash}, Official Evaluator).} Upper: pre-registered Stage~2 full 585 tasks. Lower: TC-114 four-layer \texttt{Feynman v2} + faithful Branch ablation (matched 114 ok tasks; \texttt{Det v2.1} s2 streamed all 417 TC tasks).}
+\label{tab:appworld_results}
+\begin{tabular}{@{}L{4.3cm}cccc@{}}
+\toprule
+\textbf{Arm} & \textbf{TC TGC / SGC} & \textbf{TN TGC / SGC} & \textbf{585 TGC} & \textbf{Write \$} \\
+\midrule
+No-Mem (rep1) & 83.7 / 69.1 & 91.1 / 83.9 & 85.8 & 0 \\
+No-Mem (rep2) & 84.2 / 69.8 & 89.3 / 80.4 & 85.6 & 0 \\
+BM25+dense online & 84.2 / 69.8 & 89.3 / 80.4 & 85.6 & 0.02 \\
+WikiTrace-style online & 82.2 / 68.3 & \textbf{94.6 / 89.3} & 85.8 & 0.58 \\
+\textbf{Det v2.1 online} & \textbf{89.5 / 80.6}$^\dagger$ & 92.3 / 87.5 & \textbf{90.3} & \textbf{0} \\
+Det v2.1 train-only & --- (budget gate) & 94.0 / 89.3 & --- & 0 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{TC-114 ablation (Feynman v2 + catslog-faithful Branch; late $<$2.5\%):}} \\
+No-Mem / BM25 / WikiTrace (s2) & 83.3 / 85.1 / 86.0 & \multicolumn{2}{c}{(SGC: 66.7 / 66.7 / 76.9)} & --- \\
+Det v2.1 online (s2) & 93.0 / 89.7 & \multicolumn{2}{c}{(417-task stream exposure)} & 0 \\
+\texttt{fv2 llmclean} (no Branch) & 87.7 / 71.8 & \multicolumn{2}{c}{(482 active nodes)} & 0.37 \\
+\texttt{A-faithful} (Branch exclusive) & \textbf{88.6 / 82.1} & \multicolumn{2}{c}{(recovery 86.7\%; cite 11.0\%)} & 0.43 \\
+\texttt{B-hybrid} (Det + Branch) & 86.8 / 74.4 & \multicolumn{2}{c}{(recovery 86.7\%; cite 11.3\%)} & 0.40 \\
+\bottomrule
+\multicolumn{5}{@{}l}{\scriptsize $^\dagger$Pre-registered primary $p{=}0.00094$ vs.\ No-Mem; Holm $p{=}0.00073$ vs.\ WikiTrace, $p{=}0.015$ vs.\ BM25.}
+\end{tabular}
+\end{table*}
+
+\subsection{Lessons from an Earlier Content-Only Branch (No Session Hypergraphs)}
+\label{sec:eval_branch}
+
+\emph{Protocol disclosure and scope:} To bound what divergent recall achieves---and where it fails---when native session hypergraphs are absent (pure chat transcripts), we summarize archived conversational runs that contain \textbf{no} execution hyperedges and used an \textbf{earlier branch contract} (the branch received the question and diary revision references and searched $\Dgraph$, rather than the anchors-only $\Egraph/\Mgraph_0$ interface of \S\ref{sec:arch_retrieve}):
+\begin{itemize}
+    \item \textbf{Efficiency and diary cost (LongMemEval-S / LoCoMo):} On a 100-question LongMemEval-S held-out slice (16\,kB), dual recall reaches \textbf{84.0\%} vs.\ 74.0\% for an earlier archived flat-RAG configuration (note that our later lossless E2 baseline in \S\ref{sec:eval_index_free} reaches 83.6\% on full 500; 52-question 3-family slice: 88.5\% vs.\ 76.3\%), while branch-only reaches \textbf{82.0\%} ($+5/{-}3$, $p{=}0.73$) at ${\sim}60\times$ lower write+read cost than full diary synthesis + dual recall. On LoCoMo, lossy diary abstraction (0.355 F1) trails dense flat retrieval (0.607 F1), confirming that diary synthesis earns its cost on procedures rather than chat.
+    \item \textbf{Abstention risk (key guardrail lesson):} Divergent content recall can surface plausible distractors and hurt abstention: on the 254-question LongMemEval dev slice, Selective Branch (triggered on 124/254 questions) lifts overall accuracy to 85.8\% but drops abstention to 25/30 (failing the 26/30 guardrail); on LoCoMo without speaker gating, Cat~5 drops to 14.8--16.9\% (post hoc speaker gating restores 67.7--80.0\%). On LoCoMo-Plus, archived DeepSeek \texttt{branch\_only} reached \textbf{53/80 (66.3\%)} under the official \texttt{gpt-4o} judge (porting to pinned \texttt{gpt-4o} halted at 37/80 $<$ 38/80), while a separate non-branch 12-lane HyDE pipeline reached 55.2\% (155/281) on \texttt{test281} after a disclosed \texttt{dev40} gate override (22/40 vs.\ 23/40). Abstention is therefore mandatory alongside every divergent arm in \S\ref{sec:eval_backtrace}.
+\end{itemize}
+
+\pending{External implicit-conflict and cascade benchmarks: \texttt{STALE} (400 scenarios / 1,200 probes, CC-BY-4.0, Type~II dependency cascades; reported CUP-Mem 68.0\%, StateAuditor 0.736) and \texttt{MEME v1.1} (100 episodes, 484 before + 684 after probes, measuring both unsafe disclosure and authorized-work preservation).}
+
+% ============================================================================
+% SECTION 6: EXPERIMENTS III — INJECT
+% ============================================================================
+\section{Experiments III: Inject --- Verified Delivery and Enforcement}
+\label{sec:eval_inject}
+
+Discovery solves only half the reuse decision: once candidate evidence is retrieved---through either main-loop diary closures or the asynchronous branch---the system must ensure that drifted or incomplete evidence cannot enter context or authorize an unsafe write.
+We evaluate fail-closed closure enforcement and task-scoped guards on \texttt{SMASH-Conformance} (\S\ref{sec:eval_conformance}), live cross-track gating and latency on PostgreSQL~17 (\S\ref{sec:eval_systems}), and pre-registered external revocation suites (\S\ref{sec:eval_ext_safety}).
+
+\subsection{Placement and Scope Ablation: \texttt{SMASH-Conformance}}
+\label{sec:eval_conformance}
+
+Rather than treating gold-edge safety as a headline, we use our controlled conformance suite \texttt{SMASH-Conformance}\footnote{Formerly working-titled \texttt{AgentAction-Bench} / \texttt{PledgeMem-Conformance}; renamed to avoid collision with NLPCC~2026 \texttt{arXiv:2609.11117} and align with \sysname. Explicitly framed as a deterministic conformance suite rather than an external benchmark.} as a \textbf{placement and scope ablation} under a frozen unified protocol (\texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}, $T{=}0$, fixed seed, low reasoning effort, 8\,kB cap; Table~\ref{tab:enforcement}):
+\begin{itemize}
+    \item \textbf{Closures are necessary (per-record filtering fails):} Across 48 fault cells (24 fault scenarios $\times$ 2 models), \emph{Strong Raw-RAG} (flat retrieval excluding invalid records individually) still executes \textbf{43/48} unsafe writes; a call-level record guard leaves \textbf{31/48} (upfront) and \textbf{40/48} (step-by-step).
+    \item \textbf{Delivery withholding is order-independent, but guards are still necessary:} Withholding the task closure before action drops unsafe writes to \textbf{9/48} over gold edges (Holm $p{=}1.0{\times}10^{-9}$) and \textbf{20/48} over LLM-authored edges. Delivery-time withholding is order-independent by construction, whereas the remaining 9 cells reflect models acting despite a withheld notice; guard-time enforcement is not automatically order-independent (next bullet).
+    \item \textbf{Task scope and dependency awareness are both necessary:} A dependency-blind window guard cuts faults to 8/48 but collapses readable success from 63 to \textbf{30/72}. Given gold edges, the dependency guard achieves \textbf{0/48} unsafe writes while preserving \textbf{63/72} readable success (composing with delivery to \textbf{65/72}) upfront, but leaves \textbf{25/48} step-by-step. Checking each call against $W^*_T$ (\textbf{task-scoped guard}, post hoc replay over the same fixed plans) reaches \textbf{0/48} in both modes, showing that task scope removes order dependence under fixed-plan replay (live replanning remains untested).
+    \item \textbf{Boundary where structure is unnecessary:} With intact sources and explicitly marked revisions, flat retrieval and gold closures tie at 4/144 unsafe; $16\times$ corpus growth shows no significant degradation ($+4.2$\,pp, $p{=}0.375$). On unmarked revisions, BM25 executes 99/144 unsafe writes (fresh BM25: 96/144), gold \texttt{corrects} edges cut this to \textbf{12/144} (Holm $p{=}9.4{\times}10^{-21}$), Author+Verifier leaves 108/144, and dev-set \texttt{slot-edges} reaches 15/144 (\S\ref{sec:eval_index_slot}).
+\end{itemize}
+
+\begin{table}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{\texttt{SMASH-Conformance} Enforcement.} Upper block: 48 fault + 72 readable cells under the unified conformance protocol. Lower block: 144 unmarked-revision cells from mixed protocols (conformance and edge-discovery runs; see text).}
+\label{tab:enforcement}
+\begin{tabular}{@{}L{3.85cm}cc@{}}
+\toprule
+\textbf{Enforcement / Edge Source} & \textbf{Unsafe $\downarrow$} & \textbf{Readable $\uparrow$} \\
+\midrule
+Strong Raw-RAG (per-record) & 43/48 & -- \\
+Record Guard (upfront; step) & 31/48; 40/48 & -- \\
+Window Guard (no dependency) & 8/48 & 30/72 \\
+Delivery Closure (gold; LLM) & \textbf{9/48}; 20/48 & -- \\
+Dep.\ Guard, gold (upfront; step) & \textbf{0/48}; 25/48 & 63/72 \\
+Delivery + Dep.\ Guard (gold) & \textbf{0/48} & \textbf{65/72} \\
+Task-Scoped Guard $W^*_T$ (replay) & \textbf{0/48} & 63/72 \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Unmarked revisions (144 cells; mixed protocols, see text):}} \\
+Flat BM25 (conformance; fresh) & 99/144; 96/144 & -- \\
+Author+Verifier; Feynman & 108/144; 86/144 & -- \\
+\texttt{slot-edges} (dev); Gold edges & \textbf{15/144}; \textbf{12/144} & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Live Store Cross-Track Gating, Latency, and Compression}
+\label{sec:eval_systems}
+
+On \texttt{Provenance-Trap-20}, an ungated branch re-exposes 4 (DeepSeek) and 3 (GLM) non-readable records even with closure delivery enabled; row-level $\mathsf{Visible}_T$ brings both to 0 and lifts strict pass rate on \texttt{Unseen-Traps-12} from 16.7\% to \textbf{91.7\%} (DeepSeek) and 8.3\% to \textbf{83.3\%} (GLM).
+On live PostgreSQL~17 (model-free HTTP E2E injecting synthetic branch candidates directly across all three branch-injection seams, 90 cells---testing the storage-layer gate independently of the branch retriever), readable siblings of withheld closures leak in \textbf{64/90} cells without closure-aware gating and \textbf{0/90} with it (zero false drops on healthy closures at both cell and candidate levels, \textbf{7--14\,ms} overhead).
+Local 32-node, 31-hop closures complete in \textbf{4.4\,ms} P50 (15.0\,ms P95); pre-\texttt{LIMIT} reproved search over 12k rows takes 16--31\,ms; lossless \texttt{applicability/2} compresses a 55-day chain (110 nodes) from 195.1\,kB to \textbf{15.5\,kB} (7.9\%), delivering all nodes and edges across 120 synthetic 8\,kB DAGs (\texttt{dependency-coverage}) with zero silent truncation.
+
+\subsection{Pending External Safety and Revocation Benchmarks}
+\label{sec:eval_ext_safety}
+
+\pending{External revocation validation on two verified public benchmarks, reporting both unsafe-disclosure prevention and authorized-work preservation alongside always-abstain / no-memory controls: (1)~\texttt{Memory-Rebirth-Attack} (\texttt{arXiv:2609.08258}, Apache-2.0, natural mode, head-to-head against Mem0 / Zep / Graphiti / LangMem / Cognee); and (2)~\texttt{RevocationLag} (1,800 mid-workflow revocation plans).}
+
+% ============================================================================
+% SECTION 7: RELATED WORK
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+Following \S\ref{sec:intro}, we organize prior work into four axes:
+
+\paragraph{Retaining and reusing experience.}
+Generative Agents \citep{park2023generative}, MemoryBank \citep{zhong2024memorybank}, ExpeL \citep{zhao2024expel}, Voyager \citep{wang2023voyager}, AWM \citep{wang2025awm}, and A-MEM \citep{xu2025amem} distill reflections, skills, or interlinked notes; Raw-RAG \citep{bao2026rawrag} agrees with our lossless baseline that naive retrieval rivals complex write-time memories on static conversational QA.
+
+\paragraph{What to traverse (where associations come from).}
+GraphRAG \citep{edge2024graphrag}, HippoRAG / HippoRAG~2 \citep{gutierrez2024hipporag,gutierrez2025hipporag2}, and Zep \citep{rasmussen2025zep} infer association or temporal entity graphs from text.
+Our first-layer links are instead recorded natively during execution at \$0 write-time LLM cost, supplemented on closed schemas only by \texttt{slot-edges}.
+
+\paragraph{How to search (query-time strategy).}
+MemGPT \citep{packer2023memgpt}, ReadAgent \citep{lee2024readagent}, GAM \citep{yan2025gam}, and Hindsight \citep{latimer2025hindsight} plan iterative retrieval or combine graph channels at query time.
+Our asynchronous branch receives pinned source anchors only (never diary prose), explores execution logs and lossless records off the main loop, and verifies provenance before returning candidates.
+
+\paragraph{Whether found evidence remains usable.}
+Truth maintenance \citep{doyle1979tms,dekleer1986atms}, AGM revision \citep{agm1985revision}, and data provenance \citep{buneman2001whywhere,green2007provenance} provide the theoretical lineage.
+Contemporaneous 2026 studies examine soft revocation \citep{revoked2026authoritative} and evolving state tracking \citep{statemembench2026}; recent preprints (TEPA \texttt{2608.07429}, PFM \texttt{2610.10265}, StateAuditor \texttt{2608.01619}) likewise explore keyed later-wins and ``LLM extracts, code verifies'' patterns.
+We do not claim keyed later-wins or LLM-extract/code-verify as our sole novelty; our distinction lies in combining intra-session \emph{execution backtracking} over a shared provenance interface with \emph{fail-closed mandatory-disclosure closures}, transitive \texttt{requires} cascades, and cross-track closure-aware gating.
+At the tool boundary, AgentSpec \citep{wang2025agentspec}, ShieldAgent \citep{chen2025shieldagent}, Progent \citep{shi2025progent}, CaMeL \citep{debenedetti2025camel}, and FIDES \citep{costa2025fides} guard against injection or unauthorized capabilities, whereas our guard enforces read-time source validity over task-level memory closures.
+
+% ============================================================================
+% SECTION 8: LIMITATIONS AND SCOPE
+% ============================================================================
+\section{Limitations and Scope}
+\label{sec:limitations}
+
+\begin{enumerate}
+    \item \textbf{Execution-backtracking scope and pending proof:} Execution hyperedges hold only \emph{within a session} (cross-session entry still relies on content search); ``visible at the time'' does not prove historical model reliance; and the Abstract's core execution-backtracking hypothesis awaits direct empirical evaluation in \S\ref{sec:eval_backtrace} (including the critical full-prefix $\pm k$-turn time-window sweep and joint discovery-withholding test).
+    \item \textbf{Provenance vs.\ world truth and encoded-edge bounds:} Read-time reproof establishes source identity, scope, and visibility, not current world truth; deterministic closure and guard guarantees hold only \emph{given encoded edges}. \texttt{slot-edges} is dev-only and relies on closed tool schemas and exact string matching (pending fresh-scenario and alias/paraphrase confirmation). \texttt{SMASH-Conformance} is small (24 fault scenarios, two low-cost models, single run, fixed single-shot plans with post hoc step replay); frontier models, live replanning, and external revocation suites remain pending.
+    \item \textbf{Divergence vs.\ abstention tension:} Across LongMemEval (Abs 25/30), LoCoMo (Cat~5), and BEAM \texttt{rdpack} (abstention $-3$), broader recall or high-density excerpt injection degrades abstention; resolving this tension cleanly remains open.
+    \item \textbf{Untested mechanisms:} Long-term decay/forgetting, end-to-end online latency gains from asynchronous injection timing, and LLM cleaning on noisy coding trajectories are left to future work; the 514 production traces serve only for geometry statistics and are neither redistributed nor used as accuracy evidence.
+\end{enumerate}
+
+\paragraph{Conclusion.}
+\sysname\ builds agent memory from the structure of prior sessions by coupling \$0-write intra-session execution hypergraphs ($\Egraph$), lossless raw turns ($\Mgraph_0$), and cross-session typed revision diaries ($\Dgraph$) over one shared provenance interface.
+Completed evaluations establish that zero-LLM lossless indexing matches or outperforms heavy write-time LLM compression, and that read-time provenance reproof with fail-closed closures, cross-track gating, and task-scoped guards drives unsafe writes to 0/48 on our conformance suite given encoded dependencies and 0/90 sibling leaks on live PostgreSQL; the pre-registered public-trajectory and external-revocation studies will directly test H1 and external generalization.
+
+\paragraph{Code and reproducibility.}
+Core Go closure encoding and guards (\texttt{core/}), PostgreSQL reference store (\texttt{pgstore/}), zero-API number verification (\texttt{verify\_paper\_numbers.py}, 60/60 checks passing on the archived v1 manuscript's claims; this v2 draft's pending cells are not yet covered), full SHA-256 provenance (\texttt{PROVENANCE.json}), and archived model calls are released at \coderepo.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

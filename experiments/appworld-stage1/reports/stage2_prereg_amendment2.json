@@ -1,0 +1,13 @@
+{
+ "amendment": 2,
+ "utc": "2026-12-02T01:14:39+00:00",
+ "type": "crash fix in PledgeMem online memory build only (no change to prompts, recall/verification, other arms, schedule, endpoints or statistics)",
+ "reason": "s2_pledgemem_online_tc crashed at the round-1 accumulation: index.pin_shas assumes M0 list position == official call idx, but in 7/69 round-0 test_challenge episodes M0 missed 1-3 officially tracked requests (gaps in idx). arms2.build_pm now pins anchor hashes by idx lookup and drops an edge only if an anchor idx is absent (0 dropped on round 1). The frozen recall-time verifier still resolves positionally, so anchors after an M0 gap are withheld at recall (counted as withheld reasons).",
+ "state_at_fix": "round 0 (69 tasks) of s2_pledgemem_online_tc complete and kept (memory for round 0 = train 90 only, unaffected); rounds 1-5 not yet run; other Step 1 arms unaffected and still running; pipeline orchestrator detached so Step 2 starts only after all Step 1 arms finish. Ledger $3.6100.",
+ "code_sha256_before": {
+  "experiments/appworld-stage2/arms2.py": "2865cbd4ef649925017c430d7a725d3e07e9ef095fd861ee2b1b085b0cbd7c76"
+ },
+ "code_sha256_after": {
+  "experiments/appworld-stage2/arms2.py": "d8d773ca18c4b43fc436af7d117caf7b3f50a3f99c4ad6b92c203ea8dccafd9e"
+ }
+}

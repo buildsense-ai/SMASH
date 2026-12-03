@@ -6,8 +6,10 @@
 
 | 文件 | 内容 |
 |---|---|
-| `icml2027_pledgemem.{tex,pdf}` | 论文（英文） |
-| `icml2027_pledgemem_zh.{tex,pdf}` | 论文（中文） |
+| `icml2027_pledgemem_v2.{tex,pdf}` | 当前 v2 稿件（英文）：*SMASH: Structured Memory from Agent Session Hypergraphs — Agent Memory from the Structure of Prior Sessions* |
+| `icml2027_pledgemem_v2_zh.{tex,pdf}` | 当前 v2 稿件（中文） |
+| `icml2027_pledgemem.{tex,pdf}` | 归档 v1 稿件（英文，PledgeMem） |
+| `icml2027_pledgemem_zh.{tex,pdf}` | 归档 v1 稿件（中文，PledgeMem） |
 | `*_review.{tex,pdf}` | 同一文本的带行号审阅版 |
 | `references.bib` | 参考文献 |
 | `reproducibility/verify_paper_numbers.py` | 用归档的分析结果核对每个主要数字（[顶层 README](../README.zh-CN.md#复现) 第 2 步），写出 `verification_report.json` |

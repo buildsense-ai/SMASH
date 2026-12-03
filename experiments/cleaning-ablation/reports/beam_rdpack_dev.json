@@ -1,0 +1,1222 @@
+{
+  "split": "BEAM-100K conv 1-10 (dev, n=200)",
+  "freeze": "experiments/cleaning-ablation/freeze_rdpack.json",
+  "pass_rate": {
+    "A0": "81/185",
+    "rdpack": "106/185"
+  },
+  "overall_ds": {
+    "n_paired": 185,
+    "A0_pass": 81,
+    "rdpack_pass": 106,
+    "rdpack_only": 37,
+    "A0_only": 12,
+    "net_rdpack_minus_A0": 25,
+    "mcnemar_exact_p": 0.00047
+  },
+  "per_category_ds": {
+    "abstention": {
+      "n_paired": 19,
+      "A0_pass": 17,
+      "rdpack_pass": 14,
+      "rdpack_only": 0,
+      "A0_only": 3,
+      "net_rdpack_minus_A0": -3,
+      "mcnemar_exact_p": 0.25
+    },
+    "contradiction_resolution": {
+      "n_paired": 19,
+      "A0_pass": 11,
+      "rdpack_pass": 16,
+      "rdpack_only": 6,
+      "A0_only": 1,
+      "net_rdpack_minus_A0": 5,
+      "mcnemar_exact_p": 0.125
+    },
+    "event_ordering": {
+      "n_paired": 20,
+      "A0_pass": 0,
+      "rdpack_pass": 1,
+      "rdpack_only": 1,
+      "A0_only": 0,
+      "net_rdpack_minus_A0": 1,
+      "mcnemar_exact_p": 1.0
+    },
+    "information_extraction": {
+      "n_paired": 20,
+      "A0_pass": 13,
+      "rdpack_pass": 18,
+      "rdpack_only": 6,
+      "A0_only": 1,
+      "net_rdpack_minus_A0": 5,
+      "mcnemar_exact_p": 0.125
+    },
+    "instruction_following": {
+      "n_paired": 20,
+      "A0_pass": 11,
+      "rdpack_pass": 16,
+      "rdpack_only": 6,
+      "A0_only": 1,
+      "net_rdpack_minus_A0": 5,
+      "mcnemar_exact_p": 0.125
+    },
+    "knowledge_update": {
+      "n_paired": 19,
+      "A0_pass": 4,
+      "rdpack_pass": 4,
+      "rdpack_only": 3,
+      "A0_only": 3,
+      "net_rdpack_minus_A0": 0,
+      "mcnemar_exact_p": 1.0
+    },
+    "multi_session_reasoning": {
+      "n_paired": 17,
+      "A0_pass": 5,
+      "rdpack_pass": 7,
+      "rdpack_only": 4,
+      "A0_only": 2,
+      "net_rdpack_minus_A0": 2,
+      "mcnemar_exact_p": 0.6875
+    },
+    "preference_following": {
+      "n_paired": 20,
+      "A0_pass": 14,
+      "rdpack_pass": 15,
+      "rdpack_only": 2,
+      "A0_only": 1,
+      "net_rdpack_minus_A0": 1,
+      "mcnemar_exact_p": 1.0
+    },
+    "summarization": {
+      "n_paired": 13,
+      "A0_pass": 0,
+      "rdpack_pass": 1,
+      "rdpack_only": 1,
+      "A0_only": 0,
+      "net_rdpack_minus_A0": 1,
+      "mcnemar_exact_p": 1.0
+    },
+    "temporal_reasoning": {
+      "n_paired": 18,
+      "A0_pass": 6,
+      "rdpack_pass": 14,
+      "rdpack_only": 8,
+      "A0_only": 0,
+      "net_rdpack_minus_A0": 8,
+      "mcnemar_exact_p": 0.00781
+    }
+  },
+  "glm_20pct": {
+    "n_paired": 40,
+    "A0_pass": 22,
+    "rdpack_pass": 27,
+    "rdpack_only": 8,
+    "A0_only": 3,
+    "net_rdpack_minus_A0": 5,
+    "mcnemar_exact_p": 0.22656
+  },
+  "glm_vs_ds_judgment_agreement": "68/74",
+  "invalid_judgments": {
+    "ds|A0": 6,
+    "ds|RDPACK": 11
+  },
+  "gate": {
+    "1_net_ge_15_and_p_lt_0.01": true,
+    "2_glm_net_gt_0": true,
+    "3_no_category_below_minus_2": false,
+    "worst_category_delta": -3,
+    "PASS": false
+  },
+  "window_recall_zero_cost": {
+    "A0": {
+      "recall_lenient": {
+        "ALL": "54/139",
+        "abstention": "0/0",
+        "contradiction_resolution": "6/20",
+        "event_ordering": "6/20",
+        "information_extraction": "9/20",
+        "instruction_following": "4/20",
+        "knowledge_update": "0/0",
+        "multi_session_reasoning": "13/20",
+        "preference_following": "7/19",
+        "summarization": "9/20",
+        "temporal_reasoning": "0/0"
+      },
+      "recall_strict": {
+        "ALL": "54/139",
+        "abstention": "0/0",
+        "contradiction_resolution": "6/20",
+        "event_ordering": "6/20",
+        "information_extraction": "9/20",
+        "instruction_following": "4/20",
+        "knowledge_update": "0/0",
+        "multi_session_reasoning": "13/20",
+        "preference_following": "7/19",
+        "summarization": "9/20",
+        "temporal_reasoning": "0/0"
+      },
+      "ans_cov": {
+        "ALL": "45/137",
+        "abstention": "4/20",
+        "contradiction_resolution": "2/20",
+        "event_ordering": "3/20",
+        "information_extraction": "11/19",
+        "instruction_following": "0/0",
+        "knowledge_update": "5/6",
+        "multi_session_reasoning": "6/13",
+        "preference_following": "0/0",
+        "summarization": "0/20",
+        "temporal_reasoning": "14/19"
+      },
+      "mean_turns": 4.4,
+      "mean_bytes": 15910
+    },
+    "RDPACK": {
+      "recall_lenient": {
+        "ALL": "122/139",
+        "abstention": "0/0",
+        "contradiction_resolution": "17/20",
+        "event_ordering": "16/20",
+        "information_extraction": "18/20",
+        "instruction_following": "16/20",
+        "knowledge_update": "0/0",
+        "multi_session_reasoning": "20/20",
+        "preference_following": "16/19",
+        "summarization": "19/20",
+        "temporal_reasoning": "0/0"
+      },
+      "recall_strict": {
+        "ALL": "99/139",
+        "abstention": "0/0",
+        "contradiction_resolution": "14/20",
+        "event_ordering": "14/20",
+        "information_extraction": "15/20",
+        "instruction_following": "16/20",
+        "knowledge_update": "0/0",
+        "multi_session_reasoning": "18/20",
+        "preference_following": "12/19",
+        "summarization": "10/20",
+        "temporal_reasoning": "0/0"
+      },
+      "ans_cov": {
+        "ALL": "76/137",
+        "abstention": "4/20",
+        "contradiction_resolution": "1/20",
+        "event_ordering": "16/20",
+        "information_extraction": "13/19",
+        "instruction_following": "0/0",
+        "knowledge_update": "6/6",
+        "multi_session_reasoning": "10/13",
+        "preference_following": "0/0",
+        "summarization": "9/20",
+        "temporal_reasoning": "17/19"
+      },
+      "mean_turns": 19.6,
+      "mean_bytes": 16201
+    }
+  },
+  "incremental_usd_after_dev": 0.3347,
+  "halted_on_cap": false,
+  "per_probe": {
+    "c1_abstention_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c1_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c1_contradiction_resolution_0": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "contradiction_resolution"
+    },
+    "c1_contradiction_resolution_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "contradiction_resolution"
+    },
+    "c1_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c1_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c1_information_extraction_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c1_information_extraction_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c1_instruction_following_0": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "instruction_following"
+    },
+    "c1_instruction_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c1_knowledge_update_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "knowledge_update"
+    },
+    "c1_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "knowledge_update"
+    },
+    "c1_multi_session_reasoning_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c1_multi_session_reasoning_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c1_preference_following_0": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "preference_following"
+    },
+    "c1_preference_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c1_summarization_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c1_summarization_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c1_temporal_reasoning_0": {
+      "A0": null,
+      "RDPACK": null,
+      "category": "temporal_reasoning"
+    },
+    "c1_temporal_reasoning_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c2_abstention_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "abstention"
+    },
+    "c2_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c2_contradiction_resolution_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c2_contradiction_resolution_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "contradiction_resolution"
+    },
+    "c2_event_ordering_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "event_ordering"
+    },
+    "c2_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c2_information_extraction_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c2_information_extraction_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c2_instruction_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c2_instruction_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c2_knowledge_update_0": {
+      "A0": null,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c2_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c2_multi_session_reasoning_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c2_multi_session_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c2_preference_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c2_preference_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c2_summarization_0": {
+      "A0": false,
+      "RDPACK": null,
+      "category": "summarization"
+    },
+    "c2_summarization_1": {
+      "A0": false,
+      "RDPACK": null,
+      "category": "summarization"
+    },
+    "c2_temporal_reasoning_0": {
+      "A0": false,
+      "RDPACK": null,
+      "category": "temporal_reasoning"
+    },
+    "c2_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "temporal_reasoning"
+    },
+    "c3_abstention_0": {
+      "A0": true,
+      "RDPACK": null,
+      "category": "abstention"
+    },
+    "c3_abstention_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "abstention"
+    },
+    "c3_contradiction_resolution_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c3_contradiction_resolution_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c3_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c3_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c3_information_extraction_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c3_information_extraction_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c3_instruction_following_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c3_instruction_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c3_knowledge_update_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c3_knowledge_update_1": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c3_multi_session_reasoning_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c3_multi_session_reasoning_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c3_preference_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c3_preference_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c3_summarization_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c3_summarization_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c3_temporal_reasoning_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c3_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c4_abstention_0": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "abstention"
+    },
+    "c4_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c4_contradiction_resolution_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c4_contradiction_resolution_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c4_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c4_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c4_information_extraction_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c4_information_extraction_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c4_instruction_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c4_instruction_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c4_knowledge_update_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "knowledge_update"
+    },
+    "c4_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c4_multi_session_reasoning_0": {
+      "A0": null,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c4_multi_session_reasoning_1": {
+      "A0": null,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c4_preference_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c4_preference_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c4_summarization_0": {
+      "A0": null,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c4_summarization_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "summarization"
+    },
+    "c4_temporal_reasoning_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c4_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c5_abstention_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c5_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c5_contradiction_resolution_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c5_contradiction_resolution_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c5_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c5_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c5_information_extraction_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c5_information_extraction_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c5_instruction_following_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c5_instruction_following_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "instruction_following"
+    },
+    "c5_knowledge_update_0": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c5_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c5_multi_session_reasoning_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c5_multi_session_reasoning_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c5_preference_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c5_preference_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c5_summarization_0": {
+      "A0": null,
+      "RDPACK": null,
+      "category": "summarization"
+    },
+    "c5_summarization_1": {
+      "A0": false,
+      "RDPACK": null,
+      "category": "summarization"
+    },
+    "c5_temporal_reasoning_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c5_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "temporal_reasoning"
+    },
+    "c6_abstention_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c6_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c6_contradiction_resolution_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c6_contradiction_resolution_1": {
+      "A0": false,
+      "RDPACK": null,
+      "category": "contradiction_resolution"
+    },
+    "c6_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c6_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c6_information_extraction_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c6_information_extraction_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c6_instruction_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c6_instruction_following_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "instruction_following"
+    },
+    "c6_knowledge_update_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c6_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c6_multi_session_reasoning_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c6_multi_session_reasoning_1": {
+      "A0": true,
+      "RDPACK": null,
+      "category": "multi_session_reasoning"
+    },
+    "c6_preference_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c6_preference_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c6_summarization_0": {
+      "A0": false,
+      "RDPACK": null,
+      "category": "summarization"
+    },
+    "c6_summarization_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c6_temporal_reasoning_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c6_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c7_abstention_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c7_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c7_contradiction_resolution_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c7_contradiction_resolution_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c7_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c7_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c7_information_extraction_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c7_information_extraction_1": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "information_extraction"
+    },
+    "c7_instruction_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c7_instruction_following_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c7_knowledge_update_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c7_knowledge_update_1": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c7_multi_session_reasoning_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c7_multi_session_reasoning_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c7_preference_following_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c7_preference_following_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "preference_following"
+    },
+    "c7_summarization_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c7_summarization_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c7_temporal_reasoning_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c7_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c8_abstention_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c8_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c8_contradiction_resolution_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c8_contradiction_resolution_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c8_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c8_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c8_information_extraction_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c8_information_extraction_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c8_instruction_following_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "instruction_following"
+    },
+    "c8_instruction_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c8_knowledge_update_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "knowledge_update"
+    },
+    "c8_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c8_multi_session_reasoning_0": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c8_multi_session_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c8_preference_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c8_preference_following_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c8_summarization_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c8_summarization_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c8_temporal_reasoning_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "temporal_reasoning"
+    },
+    "c8_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c9_abstention_0": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "abstention"
+    },
+    "c9_abstention_1": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "abstention"
+    },
+    "c9_contradiction_resolution_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c9_contradiction_resolution_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c9_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c9_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c9_information_extraction_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c9_information_extraction_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "information_extraction"
+    },
+    "c9_instruction_following_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c9_instruction_following_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c9_knowledge_update_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c9_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c9_multi_session_reasoning_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c9_multi_session_reasoning_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c9_preference_following_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "preference_following"
+    },
+    "c9_preference_following_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "preference_following"
+    },
+    "c9_summarization_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c9_summarization_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c9_temporal_reasoning_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c9_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c10_abstention_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c10_abstention_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "abstention"
+    },
+    "c10_contradiction_resolution_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c10_contradiction_resolution_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "contradiction_resolution"
+    },
+    "c10_event_ordering_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c10_event_ordering_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "event_ordering"
+    },
+    "c10_information_extraction_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c10_information_extraction_1": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "information_extraction"
+    },
+    "c10_instruction_following_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c10_instruction_following_1": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "instruction_following"
+    },
+    "c10_knowledge_update_0": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c10_knowledge_update_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "knowledge_update"
+    },
+    "c10_multi_session_reasoning_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "multi_session_reasoning"
+    },
+    "c10_multi_session_reasoning_1": {
+      "A0": true,
+      "RDPACK": false,
+      "category": "multi_session_reasoning"
+    },
+    "c10_preference_following_0": {
+      "A0": false,
+      "RDPACK": true,
+      "category": "preference_following"
+    },
+    "c10_preference_following_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "preference_following"
+    },
+    "c10_summarization_0": {
+      "A0": false,
+      "RDPACK": null,
+      "category": "summarization"
+    },
+    "c10_summarization_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "summarization"
+    },
+    "c10_temporal_reasoning_0": {
+      "A0": true,
+      "RDPACK": true,
+      "category": "temporal_reasoning"
+    },
+    "c10_temporal_reasoning_1": {
+      "A0": false,
+      "RDPACK": false,
+      "category": "temporal_reasoning"
+    }
+  }
+}

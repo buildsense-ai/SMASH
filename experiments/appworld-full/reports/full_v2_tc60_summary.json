@@ -1,0 +1,873 @@
+{
+ "ledger_v2": {
+  "total_usd": 0.5628,
+  "hard_cap_usd": 1.5,
+  "stop_at_usd": 1.255,
+  "records": 1712,
+  "models": {
+   "catsco/deepseek-flash": 1413,
+   "openai/text-embedding-3-small": 299
+  },
+  "errors": 0,
+  "by_group_usd": {
+   "write_llm_cleaning": 0.1157,
+   "branch_agent": 0.1095,
+   "main_agent": 0.3252,
+   "other (query embeddings, tool-call probe)": 0.0124
+  },
+  "by_phase": {
+   "agent": {
+    "usd": 0.3252,
+    "calls": 927,
+    "prompt_tokens": 12067538,
+    "cache_hit": 0.9278,
+    "completion_tokens": 268178,
+    "errors": 0
+   },
+   "branch": {
+    "usd": 0.1095,
+    "calls": 356,
+    "prompt_tokens": 758534,
+    "cache_hit": 0.382,
+    "completion_tokens": 63822,
+    "errors": 0
+   },
+   "branch_embed": {
+    "usd": 0.0001,
+    "calls": 297,
+    "prompt_tokens": 2849,
+    "cache_hit": 0.0,
+    "completion_tokens": 0,
+    "errors": 0
+   },
+   "branch_semverify": {
+    "usd": 0.0124,
+    "calls": 52,
+    "prompt_tokens": 41078,
+    "cache_hit": 0.0,
+    "completion_tokens": 10395,
+    "errors": 0
+   },
+   "clean_author": {
+    "usd": 0.0702,
+    "calls": 40,
+    "prompt_tokens": 194770,
+    "cache_hit": 0.048,
+    "completion_tokens": 70661,
+    "errors": 0
+   },
+   "clean_embed": {
+    "usd": 0.0001,
+    "calls": 2,
+    "prompt_tokens": 4549,
+    "cache_hit": 0.0,
+    "completion_tokens": 0,
+    "errors": 0
+   },
+   "clean_verify": {
+    "usd": 0.0454,
+    "calls": 38,
+    "prompt_tokens": 67796,
+    "cache_hit": 0.1435,
+    "completion_tokens": 61027,
+    "errors": 0
+   }
+  },
+  "by_exp_phase": {
+   "full_v2_pledgemem_tc60": {
+    "agent": {
+     "usd": 0.3252,
+     "calls": null,
+     "prompt_tokens": 12067538,
+     "cache_hit": 0.9278,
+     "completion_tokens": 268178,
+     "errors": null
+    },
+    "branch": {
+     "usd": 0.1095,
+     "calls": null,
+     "prompt_tokens": 758534,
+     "cache_hit": 0.382,
+     "completion_tokens": 63822,
+     "errors": null
+    },
+    "branch_embed": {
+     "usd": 0.0001,
+     "calls": null,
+     "prompt_tokens": 2849,
+     "cache_hit": 0.0,
+     "completion_tokens": 0,
+     "errors": null
+    },
+    "branch_semverify": {
+     "usd": 0.011,
+     "calls": null,
+     "prompt_tokens": 35562,
+     "cache_hit": 0.0,
+     "completion_tokens": 9423,
+     "errors": null
+    },
+    "clean_author": {
+     "usd": 0.0702,
+     "calls": null,
+     "prompt_tokens": 194770,
+     "cache_hit": 0.048,
+     "completion_tokens": 70661,
+     "errors": null
+    },
+    "clean_verify": {
+     "usd": 0.0454,
+     "calls": null,
+     "prompt_tokens": 67796,
+     "cache_hit": 0.1435,
+     "completion_tokens": 61027,
+     "errors": null
+    },
+    "clean_embed": {
+     "usd": 0.0001,
+     "calls": null,
+     "prompt_tokens": 4549,
+     "cache_hit": 0.0,
+     "completion_tokens": 0,
+     "errors": null
+    }
+   },
+   "probe": {
+    "branch_semverify": {
+     "usd": 0.0014,
+     "calls": null,
+     "prompt_tokens": 5516,
+     "cache_hit": 0.0,
+     "completion_tokens": 972,
+     "errors": null
+    }
+   }
+  }
+ },
+ "code_sha256_16": {
+  "analyze_full.py": "c3446aec03ae909f",
+  "analyze_full_v2.py": "b90d1712dfd40b31",
+  "arms_full.py": "97f3276e90c13075",
+  "branch_agent.py": "5a3aa4fd89ac3836",
+  "clean_graph.py": "37404c1a86ab0a4a",
+  "fenv.py": "92445a43d35e1986",
+  "gate.py": "332f598e46f7409d",
+  "index_full.py": "5639d5c8d53eaaba",
+  "m0_full.py": "b2556752e158cac2",
+  "run_full.py": "fcd21c50697e4449",
+  "test_full.py": "e741dbe4014fbbcc"
+ },
+ "experiment": "full_v2_pledgemem_tc60",
+ "missing_arms": [],
+ "metrics": {
+  "nomem (s2)": {
+   "n": 60,
+   "TGC": 83.3,
+   "SGC": 65.0,
+   "answer_mismatch_fails": 4
+  },
+  "nomem_rep2 (s2)": {
+   "n": 60,
+   "TGC": 86.7,
+   "SGC": 70.0,
+   "answer_mismatch_fails": 4
+  },
+  "bm25_online (s2)": {
+   "n": 60,
+   "TGC": 86.7,
+   "SGC": 70.0,
+   "answer_mismatch_fails": 1
+  },
+  "wikitrace_online (s2)": {
+   "n": 60,
+   "TGC": 86.7,
+   "SGC": 80.0,
+   "answer_mismatch_fails": 3
+  },
+  "pledgemem_det_v21_online (s2)": {
+   "n": 60,
+   "TGC": 95.0,
+   "SGC": 95.0,
+   "answer_mismatch_fails": 0
+  },
+  "full_llmclean_only_tc60 (LLM-clean only)": {
+   "n": 60,
+   "TGC": 93.3,
+   "SGC": 90.0,
+   "answer_mismatch_fails": 0
+  },
+  "full_pledgemem_tc60 (Full v1)": {
+   "n": 60,
+   "TGC": 88.3,
+   "SGC": 80.0,
+   "answer_mismatch_fails": 0
+  },
+  "full_v2_pledgemem_tc60": {
+   "n": 60,
+   "TGC": 93.3,
+   "SGC": 90.0,
+   "answer_mismatch_fails": 0
+  }
+ },
+ "paired": {
+  "full_v2_pledgemem_tc60 vs nomem (s2)": {
+   "wins": 7,
+   "losses": 1,
+   "p_mcnemar": 0.0703,
+   "wins_by_opponent_failure": {
+    "execution_or_state": 4,
+    "answer_mismatch": 3
+   },
+   "losses_by_own_failure": {
+    "execution_or_state": 1
+   },
+   "exec_state_only": {
+    "wins": 4,
+    "losses": 1,
+    "p": 0.375
+   },
+   "win_tasks": [
+    "5238afc_2",
+    "7b97e6d_1",
+    "b0934aa_1",
+    "b0934aa_3",
+    "a5b0084_1",
+    "f86d850_1",
+    "16be9ce_3"
+   ],
+   "loss_tasks": [
+    "476b213_2"
+   ]
+  },
+  "full_v2_pledgemem_tc60 vs nomem_rep2 (s2)": {
+   "wins": 5,
+   "losses": 1,
+   "p_mcnemar": 0.2188,
+   "wins_by_opponent_failure": {
+    "execution_or_state": 2,
+    "answer_mismatch": 3
+   },
+   "losses_by_own_failure": {
+    "execution_or_state": 1
+   },
+   "exec_state_only": {
+    "wins": 2,
+    "losses": 1,
+    "p": 1.0
+   },
+   "win_tasks": [
+    "5238afc_2",
+    "7b97e6d_1",
+    "23d431c_3",
+    "b0934aa_3",
+    "4441ee9_3"
+   ],
+   "loss_tasks": [
+    "476b213_2"
+   ]
+  },
+  "full_v2_pledgemem_tc60 vs bm25_online (s2)": {
+   "wins": 5,
+   "losses": 1,
+   "p_mcnemar": 0.2188,
+   "wins_by_opponent_failure": {
+    "answer_mismatch": 1,
+    "execution_or_state": 4
+   },
+   "losses_by_own_failure": {
+    "execution_or_state": 1
+   },
+   "exec_state_only": {
+    "wins": 4,
+    "losses": 1,
+    "p": 0.375
+   },
+   "win_tasks": [
+    "5238afc_2",
+    "7b97e6d_1",
+    "245cb43_3",
+    "f86d850_1",
+    "96bf160_2"
+   ],
+   "loss_tasks": [
+    "476b213_2"
+   ]
+  },
+  "full_v2_pledgemem_tc60 vs wikitrace_online (s2)": {
+   "wins": 6,
+   "losses": 2,
+   "p_mcnemar": 0.2891,
+   "wins_by_opponent_failure": {
+    "execution_or_state": 5,
+    "answer_mismatch": 1
+   },
+   "losses_by_own_failure": {
+    "execution_or_state": 2
+   },
+   "exec_state_only": {
+    "wins": 5,
+    "losses": 2,
+    "p": 0.4531
+   },
+   "win_tasks": [
+    "5238afc_2",
+    "7b97e6d_1",
+    "f86d850_3",
+    "96bf160_1",
+    "96bf160_2",
+    "96bf160_3"
+   ],
+   "loss_tasks": [
+    "476b213_2",
+    "476b213_3"
+   ]
+  },
+  "full_v2_pledgemem_tc60 vs pledgemem_det_v21_online (s2)": {
+   "wins": 1,
+   "losses": 2,
+   "p_mcnemar": 1.0,
+   "wins_by_opponent_failure": {
+    "execution_or_state": 1
+   },
+   "losses_by_own_failure": {
+    "execution_or_state": 2
+   },
+   "exec_state_only": {
+    "wins": 1,
+    "losses": 2,
+    "p": 1.0
+   },
+   "win_tasks": [
+    "7b97e6d_1"
+   ],
+   "loss_tasks": [
+    "476b213_2",
+    "476b213_3"
+   ]
+  },
+  "full_v2_pledgemem_tc60 vs full_llmclean_only_tc60 (LLM-clean only)": {
+   "wins": 2,
+   "losses": 2,
+   "p_mcnemar": 1.0,
+   "wins_by_opponent_failure": {
+    "execution_or_state": 2
+   },
+   "losses_by_own_failure": {
+    "execution_or_state": 2
+   },
+   "exec_state_only": {
+    "wins": 2,
+    "losses": 2,
+    "p": 1.0
+   },
+   "win_tasks": [
+    "7b97e6d_1",
+    "245cb43_1"
+   ],
+   "loss_tasks": [
+    "476b213_2",
+    "476b213_3"
+   ]
+  },
+  "full_v2_pledgemem_tc60 vs full_pledgemem_tc60 (Full v1)": {
+   "wins": 3,
+   "losses": 0,
+   "p_mcnemar": 0.25,
+   "wins_by_opponent_failure": {
+    "execution_or_state": 3
+   },
+   "losses_by_own_failure": {},
+   "exec_state_only": {
+    "wins": 3,
+    "losses": 0,
+    "p": 0.25
+   },
+   "win_tasks": [
+    "5238afc_2",
+    "7b97e6d_1",
+    "1c4bd27_2"
+   ],
+   "loss_tasks": []
+  }
+ },
+ "focus_tasks": {
+  "476b213_2": {
+   "nomem (s2)": true,
+   "nomem_rep2 (s2)": true,
+   "bm25_online (s2)": true,
+   "wikitrace_online (s2)": true,
+   "pledgemem_det_v21_online (s2)": true,
+   "full_llmclean_only_tc60 (LLM-clean only)": true,
+   "full_pledgemem_tc60 (Full v1)": false,
+   "full_v2_pledgemem_tc60": false,
+   "v2_memory": {
+    "cc_form": "question",
+    "cc_decision": "query",
+    "query_task": true,
+    "branch_triggers": {},
+    "branch_triggers_suppressed": {
+     "task_start": 1,
+     "new_app": 2
+    },
+    "branch_calls": 0,
+    "branch_items_proposed": 0,
+    "branch_items_delivered": 0,
+    "branch_items_withheld": {},
+    "branch_semverify_calls": 0
+   },
+   "v2_branch_runs": [],
+   "v2_n_steps": 19,
+   "v2_failures": [
+    "assert no model changes."
+   ],
+   "v2_failure_kind": "execution_or_state"
+  },
+  "476b213_3": {
+   "nomem (s2)": false,
+   "nomem_rep2 (s2)": false,
+   "bm25_online (s2)": false,
+   "wikitrace_online (s2)": true,
+   "pledgemem_det_v21_online (s2)": true,
+   "full_llmclean_only_tc60 (LLM-clean only)": true,
+   "full_pledgemem_tc60 (Full v1)": false,
+   "full_v2_pledgemem_tc60": false,
+   "v2_memory": {
+    "cc_form": "question",
+    "cc_decision": "query",
+    "query_task": true,
+    "branch_triggers": {},
+    "branch_triggers_suppressed": {
+     "task_start": 1,
+     "new_app": 2
+    },
+    "branch_calls": 0,
+    "branch_items_proposed": 0,
+    "branch_items_delivered": 0,
+    "branch_items_withheld": {},
+    "branch_semverify_calls": 0
+   },
+   "v2_branch_runs": [],
+   "v2_n_steps": 17,
+   "v2_failures": [
+    "assert no model changes."
+   ],
+   "v2_failure_kind": "execution_or_state"
+  },
+  "5238afc_2": {
+   "nomem (s2)": false,
+   "nomem_rep2 (s2)": false,
+   "bm25_online (s2)": false,
+   "wikitrace_online (s2)": false,
+   "pledgemem_det_v21_online (s2)": true,
+   "full_llmclean_only_tc60 (LLM-clean only)": true,
+   "full_pledgemem_tc60 (Full v1)": false,
+   "full_v2_pledgemem_tc60": true,
+   "v2_memory": {
+    "cc_form": "imperative",
+    "cc_decision": "action",
+    "query_task": false,
+    "branch_triggers": {
+     "write_prep": 3,
+     "error": 1
+    },
+    "branch_triggers_suppressed": {
+     "task_start": 1,
+     "new_app": 1
+    },
+    "branch_calls": 4,
+    "branch_items_proposed": 2,
+    "branch_items_delivered": 0,
+    "branch_items_withheld": {
+     "semantic_unsupported": 1,
+     "off_topic_endpoint": 1
+    },
+    "branch_semverify_calls": 1
+   },
+   "v2_branch_runs": [
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.login",
+     "step": 5,
+     "targets": [
+      "amazon.login",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [
+      {
+       "withheld": "semantic_unsupported",
+       "claim": "No amazon-specific nodes exist in memory; the cross-app pattern is that every *.login takes username=<supervisor email> and password=<that app's secret from supervisor.show_account_passwords()>, and r...[+110 chars]",
+       "sem_why": "Only simple_note.login cited; no evidence for every login or amazon.",
+       "sem_cost": 0.00033465
+      },
+      {
+       "withheld": "off_topic_endpoint",
+       "claim": "Pitfall precedent: login usernames are app-specific (phone.login needs the phone number, not the email; email => 401 'Invalid credentials'). For amazon, confirm which identifier from show_account_pass...[+45 chars]",
+       "refs": [
+        "phone.login"
+       ]
+      }
+     ],
+     "late": null,
+     "error": null
+    },
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.delete_product_from_cart",
+     "step": 15,
+     "targets": [
+      "amazon.delete_product_from_cart",
+      "amazon.login",
+      "amazon.search_products",
+      "amazon.show_cart",
+      "amazon.show_product",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [],
+     "late": null,
+     "error": null
+    },
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.place_order",
+     "step": 19,
+     "targets": [
+      "amazon.delete_product_from_cart",
+      "amazon.login",
+      "amazon.place_order",
+      "amazon.search_products",
+      "amazon.show_cart",
+      "amazon.show_product",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [],
+     "late": null,
+     "error": null
+    },
+    {
+     "trigger": "error",
+     "detail": "amazon.place_order -> 422 The payment card has expired.",
+     "step": 21,
+     "targets": [
+      "amazon.add_product_to_cart",
+      "amazon.delete_product_from_cart",
+      "amazon.login",
+      "amazon.place_order",
+      "amazon.search_products",
+      "amazon.show_addresses",
+      "amazon.show_cart",
+      "amazon.show_payment_cards",
+      "amazon.show_product",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [],
+     "late": null,
+     "error": null
+    }
+   ],
+   "v2_n_steps": 26
+  },
+  "1c4bd27_2": {
+   "nomem (s2)": true,
+   "nomem_rep2 (s2)": true,
+   "bm25_online (s2)": true,
+   "wikitrace_online (s2)": true,
+   "pledgemem_det_v21_online (s2)": true,
+   "full_llmclean_only_tc60 (LLM-clean only)": true,
+   "full_pledgemem_tc60 (Full v1)": false,
+   "full_v2_pledgemem_tc60": true,
+   "v2_memory": {
+    "cc_form": "imperative",
+    "cc_decision": "action",
+    "query_task": false,
+    "branch_triggers": {
+     "write_prep": 2
+    },
+    "branch_triggers_suppressed": {
+     "task_start": 1,
+     "new_app": 1
+    },
+    "branch_calls": 2,
+    "branch_items_proposed": 0,
+    "branch_items_delivered": 0,
+    "branch_items_withheld": {},
+    "branch_semverify_calls": 0
+   },
+   "v2_branch_runs": [
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.login",
+     "step": 2,
+     "targets": [
+      "amazon.initiate_return",
+      "amazon.login",
+      "amazon.show_order",
+      "amazon.show_orders",
+      "amazon.show_return_deliverers"
+     ],
+     "query_task": false,
+     "verdicts": [],
+     "late": null,
+     "error": null
+    },
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.initiate_return",
+     "step": 2,
+     "targets": [
+      "amazon.initiate_return",
+      "amazon.login",
+      "amazon.show_order",
+      "amazon.show_orders",
+      "amazon.show_return_deliverers",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [],
+     "late": null,
+     "error": null
+    }
+   ],
+   "v2_n_steps": 7
+  },
+  "245cb43_1": {
+   "nomem (s2)": true,
+   "nomem_rep2 (s2)": true,
+   "bm25_online (s2)": true,
+   "wikitrace_online (s2)": true,
+   "pledgemem_det_v21_online (s2)": true,
+   "full_llmclean_only_tc60 (LLM-clean only)": false,
+   "full_pledgemem_tc60 (Full v1)": true,
+   "full_v2_pledgemem_tc60": true,
+   "v2_memory": {
+    "cc_form": "imperative",
+    "cc_decision": "action",
+    "query_task": false,
+    "branch_triggers": {
+     "write_prep": 3
+    },
+    "branch_triggers_suppressed": {
+     "task_start": 1,
+     "new_app": 1
+    },
+    "branch_calls": 3,
+    "branch_items_proposed": 1,
+    "branch_items_delivered": 0,
+    "branch_items_withheld": {
+     "semantic_unsupported": 1
+    },
+    "branch_semverify_calls": 1
+   },
+   "v2_branch_runs": [
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.login",
+     "step": 4,
+     "targets": [
+      "amazon.login",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [
+      {
+       "withheld": "semantic_unsupported",
+       "claim": "Pattern across apps: login takes username=<account email> and password=<that account's secret> from supervisor.show_account_passwords(), and returns an access_token that every later mutating call requ...[+192 chars]",
+       "sem_why": "No email field or amazon/file_system/venmo login calls; overgeneralizes token requirement.",
+       "sem_cost": 0.00029805
+      }
+     ],
+     "late": null,
+     "error": null
+    },
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.add_product_to_cart",
+     "step": 12,
+     "targets": [
+      "amazon.add_product_to_cart",
+      "amazon.login",
+      "amazon.show_product",
+      "amazon.show_wish_list",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [],
+     "late": null,
+     "error": null
+    },
+    {
+     "trigger": "write_prep",
+     "detail": "about to call write endpoint amazon.place_order",
+     "step": 17,
+     "targets": [
+      "amazon.add_product_to_cart",
+      "amazon.login",
+      "amazon.place_order",
+      "amazon.show_addresses",
+      "amazon.show_cart",
+      "amazon.show_payment_cards",
+      "amazon.show_product",
+      "amazon.show_wish_list",
+      "supervisor.show_account_passwords"
+     ],
+     "query_task": false,
+     "verdicts": [],
+     "late": null,
+     "error": null
+    }
+   ],
+   "v2_n_steps": 19
+  }
+ },
+ "telemetry": {
+  "full_v2_pledgemem_tc60": {
+   "tasks": 60,
+   "verified": 147,
+   "withheld": 0,
+   "notes": 172,
+   "note_chars": 130055,
+   "backtraces": 0,
+   "flow_provenance": 74,
+   "begin_chars": 201625,
+   "dclean_delivered": 334,
+   "dclean_chars": 151827,
+   "branch_calls": 115,
+   "branch_llm_calls": 344,
+   "branch_tool_calls": 321,
+   "branch_items_proposed": 105,
+   "branch_items_verified": 1,
+   "branch_items_delivered": 0,
+   "branch_late": 24,
+   "branch_coalesced": 74,
+   "branch_dropped_at_end": 2,
+   "branch_parse_fail": 0,
+   "branch_block_chars": 0,
+   "branch_cost_usd": 0.106775,
+   "tasks_with_branch_injection": 0,
+   "agent_prompt_tokens": 12067538,
+   "agent_cached_tokens": 11196032,
+   "steps": 927,
+   "agent_cache_hit": 0.9278,
+   "dclean_withheld": {},
+   "branch_items_withheld": {
+    "semantic_unsupported": 29,
+    "off_topic_endpoint": 22,
+    "no_anchor": 1,
+    "anchor_hash_drift": 2,
+    "unknown_node": 2,
+    "write_claim_on_query_task": 7,
+    "already_delivered": 1
+   },
+   "branch_tool_calls_by_tool": {
+    "search_clean_graph": 286,
+    "trace_execution": 25,
+    "read_m0": 10
+   },
+   "branch_latency_s_median": 10.52,
+   "branch_triggers": {
+    "write_prep": 113,
+    "error": 78
+   },
+   "branch_triggers_suppressed": {
+    "task_start": 60,
+    "new_app": 98
+   },
+   "branch_semverify_calls": 48,
+   "branch_semverify_cost_usd": 0.010988,
+   "query_tasks (cc v2.1)": 18,
+   "branch_items_withheld_on_query_tasks": {
+    "anchor_hash_drift": 1,
+    "write_claim_on_query_task": 7,
+    "semantic_unsupported": 1,
+    "off_topic_endpoint": 2
+   }
+  },
+  "full_pledgemem_tc60 (Full v1)": {
+   "tasks": 60,
+   "verified": 155,
+   "withheld": 0,
+   "notes": 149,
+   "note_chars": 128088,
+   "backtraces": 0,
+   "flow_provenance": 39,
+   "begin_chars": 198197,
+   "dclean_delivered": 324,
+   "dclean_chars": 154958,
+   "branch_calls": 191,
+   "branch_llm_calls": 570,
+   "branch_tool_calls": 543,
+   "branch_items_proposed": 237,
+   "branch_items_verified": 200,
+   "branch_items_delivered": 122,
+   "branch_late": 20,
+   "branch_coalesced": 120,
+   "branch_dropped_at_end": 0,
+   "branch_parse_fail": 0,
+   "branch_block_chars": 55791,
+   "branch_cost_usd": 0.202496,
+   "tasks_with_branch_injection": 39,
+   "agent_prompt_tokens": 11747572,
+   "agent_cached_tokens": 10885760,
+   "steps": 890,
+   "agent_cache_hit": 0.9266,
+   "dclean_withheld": {},
+   "branch_items_withheld": {
+    "already_delivered": 78,
+    "no_anchor": 1,
+    "anchor_missing_sha": 3,
+    "anchor_hash_drift": 3
+   },
+   "branch_tool_calls_by_tool": {
+    "search_clean_graph": 500,
+    "trace_execution": 37,
+    "read_m0": 6
+   },
+   "branch_latency_s_median": 17.48
+  },
+  "full_llmclean_only_tc60": {
+   "tasks": 60,
+   "verified": 177,
+   "withheld": 0,
+   "notes": 186,
+   "note_chars": 137913,
+   "backtraces": 1,
+   "flow_provenance": 66,
+   "begin_chars": 200100,
+   "dclean_delivered": 330,
+   "dclean_chars": 149128,
+   "branch_calls": 0,
+   "branch_llm_calls": 0,
+   "branch_tool_calls": 0,
+   "branch_items_proposed": 0,
+   "branch_items_verified": 0,
+   "branch_items_delivered": 0,
+   "branch_late": 0,
+   "branch_coalesced": 0,
+   "branch_dropped_at_end": 0,
+   "branch_parse_fail": 0,
+   "branch_block_chars": 0,
+   "branch_cost_usd": 0,
+   "tasks_with_branch_injection": 0,
+   "agent_prompt_tokens": 9575925,
+   "agent_cached_tokens": 8864000,
+   "steps": 865,
+   "agent_cache_hit": 0.9257,
+   "dclean_withheld": {},
+   "branch_items_withheld": {},
+   "branch_tool_calls_by_tool": {},
+   "branch_latency_s_median": null
+  }
+ },
+ "v1_branch_regressions_in_v2": {
+  "5238afc_2": true,
+  "1c4bd27_2": true,
+  "476b213_2": false,
+  "476b213_3": false
+ },
+ "run_status": {
+  "ok": 60
+ }
+}

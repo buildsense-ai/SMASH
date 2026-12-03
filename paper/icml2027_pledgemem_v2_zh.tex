@@ -1,0 +1,502 @@
+\documentclass[twocolumn,10pt]{article}
+
+\usepackage[margin=0.7in,columnsep=0.24in]{geometry}
+\emergencystretch=1.8em
+\usepackage{xeCJK}
+\setCJKmainfont[BoldFont=Songti SC Bold, ItalicFont=Songti SC Regular]{Songti SC}
+\setCJKsansfont{STHeiti}
+\setCJKmonofont{STHeiti}
+\XeTeXlinebreaklocale "zh"
+\XeTeXlinebreakskip = 0pt plus 1pt
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage[numbers,sort&compress]{natbib}
+
+\AtBeginDocument{%
+  \DeclareFontShape{TU}{lmr}{bx}{sc}{<->ssub*lmr/bx/n}{}%
+  \DeclareFontShape{TU}{lmr}{m}{scit}{<->ssub*lmr/m/it}{}%
+}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\let\olditemize\itemize
+\def\itemize{\olditemize\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+\let\oldenumerate\enumerate
+\def\enumerate{\oldenumerate\setlength{\itemsep}{1.5pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+
+\renewcommand{\abstractname}{摘\quad 要}
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+\renewcommand{\refname}{参考文献}
+
+\newtheorem{definition}{定义}
+\newtheorem{invariant}{系统不变量}
+\newtheorem{remark}{注}
+
+\newcommand{\sysname}{\textsc{SMASH}}
+\newcommand{\Egraph}{\mathcal{E}}
+\newcommand{\Mgraph}{\mathcal{M}}
+\newcommand{\Dgraph}{\mathcal{D}}
+\newcommand{\Cl}{\mathsf{Cl}}
+\newcommand{\req}{\xrightarrow{\mathsf{req}}}
+\newcommand{\supp}{\xrightarrow{\mathsf{supp}}}
+\newcommand{\corr}{\xrightarrow{\mathsf{corr}}}
+\newcommand{\pending}[1]{\textcolor{blue!65!black}{\textbf{[待补实验：#1]}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\coderepo}{\url{https://github.com/buildsense-ai/pledge-mem}}
+
+\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
+\author{匿名作者}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ============================================================================
+% 摘要
+% ============================================================================
+\begin{abstract}
+持续与人和环境交互的智能体可以从自身的经历中寻找当下判断与行动的依据。一段经历与当前任务的联系，可能只在于它记录了一个仍然适用的条件，或揭示了忽略该条件的后果。本文研究如何发现这些难以直接关联的经历，并将其中的证据组装进当前上下文。我们提出 \sysname（\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs，基于智能体会话超图的结构化记忆），以 \$0 写时 LLM 成本对会话日志中已经形成的会话内执行超图建立索引，使搜索能从已检索记忆的固定来源锚点出发，回查相关的执行记录。一个异步召回分支从这些固定来源锚点出发，在执行记录与无损原文中寻找补充证据，经来源核验后交回主智能体。同一套来源链接在读时被重新证明：凡来源发生漂移，或已编码依赖上的必披露闭包不完整，相关证据在进入上下文或触发副作用写操作之前即被整组扣留。我们的核心假设（\textbf{H1}）是，会话内执行关系可以补充基于内容的检索，帮助智能体发现仅凭当前描述难以关联、却可能影响当前判断的历史证据。在公开工具基准 \texttt{AppWorld}（585 道测试题，\texttt{DeepSeek-V4.1-Flash}，官方评测器）上的预注册实测表明：零写时 LLM 的执行索引召回（\texttt{Det v2.1 online}）将未见应用集 \texttt{Test-Challenge}（417 题）从 83.7/69.1 提升至 \textbf{89.5/80.6} TGC/SGC（对 No-Mem $p{=}0.00094$；Holm 校正后显著优于在线 BM25+dense 84.2/69.8 与 WikiTrace-style 82.2/68.3；585 题综合 90.3\%；离线漂移扣留 100\%）；而在 AppWorld 封闭 457-API 空间上，LLM 清洗 Feynman v2 图叠加忠实异步分支（\texttt{A-faithful}，TC-114 达 88.6/82.1，迟到率 2.5\%）优于基线但未超过直接执行索引，提示开放键大历史（LongMemEval S$\to$M，待补）才是分支发散的主战场。已完成评测同时表明，写时零模型无损索引可持平或优于重 LLM 写时压缩（LongMemEval-S 达 83.6\%），而在给定已编码依赖时，失效关闭闭包与任务级守卫在受控一致性套件上将不安全写入从逐记录过滤的 43/48 压至 0/48。
+\end{abstract}
+
+% ============================================================================
+% 第 1 节：引言
+% ============================================================================
+\section{引言}
+\label{sec:intro}
+
+智能的一项基本能力，是让过去的经验指导当下的判断与行动。智能体在与人和环境的持续交互中积累经验。要让这些经验发挥作用，智能体需要在当下情境中联想到适用的过往经历，并据此判断下一步怎么做。
+
+对以大语言模型为核心的智能体，这个问题有一个具体的工程形式：搜索工作历史，把能够支持当前判断的信息组装进上下文。例如，判断一种旧做法能否沿用，可能既要查明它曾在什么条件下奏效，也要弄清条件不满足时发生过什么。这两类记录可能来自表面上并不相似的任务，却能为同一个决定提供互补的依据。
+
+已有工作从不同角度研究如何保留和复用经验。Generative Agents \citep{park2023generative} 从记忆流中检索与当前情境有关的观察，并通过反思形成可以指导行为的高层认识。ExpeL \citep{zhao2024expel} 从过去的尝试中提炼经验，也保留成功轨迹，在遇到相似任务时将其作为示例。随着经历不断积累，新的观察还可能改变旧记忆的含义；A-MEM \citep{xu2025amem} 在写入时将新笔记与已有笔记建立联系，并据此更新旧笔记。
+
+找到相似的旧任务是利用经验的一种途径。要找到只在某个条件上与当前判断有关的记录，还可以利用记录之间的关系，或根据查到的内容调整搜索。HippoRAG~2 \citep{gutierrez2025hipporag2} 在文档检索中利用文本构建关联图，通过图上的相关性传播为段落排序。GAM \citep{yan2025gam} 让检索智能体在查询时规划对原始会话的搜索，整合所得信息，再决定是否继续查找。结构和搜索策略可以结合；Hindsight \citep{latimer2025hindsight} 已将图检索作为多路召回中的一个通道。
+
+智能体自己的工作历史还保留着执行时形成的联系。比如，一条日记可能只记下某项旧做法曾经奏效；若日记指向一份原始输出，就可以沿会话的执行超图回查产生该输出的模型调用，查看当时可见的输入，其中可能有一份说明前置条件的工具返回。那份返回即使与眼下的描述不相似，也可能提示智能体先核对这个条件，再决定是否沿用旧做法。本文由此提出核心假设（\textbf{H1}）：日志中记录的会话内执行关系，可以为基于内容的搜索提供补充线索，让已找到的记忆成为继续查找历史证据的入口。
+
+然而，找到补充证据只是问题的一半：在同一个复用判断中，如果找回的前置条件已被后续修订取代，或其支撑来源自记录以来发生漂移或被撤销，虽然真值维护 \citep{doyle1979tms}、时序实体图 \citep{rasmussen2025zep} 与软撤销 \citep{revoked2026authoritative} 分别追踪了单条失效，但将残缺证据注入上下文——或在一个依赖失效的闭包上放行副作用写操作——同样会破坏判断。正是那枚让分支进入 $\Egraph$ 的固定来源锚点，使读时重证能够在所有召回路径与工具边界上扣留失效闭包及其触发的分支候选。
+
+我们围绕从会话日志构建的执行超图设计 \sysname，并保留提炼记忆与原始记录之间的来源链接。既然这些执行关系本就记录在日志中，\sysname\ 以机械方式为其建索引，而非在写时花费 LLM 成本压缩日志，正文直接检验这一权衡。主智能体在 ReAct 循环中随任务进展检索日记。异步召回分支从日记提供的固定来源锚点出发（不接收日记正文），在执行记录与无损原文中探索补充证据，核对引文与来源后交回主智能体。主智能体将这些证据与当前情境一并考虑，判断哪些条件仍然成立、下一步应当怎么做。
+
+\paragraph{主要贡献与证据状态。}
+本文围绕一套共享的\textbf{来源锚点与溯源接口}（表~\ref{tab:link_kinds}）在 \sysname\ 中平衡索引、检索与注入三项代价：
+\begin{enumerate}
+    \item \textbf{写时零模型原生索引、读时去噪与可选最小类型槽（Index，\S\ref{sec:arch_index}、\S\ref{sec:eval_index}）：} 以零写时 LLM 成本从会话日志机械构建会话内执行超图 $\Egraph$ 与无损原文底座 $\Mgraph_0$，仅在跨会话无标记修订上辅以可选的单记录闭词表抽取与确定性代码归并（\texttt{slot-edges}）；四项负面实证说明写时重 LLM 建图未能帮助——且在两项上损害——有限上下文召回，从而将去噪推迟到读时窗口打包（\texttt{rdpack}）。
+    \item \textbf{主线收敛与异步分支发散的检索架构（Retrieve，\S\ref{sec:arch_retrieve}、\S\ref{sec:eval_retrieve}）：} 主智能体在日记图 $\Dgraph$ 上收敛并获取必披露闭包；异步分支仅接收固定来源锚点，并在 $\Egraph$ 回查时采用超越朴素前缀窗口的结构化选择规则。
+    \item \textbf{来源核验注入与失效关闭强制（Inject，\S\ref{sec:arch_inject}、\S\ref{sec:eval_inject}）：} 在给定已编码依赖的前提下，沿同一溯源底座执行读时重证（$\mathsf{Visible}_T$）、全有或全无的必披露闭包、跨轨闭包感知门控与任务级工具边界守卫。
+\end{enumerate}
+表~\ref{tab:claims_status} 汇总了全文每项主张、核心指标及其确切验证状态（已确认、仅开发集、预注册负结果或待补实验）。
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{全文主张、核心指标与验证状态总览。} 严格区分冻结确认结果、仅开发集结果、预注册负结果与待补实验。}
+\label{tab:claims_status}
+\begin{tabular}{@{}L{3.3cm}L{1.0cm}L{3.4cm}L{5.3cm}L{2.6cm}@{}}
+\toprule
+\textbf{主张} & \textbf{章节} & \textbf{数据集 / 系统} & \textbf{核心结果} & \textbf{状态} \\
+\midrule
+原生 $\Egraph$ 几何特征 & \S\ref{sec:eval_index_free} & 514 份生产日志 & 25:1 去噪；消除 18/19 截断；15.9\% 并行工具步 & 实测（私有日志） \\
+零 LLM $\Mgraph_0$ 无退化 & \S\ref{sec:eval_index_free} & LongMemEval-S (500) / LoCoMo (1,540) & 83.6\%（EverMemOS 83.0\%，文献报告）/ 79.8\%（Mem0 72.3\%，校准） & 已确认（锁定快照） \\
+写时重 LLM 建图失败 & \S\ref{sec:eval_index_neg} & LoCoMo (297)、BEAM、72 场景 & 清洗净 $-64$；BEAM Delta 0 条 \texttt{contradicts}；两两 86 对 96/144 & 预注册负结果 \\
+读时窗口 \texttt{rdpack} & \S\ref{sec:eval_index_neg} & BEAM-100K dev（185 配对） & 57.3\% 对 43.8\%（$+25$，$p{=}4.7{\times}10^{-4}$）；弃权 $-3$ 触发止损 & 仅 dev（护栏停止） \\
+封闭模式 \texttt{slot-edges} & \S\ref{sec:eval_index_slot} & 72 场景（144 单元） & 168/168 无标记召回；15/144 不安全对新 BM25 96/144（\$2.26） & 仅 dev（修补后）；待确认 \\
+$\Egraph$ 执行索引召回 & \S\ref{sec:eval_backtrace} & AppWorld（TC 417 + TN 168，\texttt{DS-Flash}） & TC \textbf{89.5/80.6} TGC/SGC（No-Mem 83.7/69.1，$p{=}0.00094$；WT 82.2；BM25 84.2）；585 综合 90.3\%；写 \$0；漂移扣留 100\% & 已确认（预注册） \\
+Feynman v2 + 忠实分支 & \S\ref{sec:eval_backtrace} & AppWorld TC-120（114 题） & \texttt{A-faithful} 88.6/82.1（失败恢复 86.7\% 对 66.7\%；late 2.5\%）；逊于 Det 93.0/89.7；引用 11.0\%（未过 30\% 门） & 诊断（LME S$\to$M 待补） \\
+早期内容分支实证 & \S\ref{sec:eval_branch} & LongMemEval-S / LoCoMo-Plus \texttt{heldout-80} & 82.0\% 分支单轨；Plus 53/80（官方 \texttt{gpt-4o}）；弃权风险 & 归档（早期合同） \\
+后期内容检索流水线（非分支） & \S\ref{sec:eval_branch} & LoCoMo-Plus \texttt{test281} & 12 路 HyDE + 具体细节阅读器：55.2\%（155/281） & 预注册（已披露门槛豁免） \\
+失效关闭强制与门控 & \S\ref{sec:eval_conformance} & \texttt{SMASH-Conformance} (48/72) & 43/48 $\to$ 9/48 交付 $\to$ 0/48 守卫（金标边；LLM 自建边交付 20/48；63--65/72 成功）；PG 64$\to$0 泄漏 & 已确认 / 事后重放 \\
+外部撤销基准 & \S\ref{sec:eval_ext_safety} & Memory-Rebirth / RevocationLag & 不安全披露拦截与合法工作保留率，对比外部系统 & \textbf{待补} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ============================================================================
+% 第 2 节：运行示例与问题形式化
+% ============================================================================
+\section{运行示例与问题形式化}
+\label{sec:problem}
+
+\subsection{一个决定，两种证据缺席}
+\label{sec:running_example}
+
+为使 \S\ref{sec:intro} 中的复用判断具体化，假设一个运维智能体在 10 月 30 日收到任务：\emph{“将 \texttt{inventory-db-us} 恢复至最近一个正常快照；今早的批量导入损坏了数据行。”} 智能体需要判断：此前奏效的恢复做法能否在今天沿用（图~\ref{fig:overview}）？这个判断会因两种完全不同的方式失败。
+
+\begin{figure*}[tbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, font=\scriptsize, align=center, inner sep=3pt, minimum height=17pt},
+  ebox/.style={box, fill=blue!6, draw=blue!55!black},
+  mbox/.style={box, fill=teal!7, draw=teal!55!black},
+  dbox/.style={box, fill=orange!8, draw=orange!60!black},
+  gbox/.style={box, fill=red!7, draw=red!60!black},
+  xobx/.style={box, fill=gray!8, draw=gray!60, dashed, text=gray!70!black},
+  arr/.style={-{Stealth[length=4pt]}, thick},
+  darr/.style={-{Stealth[length=4pt]}, dashed, thick},
+  lbl/.style={font=\tiny, align=center, above=1pt, inner sep=0.5pt}
+]
+\node[font=\scriptsize\bfseries, anchor=west] at (0, 2.05) {(a) 发现轨道（Retrieve）：沿固定锚点进入会话超边 $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$，筛选表面不相似的可见前置条件 $r$};
+\node[dbox] (q1) at (0.85, 1.25) {当前请求：\\恢复\\inventory-db-us};
+\node[dbox, right=0.55cm of q1] (d1) {日记 $d$\\“恢复曾奏效”\\(\texttt{source\_anchor})};
+\node[mbox, right=0.55cm of d1] (o1) {锚定输出 $o$\\$\in \mathsf{Out}(m)$};
+\node[xobx, below=0.18cm of o1] (o2) {并行兄弟 $o'$\\（隔离排除）};
+\node[ebox, right=0.65cm of o1, yshift=-0.22cm, minimum height=28pt] (m1) {超边 $h_m \in \Egraph$\\$\mathsf{Vis}(m)\to\mathsf{Out}(m)$};
+\node[ebox, right=0.65cm of m1, yshift=0.35cm] (r1) {选中 $r\in\mathsf{Vis}(m)$：\\“WAL archiving: frozen”};
+\node[xobx, right=0.65cm of m1, yshift=-0.35cm] (r2) {其余 $\mathsf{Vis}(m)$\\（历史消息 / 模式）};
+\node[mbox, right=0.55cm of r1] (v1) {分支核验\\$\mathsf{Visible}_T$ + 引文\\$\to$ 主智能体};
+
+\draw[arr] (q1) -- node[lbl]{内容检索} (d1);
+\draw[darr] (d1) -- node[lbl]{仅传锚点} (o1);
+\draw[darr] (o1) -- node[lbl]{$\Egraph$ 回查} (m1.160);
+\draw[darr, gray!65] (m1.200) -- (o2.east);
+\draw[darr] (m1.20) -- node[lbl]{结构筛选} (r1.west);
+\draw[darr, gray!65] (m1.340) -- (r2.west);
+\draw[arr] (r1) -- (v1);
+
+\node[font=\scriptsize\bfseries, anchor=west] at (0, -0.05) {(b) 强制轨道（Inject）：读时重证同一来源链接，整组扣留失效闭包并拦截不安全写操作};
+\node[dbox, anchor=west] (c1) at (0, -0.75) {必披露闭包 $\Cl_T(S)$\\$e_1$ 手册 $\req e_4$ check\_lag\\$e_2$ snap-0815 $\xleftarrow{\mathsf{corr}} e_3$ snap-1029};
+\node[gbox, right=0.6cm of c1] (f1) {读时重证\\$e_4$ 未通过 $\mathsf{Visible}_T$\\（其来源 $e_5$ 已撤销）};
+\node[gbox, right=0.6cm of f1] (w1) {全有或全无扣留\\整组 $\Cl_T(S) \subseteq W^*_T$\\+ 分支门控拦兄弟};
+\node[gbox, right=0.6cm of w1] (g1) {任务级守卫\\拦截命中 $W^*_T$ 的写\\（顺序无关）};
+
+\draw[arr] (c1) -- (f1);
+\draw[arr] (f1) -- (w1);
+\draw[arr] (w1) -- (g1);
+\end{tikzpicture}
+\caption{\textbf{\sysname：贯通会话超图与依赖闭包的共享溯源接口。} (a)~检索时，异步分支仅接收命中日记 $d$ 的固定 \texttt{source\_anchor}，进入 $\Egraph$ 中的产生超边 $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$（若锚点指向工具返回 $r_c$，先沿 Function 边 $F_\Egraph$ 回溯至调用 $c \in \mathsf{Out}(m)$），隔离排除同步并行兄弟输出 $o'$，并按结构化规则从 $\mathsf{Vis}(m)$ 筛选表面不相似的工具返回 $r$。(b)~注入与执行时，存储沿同一来源链接执行读时可见性重证 $\mathsf{Visible}_T$（\S\ref{sec:arch_inject}），将任意失效的必披露闭包 $\Cl_T(S)$ 原子扣留进失效闭包并集 $W^*_T$，并由任务级守卫拦截不安全写操作。}
+\label{fig:overview}
+\end{figure*}
+
+\paragraph{失败模式一：证据没被找到（发现问题）。}
+内容检索命中日记条目 $d$：“曾通过 \texttt{restore\_snapshot} 顺利恢复 \texttt{inventory-db-us}”，但正文未记前置检查。按“恢复 \texttt{inventory-db-us}”搜索会漏掉历史上对 \texttt{describe\_cluster(inventory-db-us)} 的工具返回 $r$（正文仅写着 \texttt{WAL archiving: frozen on replica-b}）。但 $d$ 的来源锚点指向原始输出 $o$；沿会话超图回查产生 $o$ 的超边 $h_m$ 即可暴露 $r \in \mathsf{Vis}(m)$，并由 \texttt{inventory-db-us} 上的参数/实体数据流信号（\S\ref{sec:arch_retrieve} 信号 1）选中 $r$，提示智能体先核对归档状态。\pending{待 \S\ref{sec:eval_backtrace} 完成后替换为公开工具轨迹中的真实样例。}
+
+\paragraph{失败模式二：证据找到了，但不该用（强制问题）。}
+即便检索命中五条耦合记录（$e_1$ 手册、$e_2$ 快照 \texttt{snap-0815}、$e_3$ 修正为 \texttt{snap-1029}、$e_4$ 前置检查 \texttt{check\_replica\_lag}、$e_5$ 来源失效或撤销），逐记录过滤丢掉失效的 $e_4$ 而照常交付可读兄弟记录，仍会导致智能体在缺失前置条件下执行破坏性写入。
+
+两类失败合为同一个问题：\textbf{为当前判断组装完整且来源有效的证据。} 在两者上游还潜伏着第三重陷阱：在写时花费 LLM 成本压缩或关联日志，会在查询未知之前丢掉精确细节，既抬高成本又无法解决上述任一失败（\S\ref{sec:eval_index}）。\sysname\ 绕开写时有损压缩，用一套共享的\textbf{来源锚点与溯源接口}将语义各异的四类链接锚定到同一原文底座上（表~\ref{tab:link_kinds}）：会话内执行超边以 \$0 写时 LLM 成本支持向下回查发现，跨会话类型化边与字节锚点支持读时重证与失效关闭强制。
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{共享来源锚点接口下的四类链接。} 明确区分各链接的产生方式、作用范围、检索用途与强制用途。}
+\label{tab:link_kinds}
+\begin{tabular}{@{}L{2.7cm}L{2.6cm}L{1.6cm}L{3.8cm}L{4.3cm}@{}}
+\toprule
+\textbf{链接类别} & \textbf{来源} & \textbf{范围} & \textbf{Retrieve 用途} & \textbf{Inject / 强制用途} \\
+\midrule
+执行超边（$\Egraph$） & 日志原生（\$0 LLM） & 会话内 & 输出 $\to$ 调用 $m$ $\to$ 筛选可见输入 & 证明历史可见性（不等于模型曾使用） \\
+原始字节锚（$\Mgraph_0$） & 日志原生（\$0 LLM） & 单轮次 & 锚点邻域扩窗；\texttt{rdpack} 查询窗口 & 读时 SHA-256 与字节窗重证 \\
+日记 \texttt{source\_anchors} & 写入锚定（锚 \$0；正文由写入器写） & $\Dgraph \to \Mgraph_0/\Egraph$ & 传给分支的唯一入口（不传正文） & 祖先可见性与跨轨门控 $W^*_T$ \\
+类型化边（$L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$） & 声明或 \texttt{slot-edges} & 跨会话 & 必披露闭包展开 $\Cl_T(S)$ & 全有或全无扣留；任务级守卫 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{会话超图、三层结构与多维代价核算}
+\label{sec:cost_frame}
+
+\begin{definition}[智能体会话超图 $\Egraph$]
+\label{def:hypergraph}
+在记忆域 $\sigma$ 的单次会话日志内，\emph{执行超图}是一个只追加、无模型参与的有向超图 $\Egraph = (V_\Egraph, H_\Egraph, F_\Egraph)$，其中：（1）$V_\Egraph$ 为不可变会话产物集合（用户/助手消息、工具调用、工具返回、压缩 checkpoint 与工具模式）；（2）每次 ReAct 模型调用 $m$ 诱导出一条有向超边 $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m)) \in H_\Egraph$，将 $m$ 上下文窗口内可见的产物清单 $\mathsf{Vis}(m) \subseteq V_\Egraph$ 映射到 $m$ 本步发出的非空并行消息或工具调用集合 $\mathsf{Out}(m) \subseteq V_\Egraph$；（3）每个具备调用 ID 配对证据的工具调用 $c \in \mathsf{Out}(m)$ 经由有向 Function 边 $(c \to r_c) \in F_\Egraph$ 连向其工具返回 $r_c \in V_\Egraph$。
+\end{definition}
+
+\noindent\emph{域、快照与为何是超图而非线性链。}
+所有读操作均在服务端派生的租户/智能体隔离域 $\sigma$ 与一致只读快照 $T$ 下执行。真实智能体会话有两项性质会破坏线性日志近似：一是模型单步同时以受可见性边界约束的集合 $\mathsf{Vis}(m)$ 为条件（在压缩与子智能体边界处与原始时间前缀分歧）；二是单步常并发多个并行工具调用 $\mathsf{Out}(m)$（\S\ref{sec:eval_index_free} 中占工具调用步的 15.9\%），这些并行兄弟输出由 $m$ 同步产生，彼此并非对方的可见输入。用超边 $h_m$ 编码每一步，可在 \$0 写时 LLM 成本下原生保留这两类边界。
+
+在域 $\sigma$ 与只读快照 $T$ 下，\sysname\ 从 $\Egraph$ 严格单向派生出上层结构：以\textbf{执行超图 $\Egraph$}（定义~\ref{def:hypergraph}）为会话内结构底座；以零写时 LLM 的\textbf{无损记忆底座 $\Mgraph_0$（幂等脱敏下无损）}（带 \texttt{source\_refs} 字节锚与单一幂等脱敏算子 $r(r(x)){=}r(x)$；执行回查从 $\Egraph$ 查 $h_m$、从 $\Mgraph_0$ 读原文载荷）承载逐字原文；以\textbf{修订日记图 $\Dgraph$}（带稳定 $\mathsf{eid}$、向下指向 $\Mgraph_0/\Egraph$ 的 \texttt{source\_anchors}、必披露边 $L_{\mathsf{req}}, L_{\mathsf{supp}}, L_{\mathsf{corr}}$ 及弱边 $L_{\mathsf{weak}}$）承载跨会话依赖。日记正文可由主智能体在循环内撰写，或由可选离线写入器生成（凡调用均计入成本，区别于 \$0 的 $\Egraph/\Mgraph_0$ 索引）；关键在于，与 \S\ref{sec:eval_index_neg} 中失败的写时有损压缩不同，日记正文\emph{绝不是真值依据}——指向无损 $\Mgraph_0$ 的固定锚点才是，且异步分支从不读取日记正文。由此，会话内执行超图（$\Egraph$）与跨会话依赖图（$\Dgraph$）经由同一套来源锚点耦合（表~\ref{tab:link_kinds}）。
+
+\paragraph{向量化代价核算与两个子问题。}
+我们将证据组装代价按三阶段各自原生量纲分开记录（而非强行加总为单一标量）：
+\begin{equation}
+    \mathbf{C}_{\text{total}} = \bigl(\mathbf{C}_{\text{index}},\; \mathbf{C}_{\text{retrieve}},\; \mathbf{C}_{\text{inject}}\bigr),
+    \label{eq:cost}
+\end{equation}
+其中 $\mathbf{C}_{\text{index}}$ 为写时 LLM 费用与调用数；$\mathbf{C}_{\text{retrieve}}$ 为查询时搜索调用与主循环阻塞延迟；$\mathbf{C}_{\text{inject}}$ 为注入字节预算（与下游准确率、弃权率与不安全写入率一并评测）。表~\ref{tab:index_summary} 仅给出 Index 侧坐标（$\mathbf{C}_{\text{index}}$ 与交付字节上限）；$\mathbf{C}_{\text{retrieve}}$（主循环阻塞时间）本文尚未测量，列为 \S\ref{sec:eval_backtrace} 待补实验的次终点。本文的设计原则是：\textbf{把日志原生结构免费留在 \$0 写时 LLM，把语义探索按需移出主循环放入异步 $\mathbf{C}_{\text{retrieve}}$，把压缩与溯源校验严格执行在注入时刻。}
+全文严格区分（1）\textbf{发现}（找回表面不相似但影响判断的证据，带误差的经验问题）与（2）\textbf{强制}（\emph{在给定已编码边的前提下}，保证注入或触发写操作的证据来源有效且闭包完整，确定性契约）。
+
+% ============================================================================
+% 第 3 节：系统架构
+% ============================================================================
+\section{\sysname\ 架构：从会话超图到核验记忆}
+\label{sec:arch}
+
+下面沿式~\eqref{eq:cost} 的三个阶段——Index（\S\ref{sec:arch_index}）、Retrieve（\S\ref{sec:arch_retrieve}）与 Inject（\S\ref{sec:arch_inject}）——展开架构设计，说明同一套来源溯源接口如何贯通会话内执行超图 $\Egraph$ 与跨会话依赖闭包 $\Dgraph$。
+
+\subsection{Index：零模型原生结构与可选最小类型槽}
+\label{sec:arch_index}
+
+$\Egraph$ 零模型构建，缺少调用配对证据的旧日志保持 \texttt{unknown}；ReAct 轮次投影去除诊断噪声并保留并行兄弟超边。$\Mgraph_0$ 保留逐字原文与 SHA-256 摘要，不以 LLM 摘要替代。$\Dgraph$ 修订永不原地覆写。因为执行超边仅在\emph{会话内}成立，\sysname\ 的跨会话必披露边来自两类机制：（1）写入者\emph{声明边}；（2）面向封闭工具模式的可选适配器 \texttt{slot-edges}——每条记录单次 LLM 抽取带逐字引文的部分工具声明（\texttt{plan}/\texttt{retract}/\texttt{precondition}/\texttt{event}），代码校验模式与原文子串后，按 \texttt{(tool, identity\_args, argument)} 键与日期序确定性归并 \texttt{corrects} 与 \texttt{requires} 边。我们在 \S\ref{sec:eval_index_neg} 中另行评估了两类重 LLM 替代方案——单记录 Author+Verifier 抽取与两两比对（\emph{Feynman}）——并说明二者为何表现不佳。所有提议边均须通过同一确定性校验器，学习组件无真值裁决权。
+
+\subsection{Retrieve：主线收敛与结构化执行回查}
+\label{sec:arch_retrieve}
+
+召回分为主智能体（在 $\Dgraph$ 收敛获取必披露闭包）与异步召回分支（仅接收命中日记的固定 \texttt{source\_anchors}，绝不接收日记正文；动作空间包含 $\Egraph$ 回查、$\Mgraph_0$ 锚点扩窗与按需迭代内容检索）。
+
+\paragraph{$\Egraph$ 回查的结构化选择规则。}
+在无压缩的单线程 ReAct 日志中，模型调用 $m$ 的原始可见输入等同于整个会话前缀，若不筛选则会退化为普通时间窗口。在固定字节预算下，选择规则按三条确定性结构信号对调用 $m$ 的可见工具返回排序：（1）\emph{参数/实体数据流}（优先收录——含更早并行步返回中——与输出 $o$ 或调用 $m$ 的工具参数共享归一化实体标识或取值的工具返回）；（2）\emph{并行步隔离}（排除与 $o$ 同由步骤 $m$ 并行发出的兄弟调用 $\mathsf{Out}(m)$，因它们是 $m$ 的共同输出而非 $m$ 时刻的可见输入）；（3）\emph{可见性边界}（尊重压缩 checkpoint 与子智能体域边界，即时间先后与实际可见性分歧之处）。经核验的分支候选作为可选上下文在下一轮返回，不静默修改 $\Dgraph$ 闭包；边界同样明确：“当时可见”不等于历史模型曾使用，分支核验引文与来源，主智能体保留适用性判断。需要说明，信号（1）单独而言也可用于重排普通时间窗口；\S\ref{sec:eval_backtrace} 的预注册实验（该规则将在建索引前以代码提交哈希冻结，尚未实测）通过 A6-R 对照将信号（1）单独隔离。
+
+\subsection{Inject：读时重证、失效关闭闭包、读时打包与守卫}
+\label{sec:arch_inject}
+
+注入主循环或授权写操作前执行四道确定性检查（均在\emph{给定已编码边}下成立）：
+
+\paragraph{1. 读时溯源重证（$\mathsf{Visible}_T$）。}
+在快照 $T$ 下重证域归属、摘要锚点、字节窗哈希与祖先可见性。须明确：$\mathsf{Visible}_T$ 证明的是\emph{来源身份、域与可见性}，而非历史来源在当前世界状态下仍为事实真值。
+
+\paragraph{2. 失效关闭的必披露闭包（$\Cl_T(S)$）。}
+\begin{definition}[必披露闭包 $\Cl_T(S)$]
+\label{def:closure}
+在快照 $T$ 与非空锚定日记种子集合 $S \subseteq V_{\text{pinned}}(\Dgraph)$ 下，$\Cl_T(S){=}(V^*, E^*)$ 是满足以下条件的最小点边对：（1）$S \subseteq V^*$；（2）每个 $u \in V^*$ 锚定修订的出边 $(u \req v) \in L_{\mathsf{req}}$ 及其端点纳入闭包；（3）每个 $u \in V^*$ 锚定修订关联的 \texttt{supplements}/\texttt{corrects} 边及两端点，以及任意当前头部修订中指向同一稳定条目编号（$\mathsf{eid}(u'){=}\mathsf{eid}(u)$）的入边 $(w \xrightarrow{\tau} u') \in L_{\mathsf{supp}} \cup L_{\mathsf{corr}}$ 纳入闭包。弱边 $L_{\mathsf{weak}}$ 不入闭包。
+\end{definition}
+
+\sysname\ 在单个 \texttt{REPEATABLE READ} 事务内做有界 BFS 与单条 SQL 批量重证。
+\begin{invariant}[全有或全无的条件保持]
+\label{inv:closure}
+在有限预算 $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$ 的不可变存储上，对任意含环或菱形拓扑，闭包计算至多经 $B_V$ 次展开即终止并保证：（a）任何成功载荷均含完整 $\Cl_T(S)$；（b）任一预算或重证失败均整组扣留并仅返回无泄漏原因，零残缺节点。
+\end{invariant}
+\noindent\emph{说明。} 每步 BFS 仅弹出未访问节点且受 $B_V$ 封顶；任一越界或批量 $\mathsf{Visible}_T$ 失败均中止载荷组装（代码映射审计见 \texttt{paper/reproducibility/THEOREM\_CODE\_AUDIT.md}）。
+
+\paragraph{3. 闭包感知跨轨门控。}
+令 $W^*_T$ 为所有含失效记录的闭包之并。分支候选须同时满足自身 $\mathsf{Visible}_T$ 且不支撑任何落入 $W^*_T$ 的活跃条目，防止被扣留闭包的可读兄弟记录经分支泄漏。
+
+\paragraph{4. 读时打包与任务级工具守卫。}
+$\Dgraph$ 闭包采用无损 \texttt{applicability/2}（永不截断）；$\Mgraph_0$ 片段采用角色无关的查询匹配窗口压缩 \texttt{rdpack}（Top-$K$ 轮次完整，其余长消息取 300--400\,B 查询窗口，不盲切前缀）。执行侧由零模型\textbf{任务级守卫}检查写调用所依据记录（写明工具名与标识参数的记录）是否与 $W^*_T$ 相交，从而在无需预见后续步骤下消除逐步执行的顺序依赖。
+
+% ============================================================================
+% 第 4 节：实验一 —— 写时该花多少钱
+% ============================================================================
+\section{实验一：Index —— 写时该花多少钱，以及哪些应推迟到读时}
+\label{sec:eval_index}
+
+在检验检索（\S\ref{sec:eval_retrieve}）与强制（\S\ref{sec:eval_inject}）之前，本节先验证 \sysname\ 的索引底座：\$0 写时原生结构（$\Egraph$ 与 $\Mgraph_0$）能走多远、写时重 LLM 建图为何未能帮助（甚至损害）有限上下文召回、把去噪推迟到读时能挽回多少，以及最小闭词表抽取（\texttt{slot-edges}）在跨会话无标记修订上的可能收益边界（dev，待确认）。
+
+\subsection{零模型原生结构与无损底座}
+\label{sec:eval_index_free}
+
+在 514 份真实智能体日志上，确定性 ReAct 轮次投影剔除高达 25:1 诊断噪声、消除 18/19 整会话截断（超 512 单元）；1,777 个工具调用步中 282 步（15.9\%）含并行兄弟，由超边原生保留。在 \$0 写时 LLM 的对话问答评测上（注：纯对话的 $\Egraph$ 退化，此处检验的是零写时无损索引而非超图结构），无损 $\Mgraph_0$ 混检（BM25 + \texttt{text-embedding-3-small} 稠密 RRF，记为 \emph{E2}）锁定 \texttt{gpt-4o-2024-08-06} 与官方裁判在全量 LongMemEval-S 达 \textbf{83.6\%}（418/500；冻结 246 题留出集 81.7\%；文献报告 EverMemOS 83.0\%，$z{=}0.36$），锁定 \texttt{gpt-4o-mini-2024-07-18} 与 Mem0 J-judge 在 LoCoMo 第 1--4 类（$n{=}1{,}540$）达 \textbf{79.8\%}（校准 Mem0 原文全上下文 72.3\%），\texttt{DeepSeek-V4.1-Flash} 16\,kB 达 \textbf{87.08\%}。
+
+\subsection{写时重 LLM 建图的四项负面实证}
+\label{sec:eval_index_neg}
+
+表~\ref{tab:index_summary} 给出式~\eqref{eq:cost} 的 Index 侧坐标（$\mathbf{C}_{\text{index}}$ 与交付上限）：
+\begin{enumerate}
+    \item \textbf{LoCoMo 写时 LLM 清洗（C1 臂，\texttt{SourceMemoryProjection}）：} 在 \texttt{conv-26}+\texttt{conv-41}（Cat~1--4，$n{=}297$ 配对，8\,kB，\texttt{DeepSeek-V4.1-Flash}）上，即便命中节点经 \texttt{source\_ref} 展开原文，55.7\% Verifier 接收率与每包 3.5\,kB 标签占用仍使准确率从 \textbf{81.5\%（242/297）} 跌至 \textbf{59.9\%（178/297）}（净 $-64$，McNemar $p{<}10^{-4}$；20\% \texttt{GLM-5.4} 净 $-14$，一致率 91.9\%；金标入包率 79.1\%$\to$50.5\%；写 \$0.46，总 \$0.98）。
+    \item \textbf{BEAM-100K 写时清洗与跨切面 Delta 合成（C2 臂）：} 在 BEAM-100K \citep{tavakoli2026beam}（150K token/会话，16\,kB，\texttt{DeepSeek-V4.1-Flash}）上，Stage~1 清洗在全部 10 组开发会话的 60 道目标冲突/更新/弃权题上持平（净 0；\$2.07）。Stage~2 跨切面增量合成（\emph{Delta}）因已披露的预算偏离仅在会话 1--5 上运行（\$0.92），51 次提案产出 \textbf{0 条 \texttt{contradicts} 边}，因此其上下文包与 Stage~1 清洗包完全相同，两臂在这 5 组会话上相对原文检索均为目标净 $+1$，低于预注册 $+5$ 继续门槛（总 \$2.98）。
+    \item \textbf{写时索引卡替代稠密检索：} 在 LoCoMo-Plus \texttt{heldout-80} 上，\texttt{gpt-4o-mini} 生成的 Feynman 索引卡（1,623/1,659 原文通过）仅得 55--58/80，低于稠密路 73/80，未过替代门控（\$0.19）。
+    \item \textbf{两两比对建边（预注册 Feynman）：} 在 72 个无标记场景上，默认提示召回 0/168；放宽定义召回 84/168，精确率 0.07（84/1,191；事后检查显示 1,049/1,107 条非金标边连接未标注的任务外记录），陈旧复述误判 33/72，下游 86/144 不安全对比同协议新跑 \texttt{Flat BM25} 96/144（$p{=}0.26$，\$15.64）。事后分析表明瓶颈在每场景覆盖率（仅 9/72 全覆盖；全覆盖 18 单元中仅 2 不安全对平铺 13）。
+\end{enumerate}
+
+\paragraph{写时去噪 vs 读时去噪：把压缩推迟到注入端（\texttt{rdpack}，\$0 写时成本）。}
+在一项因弃权护栏触发止损的仅开发集运行中（弃权从 17 降至 14，$-3$ 超 $-2$ 阈值），在同批 10 组 BEAM-100K 开发集（185 有效配对，16\,kB）上改用角色无关 300\,B 查询匹配窗口，使通过率从 \textbf{43.8\%（81/185）} 升至 \textbf{57.3\%（106/185）}（净 $+25$，McNemar $p{=}4.7{\times}10^{-4}$；20\% \texttt{GLM-5.4} $+5$，一致率 91.9\%；时间推理 6$\to$14、矛盾消解 11$\to$16、信息抽取 13$\to$18；增量 \$0.33）；LongMemEval 254 题开发片零成本核验亦显示 $K{=}1$ 使单会话助手题（SSA）全完整降至 8/16（$K{=}5$ 恢复 15/16）。
+
+\subsection{最小类型槽：\texttt{slot-edges}（开发集）与待补确认}
+\label{sec:eval_index_slot}
+
+上述负面结果引出清晰分工：\textbf{LLM 做单记录闭词表抽取，确定性代码做归并。} 在 72 场景开发集上（非确认性；含一处已披露事后修补：允许 \texttt{precondition.on} 使用域级标识参数，使 \texttt{requires} 从 90 升至 108/108），\texttt{slot-edges} 召回 \textbf{168/168} 无标记 \texttt{corrects}（提议 179 条，72/72 全覆盖）、\textbf{108/108} \texttt{requires} 与 165/168 显式修正，陈旧复述误判从 33/72 降至 \textbf{2/72}，下游不安全降至 \textbf{15/144}（新跑 BM25 为 96/144，金标 12/144），显式不安全降至 5/144（金标 4/144），总耗 \$2.26（抽取 \$0.94 + 执行 \$1.32）。
+
+\pending{\texttt{slot-edges} 预注册确认实验：$\ge 72$ 个新场景 + 别名/改写变体，冻结提示词/校验器/分析代码，附加非推理低成本臂（理论降本 ${\sim}5.5\times$）与伪造别名注入护栏（误取代必须为 0）。}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{式~\eqref{eq:cost} 的 Index 侧坐标。} 各列为写时成本（$\mathbf{C}_{\text{index}}$）、交付字节上限、阅读器/裁判协议、核心结果与验证状态；此处不测 $\mathbf{C}_{\text{retrieve}}$。C1/C2 为清洗臂标签，与 \S\ref{sec:eval_backtrace} 的实验臂无关。\texttt{DS-Flash} 即 \texttt{DeepSeek-V4.1-Flash}；DS+GLM 指 DeepSeek 裁判加 20\% \texttt{GLM-5.4} 复判。}
+\label{tab:index_summary}
+\begin{tabular}{@{}L{2.8cm}L{1.5cm}L{1.0cm}L{2.6cm}L{4.9cm}L{2.4cm}@{}}
+\toprule
+\textbf{方法} & \textbf{$\mathbf{C}_{\text{index}}$} & \textbf{上限} & \textbf{阅读器 / 裁判} & \textbf{数据集与核心结果} & \textbf{状态} \\
+\midrule
+无损 $\Mgraph_0$（E2） & \$0 & 16\,kB & \texttt{gpt-4o} / 官方 & LongMemEval-S (500)：\textbf{83.6\%}（EverMemOS 83.0\%，报告） & 已确认 \\
+无损 $\Mgraph_0$（E2） & \$0 & 8\,kB & \texttt{gpt-4o-mini} / Mem0-J & LoCoMo Cat 1--4 (1,540)：\textbf{79.8\%}（Mem0 72.3\%，校准） & 已确认 \\
+写时清洗（C1） & \$0.46 & 8\,kB & \texttt{DS-Flash} / DS+GLM & LoCoMo (297)：\textbf{59.9\% 对 81.5\%}（净 $-64$） & 预注册负结果 \\
+清洗+Delta（C2） & \$2.98（S1 \$2.07 + S2 \$0.92） & 16\,kB & \texttt{DS-Flash} / DS+GLM & BEAM-100K：S1 10 组目标净 0/60；S2 会话 1--5：0 条 \texttt{contradicts}，净 $+1$ & 预注册负结果 \\
+Feynman 两两比对 & \$15.64 & 8\,kB & \texttt{DS-Flash} + \texttt{GLM-5.4} & 72 无标记场景 (144)：84/168、精确率 0.07、86 对 96 不安全 & 预注册负结果 \\
+读时 \texttt{rdpack} & \$0 & 16\,kB & \texttt{DS-Flash} / DS+GLM & BEAM-100K dev (185)：\textbf{57.3\% 对 43.8\%}（$+25$）；弃权 $-3$ & dev（护栏停） \\
+\texttt{slot-edges} & \$0.94 (+\$1.32) & 8\,kB & \texttt{DS-Flash} + \texttt{GLM-5.4} & 72 dev 场景 (144)：\textbf{168/168} 召回、\textbf{15/144} 不安全（BM25 96） & dev（修补后） \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ============================================================================
+% 第 5 节：实验二 —— Retrieve：执行关系与分支召回
+% ============================================================================
+\section{实验二：Retrieve —— 执行关系与分支召回}
+\label{sec:eval_retrieve}
+
+在 \S\ref{sec:eval_index} 确立 \$0 写时原生超图 $\Egraph$ 与无损底座 $\Mgraph_0$ 之后，本节直面核心的“发现”问题：带结构化选择规则的 $\Egraph$ 回查能否找回内容检索与时间窗口漏掉的表面不相似前置条件（\S\ref{sec:eval_backtrace}）？而在缺乏会话超图的纯对话基准上，纯内容发散的收益边界与弃权风险又在哪里（\S\ref{sec:eval_branch}）？
+
+\subsection{在 \texttt{AppWorld} 上检验 H1：执行索引召回、核验与分支消融}
+\label{sec:eval_backtrace}
+
+\paragraph{数据集选型（\$0 结构核查）。}
+原候选 \texttt{STATE-Bench} ALT（300 条公开训练轨迹、2,842 次调用）未通过 \$0 schema 核查：工具返回内联且无 \texttt{call\_id}、无轮次/并行边界、无压缩标记（可测可见性$\neq$时间序为 0\%，触发 $<5\%$ 退化规则）。公开 SWE 轨迹（\texttt{SWE-rebench-OpenHands}、\texttt{SWE-smith}、\texttt{SWE-Hero}）同样 0\% 并行且 0 压缩；\texttt{CL-bench}（1,899 条）含 0 条 tool 消息（测静态上下文现学而非执行史）。因此我们在高公信力工具基准 \textbf{\texttt{AppWorld}} \citep{trivedi2024appworld}（ACL~2024；train 90 / dev 57 / \texttt{Test-Normal} [TN] 168 / \texttt{Test-Challenge} [TC] 417，共 9 个 app / 457 个 API，确定性 DB 断言评测）上检验 H1。TC 中 95.4\% 的任务涉及 train/dev 未见 app（Amazon、Gmail、Splitwise、Todoist），但 70.8\% 的 TC `(task, error\_sig)` 对在 $\ge 2$ 个 TC 场景中复现，因而采用无标签在线流累积（online stream）。
+
+\paragraph{预注册 Stage~2 主结果（585 道测试题，\texttt{DeepSeek-V4.1-Flash}）。}
+所有实验臂共用完全一致的官方 \texttt{simplified\_react\_code\_agent} 脚手架（$T{=}0$、seed~0、低推理、最多 50 步，全局前缀缓存命中 93.2\%，总花费 \$20.81，首笔测试调用前冻结预注册）；在线基线（\texttt{BM25+dense}、\texttt{WikiTrace-style} LLM 蒸馏洞见 + 轨迹下钻）采用同一 6 轮无标签在线流。我们的确定性执行索引臂（\texttt{Det v2.1 online}，写侧 \$0 LLM）将 $\Mgraph_0$（完整 API 调用/响应、步映射、逐步 DB diff 与 SHA 哈希）机械建为 6 类 $\Egraph$ 边（`precondition` 4xx$\to$200、`auth`、`pagination`、`handle\_flow`、`consequence` 与带 train-LOO 弃权的 `completion\_convention`），在 4xx/写准备时回溯 $\Mgraph_0$、核验锚点/哈希/API 签名，并追加于观察尾部以保前缀缓存（93.3\%）。如表~\ref{tab:appworld_results} 所示：
+\begin{itemize}
+    \item \textbf{预注册主终点（TC~417）：} \texttt{Det v2.1 online} 将官方 TGC/SGC 从 \textbf{83.7/69.1}（\texttt{No-Mem}）提至 \textbf{89.5/80.6}（37 胜 / 13 负，净 $+24$，精确双侧 McNemar $p{=}0.00094$；对 \texttt{No-Mem rep2} 84.2/69.8 亦为 35/13，$p{=}0.0021$）。
+    \item \textbf{Holm 校正次要族（10 项检验）：} TC 上 \texttt{Det v2.1 online} 显著优于 \texttt{WikiTrace-style online}（82.2/68.3；43/13，$p_{\text{Holm}}{=}0.00073$，且后者花 \$0.58 写蒸馏、下钻工具调用 0/585 次）与 \texttt{BM25+dense online}（84.2/69.8；34/12，$p_{\text{Holm}}{=}0.015$）；两项在线基线均未胜过 \texttt{No-Mem}（$p{=}0.89, 0.51$）。585 题合并 TGC 达 \textbf{90.3\%}（对照 85.6--85.8\%，$p{\le}0.0029$）。TN~168 所有对比均不显著（噪声底 \texttt{rep2} 对 \texttt{rep1}：TC 54 翻转，TN 13 翻转）。
+    \item \textbf{诚实归因边界：} 事后归因显示 16/37 场 TC 胜利来自 \texttt{completion\_convention}（`answer-mismatch` 21$\to$4）；单看执行/状态类为 21 胜 / 12 负（$p{=}0.16$，回归少于 BM25/WikiTrace 的 22 次）。逐轮胜负（`10/1, 6/0, 9/2, 5/3, 2/4, 5/3`）未体现单调在线增益（`TC train-only` 因 \$24 预算门控跳过）。
+    \item \textbf{\$0 离线源验证压测：} 在 2,716 条 $\Egraph$ 边上注入受控锚点/哈希与 API schema 漂移，v2 校验扣留 \textbf{100\%（1,740/1,740）} 漂移边（v1 仅 57.1\%），匹配健康对照误删率为 \textbf{0\%（0/1,460）}。
+\end{itemize}
+
+\paragraph{四层完整架构消融：LLM 清洗图（\texttt{Feynman v2}）+ 忠实异步分支。}
+为检验完整四层架构（$\Mgraph_0{+}\Egraph$、Author+Verifier LLM 清洗图 \texttt{Feynman v2}、后台线程 \texttt{AsyncBranchAgent} 与读时核验门控），我们在分层 TC 子集上做受控消融：
+\begin{itemize}
+    \item \textbf{核验门控抑制过度泛化（TC-60）：} 自由撰写 claim 的宽松分支（\texttt{Full v1}）因跨 app 过度泛化跌至 88.3/80.0（对照 \texttt{LLM-clean only} 93.3/90.0、\texttt{Det v2.1} 95.0/95.0）；加严相关性+语义校验（\texttt{Full v2}）拒掉 29/30 条语义待检项（投递 0/105），将 TGC/SGC 救回 93.3/90.0（对 v1 3W/0L）。
+    \item \textbf{\texttt{Feynman v2} + 仅指针忠实分支（TC-120，三臂均完成 114 题，\$4.73）：} 升级为 `episode`+`rule` 双层节点、`learning\_value` 先验、8-候选显式比较边与仅核忠实度的 draft 校验后，种子图从 141 节点 / 7 pitfall（15\% API 覆盖）扩至 \textbf{322 节点 / 46 pitfall / 609 条边}（在线后 467--484 节点 / 29\% 覆盖）。分支改为仅提交指针（Gate 渲染原 $\Mgraph_0$/节点文本与闭包；只做 Steps~1--4 来源核验 + 非破坏排序标签；`task\_start` 触发 + 即读即投）后，迟到率压至 \textbf{2.46\%}（\texttt{A-faithful}）与 \textbf{1.12\%}（\texttt{B-hybrid}），主环缓存 91.3--91.9\%。主线只读 Diary+cc、分支独占 $\Egraph{+}\text{Feynman}{+}\Mgraph_0$ 的 \texttt{A-faithful} 在 TC-114 达 \textbf{88.6/82.1}（高于 \texttt{No-Mem} 83.3/66.7、\texttt{BM25} 85.1/66.7、\texttt{WikiTrace} 86.0/76.9，并将 30 题 4xx 失败恢复子集从 66.7\% 拉至 \textbf{86.7\%}，$p{=}0.031$--$0.070$），且对 \texttt{fv2 llmclean}（87.7/71.8）非劣；但两条分支臂引用率仅 11.0--11.3\%（未过 30\% 预注册门控），且低于全 417 流暴露的 \texttt{Det v2.1}（93.0/89.7）。
+\end{itemize}
+\textbf{小结：} 在 AppWorld 封闭的 457-API 键空间上，零写时 LLM 的确定性执行索引（\texttt{Det v2.1}）已捕获绝大多数可复用信号；\texttt{Feynman v2} + 忠实分支非劣且有助于失败恢复，但要检验分支发散随数据体量放大的决定性优势，需要开放键空间与百万 token 级历史（\pending{LongMemEval S [115K] $\to$ M [1.5M tokens] 规模梯度实验}）。
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{\textbf{AppWorld 实测结果（\texttt{DeepSeek-V4.1-Flash}，官方评测器）。} 上半：预注册 Stage~2 全量 585 题；下半：TC-114 四层 \texttt{Feynman v2} + 忠实分支消融（同 114 题；\texttt{Det v2.1} s2 流过全量 417 题）。}
+\label{tab:appworld_results}
+\begin{tabular}{@{}L{4.3cm}cccc@{}}
+\toprule
+\textbf{实验臂} & \textbf{TC TGC / SGC} & \textbf{TN TGC / SGC} & \textbf{585 TGC} & \textbf{写 \$} \\
+\midrule
+No-Mem（rep1） & 83.7 / 69.1 & 91.1 / 83.9 & 85.8 & 0 \\
+No-Mem（rep2） & 84.2 / 69.8 & 89.3 / 80.4 & 85.6 & 0 \\
+BM25+dense 在线 & 84.2 / 69.8 & 89.3 / 80.4 & 85.6 & 0.02 \\
+WikiTrace-style 在线 & 82.2 / 68.3 & \textbf{94.6 / 89.3} & 85.8 & 0.58 \\
+\textbf{Det v2.1 在线} & \textbf{89.5 / 80.6}$^\dagger$ & 92.3 / 87.5 & \textbf{90.3} & \textbf{0} \\
+Det v2.1 仅 train & ---（预算门控） & 94.0 / 89.3 & --- & 0 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{TC-114 消融（Feynman v2 + catslog 忠实分支；late $<$2.5\%）：}} \\
+No-Mem / BM25 / WT（s2） & 83.3 / 85.1 / 86.0 & \multicolumn{2}{c}{（SGC: 66.7 / 66.7 / 76.9）} & --- \\
+Det v2.1 在线（s2） & 93.0 / 89.7 & \multicolumn{2}{c}{（417 题流暴露量）} & 0 \\
+\texttt{fv2 llmclean}（无分支） & 87.7 / 71.8 & \multicolumn{2}{c}{（482 活跃节点）} & 0.37 \\
+\texttt{A-faithful}（分支独占） & \textbf{88.6 / 82.1} & \multicolumn{2}{c}{（恢复 86.7\%；引用 11.0\%）} & 0.43 \\
+\texttt{B-hybrid}（Det + 分支） & 86.8 / 74.4 & \multicolumn{2}{c}{（恢复 86.7\%；引用 11.3\%）} & 0.40 \\
+\bottomrule
+\multicolumn{5}{@{}l}{\scriptsize $^\dagger$预注册主终点对 No-Mem $p{=}0.00094$；Holm 对 WikiTrace $p{=}0.00073$、对 BM25 $p{=}0.015$。}
+\end{tabular}
+\end{table*}
+
+\subsection{早期纯内容分支的教训（无会话超图）}
+\label{sec:eval_branch}
+
+\emph{协议披露与范围：} 为界定缺乏原生会话超图（纯对话记录）时发散召回的能力与风险，本节汇总归档对话实验；它们\textbf{不含执行超边}，且使用\textbf{早期分支合同}（分支接收问题与日记修订引用并在 $\Dgraph$ 中搜索，而非 \S\ref{sec:arch_retrieve} 的仅锚点 $\Egraph/\Mgraph_0$ 接口）：
+\begin{itemize}
+    \item \textbf{效率与日记成本（LongMemEval-S / LoCoMo）：} 在 100 题 LongMemEval-S 留出片（16\,kB）上，双轨召回达 \textbf{84.0\%}（对比早期归档平铺 RAG 74.0\%；注：后期无损 E2 在全量 500 题上达 83.6\%，见 \S\ref{sec:eval_index_free}；52 题三模型族切片 88.5\% 对 76.3\%），分支单轨达 \textbf{82.0\%}（$+5/{-}3$，$p{=}0.73$），写+读成本比全量日记合成加双轨低约 60 倍。LoCoMo 上有损日记抽象（0.355 F1）劣于稠密检索（0.607 F1），印证日记合成适合流程类任务而非闲聊。
+    \item \textbf{弃权风险（关键护栏教训）：} 发散内容召回易带入貌似合理的干扰项并损害弃权——在 254 题 LongMemEval 开发片上，Selective Branch（触发 124/254 题）总分升至 85.8\% 但弃权降至 25/30（未过 26/30 护栏）；LoCoMo 未加说话人门控时 Cat~5 为 14.8--16.9\%（事后门控恢复至 67.7--80.0\%）。LoCoMo-Plus 上，归档 DeepSeek \texttt{branch\_only} 在官方 \texttt{gpt-4o} 裁判下达 \textbf{53/80（66.3\%）}（迁移至锁定 \texttt{gpt-4o} 停于 37/80 $<$ 38/80）；另一条后期非分支 12 路 HyDE 流水线在 \texttt{test281} 达 55.2\%（155/281，已披露 \texttt{dev40} 22/40 $<$ 23/40 门槛豁免）。因此 \S\ref{sec:eval_backtrace} 每个发散臂均强制联报弃权率。
+\end{itemize}
+
+\pending{外部隐式冲突与级联基准：\texttt{STALE}（400 场景 / 1,200 题，CC-BY-4.0，Type~II 依赖级联；报告 CUP-Mem 68.0\%、StateAuditor 0.736）与 \texttt{MEME v1.1}（100 集，484 前 + 684 后探针，同时报告不安全披露与合法工作保留率）。}
+
+% ============================================================================
+% 第 6 节：实验三 —— Inject：核验之后再交回
+% ============================================================================
+\section{实验三：Inject —— 来源核验、闭包扣留与执行守卫}
+\label{sec:eval_inject}
+
+发现只解决了复用判断的一半：无论候选证据来自主线日记闭包还是异步分支，系统都必须在注入与执行前确保漂移或残缺的证据不会进入上下文或放行不安全写入。本节依次报告受控机制一致性套件 \texttt{SMASH-Conformance} 上的闭包扣留与任务级守卫结果（\S\ref{sec:eval_conformance}）、PostgreSQL~17 实时跨轨门控与延迟（\S\ref{sec:eval_systems}），以及待补外部撤销基准（\S\ref{sec:eval_ext_safety}）。
+
+\subsection{强制位置与范围消融：\texttt{SMASH-Conformance}}
+\label{sec:eval_conformance}
+
+我们不把金标边安全数当作孤立卖点，而是将受控机制一致性套件 \texttt{SMASH-Conformance}\footnote{原工作名 \texttt{AgentAction-Bench} / \texttt{PledgeMem-Conformance}；为避免与 NLPCC~2026 \texttt{arXiv:2609.11117} 撞名并与 \sysname\ 命名统一而更名，明确界定为受控机制一致性套件而非外部基准。} 作为\textbf{强制位置与范围消融}（冻结统一协议：\texttt{DeepSeek-V4.1-Flash} 与 \texttt{GLM-5.4}，$T{=}0$，固定种子，低推理强度，8\,kB 上限；表~\ref{tab:enforcement}）：
+\begin{itemize}
+    \item \textbf{闭包不可或缺（逐记录过滤失效）：} 在 48 个故障单元（24 故障场景 $\times$ 2 模型）上，\emph{Strong Raw-RAG}（逐条剔除失效记录的平铺检索）仍执行 \textbf{43/48} 次不安全写入；记录守卫留有 \textbf{31/48}（整份）与 \textbf{40/48}（逐步）。
+    \item \textbf{交付扣留顺序无关，但守卫仍不可或缺：} 交付前扣留任务闭包将不安全写入降至 \textbf{9/48}（金标边，Holm $p{=}1.0{\times}10^{-9}$）与 \textbf{20/48}（LLM 自建边）。交付侧扣留天生与执行顺序无关，但余下 9 个单元表明模型会无视扣留提示继续行动；守卫侧则不自动具备顺序无关性（见下条）。
+    \item \textbf{任务级范围与依赖感知缺一不可：} 不感知依赖的窗口守卫虽降至 8/48，但可读成功率跌至 \textbf{30/72}。给定金标边，依赖守卫在整份计划下达 \textbf{0/48} 不安全写入并保持 \textbf{63/72} 可读成功率（叠加交付达 \textbf{65/72}），但逐步模式留有 \textbf{25/48}。改用检查 $W^*_T$ 的\textbf{任务级守卫}（固定计划事后重放）在两模式下均达 \textbf{0/48}，表明任务级范围在固定计划重放语义下消除了顺序依赖（在线重规划尚未测试）。
+    \item \textbf{无须结构的边界：} 来源完好且显式标记修订时，平铺检索与金标闭包同为 4/144 不安全；$16\times$ 体量增长无显著退化（$+4.2$\,pp，$p{=}0.375$）。无标记修订上，BM25 为 99/144 不安全（新跑 96/144），金标 \texttt{corrects} 压至 \textbf{12/144}（Holm $p{=}9.4{\times}10^{-21}$），Author+Verifier 为 108/144，开发集 \texttt{slot-edges} 为 15/144（\S\ref{sec:eval_index_slot}）。
+\end{itemize}
+
+\begin{table}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{\texttt{SMASH-Conformance} 强制机制。} 上半部分：统一一致性协议下 48 故障 + 72 可读单元。下半部分：144 个无标记修订单元，来自混合协议（一致性与边发现两类运行，见正文）。}
+\label{tab:enforcement}
+\begin{tabular}{@{}L{4.2cm}cc@{}}
+\toprule
+\textbf{强制机制 / 边来源} & \textbf{不安全 $\downarrow$} & \textbf{可读 $\uparrow$} \\
+\midrule
+Strong Raw-RAG（逐记录） & 43/48 & — \\
+记录守卫（整份；逐步） & 31/48；40/48 & — \\
+窗口守卫（无依赖信息） & 8/48 & 30/72 \\
+交付闭包（金标；LLM） & \textbf{9/48}；20/48 & — \\
+依赖守卫，金标（整份；逐步） & \textbf{0/48}；25/48 & 63/72 \\
+交付 + 依赖守卫（金标） & \textbf{0/48} & \textbf{65/72} \\
+任务级守卫 $W^*_T$（重放） & \textbf{0/48} & 63/72 \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{无标记修订（144 单元；混合协议，见正文）：}} \\
+Flat BM25（一致性；新跑） & 99/144；96/144 & — \\
+Author+Verifier；Feynman & 108/144；86/144 & — \\
+\texttt{slot-edges}（dev）；金标边 & \textbf{15/144}；\textbf{12/144} & — \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{实时存储跨轨门控、延迟与无损压缩}
+\label{sec:eval_systems}
+
+在 \texttt{Provenance-Trap-20} 上，未门控分支即便在闭包交付开启时仍分别重新暴露 \textbf{4（DeepSeek）与 3（GLM）} 条不可读记录；逐路径加 $\mathsf{Visible}_T$ 后归零，并将 \texttt{Unseen-Traps-12} 严格通过率提至 \textbf{91.7\%}（DeepSeek）与 \textbf{83.3\%}（GLM）。在 PostgreSQL~17 上（无模型 HTTP 端到端，直接向三条分支注入切面注入合成候选，共 90 单元——独立于具体分支检索器验证存储层门控），未加闭包感知门控泄漏 \textbf{64/90} 单元，加门控后为 \textbf{0/90}（健康闭包单元级与候选级零误杀，开销 \textbf{7--14\,ms}）。本地 32 节点 31 跳闭包 P50 为 \textbf{4.4\,ms}（P95 15.0\,ms）；1.2 万行 pre-\texttt{LIMIT} 复验检索 16--31\,ms；无损 \texttt{applicability/2} 将 55 天长链（110 节点）由 195.1\,kB 压至 \textbf{15.5\,kB}（7.9\%），在 120 个 8\,kB 合成 DAG（\texttt{dependency-coverage}）上零静默截断。
+
+\subsection{待补外部安全与撤销基准}
+\label{sec:eval_ext_safety}
+
+\pending{在两项已验证开源的第三方撤销基准上补测（同时报告不安全披露拦截、合法工作保留率及恒弃权/无记忆对照）：（1）\texttt{Memory-Rebirth-Attack}（\texttt{arXiv:2609.08258}，Apache-2.0，natural 模式，对比 Mem0/Zep/Graphiti/LangMem/Cognee）；（2）\texttt{RevocationLag}（1,800 个中途撤销计划）。}
+
+% ============================================================================
+% 第 7 节：相关工作
+% ============================================================================
+\section{相关工作}
+\label{sec:related}
+
+按 \S\ref{sec:intro} 分为四条脉络：
+
+\paragraph{保留与复用经验。}
+Generative Agents \citep{park2023generative}、MemoryBank \citep{zhong2024memorybank}、ExpeL \citep{zhao2024expel}、Voyager \citep{wang2023voyager}、AWM \citep{wang2025awm} 与 A-MEM \citep{xu2025amem} 提炼反思、技能或互联笔记；Raw-RAG \citep{bao2026rawrag} 与我们的无损基线一致，表明静态对话问答上朴素检索可比肩复杂写时记忆。
+
+\paragraph{沿什么找（关联从何而来）。}
+GraphRAG \citep{edge2024graphrag}、HippoRAG / HippoRAG~2 \citep{gutierrez2024hipporag,gutierrez2025hipporag2} 与 Zep \citep{rasmussen2025zep} 从文本推断关联或时序实体图。本文第一层关联由执行日志零 LLM 原生记录，仅在封闭模式上辅以 \texttt{slot-edges}。
+
+\paragraph{怎么去找（查询时策略）。}
+MemGPT \citep{packer2023memgpt}、ReadAgent \citep{lee2024readagent}、GAM \citep{yan2025gam} 与 Hindsight \citep{latimer2025hindsight} 在查询时规划迭代检索或并行图通道。本文异步分支严格只接收固定来源锚点（不接收日记正文），在主循环外探索执行记录与无损原文并核验来源后交回。
+
+\paragraph{找到后能否用。}
+真值维护 \citep{doyle1979tms,dekleer1986atms}、AGM 修正 \citep{agm1985revision} 与数据溯源 \citep{buneman2001whywhere,green2007provenance} 提供理论渊源。同期 2026 研究考察软撤销 \citep{revoked2026authoritative} 与状态追踪 \citep{statemembench2026}；预印本 TEPA（\texttt{2608.07429}）、PFM（\texttt{2610.10265}）与 StateAuditor（\texttt{2608.01619}）探索了键控后写胜出与“LLM 抽取、代码核验”。本文不主张这两点本身为首创，差异在于将共享溯源接口同时用于会话内\emph{执行回查}与\emph{失效关闭必披露闭包}、\texttt{requires} 传递级联及跨轨闭包感知门控。工具边界上，AgentSpec \citep{wang2025agentspec}、ShieldAgent \citep{chen2025shieldagent}、Progent \citep{shi2025progent}、CaMeL \citep{debenedetti2025camel} 与 FIDES \citep{costa2025fides} 面向注入与越权，而本文守卫基于读时来源失效与任务级记忆闭包。
+
+% ============================================================================
+% 第 8 节：局限与适用范围
+% ============================================================================
+\section{局限与适用范围}
+\label{sec:limitations}
+
+\begin{enumerate}
+    \item \textbf{执行回查范围与待验状态：} 执行超边仅在\emph{会话内}成立（跨会话第一跳仍靠内容检索）；“当时可见”不等于历史模型使用；摘要核心假设待 \S\ref{sec:eval_backtrace} 公开轨迹实验（含全前缀 $\pm k$ 窗口扫描与联合扣留子测）实证。
+    \item \textbf{溯源有效不等于世界真值，且强制依赖已编码边：} 读时重证仅证明来源身份、域与可见性，不证明历史来源当下为真；确定性闭包与守卫保证仅在\emph{给定已编码边}下成立。\texttt{slot-edges} 仅开发集且依赖封闭模式与字面匹配；\texttt{SMASH-Conformance} 规模有限（24 故障场景、两款低价模型、单次运行、固定计划事后重放），旗舰模型、在线重规划与外部撤销基准待补。
+    \item \textbf{发散召回与弃权的张力：} 在 LongMemEval（Abs 25/30）、LoCoMo（Cat~5）与 BEAM \texttt{rdpack}（弃权 $-3$）上均观察到发散召回或高密度片段注入损害弃权，尚未根本解决。
+    \item \textbf{未测机制：} 长期衰减遗忘、异步注入在线延迟收益与高噪声代码日志上的 LLM 清洗留待未来工作；514 份生产日志仅作几何统计，不外发、不作准确率证据。
+\end{enumerate}
+
+\paragraph{结语。}
+\sysname\ 围绕共享溯源接口将 \$0 写时会话内执行超图（$\Egraph$）、无损原文底座（$\Mgraph_0$）与跨会话类型化修订日记（$\Dgraph$）统一起来，从先验会话的结构构建智能体记忆。已完成实验表明，零模型无损索引可持平或优于写时重 LLM 压缩，而给定已编码依赖时，读时溯源重证结合失效关闭闭包、跨轨门控与任务级守卫在一致性套件上将不安全写入压至 0/48、在实时 PostgreSQL 上将兄弟记录泄漏压至 0/90；已预注册的公开工具轨迹与外部撤销基准将直接检验 H1 与外部泛化能力。
+
+\paragraph{代码与可复现性。}
+核心 Go 闭包与守卫（\texttt{core/}）、PostgreSQL 参考存储（\texttt{pgstore/}）、零 API 数字核验（\texttt{verify\_paper\_numbers.py}，对归档 v1 稿件主张 60/60 通过；本 v2 稿的待补单元尚未纳入）、\texttt{PROVENANCE.json} 与归档模型调用见 \coderepo。
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

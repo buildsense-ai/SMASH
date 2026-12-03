@@ -1,12 +1,16 @@
-# PledgeMem
+# SMASH
 
 [English](README.md)
 
-**PledgeMem**：**P**rovenance-**L**inked **E**pistemic **D**ependency **G**raph **E**nforcement for agent **Mem**ory（基于来源关联的认知依赖图强制执行的智能体记忆）。记忆只交给智能体它仍然担保得了的内容：一条记录要么连同它依赖的全部记录一起交付，要么整体扣留。
+**SMASH**：**S**tructured **M**emory from **A**gent **S**ession **H**ypergraphs（基于智能体会话超图的结构化记忆）—— *Agent Memory from the Structure of Prior Sessions*（原仓库名 **PledgeMem**）。SMASH 在共享溯源接口上将原生会话内执行超图、无损原文底座与带类型修订日记统一起来：记忆只交给智能体它仍然担保得了的内容——一条记录要么连同它依赖的全部记录一起交付，要么整体扣留。
 
-本仓库包含复现以下论文所需的代码、归档证据和脚本：
+本仓库包含复现以下论文稿件所需的代码、归档证据和脚本：
 
-> **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
+> **SMASH: Structured Memory from Agent Session Hypergraphs**
+> *Agent Memory from the Structure of Prior Sessions*
+> （[v2 英文 PDF](paper/icml2027_pledgemem_v2.pdf) · [v2 中文 PDF](paper/icml2027_pledgemem_v2_zh.pdf)）
+>
+> 归档 v1 稿件（PledgeMem）：**Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
 > （[英文 PDF](paper/icml2027_pledgemem.pdf) · [中文 PDF](paper/icml2027_pledgemem_zh.pdf)）
 
 使用工具的智能体依据早期会话写下的记忆行事。当任务所依赖的某条记录未通过校验时，即便检索过滤掉这条失效记录，在 48 个故障单元中仍有 43 个执行了不安全的写操作。必须强制执行的是**任务的带类型依赖闭包**，而且检查必须覆盖整个任务，而不只是单次调用：

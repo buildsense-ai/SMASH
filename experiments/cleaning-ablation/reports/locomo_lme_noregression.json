@@ -1,0 +1,207 @@
+{
+  "catslog_commit": "d08346d7",
+  "criteria": {
+    "fail_net_le": -15,
+    "glm_net_ge": -3,
+    "pass_net_ge": -7,
+    "window_recall_tolerance_pp": 3
+  },
+  "deviations": [],
+  "diagnostics": {
+    "A1_mean_label_bytes": 3467,
+    "accepted_nodes": {
+      "conv-26": 190,
+      "conv-41": 278
+    },
+    "gold_all_in": {
+      "A0_pack": 238,
+      "A1_pack": 152,
+      "n": 301,
+      "top12_node_turns": 139
+    },
+    "mean_turns_per_pack": {
+      "A0": 37.0,
+      "A1": 20.4,
+      "A1_node_selected": 18.8
+    },
+    "pack_bytes": 8192
+  },
+  "glm_vs_ds_agreement": {
+    "agree": 113,
+    "rate": 0.9187,
+    "total": 123
+  },
+  "historical_reference": "diary_only (lossy substitution) 59.35% vs E2 M-hybrid 85.84% on full LoCoMo (-26.5 pp)",
+  "invalid": {
+    "ds|A0": 5,
+    "ds|A1": 2,
+    "reader|A0": 3,
+    "reader|A1": 1
+  },
+  "models": {
+    "author_verifier_reader_judge": "catsco/deepseek-flash",
+    "embedding": "openai/text-embedding-3-small",
+    "rejudge_20pct": "zai/glm-5.4"
+  },
+  "paired_ds": {
+    "A0_correct": 242,
+    "A0_only": 73,
+    "A1_correct": 178,
+    "A1_only": 9,
+    "mcnemar_exact_p": 0.0,
+    "n_paired": 297,
+    "net_A1_minus_A0": -64
+  },
+  "paired_ds_by_category": {
+    "1": {
+      "A0_correct": 32,
+      "A0_only": 15,
+      "A1_correct": 22,
+      "A1_only": 5,
+      "mcnemar_exact_p": 0.0414,
+      "n_paired": 58,
+      "net_A1_minus_A0": -10
+    },
+    "2": {
+      "A0_correct": 59,
+      "A0_only": 16,
+      "A1_correct": 43,
+      "A1_only": 0,
+      "mcnemar_exact_p": 0.0,
+      "n_paired": 63,
+      "net_A1_minus_A0": -16
+    },
+    "3": {
+      "A0_correct": 10,
+      "A0_only": 1,
+      "A1_correct": 9,
+      "A1_only": 0,
+      "mcnemar_exact_p": 1.0,
+      "n_paired": 21,
+      "net_A1_minus_A0": -1
+    },
+    "4": {
+      "A0_correct": 141,
+      "A0_only": 41,
+      "A1_correct": 104,
+      "A1_only": 4,
+      "mcnemar_exact_p": 0.0,
+      "n_paired": 155,
+      "net_A1_minus_A0": -37
+    }
+  },
+  "paired_ds_by_conv": {
+    "conv-26": {
+      "A0_correct": 122,
+      "A0_only": 34,
+      "A1_correct": 91,
+      "A1_only": 3,
+      "mcnemar_exact_p": 0.0,
+      "n_paired": 149,
+      "net_A1_minus_A0": -31
+    },
+    "conv-41": {
+      "A0_correct": 120,
+      "A0_only": 39,
+      "A1_correct": 87,
+      "A1_only": 6,
+      "mcnemar_exact_p": 0.0,
+      "n_paired": 148,
+      "net_A1_minus_A0": -33
+    }
+  },
+  "paired_glm_20pct": {
+    "A0_correct": 54,
+    "A0_only": 14,
+    "A1_correct": 40,
+    "A1_only": 0,
+    "mcnemar_exact_p": 0.0001,
+    "n_paired": 62,
+    "net_A1_minus_A0": -14
+  },
+  "price_probe_conv26": {
+    "threshold_usd": 0.35,
+    "write_health_conv26": {
+      "accept_rate": 0.5405,
+      "accepted_cuts": 20,
+      "gold_evidence_node_coverage": [
+        108,
+        149
+      ],
+      "gold_evidence_node_coverage_rate": 0.7248,
+      "reason_codes": {
+        "mapping_mismatch": 1,
+        "no_durable_value": 5,
+        "privacy": 1,
+        "unsupported_assertion": 8
+      },
+      "statuses": {
+        "accepted": 20,
+        "author_reject": 5,
+        "verifier_reject": 10,
+        "verifier_transport_fail": 2
+      },
+      "total_cuts": 37,
+      "write_usd": 0.1894
+    },
+    "write_usd": 0.1894
+  },
+  "slice": {
+    "categories": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "conv_ids": [
+      "conv-26",
+      "conv-41"
+    ],
+    "dataset": "LoCoMo-10 (runs/locomo-data/original/data/locomo10.json)",
+    "goal": "Retain durable facts either speaker states about themselves, their family, plans, dates, preferences, constraints, decisions and later changes to any of them.",
+    "n_questions": 297,
+    "pack_bytes": 8192,
+    "pairs_per_cut": 8
+  },
+  "spent_usd": 0.9792,
+  "task": "#2 LoCoMo small-slice no-regression (A0 raw-turn hybrid vs A1 projection index + verbatim source_ref expansion)",
+  "verdict": "REGRESSION",
+  "window_recall_all_gold_in_pack": {
+    "A0": {
+      "hit": 238,
+      "miss": 63
+    },
+    "A1": {
+      "hit": 152,
+      "miss": 149
+    }
+  },
+  "window_recall_rate": {
+    "A0": 0.7907,
+    "A1": 0.505
+  },
+  "write_health": {
+    "accept_rate": 0.5567,
+    "accepted_cuts": 54,
+    "gold_evidence_node_coverage": [
+      221,
+      301
+    ],
+    "gold_evidence_node_coverage_rate": 0.7342,
+    "reason_codes": {
+      "mapping_mismatch": 3,
+      "no_durable_value": 17,
+      "privacy": 1,
+      "unsupported_assertion": 17
+    },
+    "statuses": {
+      "accepted": 54,
+      "author_reject": 17,
+      "verifier_parse_fail": 1,
+      "verifier_reject": 21,
+      "verifier_transport_fail": 4
+    },
+    "total_cuts": 97,
+    "write_usd": 0.4594
+  }
+}

@@ -14,8 +14,10 @@ work on tool-call guards and knowledge editing. The PDFs are rebuilt from these 
 
 | file | content |
 |---|---|
-| `icml2027_pledgemem.{tex,pdf}` | The paper (English) |
-| `icml2027_pledgemem_zh.{tex,pdf}` | The paper (Chinese) |
+| `icml2027_pledgemem_v2.{tex,pdf}` | Current v2 draft (English): *SMASH: Structured Memory from Agent Session Hypergraphs — Agent Memory from the Structure of Prior Sessions* |
+| `icml2027_pledgemem_v2_zh.{tex,pdf}` | Current v2 draft (Chinese) |
+| `icml2027_pledgemem.{tex,pdf}` | Archived v1 manuscript (English, PledgeMem) |
+| `icml2027_pledgemem_zh.{tex,pdf}` | Archived v1 manuscript (Chinese, PledgeMem) |
 | `*_review.{tex,pdf}` | Line-numbered review builds of the same text |
 | `references.bib` | Bibliography |
 | `reproducibility/verify_paper_numbers.py` | Checks every headline number against the archived analyses (step 2 of the [top-level README](../README.md#reproduce)) and writes `verification_report.json` |

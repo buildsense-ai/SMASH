@@ -1,14 +1,20 @@
-# PledgeMem
+# SMASH
 
 [中文](README.zh-CN.md)
 
-**PledgeMem**: **P**rovenance-**L**inked **E**pistemic **D**ependency **G**raph **E**nforcement
-for agent **Mem**ory. Memory gives an agent only what it can still stand behind: a record is
-delivered together with everything it depends on, or withheld.
+**SMASH**: **S**tructured **M**emory from **A**gent **S**ession **H**ypergraphs
+— *Agent Memory from the Structure of Prior Sessions* (repository formerly named **PledgeMem**).
+SMASH indexes intra-session execution hypergraphs alongside lossless raw turns and typed revision
+diaries over a shared provenance interface, giving an agent only what it can still stand behind:
+a record is delivered together with everything it depends on, or withheld.
 
-This repository holds the code, the archived evidence, and the scripts that reproduce the paper:
+This repository holds the code, the archived evidence, and the scripts that reproduce the manuscripts:
 
-> **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
+> **SMASH: Structured Memory from Agent Session Hypergraphs**
+> *Agent Memory from the Structure of Prior Sessions*
+> ([v2 Draft PDF](paper/icml2027_pledgemem_v2.pdf) · [v2 中文 PDF](paper/icml2027_pledgemem_v2_zh.pdf))
+>
+> Archived v1 manuscript (PledgeMem): **Where Agent Memory Needs Structure: Dependency-Aware Enforcement Under Source Invalidation**
 > ([PDF](paper/icml2027_pledgemem.pdf) · [中文 PDF](paper/icml2027_pledgemem_zh.pdf))
 
 Tool-using agents act on memory written in earlier sessions. When a record a task depends on fails

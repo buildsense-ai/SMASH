@@ -1,0 +1,15 @@
+{
+ "amendment": 1,
+ "utc": "2026-12-01T23:53:16+00:00",
+ "type": "infrastructure only (no change to prompts, arms, memory, schedule, endpoints or statistics)",
+ "reason": "llm.spent() re-parsed the whole ledger under an exclusive file lock on every call; at the expected ~70K Stage 2 ledger records this would serialise all workers. Replaced (s2env.py) by an incremental append-only reader (per-process byte offset + running total); run2.check_prereg now also accepts the code hashes of documented amendments.",
+ "detected_after": "~2 minutes of Step 1 (pipeline started 2026-12-01 15:51:12 local); pipeline stopped, ledger at 272 records / $0.0723; 1 TC task (s2_bm25_online_tc 9bf2c8a_1) had completed and is kept (identical agent behaviour); tasks killed mid-run are re-run from scratch on resume, their partial calls stay in the ledger under the same exp tag.",
+ "code_sha256_before": {
+  "experiments/appworld-stage2/s2env.py": "3ca9dcf808d82e6297dc4005a12c7fcc31ef93d9d9ff1bfe74adc48a34485c9b",
+  "experiments/appworld-stage2/run2.py": "e51ea84d4a25ae3db3da8d19df6e8daadec17124a5b80e52668d6cf78cbc450d"
+ },
+ "code_sha256_after": {
+  "experiments/appworld-stage2/s2env.py": "bd367bafaae4682d38327071aa0ddc03397b87e5a7e89fcea4d0455d0738a562",
+  "experiments/appworld-stage2/run2.py": "e1b8d7799a2c09b798b2839b20998bd0f6f59f67485a3cde791aad5a758ef33d"
+ }
+}
