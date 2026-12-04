@@ -128,6 +128,7 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 | 查看 v2 所有实验目录、协议与运行入口 | [`experiments/README.md`](experiments/README.md) |
 | 在自己的 Go 代码中接入闭包编码与守卫 | [`core/README.zh-CN.md`](core/README.zh-CN.md) |
 | 查看 PostgreSQL 参考存储实现与基准测试 | [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md) |
+| 查看零 `sorry` 的 Lean 4 机械化形式化证明 | [`formal/README.zh-CN.md`](formal/README.zh-CN.md) |
 | 执行 v1 复现流程或对接在线模型重跑 | [`reproduce/README.zh-CN.md`](reproduce/README.zh-CN.md) |
 | 审计归档的 v1 数据集、模型调用与已知缺口 | [`artifacts/README.zh-CN.md`](artifacts/README.zh-CN.md) |
 

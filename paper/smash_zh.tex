@@ -253,7 +253,7 @@ $\Egraph$ 零模型构建，缺少调用配对证据的旧日志保持 \texttt{u
 \label{inv:closure}
 在有限预算 $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$ 的不可变存储上，对任意含环或菱形拓扑，闭包计算至多经 $B_V$ 次展开即终止并保证：（a）任何成功载荷均含完整 $\Cl_T(S)$；（b）任一预算或重证失败均整组扣留并仅返回无泄漏原因，零残缺节点。
 \end{invariant}
-\noindent\emph{说明。} 每步 BFS 仅弹出未访问节点且受 $B_V$ 封顶；任一越界或批量 $\mathsf{Visible}_T$ 失败均中止载荷组装（代码映射审计见 \texttt{paper/reproducibility/THEOREM\_CODE\_AUDIT.md}）。
+\noindent\emph{说明。} 每步 BFS 仅弹出未访问节点且受 $B_V$ 封顶；任一越界或批量 $\mathsf{Visible}_T$ 失败均中止载荷组装（代码映射审计见 \texttt{paper/reproducibility/THEOREM\_CODE\_AUDIT.md}，关于超图并行/跨压缩可达性、有界 BFS 全或无闭包、$W^*_T$ 跨轨门控及任务级守卫顺序无关性的零 \texttt{sorry} Lean~4 函数式机械化证明见 \texttt{formal/}）。
 
 \paragraph{3. 闭包感知跨轨门控。}
 令 $W^*_T$ 为所有含失效记录的闭包之并。分支候选须同时满足自身 $\mathsf{Visible}_T$ 且不支撑任何落入 $W^*_T$ 的活跃条目，防止被扣留闭包的可读兄弟记录经分支泄漏。
@@ -497,7 +497,7 @@ MemGPT \citep{packer2023memgpt}、ReadAgent \citep{lee2024readagent}、GAM \cite
 \sysname\ 围绕共享溯源接口将 \$0 写时跨压缩执行超图（$\Egraph$）、无损原文底座（$\Mgraph_0$）与可选精确切面收缩图（$\Mgraph$）、跨会话 Diary/Wiki 双视图闭包（$\Dgraph$）、持续异步指针分支以及双端重证引用写回统一起来，从先验会话的结构构建智能体记忆。实验表明，零模型无损索引可持平或优于写时重 LLM 压缩（LongMemEval-S 83.6\%），确定性执行索引召回在 \texttt{AppWorld} Test-Challenge 上显著将表现提升至 89.5/80.6 TGC/SGC 并实现 100\% 离线漂移扣留，受控 LLM 清洗与仅指针分支在严格溯源门控下保持非劣，而在给定已编码依赖时，失效关闭闭包、跨轨门控与任务级守卫在一致性套件上实现 0/48 不安全写入、在实时 PostgreSQL 上实现 0/90 兄弟泄漏。
 
 \paragraph{代码与可复现性。}
-核心 Go 闭包编码、OKF/反馈契约与守卫（\texttt{core/}）、PostgreSQL 参考存储（\texttt{pgstore/}）、零 API 核验（\texttt{verify\_paper\_numbers.py} 覆盖 v1 与边发现 60/60 项检查；\texttt{verify\_v2\_paper\_numbers.py} 覆盖 v2 全部 41/41 项表格、指标与对称性检查；\texttt{verify\_closed\_loop\_mechanisms.py} 覆盖 124 个 M1--M4 闭环生命周期确定性用例）、\texttt{PROVENANCE.json} 与归档模型调用见 \coderepo。
+核心 Go 闭包编码、OKF/反馈契约与守卫（\texttt{core/}）、PostgreSQL 参考存储（\texttt{pgstore/}）、零 \texttt{sorry} Lean~4 机械化形式化证明（\texttt{formal/}）、零 API 核验（\texttt{verify\_paper\_numbers.py} 覆盖 v1 与边发现 60/60 项检查；\texttt{verify\_v2\_paper\_numbers.py} 覆盖 v2 全部 42/42 项表格、指标与对称性检查；\texttt{verify\_closed\_loop\_mechanisms.py} 覆盖 124 个 M1--M4 闭环生命周期确定性用例）、\texttt{PROVENANCE.json} 与归档模型调用见 \coderepo。
 
 \bibliographystyle{plainnat}
 \bibliography{references}

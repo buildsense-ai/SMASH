@@ -278,6 +278,14 @@ def main() -> int:
         and "124" in en_tex
         and "124" in zh_tex,
     )
+    lean_files = sorted((ROOT / "formal/SmashFormal").glob("*.lean"))
+    v.check(
+        "formal_lean4:zero_sorry_and_referenced",
+        len(lean_files) == 4
+        and all(re.search(r"\bsorry\b", lf.read_text(encoding="utf-8")) is None for lf in lean_files)
+        and "\\texttt{formal/}" in en_tex
+        and "\\texttt{formal/}" in zh_tex,
+    )
 
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")
     if v.failed:

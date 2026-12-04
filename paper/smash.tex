@@ -300,7 +300,7 @@ Under snapshot $T$ and non-empty pinned diary seed set $S \subseteq V_{\text{pin
 \label{inv:closure}
 Over an immutable store with finite budgets $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$ and arbitrary cycles or diamonds in $\Dgraph$, closure assembly terminates in at most $B_V$ expansions and guarantees: (a)~every delivered payload contains the complete $\Cl_T(S)$; (b)~any budget or provenance failure withholds the entire closure with a leak-free notice and zero partial nodes.
 \end{invariant}
-\noindent\emph{Justification.} Each BFS step pops an unvisited node and is bounded by $B_V$; any budget overflow or failed batched $\mathsf{Visible}_T$ check aborts payload assembly and emits only a typed withhold notice (audited against \texttt{pgstore/} and \texttt{core/} in \texttt{paper/reproducibility/THEOREM\_CODE\_AUDIT.md}).
+\noindent\emph{Justification.} Each BFS step pops an unvisited node and is bounded by $B_V$; any budget overflow or failed batched $\mathsf{Visible}_T$ check aborts payload assembly and emits only a typed withhold notice (audited against \texttt{pgstore/} and \texttt{core/} in \texttt{paper/reproducibility/THEOREM\_CODE\_AUDIT.md}, with zero-\texttt{sorry} Lean~4 functional proofs of hypergraph sibling/checkpoint reachability, BFS closure, $W^*_T$ gating, and task-guard order-independence in \texttt{formal/}).
 
 \paragraph{3. Closure-aware cross-track gating.}
 Row-level $\mathsf{Visible}_T$ on the branch is insufficient because readable siblings inside a failing closure pass row-level checks.
@@ -572,7 +572,7 @@ At the tool boundary, AgentSpec \citep{wang2025agentspec}, ShieldAgent \citep{ch
 Our experiments show that zero-LLM lossless indexing matches or outperforms heavy write-time LLM compression (83.6\% on LongMemEval-S), that deterministic execution-indexed recall significantly lifts \texttt{AppWorld} Test-Challenge performance to 89.5/80.6 TGC/SGC with 100\% offline drift withholding while bounded LLM cleaning with a pointer-only branch preserves non-inferiority under strict provenance gating, and that fail-closed closures, cross-track gating, and task-scoped guards drive unsafe writes to 0/48 on our conformance suite given encoded dependencies and 0/90 sibling leaks on live PostgreSQL.
 
 \paragraph{Code and reproducibility.}
-Core Go closure encoding, OKF/feedback contracts, and guards (\texttt{core/}), PostgreSQL reference store (\texttt{pgstore/}), zero-API verification (\texttt{verify\_paper\_numbers.py}, 60/60 v1 and edge-discovery checks; \texttt{verify\_v2\_paper\_numbers.py}, 41/41 v2 table, metric, and hygiene checks; \texttt{verify\_closed\_loop\_mechanisms.py}, 124 deterministic M1--M4 lifecycle checks), full SHA-256 provenance (\texttt{PROVENANCE.json}), and archived model calls are available at \coderepo.
+Core Go closure encoding, OKF/feedback contracts, and guards (\texttt{core/}), PostgreSQL reference store (\texttt{pgstore/}), zero-\texttt{sorry} Lean~4 mechanized proofs (\texttt{formal/}), zero-API verification (\texttt{verify\_paper\_numbers.py}, 60/60 v1 and edge-discovery checks; \texttt{verify\_v2\_paper\_numbers.py}, 42/42 v2 table, metric, and hygiene checks; \texttt{verify\_closed\_loop\_mechanisms.py}, 124 deterministic M1--M4 lifecycle checks), full SHA-256 provenance (\texttt{PROVENANCE.json}), and archived model calls are available at \coderepo.
 
 \bibliographystyle{plainnat}
 \bibliography{references}

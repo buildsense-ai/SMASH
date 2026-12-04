@@ -128,6 +128,7 @@ Steps 2–4, 6, and 7 emit byte-stable JSON reports under `paper/reproducibility
 | Browse all v2 experiments, protocols, and entrypoints | [`experiments/README.md`](experiments/README.md) |
 | Use the Go closure encoder & guards in your own code | [`core/README.md`](core/README.md) |
 | Inspect the PostgreSQL reference store & benchmarks | [`pgstore/README.md`](pgstore/README.md) |
+| Inspect the zero-`sorry` Lean 4 mechanized proofs | [`formal/README.md`](formal/README.md) |
 | Run v1 reproduction steps or live model comparisons | [`reproduce/README.md`](reproduce/README.md) |
 | Audit archived v1 datasets, model calls, and known gaps | [`artifacts/README.md`](artifacts/README.md) |
 
