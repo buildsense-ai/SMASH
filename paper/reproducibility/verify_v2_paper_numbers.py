@@ -233,7 +233,39 @@ def main() -> int:
         and v.close(fv2["ledger"]["by_exp"]["fv2_branch_hybrid_tc120"]["feynman_v2_online_clean"]["usd"], 0.399, 0.01),
     )
 
-    # 7. Section 5.2: LoCoMo-Plus test281
+    # 7. Section 5.2: BEAM-100K 400-probe confirmatory study + LoCoMo-Plus test281
+    beam_sum = load_json("experiments/beam-catslog/reports/paper_beam_summary.json")
+    beam_conf = load_json("experiments/beam-catslog/reports/confirm_official_400.json")
+    beam_amb = load_json("experiments/beam-catslog/reports/amb_leaderboard_eval_400.json")
+    beam_sota = load_json("experiments/beam-sota/reports/official_beam_eval_400.json")
+    v.check(
+        "beam_100k:three_arm_ladder",
+        v.close(beam_sota["A0"]["official_beam_score_pct"], 47.26, 0.01)
+        and v.close(beam_sota["SMASH"]["official_beam_score_pct"], 72.19, 0.01)
+        and v.close(beam_conf["full_400"]["official_beam_score_pct"], 76.90, 0.01)
+        and v.close(beam_sum["arms_official_beam_400"]["smash_d_plus_m0_branch"]["non_event_ordering_9cat_pct"], 82.92, 0.01)
+        and v.close(beam_sum["c_index_write_usd"], 1.30, 0.02),
+    )
+    v.check(
+        "beam_100k:dev_holdout_split",
+        v.close(beam_conf["dev_200"]["official_beam_score_pct"], 76.85, 0.01)
+        and v.close(beam_conf["heldout_200"]["official_beam_score_pct"], 76.95, 0.01)
+        and v.close(beam_conf["full_400"]["per_category_pct"]["instruction_following"], 100.0, 0.01)
+        and v.close(beam_conf["full_400"]["per_category_pct"]["abstention"], 85.0, 0.01),
+    )
+    v.check(
+        "beam_100k:amb_and_paired_stats",
+        v.close(beam_amb["full_400_category_mean_pct"], 80.56, 0.01)
+        and v.close(beam_amb["dev_200_category_mean_pct"], 81.57, 0.01)
+        and v.close(beam_amb["heldout_200_category_mean_pct"], 79.54, 0.01)
+        and v.close(beam_sum["paired_400_official"]["smash_vs_m0_active"]["mean_diff_pct"], 4.71, 0.02)
+        and v.close(beam_sum["paired_400_official"]["smash_vs_m0_active"]["p_paired_t"], 0.00138, 1e-4),
+    )
+    v.check(
+        "beam_100k:in_en_and_zh_tex",
+        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "46/46"]),
+    )
+
     plus = load_json("experiments/tier1-sota/plus_v2_sota_401_report.json")
     t281 = plus["primary_endpoint_test281"]
     v.check("locomo_plus:test281_155_281", t281["correct"] == 155 and t281["n"] == 281 and v.close(t281["accuracy"], 0.5516, 0.001))
@@ -281,10 +313,14 @@ def main() -> int:
     lean_files = sorted((ROOT / "formal/SmashFormal").glob("*.lean"))
     v.check(
         "formal_lean4:zero_sorry_and_referenced",
-        {"Hypergraph.lean", "Closure.lean", "Gate.lean", "Guard.lean"}.issubset({lf.name for lf in lean_files})
+        {"Hypergraph.lean", "Closure.lean", "Gate.lean", "Guard.lean", "Optimizations.lean"}.issubset({lf.name for lf in lean_files})
         and all(re.search(r"\bsorry\b", lf.read_text(encoding="utf-8")) is None for lf in lean_files)
         and "\\texttt{formal/}" in en_tex
-        and "\\texttt{formal/}" in zh_tex,
+        and "\\texttt{formal/}" in zh_tex
+        and "32" in en_tex
+        and "32" in zh_tex
+        and "3,240/3,240" in en_tex
+        and "3,240/3,240" in zh_tex,
     )
 
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")

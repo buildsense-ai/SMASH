@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-基于 **Lean 4（`v4.36.0`）** 对 **SMASH** 核心离散理论（会话超图可见性、必披露闭包最小不动点、深度 16 溯源重证、有界去重 BFS 全有或全无交付与反向完备充要条件、跨轨门控 $W^*_T$、任务级工具边界守卫顺序无关性）及四项架构演进优化进行零外部依赖的机器检验形式化证明（对应 [`paper/smash_zh.tex`](../paper/smash_zh.tex) 第 2–3 节、[`paper/icml2027_pledgemem_zh.tex`](../paper/icml2027_pledgemem_zh.tex) 第 3 节与附录 A–C，以及 [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。
+基于 **Lean 4（`v4.36.0`）** 对 **SMASH** 核心离散理论（会话超图可见性、必披露闭包最小不动点、深度 16 溯源重证、有界去重 BFS 全有或全无交付与反向完备充要条件、跨轨门控 $W^*_T$、任务级工具边界守卫顺序无关性）及四项架构演进优化进行零外部依赖的机器检验形式化证明（对应 [`paper/smash_zh.tex`](../paper/smash_zh.tex) 第 2–3 节与 [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。
 
 全部 5 个模块共 **32 条定理**仅依赖 Lean 4 标准库（无需下载 `mathlib`），**零 `sorry`**、**零自定义 `axiom`**；同时提供 [`lean-guard`](LeanGuardCli.lean) CLI 可执行程序，在 `AgentAction-Bench v13` 全部 **3,240/3,240** 个真实归档评测上与 Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) 实现逐项 0 偏差对拍。
 

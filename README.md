@@ -19,10 +19,10 @@ Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only). All ch
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go test ./...)          # PostgreSQL-backed checks need PGSTORE_REQUIRE_PG=1 (step 8 below)
 
-# 2. Reconcile all v2 headline metrics, closed-loop contracts (M1-M4), & v1 frozen analyses
+# 2. Reconcile all manuscript headline metrics, closed-loop contracts (M1-M4), & archived conformance analyses
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
-# -> Summary: 41/41 v2 checks passed
+# -> Summary: 46/46 v2 checks passed
 python3 -I paper/reproducibility/verify_paper_numbers.py
 # -> Summary: 60/60 checks passed -> paper/reproducibility/verification_report.json
 
@@ -62,19 +62,20 @@ SMASH organizes memory around a three-layer graph hierarchy (**`E`** execution h
 | Stage / Component | Implementation |
 |---|---|
 | Index (`M0` + `E`) | [`experiments/appworld-stage1/`](experiments/appworld-stage1/) (`m0.py`, `index.py`), [`experiments/appworld-full/`](experiments/appworld-full/) (`m0_full.py`, `index_full.py`) |
-| Index (`D` / `slot-edges` / `Feynman v2`) | [`experiments/slot-edges/`](experiments/slot-edges/), [`experiments/appworld-full/`](experiments/appworld-full/) (`feynman_v2.py`, `clean_graph.py`) |
-| Retrieve (Async Branch Agent) | [`experiments/appworld-full/`](experiments/appworld-full/) (`branch_faithful.py`, `branch_agent.py`) |
+| Index (`D` / `slot-edges` / `Feynman v2`) | [`experiments/slot-edges/`](experiments/slot-edges/), [`experiments/appworld-full/`](experiments/appworld-full/) (`feynman_v2.py`, `clean_graph.py`), [`experiments/beam-catslog/`](experiments/beam-catslog/) (`OKF v0.2` + `core/knowledge` $\mathrm{Cl}_T(S)$) |
+| Retrieve (Async Branch Agent) | [`experiments/appworld-full/`](experiments/appworld-full/) (`branch_faithful.py`, `branch_agent.py`), [`experiments/beam-catslog/`](experiments/beam-catslog/) (`beam_catslog.py`), [`experiments/beam-sota/`](experiments/beam-sota/) (`beam_sota.py`) |
 | Inject (Re-proof, closure gate & guards) | [`core/`](core/) (Go closure encoder, guards, `pledge-guard` CLI), [`pgstore/`](pgstore/) (PostgreSQL reference store), [`experiments/appworld-full/`](experiments/appworld-full/) (`gate_faithful.py`, `gate.py`) |
 
 ## Headline results
 
-Every number traces to a report in this repo; the **Status** column states what weight each finding carries. Full tables, protocols, and caveats are in [the v2 paper](paper/smash.pdf) (§4–§6, §8) and [`experiments/README.md`](experiments/README.md).
+Every number traces to a report in this repo; the **Status** column states what weight each finding carries. Full tables, protocols, and caveats are in [the paper](paper/smash.pdf) (§4–§6, §8) and [`experiments/README.md`](experiments/README.md).
 
 | Finding | Benchmark | Headline result | Status |
 |---|---|---|---|
 | Execution-indexed recall helps on unseen apps | AppWorld (585 test tasks, primary Test-Challenge 417, `DeepSeek-V4.1-Flash`) | `Det v2.1 online` **89.5 / 80.6** TGC/SGC vs No-Mem 83.7 / 69.1 (*p* = 0.00094); Holm-significant vs BM25+dense (84.2 / 69.8) & WikiTrace-style (82.2 / 68.3); 585-task total **90.3%**; $0 write LLM, 93.2% prefix-cache hit | **Pre-registered, confirmatory** (16/37 wins fix `completion_convention`; execution/state alone 21W/12L, *p* = 0.16; Test-Normal n.s.) |
 | Read-time re-proof catches drifted evidence | 2,716 `E` edges under controlled anchor/hash & schema perturbations | **100%** (1,740/1,740) drifted edges withheld; **0%** (0/1,460) false drops on healthy controls | $0 offline stress test |
 | Four-layer ablation (`Feynman v2` + Branch) | AppWorld TC-120 subset (114 scored) | `A-faithful` **88.6 / 82.1** vs No-Mem 83.3 / 66.7, BM25 85.1 / 66.7, WikiTrace 86.0 / 76.9; 4xx failure recovery **86.7%** vs 66.7% (rep1; rep2 83.3%); late delivery **2.5%** | **Diagnostic** (11.0% citation < 30% gate; trails `Det v2.1` 93.0 / 89.7 on AppWorld's closed 457-API space; `LongMemEval S→M` pending) |
+| Non-substitutive `D + M0` long-horizon recall | `BEAM-100K` (400 probes across 20 150K-token conversations, `DeepSeek-V4.1-Flash`) | **76.90%** official `BEAM` (`dev` 76.85%, `held-out` **76.95%**, 9-cat **82.92%**; `AMB` all-rubric **80.56%**) vs $0-write `M0`-active **72.19%** (*p* = 0.0014) & flat 47.26%; $1.30 write cost | **Confirmatory** (`dev` conv 1–10 frozen via `freeze.json` before locked `confirm` conv 11–20) |
 | Zero-LLM lossless `M0` reaches QA parity | LongMemEval-S (500, `gpt-4o-2024-08-06`); LoCoMo Cat 1–4 (1,540, `gpt-4o-mini-2024-07-18`) | LongMemEval-S **83.6%** (418/500; parity with EverMemOS 83.0%, *z* = 0.36); LoCoMo **79.8%** (vs calibrated Mem0 full-context 72.3%) | Confirmatory (pinned OpenAI snapshots) |
 | Heavy write-time LLM indexing does not pay | LoCoMo (297 pairs), BEAM-100K, 72 unmarked-revision scenarios | LoCoMo cleaning 59.9% vs 81.5% (net **−64**); BEAM-100K Delta proposes **0** `contradicts`; Feynman pairwise edges 86 vs 96/144 unsafe (*p* = 0.26) | Pre-registered negative results |
 | Read-time denoising (`rdpack`) | BEAM-100K dev (185 pairs) | 57.3% vs 43.8% (+25 net), stopped by abstention guardrail (−3) | **Dev only** (guardrail stop) |
@@ -86,16 +87,16 @@ Every number traces to a report in this repo; the **Status** column states what 
 
 ## Reproduce
 
-The numbered steps below reproduce the archived v1 manuscript (Go ≥ 1.25, Python ≥ 3.10; steps 1–6 are offline stdlib-only, step 7 uses [uv](https://docs.astral.sh/uv/), step 8 needs PostgreSQL, step 9 uses your own model keys). For v2 experiments, see [`experiments/README.md`](experiments/README.md).
+The numbered steps below verify the archived conformance (`SMASH-Conformance`), scaling, and QA artifacts in `artifacts/` (Go ≥ 1.25, Python ≥ 3.10; steps 1–6 are offline stdlib-only, step 7 uses [uv](https://docs.astral.sh/uv/), step 8 needs PostgreSQL, step 9 uses your own model keys). For all experiment suites in `experiments/`, see [`experiments/README.md`](experiments/README.md).
 
 ```bash
 # 1. Core builds and tests pass
 (cd core && go vet ./... && go test ./...)
 
-# 2. Every v1 headline number reconciles with archived analyses (60/60)
+# 2. Archived conformance and edge-discovery numbers reconcile with analyses (60/60)
 python3 -I paper/reproducibility/verify_paper_numbers.py
 
-# 3. PROVENANCE.json matches all 480 files, core/ regenerates 204 closure contexts byte-for-byte,
+# 3. PROVENANCE.json matches all 468 files, core/ regenerates 204 closure contexts byte-for-byte,
 #    step-by-step guard replay matches committed output, LoCoMo / LoCoMo-Plus re-derive from grades
 python3 -I reproduce/selfcheck.py
 
@@ -124,13 +125,13 @@ Steps 2–4, 6, and 7 emit byte-stable JSON reports under `paper/reproducibility
 
 | Goal | Start here |
 |---|---|
-| Read the current paper (v2) or archived v1 | [`paper/README.md`](paper/README.md) |
-| Browse all v2 experiments, protocols, and entrypoints | [`experiments/README.md`](experiments/README.md) |
+| Read the SMASH manuscript (EN / ZH) & verifiers | [`paper/README.md`](paper/README.md) |
+| Browse all experiments, protocols, and entrypoints | [`experiments/README.md`](experiments/README.md) |
 | Use the Go closure encoder & guards in your own code | [`core/README.md`](core/README.md) |
 | Inspect the PostgreSQL reference store & benchmarks | [`pgstore/README.md`](pgstore/README.md) |
 | Inspect the zero-`sorry` Lean 4 mechanized proofs | [`formal/README.md`](formal/README.md) |
-| Run v1 reproduction steps or live model comparisons | [`reproduce/README.md`](reproduce/README.md) |
-| Audit archived v1 datasets, model calls, and known gaps | [`artifacts/README.md`](artifacts/README.md) |
+| Run conformance replays or live model comparisons | [`reproduce/README.md`](reproduce/README.md) |
+| Audit archived conformance datasets, model calls, and gaps | [`artifacts/README.md`](artifacts/README.md) |
 
 ## Caveats & provenance
 

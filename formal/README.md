@@ -2,7 +2,7 @@
 
 [中文说明](README.zh-CN.md)
 
-Zero-dependency **Lean 4 (`v4.36.0`)** formalization of the discrete hypergraph, closure, provenance, cross-track gating, tool-boundary guard invariants, and next-stage theoretical optimizations of **SMASH** ([`paper/smash.tex`](../paper/smash.tex) §§2–3, [`paper/icml2027_pledgemem.tex`](../paper/icml2027_pledgemem.tex) §3 & Appendices A–C, and [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)).
+Zero-dependency **Lean 4 (`v4.36.0`)** formalization of the discrete hypergraph, closure, provenance, cross-track gating, tool-boundary guard invariants, and next-stage theoretical optimizations of **SMASH** ([`paper/smash.tex`](../paper/smash.tex) §§2–3 and [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)).
 
 Every theorem (32 machine-checked theorems across 5 modules) compiles against Lean 4's standard library alone (no `mathlib` download), with **zero `sorry`**, **zero custom `axiom` declarations**, and **3,240 / 3,240 exact differential parity** between the Lean 4 `lean-guard` executable and Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) across all archived `AgentAction-Bench v13` evaluations.
 

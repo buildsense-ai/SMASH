@@ -1,15 +1,14 @@
 # experiments
 
-Experiments behind the **v2 paper** ([EN PDF](../paper/smash.pdf) ·
-[ZH PDF](../paper/smash_zh.pdf)). They came after the archived v1 manuscript, whose
-evidence lives in [`../artifacts/`](../artifacts/) and is reproduced by [`../reproduce/`](../reproduce/).
+Experiments behind **SMASH** ([EN PDF](../paper/smash.pdf) ·
+[ZH PDF](../paper/smash_zh.pdf)). Archived conformance (`SMASH-Conformance`), scaling, and baseline QA evidence lives in [`../artifacts/`](../artifacts/) and is verified by [`../reproduce/`](../reproduce/).
 
 Every folder keeps its original name and relative paths, because scripts import each other across
 folders and pre-registrations pin file hashes. Working data (ledgers, caches, raw episodes) goes to
 `runs/<experiment>/`, which is gitignored. Each folder commits the final reports and the exact scripts
 that wrote them.
 
-Section numbers refer to the v2 paper: §4 Index, §5 Retrieve, §6 Inject, §8 Limitations.
+Section numbers refer to `smash.tex` / `smash_zh.tex`: §4 Index, §5 Retrieve, §6 Inject, §8 Limitations.
 
 ## Status tags
 
@@ -32,6 +31,8 @@ Section numbers refer to the v2 paper: §4 Index, §5 Retrieve, §6 Inject, §8 
 | [`e0-e2-m-layer/`](e0-e2-m-layer/README.md) | §4.1, §5.2 | E0: protocol-matched re-judging of archived LoCoMo outputs. E2: the zero-LLM-write lossless `M`-layer hybrid retriever on LoCoMo, LongMemEval-S `heldout100` and LoCoMo-Plus `heldout-80`, compared with the archived branch/dual runs | **Archived** (internal gateway judges; superseded by the pinned-snapshot runs in `official-parity/` and `tier1-sota/`) | [`reports/`](e0-e2-m-layer/reports/) (`e2_locomo_catsco_b8192_report.json`, `e2_longmemeval_heldout100_catsco_report.json`, `e2_locomo_plus_catsco_report.json`, …) | `scripts/run_e0.py`, `scripts/run_e2_{locomo,lme,plus}.py`, `scripts/run_t1_*.py` |
 | [`official-parity/`](official-parity/README.md) | §4.1 | Re-measure the conversational-QA arms under pinned OpenAI snapshots, and a pre-registered Opt A′ blind test on LongMemEval-S. LoCoMo Cat 1–4 with `gpt-4o-mini` + `text-embedding-3-small`: **79.8%** (1,229/1,540) | **Confirmatory** for the LoCoMo parity row; the Opt A′ blind test failed its SSA guardrail (see README) | [`locomo_gpt4omini_3small_report.json`](official-parity/locomo_gpt4omini_3small_report.json), [`lme_official_500_report.json`](official-parity/lme_official_500_report.json), [`preregistration.json`](official-parity/preregistration.json) | `scripts/step0_…` through `scripts/step7_…` (see README §4) |
 | [`tier1-sota/`](tier1-sota/README.md) | §4.1, §5.2 | Unified evidence-first pipeline. LongMemEval-S **83.6%** (418/500; parity with reported EverMemOS 83.0%, not above). LoCoMo-Plus studies: dev pilots with stop gates, the 12-lane HyDE port, and the pre-registered `test281` run at 55.2% (155/281) | LongMemEval-S row: **confirmatory** (full 500 includes the 254 seen questions; the single frozen run on the unseen 246 scores 81.7%). `test281`: pre-registered with a disclosed gate override; port-unseen, not pristine. Other LoCoMo-Plus pilots: **archived** (failed their gates) | [`lme_report.json`](tier1-sota/lme_report.json), [`plus_v2_sota_401_report.json`](tier1-sota/plus_v2_sota_401_report.json), [`preregistration_plus281.json`](tier1-sota/preregistration_plus281.json) | `scripts/run_lme.py`, `scripts/run_plus.py`, `scripts/run_locomo.py`, `scripts/make_reports.py` (see README "Reproduction") |
+| [`beam-sota/`](beam-sota/README.md) | §5.2 | Zero-LLM-write $\mathcal{M}_0$ active recall (`rdpack` + bounded two-round $\mathcal{M}_0$ search/scan) across all 400 `BEAM-100K` probes (`DeepSeek-V4.1-Flash`): lifts official `BEAM` score from **47.26%** (`A0`) to **72.19%** (87.5% abstention) | **Confirmatory** (`dev` conv 1–10 frozen via `freeze.json` before locked one-pass `confirm` conv 11–20) | [`reports/official_beam_eval_400.json`](beam-sota/reports/official_beam_eval_400.json), [`reports/confirm.json`](beam-sota/reports/confirm.json) | `test_beam_sota.py` ($0 unit tests); `beam_sota.py {freeze,dev,confirm}` |
+| [`beam-catslog/`](beam-catslog/README.md) | §5.2 | Full non-substitutive three-layer SMASH ($\mathcal{M}_0 \to \mathcal{D}$ `OKF v0.2` / Go `core/knowledge` $\mathrm{Cl}_T(S)$ + pinned-anchor $\mathcal{M}_0$ Branch, $1.30 write across 20 conversations) on all 400 `BEAM-100K` probes (`DeepSeek-V4.1-Flash`): **76.90%** official `BEAM` (`dev` 76.85%, `held-out` **76.95%**, 9-cat **82.92%**; *p* = 0.0014 vs $\mathcal{M}_0$-active) and **80.56%** under the `AMB` all-rubric evaluator | **Confirmatory** (`dev` conv 1–10 frozen via `freeze.json` before locked one-pass `confirm` conv 11–20) | [`reports/confirm_official_400.json`](beam-catslog/reports/confirm_official_400.json), [`reports/amb_leaderboard_eval_400.json`](beam-catslog/reports/amb_leaderboard_eval_400.json), [`reports/paper_beam_summary.json`](beam-catslog/reports/paper_beam_summary.json) | `cmd/catslog-graph` (`go test ./...`), `test_beam_catslog.py` ($0 unit tests); `beam_catslog.py {freeze,dev,confirm}` |
 
 ## Running the experiments
 
@@ -48,6 +49,6 @@ Section numbers refer to the v2 paper: §4 Index, §5 Retrieve, §6 Inject, §8 
 - [`../paper/reproducibility/verify_closed_loop_mechanisms.py`](../paper/reproducibility/verify_closed_loop_mechanisms.py)
   verifies the 124 deterministic M1–M4 closed-loop lifecycle cases ($0 LLM cost) and writes `closed_loop_verification_report.json`.
 - [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py)
-  checks the v2 paper's headline numbers, p-values, costs, closed-loop invariants, and citation parity (41/41) against the reports linked above.
+  checks the SMASH manuscript's headline numbers, p-values, costs, closed-loop invariants, and citation parity (46/46) against the reports linked above.
 - [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py)
-  checks the archived v1 paper's headline numbers and the `feynman-edges` / `slot-edges` reports (60/60).
+  checks the archived conformance (`SMASH-Conformance`) analyses and the `feynman-edges` / `slot-edges` reports (60/60).

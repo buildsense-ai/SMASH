@@ -19,10 +19,10 @@
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go test ./...)          # PostgreSQL 相关测试需设置 PGSTORE_REQUIRE_PG=1（见下文第 8 步）
 
-# 2. 核对 v2 全部核心指标、闭环生命周期契约（M1-M4）及归档 v1 全部 60 项数字
+# 2. 核对主稿全部核心指标、闭环生命周期契约（M1-M4）及归档一致性套件全部 60 项数字
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
-# -> Summary: 41/41 v2 checks passed
+# -> Summary: 46/46 v2 checks passed
 python3 -I paper/reproducibility/verify_paper_numbers.py
 # -> Summary: 60/60 checks passed -> paper/reproducibility/verification_report.json
 
@@ -62,19 +62,20 @@ SMASH 围绕严格单向派生的三层核心图架构（**`E`** 执行超图与
 | 阶段 / 组件 | 代码位置 |
 |---|---|
 | 索引（`M0` + `E`） | [`experiments/appworld-stage1/`](experiments/appworld-stage1/)（`m0.py`、`index.py`）、[`experiments/appworld-full/`](experiments/appworld-full/)（`m0_full.py`、`index_full.py`） |
-| 索引（`D` / `slot-edges` / `Feynman v2`） | [`experiments/slot-edges/`](experiments/slot-edges/)、[`experiments/appworld-full/`](experiments/appworld-full/)（`feynman_v2.py`、`clean_graph.py`） |
-| 检索（异步 Branch Agent） | [`experiments/appworld-full/`](experiments/appworld-full/)（`branch_faithful.py`、`branch_agent.py`） |
+| 索引（`D` / `slot-edges` / `Feynman v2`） | [`experiments/slot-edges/`](experiments/slot-edges/)、[`experiments/appworld-full/`](experiments/appworld-full/)（`feynman_v2.py`、`clean_graph.py`）、[`experiments/beam-catslog/`](experiments/beam-catslog/)（`OKF v0.2` + `core/knowledge` $\mathrm{Cl}_T(S)$） |
+| 检索（异步 Branch Agent） | [`experiments/appworld-full/`](experiments/appworld-full/)（`branch_faithful.py`、`branch_agent.py`）、[`experiments/beam-catslog/`](experiments/beam-catslog/)（`beam_catslog.py`）、[`experiments/beam-sota/`](experiments/beam-sota/)（`beam_sota.py`） |
 | 注入（重证、闭包门控与守卫） | [`core/`](core/)（Go 闭包编码、守卫、`pledge-guard` CLI）、[`pgstore/`](pgstore/)（PostgreSQL 参考存储）、[`experiments/appworld-full/`](experiments/appworld-full/)（`gate_faithful.py`、`gate.py`） |
 
 ## 主要结果
 
-表中所有数据均可追溯到仓库内对应报告，“状态”一列标明了每项结论的证据强度。完整表格、实验协议与边界条件见 [v2 论文](paper/smash_zh.pdf)（§4–§6、§8）及 [`experiments/README.md`](experiments/README.md)。
+表中所有数据均可追溯到仓库内对应报告，“状态”一列标明了每项结论的证据强度。完整表格、实验协议与边界条件见 [论文主稿](paper/smash_zh.pdf)（§4–§6、§8）及 [`experiments/README.md`](experiments/README.md)。
 
 | 核心发现 | 基准与设置 | 主要结果 | 状态 |
 |---|---|---|---|
 | 执行索引召回在未见应用上有效 | AppWorld（585 道测试题，主终点 Test-Challenge 417 题，`DeepSeek-V4.1-Flash`） | `Det v2.1 online` TGC/SGC **89.5 / 80.6**，No-Mem 为 83.7 / 69.1（*p* = 0.00094）；Holm 校正后显著优于 BM25+dense（84.2 / 69.8）与 WikiTrace-style（82.2 / 68.3）；585 题综合 **90.3%**；写时 LLM 成本 $0，前缀缓存命中率 93.2% | **预注册，已确认**（37 胜中 16 例修复 `completion_convention`；仅看执行/状态类失败为 21 胜 12 负，*p* = 0.16；Test-Normal 差异不显著） |
 | 读时重证拦截漂移证据 | 2,716 条 `E` 边，受控注入锚点/哈希与 API 模式扰动 | 漂移边扣留 **100%**（1,740/1,740）；健康对照误删 **0%**（0/1,460） | $0 离线压测 |
 | 四层消融（`Feynman v2` + Branch） | AppWorld TC-120 子集（计分 114 题） | `A-faithful` **88.6 / 82.1**，高于 No-Mem（83.3 / 66.7）、BM25（85.1 / 66.7）和 WikiTrace（86.0 / 76.9）；4xx 失败恢复 **86.7%** vs 66.7%（rep1；rep2 为 83.3%）；迟到交付 **2.5%** | **诊断性**（引用率 11.0% < 30% 门槛；在 AppWorld 封闭 457-API 空间上低于 `Det v2.1` 93.0 / 89.7；`LongMemEval S→M` 待补） |
+| 非替代 `D + M0` 长程记忆召回 | `BEAM-100K`（20 组 150K-token 对话共 400 题，`DeepSeek-V4.1-Flash`） | 官方 `BEAM` **76.90%**（`dev` 76.85%、留出集 **76.95%**、非排序 9 类 **82.92%**；`AMB` 全量规约 **80.56%**），显著优于 $0 写时 `M0`-active **72.19%**（*p* = 0.0014）与平铺 47.26%；写时成本 $1.30 | **已确认**（`dev` 1–10 经 `freeze.json` 锁定后再单遍运行留出集 11–20） |
 | 零 LLM 无损 `M0` 达到问答持平 | LongMemEval-S（500 题，`gpt-4o-2024-08-06`）；LoCoMo Cat 1–4（1,540 题，`gpt-4o-mini-2024-07-18`） | LongMemEval-S **83.6%**（418/500；与 EverMemOS 83.0% 持平，*z* = 0.36）；LoCoMo **79.8%**（校准后 Mem0 全上下文为 72.3%） | 已确认（锁定 OpenAI 快照） |
 | 重度写时 LLM 索引得不偿失 | LoCoMo（297 对）、BEAM-100K、72 个无标记修订场景 | LoCoMo 清洗 59.9% vs 81.5%（净 **−64**）；BEAM-100K Delta 提出 **0** 条 `contradicts`；Feynman 两两建边 86 vs 96/144 不安全（*p* = 0.26） | 预注册负面结果 |
 | 读时去噪（`rdpack`） | BEAM-100K 开发集（185 对） | 57.3% vs 43.8%（净 +25），因弃答护栏（−3）触发停止 | **仅开发集**（护栏停止） |
@@ -86,17 +87,17 @@ SMASH 围绕严格单向派生的三层核心图架构（**`E`** 执行超图与
 
 ## 复现
 
-以下步骤用于复现归档的 v1 稿件（需 Go ≥ 1.25、Python ≥ 3.10；第 1–6 步全离线且只用标准库，第 7 步需 [uv](https://docs.astral.sh/uv/)，第 8 步需 PostgreSQL，第 9 步需自备模型 API key）。v2 论文各项实验的入口见 [`experiments/README.md`](experiments/README.md)。
+以下步骤用于校验 `artifacts/` 中归档的一致性套件（`SMASH-Conformance`）、缩放与问答产物（需 Go ≥ 1.25、Python ≥ 3.10；第 1–6 步全离线且只用标准库，第 7 步需 [uv](https://docs.astral.sh/uv/)，第 8 步需 PostgreSQL，第 9 步需自备模型 API key）。`experiments/` 下全部实验套件的入口见 [`experiments/README.md`](experiments/README.md)。
 
 ```bash
 # 1. core 构建并通过全部测试
 (cd core && go vet ./... && go test ./...)
 
-# 2. 核对 v1 论文全部 60 项主要数字与归档分析一致
+# 2. 核对归档一致性套件与边发现实验全部 60 项数字
 python3 -I paper/reproducibility/verify_paper_numbers.py
 
-# 3. 校验 PROVENANCE.json 全部 480 个文件、core/ 逐字节复现 204 个闭包上下文、
-#    逐步守卫重放输出一致，以及从逐题评分重算 LoCoMo / LoCoMo-Plus 表格
+# 3. 校验 PROVENANCE.json 全部 468 个文件、core/ 逐字节复现 204 个闭包上下文、
+#    逐步守卫重放输出一致，以及从逐题评分重算 LoCoMo / LoCoMo-Plus 结果
 python3 -I reproduce/selfcheck.py
 
 # 4. 基于归档的模型调用重跑 AgentAction-Bench v10–v13 全部统计分析
@@ -124,13 +125,13 @@ python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json
 
 | 目标 | 入口 |
 |---|---|
-| 阅读当前论文（v2）或归档的 v1 稿件 | [`paper/README.zh-CN.md`](paper/README.zh-CN.md) |
-| 查看 v2 所有实验目录、协议与运行入口 | [`experiments/README.md`](experiments/README.md) |
+| 阅读 SMASH 论文（中英文）与校验说明 | [`paper/README.zh-CN.md`](paper/README.zh-CN.md) |
+| 查看所有实验目录、协议与运行入口 | [`experiments/README.md`](experiments/README.md) |
 | 在自己的 Go 代码中接入闭包编码与守卫 | [`core/README.zh-CN.md`](core/README.zh-CN.md) |
 | 查看 PostgreSQL 参考存储实现与基准测试 | [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md) |
 | 查看零 `sorry` 的 Lean 4 机械化形式化证明 | [`formal/README.zh-CN.md`](formal/README.zh-CN.md) |
-| 执行 v1 复现流程或对接在线模型重跑 | [`reproduce/README.zh-CN.md`](reproduce/README.zh-CN.md) |
-| 审计归档的 v1 数据集、模型调用与已知缺口 | [`artifacts/README.zh-CN.md`](artifacts/README.zh-CN.md) |
+| 执行归档套件重放或对接在线模型重跑 | [`reproduce/README.zh-CN.md`](reproduce/README.zh-CN.md) |
+| 审计归档数据集、模型调用与已知缺口 | [`artifacts/README.zh-CN.md`](artifacts/README.zh-CN.md) |
 
 ## 注意事项与溯源
 

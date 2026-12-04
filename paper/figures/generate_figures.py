@@ -9,7 +9,7 @@ Outputs (in paper/figures/):
   - fig4_appworld.pdf / .png
   - fig5_enforcement_scaling.pdf / .png
 
-All numbers are taken verbatim from paper/smash.tex and paper/icml2027_pledgemem.tex.
+All numbers are taken verbatim from paper/smash.tex and paper/smash_zh.tex.
 """
 
 from pathlib import Path

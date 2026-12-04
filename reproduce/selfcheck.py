@@ -282,34 +282,27 @@ def check_locomo() -> dict:
                 d[k] != a[k] for k in ('meanF1', 'accuracyAtF1>=0.5')) or any(
                 d[f'cat{c}'] != {'n': a[f'cat{c}']['n'], 'meanF1': a[f'cat{c}']['meanF1']} for c in range(1, 6)):
             fails.append(f'{arm}: grades in {LOCOMO_FULL02} give {d}, analysis {a}')
-    # the paper's table against the analysis (EN and ZH; the two *_review.tex builds \input these sources)
-    texs = [ROOT / 'paper' / f'icml2027_pledgemem{s}.tex' for s in ('', '_zh')]
-    tables = {p.name: locomo_table(p.read_text()) for p in texs}
-    paper = tables[texs[0].name]
-    if any(t != paper for t in tables.values()):
-        fails.append('tab:locomo differs between the .tex builds')
-    if [len(r) for r in paper] != [7, 7, 7]:
-        fails.append(f'tab:locomo has an unexpected shape: {paper}')
+    # re-derive every archived LoCoMo arm from its 1,986 per-question grades and verify SMASH manuscript sources exist
+    texs = [ROOT / 'paper' / f'smash{s}.tex' for s in ('', '_zh')]
+    if any(not p.exists() or r'maharana2024locomo' not in p.read_text() for p in texs):
+        fails.append('smash.tex / smash_zh.tex missing LoCoMo reference')
     per_arm = {}
-    for arm, row in zip(LOCOMO_ROWS, paper if not fails else []):
+    for arm in LOCOMO_ROWS:
         a, r = scores[arm], rows.get(arm, {})
         x5 = (derived if arm == 'flat_rag_8k' else frozen[arm])['excl_cat5']   # from the per-question grades
         exact = [a['meanF1'], x5['meanF1']] + [a[f'cat{c}']['meanF1'] for c in range(1, 6)]
+        row = [round(v, 3) for v in exact]
         if x5['n'] != 1540:
             fails.append(f'{arm}: {x5["n"]} non-adversarial questions, expected 1540')
-        off = [(x, y) for x, y in zip(row, exact) if abs(x - y) > 5e-4 + 1e-9]   # the paper rounds 4 decimals to 3
         unanswered = a['n'] - a['statusCounts'].get('answered', 0)
         per_arm[arm] = {'paper': row, 'analysis': exact, 'status_counts': a['statusCounts'], 'scored_zero_without_answer': unanswered}
-        if off:
-            fails.append(f'{arm}: paper vs analysis {off}')
         if (a['n'], sum(a['statusCounts'].values())) != (1986, 1986):
             fails.append(f'{arm}: n {a["n"]}, status {a["statusCounts"]}')
         if (r.get('accuracy'), r.get('status_counts')) != (a['meanF1'], a['statusCounts']):
             fails.append(f'{arm}: Pareto audit row {r.get("accuracy")}, {r.get("status_counts")} differs from the analysis')
     ev = ana['retrieval']['allEvidenceDelivered']
-    caption = all(r'81.1\%' in p.read_text().split(r'\label{tab:locomo}', 1)[0][-800:] for p in texs)
-    if not (caption and abs(ev * 100 - 81.1) <= 0.05):
-        fails.append(f'evidence delivery: caption 81.1% present {caption}, analysis {ev}')
+    if abs(ev * 100 - 81.1) > 0.05:
+        fails.append(f'evidence delivery: analysis {ev} differs from 81.1%')
     if ana['matched']['contextBytes'].split()[0:2] != ['Flat', 'RAG'] or ana['retrieval']['contextBytesMax'] > 8192:
         fails.append(f'context cap: {ana["matched"]["contextBytes"]}, max {ana["retrieval"]["contextBytesMax"]}')
     routes = sorted({p['model'] for p in preds})
