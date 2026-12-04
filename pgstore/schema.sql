@@ -73,7 +73,7 @@ CREATE TABLE pm_links (
     doc_id       text NOT NULL,
     revision     int  NOT NULL,
     src_eid      text NOT NULL,
-    kind         text NOT NULL CHECK (kind IN ('requires', 'corrects', 'supplements', 'related', 'continues', 'derived_from', 'used')),
+    kind         text NOT NULL CHECK (kind IN ('requires', 'corrects', 'supplements', 'supersedes', 'related', 'continues', 'derived_from', 'used')),
     dst_doc      text NOT NULL,
     dst_revision int  NOT NULL,
     dst_eid      text NOT NULL,
@@ -81,8 +81,20 @@ CREATE TABLE pm_links (
     FOREIGN KEY (scope, doc_id, revision, src_eid) REFERENCES pm_entries
 );
 
-CREATE INDEX pm_links_dst ON pm_links (scope, dst_doc, dst_eid) WHERE kind IN ('corrects', 'supplements');
+CREATE INDEX pm_links_dst ON pm_links (scope, dst_doc, dst_eid) WHERE kind IN ('corrects', 'supplements', 'supersedes');
 CREATE INDEX pm_manifest_projection ON pm_manifest (scope, projection_id);
+
+-- Optional entry-granularity provenance manifest (SmashFormal.Optimizations EntryManifest, closing Remark 1).
+CREATE TABLE pm_entry_manifest (
+    scope         text NOT NULL,
+    doc_id        text NOT NULL,
+    revision      int  NOT NULL,
+    eid           text NOT NULL,
+    projection_id text NOT NULL,
+    PRIMARY KEY (scope, doc_id, revision, eid, projection_id),
+    FOREIGN KEY (scope, doc_id, revision, eid) REFERENCES pm_entries
+);
+CREATE INDEX pm_entry_manifest_projection ON pm_entry_manifest (scope, projection_id);
 
 -- Append-only layers: projections and every revision table reject UPDATE and DELETE.
 CREATE FUNCTION pm_reject_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -95,6 +107,7 @@ CREATE TRIGGER pm_revisions_immutable   BEFORE UPDATE OR DELETE ON pm_revisions 
 CREATE TRIGGER pm_manifest_immutable    BEFORE UPDATE OR DELETE ON pm_manifest    FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_entries_immutable     BEFORE UPDATE OR DELETE ON pm_entries     FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_links_immutable       BEFORE UPDATE OR DELETE ON pm_links       FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_entry_manifest_immutable BEFORE UPDATE OR DELETE ON pm_entry_manifest FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 
 CREATE FUNCTION pm_head_forward() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -147,3 +160,96 @@ BEGIN
     RETURN (SELECT min(r) FROM (SELECT pm_projection_reason(p_scope, projection_id) AS r
                                 FROM pm_manifest WHERE scope = p_scope AND doc_id = p_doc AND revision = p_rev) x);
 END $$;
+
+-- Visible_T for one entry revision (entry-manifest granularity; falls back to pm_revision_reason
+-- when a revision was committed without pm_entry_manifest rows).
+CREATE FUNCTION pm_entry_reason(p_scope text, p_doc text, p_rev int, p_eid text) RETURNS text LANGUAGE plpgsql STABLE AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pm_entries WHERE scope = p_scope AND doc_id = p_doc AND revision = p_rev AND eid = p_eid) THEN
+        RETURN 'missing';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pm_entry_manifest WHERE scope = p_scope AND doc_id = p_doc AND revision = p_rev) THEN
+        IF NOT EXISTS (SELECT 1 FROM pm_entry_manifest WHERE scope = p_scope AND doc_id = p_doc AND revision = p_rev AND eid = p_eid) THEN
+            RETURN 'missing';
+        END IF;
+        RETURN (SELECT min(r) FROM (SELECT pm_projection_reason(p_scope, projection_id) AS r
+                                    FROM pm_entry_manifest
+                                    WHERE scope = p_scope AND doc_id = p_doc AND revision = p_rev AND eid = p_eid) x);
+    END IF;
+    RETURN pm_revision_reason(p_scope, p_doc, p_rev);
+END $$;
+
+-- Session Execution Hypergraph E = (V_E, H_E, F_E) with compaction checkpoints (Section 2.1, Def. 1).
+CREATE TABLE pm_hg_artifacts (
+    scope       text   NOT NULL,
+    session_id  text   NOT NULL,
+    artifact_id text   NOT NULL,
+    kind        text   NOT NULL CHECK (kind IN ('message', 'tool_call', 'tool_return', 'checkpoint', 'tool_schema')),
+    step_idx    int    NOT NULL CHECK (step_idx >= 0),
+    body        text   NOT NULL,
+    entities    text[] NOT NULL DEFAULT '{}',
+    PRIMARY KEY (scope, session_id, artifact_id)
+);
+
+CREATE TABLE pm_hg_hyperedges (
+    scope      text NOT NULL,
+    session_id text NOT NULL,
+    edge_id    text NOT NULL,
+    step_idx   int  NOT NULL CHECK (step_idx >= 0),
+    PRIMARY KEY (scope, session_id, edge_id)
+);
+
+CREATE TABLE pm_hg_vis (
+    scope       text NOT NULL,
+    session_id  text NOT NULL,
+    edge_id     text NOT NULL,
+    artifact_id text NOT NULL,
+    PRIMARY KEY (scope, session_id, edge_id, artifact_id),
+    FOREIGN KEY (scope, session_id, edge_id) REFERENCES pm_hg_hyperedges,
+    FOREIGN KEY (scope, session_id, artifact_id) REFERENCES pm_hg_artifacts
+);
+
+CREATE TABLE pm_hg_out (
+    scope       text NOT NULL,
+    session_id  text NOT NULL,
+    edge_id     text NOT NULL,
+    artifact_id text NOT NULL,
+    PRIMARY KEY (scope, session_id, edge_id, artifact_id),
+    FOREIGN KEY (scope, session_id, edge_id) REFERENCES pm_hg_hyperedges,
+    FOREIGN KEY (scope, session_id, artifact_id) REFERENCES pm_hg_artifacts
+);
+CREATE INDEX pm_hg_out_artifact ON pm_hg_out (scope, session_id, artifact_id);
+
+CREATE TABLE pm_hg_fn_edges (
+    scope      text NOT NULL,
+    session_id text NOT NULL,
+    call_id    text NOT NULL,
+    return_id  text NOT NULL,
+    PRIMARY KEY (scope, session_id, call_id, return_id),
+    FOREIGN KEY (scope, session_id, call_id) REFERENCES pm_hg_artifacts,
+    FOREIGN KEY (scope, session_id, return_id) REFERENCES pm_hg_artifacts
+);
+CREATE INDEX pm_hg_fn_return ON pm_hg_fn_edges (scope, session_id, return_id);
+
+CREATE TABLE pm_hg_checkpoints (
+    scope                   text   NOT NULL,
+    session_id              text   NOT NULL,
+    checkpoint_id           text   NOT NULL,
+    revision                int    NOT NULL CHECK (revision >= 1),
+    prev_checkpoint_id      text,
+    summary_artifact_id     text   NOT NULL,
+    summary_sha256          bytea  NOT NULL CHECK (length(summary_sha256) = 32),
+    covered_subgraph_sha256 bytea  NOT NULL CHECK (length(covered_subgraph_sha256) = 32),
+    last_message_ref        text   NOT NULL,
+    frontier_refs           text[] NOT NULL DEFAULT '{}',
+    PRIMARY KEY (scope, session_id, checkpoint_id),
+    FOREIGN KEY (scope, session_id, summary_artifact_id) REFERENCES pm_hg_artifacts
+);
+CREATE INDEX pm_hg_checkpoints_summary ON pm_hg_checkpoints (scope, session_id, summary_artifact_id);
+
+CREATE TRIGGER pm_hg_artifacts_immutable   BEFORE UPDATE OR DELETE ON pm_hg_artifacts   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_hyperedges_immutable  BEFORE UPDATE OR DELETE ON pm_hg_hyperedges  FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_vis_immutable         BEFORE UPDATE OR DELETE ON pm_hg_vis         FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_out_immutable         BEFORE UPDATE OR DELETE ON pm_hg_out         FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_fn_edges_immutable    BEFORE UPDATE OR DELETE ON pm_hg_fn_edges    FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_checkpoints_immutable BEFORE UPDATE OR DELETE ON pm_hg_checkpoints FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();

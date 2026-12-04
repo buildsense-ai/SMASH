@@ -24,7 +24,7 @@ python3 -I verify_guard_parity.py       # 跑通 3,240/3,240 归档用例 Lean `
 
 | 论文定义 / 不变量 | 仓库参考实现 | Lean 4 模块与核心定理 |
 |---|---|---|
-| **定义 1 & §3.2**：会话超图 $\mathcal{E}$、并行兄弟隔离、跨压缩 checkpoint 溯源可达性 | 会话超图与回查筛选规则 | [`SmashFormal/Hypergraph.lean`](SmashFormal/Hypergraph.lean)：`parallel_sibling_not_visible`、`backtrace_excludes_parallel_siblings`、`compaction_preserves_ancestor_reachability`、`strict_reach_irreflexive` |
+| **定义 1 & §3.2**：会话超图 $\mathcal{E}$、并行兄弟隔离、跨压缩 checkpoint 溯源可达性 | [`pgstore/hypergraph.go`](../pgstore/hypergraph.go) `PutArtifact`、`AppendHyperedge`、`AppendCheckpoint`、`Backtrace` | [`SmashFormal/Hypergraph.lean`](SmashFormal/Hypergraph.lean)：`parallel_sibling_not_visible`、`backtrace_excludes_parallel_siblings`、`compaction_preserves_ancestor_reachability`、`strict_reach_irreflexive` |
 | **定义 2**：必披露闭包 $\mathrm{Cl}_T(S)$ 最小不动点、弱边排除、种子并集可加性 | [`pgstore/closure.go`](../pgstore/closure.go) `stage` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean)：`closure_least_fixed_point`、`weak_links_excluded_from_closure`、`closure_union_additive` |
 | **注 2（`rem:asymmetry`）**：噪声自动建边下的单调性与误差夹逼 | §3.4 / RQ3 建边误差分析 | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean)：`closure_monotone_links`、`closure_error_bracketing` |
 | **不变量 2(a)**：快照溯源 $\mathsf{Visible}_T$ 与深度 16 血缘上界护栏 | [`pgstore/schema.sql`](../pgstore/schema.sql) `pm_projection_reason`、`pm_revision_reason` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean)：`checkProjectionChain_isNone_iff`、`projectionVisible_depth16_rejected` |
@@ -35,12 +35,12 @@ python3 -I verify_guard_parity.py       # 跑通 3,240/3,240 归档用例 Lean `
 
 ### 2. 四项理论与架构演进优化（[`SmashFormal/Optimizations.lean`](SmashFormal/Optimizations.lean)）
 
-| 优化机制 | 解决的理论/系统边界 | 形式化定理 |
-|---|---|---|
-| **极性有向闭包（Polarized Closure）** | 消除共享 `supplements`/`corrects` 修饰语将无关规则焊成同一故障连坐分量 | `polarized_subset_unpolarized`、`polarized_preserves_modifiers_and_prereqs`、`polarized_eliminates_bridge_contagion` |
-| **条目级溯源清单（Entry-Granularity Manifest）** | 消除按日文档修订 `(doc, rev)` 同日多条目陪绑误杀（注 `rem:granularity`） | `entryGate_sound_and_complete`、`entryManifest_eliminates_same_day_false_drop` |
-| **全量取代商集折叠（Supersession Quotient）** | 解决长周期每日线性修订链约 57 天触顶 16 kB 预算拒收难题 | `supersessionQuotient_preserves_maximal_active`、`supersessionChain_constant_one_for_all_days`（对任意 $\text{days} \in \mathbb{N}$ 交付节点数恒为 $1$） |
-| **混合凭证守卫（`Lexical ∪ Cite-to-Act`）** | 堵住高危 `Destructive` 工具在参数别名/间接传递下绕过纯词法归因的缺口 | `hybridGuard_subsumes_lexical_and_cited`、`hybridGuard_blocks_uncited_or_faulted_destructive` |
+| 优化机制 | 仓库 Go / SQL 参考实现 | 解决的理论/系统边界 | 形式化定理 |
+|---|---|---|---|
+| **极性有向闭包（Polarized Closure）** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `ReadPolarizedClosure` | 消除共享 `supplements`/`corrects` 修饰语将无关规则焊成同一故障连坐分量 | `polarized_subset_unpolarized`、`polarized_preserves_modifiers_and_prereqs`、`polarized_eliminates_bridge_contagion` |
+| **条目级溯源清单（Entry-Granularity Manifest）** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `CommitEntries`、`ReadEntryClosure`；[`pgstore/gate.go`](../pgstore/gate.go) `GateEntryAware` | 消除按日文档修订 `(doc, rev)` 同日多条目陪绑误杀（注 `rem:granularity`） | `entryGate_sound_and_complete`、`entryManifest_eliminates_same_day_false_drop` |
+| **全量取代商集折叠（Supersession Quotient）** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `ReadClosureFrontier`（365 天 `<1 kB`） | 解决长周期每日线性修订链约 57 天触顶 16 kB 预算拒收难题 | `supersessionQuotient_preserves_maximal_active`、`supersessionChain_constant_one_for_all_days`（对任意 $\text{days} \in \mathbb{N}$ 交付节点数恒为 $1$） |
+| **混合凭证守卫（`Lexical ∪ Cite-to-Act`）** | [`core/guard/guard.go`](../core/guard/guard.go) `Hybrid` | 堵住高危 `Destructive` 工具在参数别名/间接传递下绕过纯词法归因的缺口 | `hybridGuard_subsumes_lexical_and_cited`、`hybridGuard_blocks_uncited_or_faulted_destructive` |
 
 ## 适用边界说明
 

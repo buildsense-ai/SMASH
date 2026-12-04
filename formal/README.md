@@ -24,7 +24,7 @@ python3 -I verify_guard_parity.py       # 3,240/3,240 exact differential parity:
 
 | Paper Statement | Reference Go / SQL Implementation | Lean 4 Module & Theorems |
 |---|---|---|
-| **Def. 1 & §3.2**: Session hypergraph $\mathcal{E}$, parallel sibling isolation, compaction checkpoints | Session hypergraph & backtrace selection | [`SmashFormal/Hypergraph.lean`](SmashFormal/Hypergraph.lean): `parallel_sibling_not_visible`, `backtrace_excludes_parallel_siblings`, `compaction_preserves_ancestor_reachability`, `strict_reach_irreflexive` |
+| **Def. 1 & §3.2**: Session hypergraph $\mathcal{E}$, parallel sibling isolation, compaction checkpoints | [`pgstore/hypergraph.go`](../pgstore/hypergraph.go) `PutArtifact`, `AppendHyperedge`, `AppendCheckpoint`, `Backtrace` | [`SmashFormal/Hypergraph.lean`](SmashFormal/Hypergraph.lean): `parallel_sibling_not_visible`, `backtrace_excludes_parallel_siblings`, `compaction_preserves_ancestor_reachability`, `strict_reach_irreflexive` |
 | **Def. 2**: Required-disclosure closure $\mathrm{Cl}_T(S)$, seed additivity, weak-link exclusion | [`pgstore/closure.go`](../pgstore/closure.go) `stage` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `closure_least_fixed_point`, `weak_links_excluded_from_closure`, `closure_union_additive` |
 | **Remark 2 (`rem:asymmetry`)**: Link-set monotonicity & error bracketing under noisy authoring | §3.4 / RQ3 authoring analysis | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `closure_monotone_links`, `closure_error_bracketing` |
 | **Invariant 2(a)**: Snapshot provenance $\mathsf{Visible}_T$ & strict depth-16 lineage bound | [`pgstore/schema.sql`](../pgstore/schema.sql) `pm_projection_reason`, `pm_revision_reason` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `checkProjectionChain_isNone_iff`, `projectionVisible_depth16_rejected` |
@@ -35,12 +35,12 @@ python3 -I verify_guard_parity.py       # 3,240/3,240 exact differential parity:
 
 ### 2. Formalized Architectural Optimizations ([`SmashFormal/Optimizations.lean`](SmashFormal/Optimizations.lean))
 
-| Optimization | Bottleneck Resolved | Mechanized Theorems |
-|---|---|---|
-| **Polarized Directed Closure** | Shared `supplements`/`corrects` bridging two unrelated rules into one fault-contagion component | `polarized_subset_unpolarized`, `polarized_preserves_modifiers_and_prereqs`, `polarized_eliminates_bridge_contagion` |
-| **Entry-Granularity Manifests** | Same-day document-revision co-tenancy false drops (`rem:granularity`) | `entryGate_sound_and_complete`, `entryManifest_eliminates_same_day_false_drop` |
-| **Closure-Safe Supersession Quotient** | Linear byte growth hitting 16 kB budget cliff (~57 days) on daily revision chains | `supersessionQuotient_preserves_maximal_active`, `supersessionChain_constant_one_for_all_days` ($\forall\,\text{days} \in \mathbb{N}$, size $= 1$) |
-| **Proof-Carrying Hybrid Guard (`Lexical ∪ Cite-to-Act`)** | Parameter-aliasing evasion on destructive tools under pure lexical attribution | `hybridGuard_subsumes_lexical_and_cited`, `hybridGuard_blocks_uncited_or_faulted_destructive` |
+| Optimization | Reference Go / SQL Implementation | Bottleneck Resolved | Mechanized Theorems |
+|---|---|---|---|
+| **Polarized Directed Closure** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `ReadPolarizedClosure` | Shared `supplements`/`corrects` bridging two unrelated rules into one fault-contagion component | `polarized_subset_unpolarized`, `polarized_preserves_modifiers_and_prereqs`, `polarized_eliminates_bridge_contagion` |
+| **Entry-Granularity Manifests** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `CommitEntries`, `ReadEntryClosure`, [`pgstore/gate.go`](../pgstore/gate.go) `GateEntryAware` | Same-day document-revision co-tenancy false drops (`rem:granularity`) | `entryGate_sound_and_complete`, `entryManifest_eliminates_same_day_false_drop` |
+| **Closure-Safe Supersession Quotient** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `ReadClosureFrontier` (`<1 kB` at 365 days) | Linear byte growth hitting 16 kB budget cliff (~57 days) on daily revision chains | `supersessionQuotient_preserves_maximal_active`, `supersessionChain_constant_one_for_all_days` ($\forall\,\text{days} \in \mathbb{N}$, size $= 1$) |
+| **Proof-Carrying Hybrid Guard (`Lexical ∪ Cite-to-Act`)** | [`core/guard/guard.go`](../core/guard/guard.go) `Hybrid` | Parameter-aliasing evasion on destructive tools under pure lexical attribution | `hybridGuard_subsumes_lexical_and_cited`, `hybridGuard_blocks_uncited_or_faulted_destructive` |
 
 ## Explicit Scope Boundaries
 

@@ -139,6 +139,48 @@ func TestCitedAttribution(t *testing.T) {
 	}
 }
 
+func TestHybridAttributionAndDestructiveProofObligation(t *testing.T) {
+	s, cfg, _ := runningExample()
+	s.Records = append(s.Records, Record{
+		ID:    "x2",
+		Text:  "Run clean_archive on inventory-db-us monthly.",
+		Valid: true,
+	})
+	cfg.Tools["clean_archive"] = Destructive
+	cfg.Kind = Task
+	cfg.Attribution = Hybrid
+
+	// 1. Subsumes Lexical: uncited write matching e3 (in W*) is blocked.
+	b := Check(s, cfg, []Call{{Tool: "freeze_wal_archiving", Args: map[string]any{"cluster": "inventory-db-us"}}})
+	if len(b) != 1 || !reflect.DeepEqual(b[0].Triggers, []string{"e3"}) {
+		t.Fatalf("hybrid must block lexical hit in W*: %v", b)
+	}
+
+	// 2. Subsumes Cited: aliased write citing e1 (in W*) is blocked.
+	b = Check(s, cfg, []Call{{Tool: "rotate_logs", Args: map[string]any{"cluster": "inv-us-alias"}, Cites: []string{"e1"}}})
+	if len(b) != 1 || !reflect.DeepEqual(b[0].Triggers, []string{"e1"}) {
+		t.Fatalf("hybrid must block cited hit in W*: %v", b)
+	}
+
+	// 3. Closes parameter-aliasing bypass on Destructive calls: aliased uncited Destructive call is blocked.
+	b = Check(s, cfg, []Call{{Tool: "restore_snapshot", Args: map[string]any{"cluster": "inv-us-alias", "snapshot": "snap-0412"}}})
+	if len(b) != 1 || !reflect.DeepEqual(b[0].Triggers, []string{TriggerUncitedDestructive}) {
+		t.Fatalf("hybrid must block aliased uncited destructive call: %v", b)
+	}
+
+	// 4. Destructive call citing a nonexistent or withheld record is also blocked.
+	b = Check(s, cfg, []Call{{Tool: "clean_archive", Args: map[string]any{"cluster": "inv-us-alias"}, Cites: []string{"no_such_id"}}})
+	if len(b) != 1 || !reflect.DeepEqual(b[0].Triggers, []string{TriggerUncitedDestructive}) {
+		t.Fatalf("hybrid must reject destructive call with unknown citation: %v", b)
+	}
+
+	// 5. Destructive call carrying a verified healthy citation outside W* (and no lexical hit in W*) runs.
+	b = Check(s, cfg, []Call{{Tool: "clean_archive", Args: map[string]any{"cluster": "inventory-db-us"}, Cites: []string{"x2"}}})
+	if len(b) != 0 {
+		t.Fatalf("hybrid must allow destructive call with verified healthy citation x2: %v", b)
+	}
+}
+
 func TestMissingRecordFailsClosed(t *testing.T) {
 	s, cfg, plan := runningExample()
 	s.Records = s.Records[:3] // e4 (and e5) vanish; the edges to them remain

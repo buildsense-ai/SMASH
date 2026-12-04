@@ -57,6 +57,12 @@ func main() {
 		if req.Attribution == "" {
 			req.Attribution = guard.Lexical
 		}
+		switch req.Attribution {
+		case guard.Lexical, guard.Cited, guard.Hybrid:
+		default:
+			_ = enc.Encode(response{Error: fmt.Sprintf("unknown attribution %q", req.Attribution)})
+			continue
+		}
 		v := guard.Evaluate(req.Store, guard.Config{Kind: req.Kind, Attribution: req.Attribution, Tools: req.Tools,
 			IdentArgs: req.IdentArgs, Window: req.Window}, req.Calls)
 		blocks := v.Blocks

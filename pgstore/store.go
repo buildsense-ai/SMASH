@@ -70,12 +70,13 @@ func (s *Store) Migrate(ctx context.Context) error {
 	return err
 }
 
-// Link kinds. Requires, Corrects and Supplements carry a disclosure obligation; the others are
-// weak and never enter a closure.
+// Link kinds. Requires, Corrects, Supplements and Supersedes carry a disclosure obligation; the
+// others are weak and never enter a closure.
 const (
 	Requires    = "requires"
 	Corrects    = "corrects"
 	Supplements = "supplements"
+	Supersedes  = "supersedes"
 	Related     = "related"
 )
 

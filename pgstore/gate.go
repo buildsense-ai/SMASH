@@ -19,13 +19,20 @@ const (
 	// GateClosureAware additionally drops every candidate in W*_T (Invariant 2c): one that backs
 	// an active head entry whose closure fails staging or re-proof.
 	GateClosureAware
+	// GateEntryAware refines GateClosureAware to entry-granularity manifests (pm_entry_manifest),
+	// eliminating false drops when healthy and faulted entries share a daily document revision.
+	GateEntryAware
 )
 
 func (m GateMode) String() string {
-	if m == GateClosureAware {
+	switch m {
+	case GateClosureAware:
 		return "closure_aware"
+	case GateEntryAware:
+		return "entry_aware"
+	default:
+		return "row_level_only"
 	}
-	return "row_level_only"
 }
 
 // Candidate is an auxiliary recall candidate (a Memory Branch hit) over the M or E layer, named by
@@ -85,7 +92,13 @@ func (s *Store) Gate(ctx context.Context, scope string, cands []Candidate, mode 
 				out[i] = true
 				continue
 			}
-			entries, err := citingEntries(ctx, tx, scope, c.Projection)
+			var entries []Anchor
+			var err error
+			if mode == GateEntryAware {
+				entries, err = entryCitingEntries(ctx, tx, scope, c.Projection)
+			} else {
+				entries, err = citingEntries(ctx, tx, scope, c.Projection)
+			}
 			if err != nil {
 				return err
 			}
@@ -96,7 +109,11 @@ func (s *Store) Gate(ctx context.Context, scope string, cands []Candidate, mode 
 					if len(memo) >= lim.MaxEntries {
 						return fmt.Errorf("%w: %d backed entries", ErrGateCap, len(memo)+1)
 					}
-					healthy, err = closureHealthy(ctx, tx, scope, e, lim.Closure)
+					if mode == GateEntryAware {
+						healthy, err = entryClosureHealthy(ctx, tx, scope, e, lim.Closure)
+					} else {
+						healthy, err = closureHealthy(ctx, tx, scope, e, lim.Closure)
+					}
 					if err != nil {
 						return err
 					}

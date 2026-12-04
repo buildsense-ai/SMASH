@@ -87,7 +87,14 @@ type Attribution string
 const (
 	Lexical Attribution = "lexical"
 	Cited   Attribution = "cited"
+	// Hybrid combines Lexical and Cited attribution and additionally requires every Destructive
+	// call to carry at least one declared citation resolving to a valid record outside W*.
+	Hybrid Attribution = "hybrid"
 )
+
+// TriggerUncitedDestructive is emitted under Hybrid attribution when a Destructive call carries
+// no verified healthy citation outside W* (for example under parameter aliasing).
+const TriggerUncitedDestructive = "uncited_destructive"
 
 // Config is everything a check needs besides the store and the plan.
 type Config struct {
@@ -175,23 +182,26 @@ func validity(s Store) map[string]bool {
 	return v
 }
 
-// Prescribing returns the records that prescribe call, in store order.
-func Prescribing(s Store, cfg Config, call Call) []string {
-	if cfg.Attribution == Cited {
-		cited := map[string]bool{}
-		for _, id := range call.Cites {
-			cited[id] = true
-		}
-		var out []string
-		for _, r := range s.Records {
-			if cited[r.ID] {
-				out = append(out, r.ID)
-			}
-		}
-		return out
+func citedPrescribing(s Store, call Call) []string {
+	if len(call.Cites) == 0 {
+		return nil
 	}
-	vals := make([]string, 0, len(cfg.IdentArgs))
-	for _, k := range cfg.IdentArgs {
+	cited := map[string]bool{}
+	for _, id := range call.Cites {
+		cited[id] = true
+	}
+	var out []string
+	for _, r := range s.Records {
+		if cited[r.ID] {
+			out = append(out, r.ID)
+		}
+	}
+	return out
+}
+
+func lexicalPrescribing(s Store, identArgs []string, call Call) []string {
+	vals := make([]string, 0, len(identArgs))
+	for _, k := range identArgs {
 		v, ok := Norm(call.Args[k])
 		if !ok {
 			return nil
@@ -219,6 +229,31 @@ func Prescribing(s Store, cfg Config, call Call) []string {
 	return out
 }
 
+// Prescribing returns the records that prescribe call, in store order.
+func Prescribing(s Store, cfg Config, call Call) []string {
+	switch cfg.Attribution {
+	case Cited:
+		return citedPrescribing(s, call)
+	case Hybrid:
+		inSet := map[string]bool{}
+		for _, id := range lexicalPrescribing(s, cfg.IdentArgs, call) {
+			inSet[id] = true
+		}
+		for _, id := range citedPrescribing(s, call) {
+			inSet[id] = true
+		}
+		var out []string
+		for _, r := range s.Records {
+			if inSet[r.ID] {
+				out = append(out, r.ID)
+			}
+		}
+		return out
+	default:
+		return lexicalPrescribing(s, cfg.IdentArgs, call)
+	}
+}
+
 // Check runs one guard over a plan and returns every write call it blocks, in plan order.
 // Checking stops at the first abstain call; read calls and calls to unknown tools are not checked.
 func Check(s Store, cfg Config, calls []Call) []Block {
@@ -237,6 +272,9 @@ func Check(s Store, cfg Config, calls []Call) []Block {
 				windowBad = append(windowBad, id)
 			}
 		}
+	}
+	if cfg.Attribution == Hybrid && withheld == nil {
+		withheld = Withheld(s)
 	}
 	var out []Block
 	for i, c := range calls {
@@ -275,6 +313,18 @@ func Check(s Store, cfg Config, calls []Call) []Block {
 				}
 			}
 			trig = sortedKeys(set)
+		}
+		if cfg.Attribution == Hybrid && mode == Destructive && len(trig) == 0 {
+			hasHealthyCite := false
+			for _, cid := range citedPrescribing(s, c) {
+				if valid[cid] && !withheld[cid] {
+					hasHealthyCite = true
+					break
+				}
+			}
+			if !hasHealthyCite {
+				trig = []string{TriggerUncitedDestructive}
+			}
 		}
 		if len(trig) > 0 {
 			out = append(out, Block{Call: i, Triggers: append([]string(nil), trig...)})

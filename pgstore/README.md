@@ -21,7 +21,9 @@ algorithm and invariants in about 1.2k lines (2.4k with tests and evaluation) an
 | Definition 1, Algorithm 1, Invariant 1 | `closure.go` `ReadClosure`: breadth-first staging inside one read-only `REPEATABLE READ` transaction. It follows outgoing `requires`, incident `supplements`/`corrects` and current-head incoming `supplements`/`corrects`, checks the live head status of every entry, and enforces node, edge, fetched-byte and encoded-byte budgets. Then one SQL statement re-proves the union of staged manifests. The result is the whole closure or an error with nothing in it. |
 | Multi-seed partial withholding | `closure.go` `ReadDelivery`: each faulted seed's closure is withheld whole and replaced by identifiers and reason codes. |
 | Invariant 2b: search, `Visible_T` before `LIMIT` | `search.go` `Search`: keyset pages with cursors authenticated by HMAC over (scope, query, position). `FilterAfterLimit` is the ablation. |
-| Invariant 2c: closure-aware gate, `W*_T` | `gate.go` `Gate`: a Memory Branch candidate is admitted iff it re-proves and no active head entry citing its backing keys has a failing closure. It works in one snapshot with candidate and entry caps, and returns booleans only. `GateRowLevel` is the ablation. |
+| Invariant 2c: closure-aware gate, `W*_T` | `gate.go` `Gate`: a Memory Branch candidate is admitted iff it re-proves and no active head entry citing its backing keys has a failing closure. It works in one snapshot with candidate and entry caps, and returns booleans only. `GateRowLevel` is the ablation; `GateEntryAware` refines gating to entry-granularity manifests (`pm_entry_manifest`). |
+| Session Execution Hypergraph `E` (§2.1 Def. 1, §3.2) | `hypergraph.go` (`PutArtifact`, `AppendHyperedge`, `AppendCheckpoint`, `Backtrace`) + `pm_hg_*` tables in `schema.sql`: append-only directed hyperedges `Vis(m) -> Out(m)`, paired `F_E` edges, SHA-256 compaction checkpoints, and snapshot backtracking with entity dataflow ranking, parallel-sibling isolation, and cross-compaction `frontier_refs` reachability. |
+| Lean-verified closure & manifest optimizations | `optimizations.go`: `ReadPolarizedClosure` (eliminates shared-modifier bridge contagion), `CommitEntries` / `ReadEntryClosure` / `GateEntryAware` (eliminates same-day document co-tenancy false drops), and `ReadClosureFrontier` (`O(1)` self-contained `supersedes` active frontier across 365+ day chains, failing closed on frontier drift). |
 
 ## Run it
 
@@ -32,7 +34,7 @@ removed, or set `PGSTORE_DSN` to a database where the role may create schemas.
 ```bash
 cd pgstore
 go vet ./...
-PGSTORE_REQUIRE_PG=1 go test ./...          # 14 tests; without PostgreSQL they are skipped
+PGSTORE_REQUIRE_PG=1 go test ./...          # 18 tests across store, hypergraph, optimizations & evaluation; skipped without PostgreSQL
 go run ./cmd/pgstore-eval -out eval_report.json
 ```
 

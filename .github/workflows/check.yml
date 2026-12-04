@@ -13,17 +13,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: core
+      - name: core (encoders + guards)
         working-directory: core
         run: go vet ./... && go test ./...
-      - name: paper numbers (zero API)
+      - name: pgstore (PostgreSQL reference store + hypergraph + optimizations)
+        working-directory: pgstore
+        run: |
+          if [ -d /usr/lib/postgresql ]; then
+            PG_BIN="/usr/lib/postgresql/$(ls /usr/lib/postgresql | sort -V | tail -n 1)/bin"
+            export PATH="$PG_BIN:$PATH"
+          fi
+          go vet ./... && PGSTORE_REQUIRE_PG=1 go test ./...
+      - name: beam-catslog Go helper
+        working-directory: experiments/beam-catslog/cmd/catslog-graph
+        run: go vet ./... && go test ./...
+      - name: v1 conformance & edge-discovery numbers (zero API, 60/60)
         run: python3 -I paper/reproducibility/verify_paper_numbers.py
-      - name: self-check (manifest + closure contexts)
+      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 50/50)
+        run: python3 -I paper/reproducibility/verify_v2_paper_numbers.py
+      - name: closed-loop lifecycle invariants M1-M4 (zero API, 124 cases)
+        run: python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
+      - name: offline experiment unit suites (zero API)
+        run: |
+          python3 -I experiments/slot-edges/test_slot_index.py
+          python3 -I experiments/slot-edges/test_heldout_slot.py
+          python3 -I experiments/beam-sota/test_beam_sota.py
+          python3 -I experiments/beam-catslog/test_beam_catslog.py
+          python3 -I experiments/appworld-full/test_c_retrieve_latency.py
+          python3 -I experiments/live-replanning/test_live_replan.py
+      - name: self-check (PROVENANCE.json + closure contexts)
         run: python3 -I reproduce/selfcheck.py
       - name: guards (Go vs archived harness; task-scoped guard vs the paper)
         run: python3 -I reproduce/guard_parity.py
       - name: reports are byte-stable
-        run: git diff --exit-code -- reproduce/reports/selfcheck_report.json reproduce/reports/guard_parity_report.json paper/reproducibility/verification_report.json
+        run: git diff --exit-code -- reproduce/reports/selfcheck_report.json reproduce/reports/guard_parity_report.json paper/reproducibility/verification_report.json paper/reproducibility/closed_loop_verification_report.json
 
   formal:
     runs-on: ubuntu-latest

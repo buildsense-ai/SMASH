@@ -341,11 +341,11 @@ func stage(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor, b Budge
 		}
 		st.nodes[u] = Node{Anchor: u, Body: body, HeadRevision: head, HeadStatus: *headStatus}
 
-		// line 5: outgoing requires/supplements/corrects of u, and supplements/corrects into u, in u's revision
+		// line 5: outgoing requires/supplements/corrects/supersedes of u, and supplements/corrects/supersedes into u, in u's revision
 		rows, err := tx.Query(ctx, `SELECT src_eid, kind, dst_doc, dst_revision, dst_eid FROM pm_links
 			WHERE scope = $1 AND doc_id = $2 AND revision = $3
-			  AND ((src_eid = $4 AND kind IN ('requires', 'corrects', 'supplements'))
-			    OR (kind IN ('corrects', 'supplements') AND dst_doc = $2 AND dst_revision = $3 AND dst_eid = $4))
+			  AND ((src_eid = $4 AND kind IN ('requires', 'corrects', 'supplements', 'supersedes'))
+			    OR (kind IN ('corrects', 'supplements', 'supersedes') AND dst_doc = $2 AND dst_revision = $3 AND dst_eid = $4))
 			ORDER BY src_eid, kind, dst_doc, dst_revision, dst_eid`, scope, u.Doc, u.Revision, u.EID)
 		if err != nil {
 			return nil, err
@@ -364,10 +364,10 @@ func stage(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor, b Budge
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
-		// line 6: incoming supplements/corrects from current head revisions, pinned to any revision of eid(u)
+		// line 6: incoming supplements/corrects/supersedes from current head revisions, pinned to any revision of eid(u)
 		rows, err = tx.Query(ctx, `SELECT l.doc_id, l.revision, l.src_eid, l.kind, l.dst_revision FROM pm_links l
 			JOIN pm_documents d ON d.scope = l.scope AND d.doc_id = l.doc_id AND d.head_revision = l.revision
-			WHERE l.scope = $1 AND l.kind IN ('corrects', 'supplements') AND l.dst_doc = $2 AND l.dst_eid = $3
+			WHERE l.scope = $1 AND l.kind IN ('corrects', 'supplements', 'supersedes') AND l.dst_doc = $2 AND l.dst_eid = $3
 			ORDER BY l.doc_id, l.revision, l.src_eid, l.kind, l.dst_revision`, scope, u.Doc, u.EID)
 		if err != nil {
 			return nil, err

@@ -29,12 +29,13 @@ package stays the revision the experiments ran.
 ## Guards (`guard/`, `cmd/pledge-guard/`)
 
 `guard` implements the deterministic checks the paper runs before a write call executes:
-`Window` (`g_any`), `Record` (`g_local`) and `Dependency` (`g_dep`, over gold or LLM-authored
-edges), under whole-plan or step-by-step checking. A fourth guard, `Task`, blocks writes
-prescribed by any record in the withheld set W\*. It is an extension, not in the paper. In the
-paper the guards ran as a Python function in the harness (`unified.py`, `guard_blocks`).
-`reproduce/guard_parity.py` drives `cmd/pledge-guard` and checks that the Go guards block the
-same calls for the same triggering records on every archived block-S plan.
+`Window` (`g_any`), `Record` (`g_local`), `Dependency` (`g_dep`, over gold or LLM-authored
+edges), and `Task` ($W^*_T$, blocking writes prescribed by any record in the union of failing
+closures), under whole-plan or step-by-step checking and three attribution modes: `Lexical`
+(token match on tool + identity arguments), `Cited` (cite-to-act), and `Hybrid`
+(`Lexical ∪ Cited` plus mandatory verified citations outside $W^*_T$ on `Destructive` calls,
+matching `SmashFormal/Optimizations.lean`). `reproduce/guard_parity.py` and
+`formal/verify_guard_parity.py` drive `cmd/pledge-guard` across all 3,240 archived block-S checks.
 
 Not in this module: the PostgreSQL closure read, search and closure-aware gate. The internal service runs
 them; [`pgstore/`](../pgstore/) is a standalone reference implementation, and the

@@ -22,7 +22,7 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/core`，不依赖任何第三方�
 
 ## 守卫（`guard/`、`cmd/pledge-guard/`）
 
-`guard` 实现论文在写调用执行前运行的确定性检查：`Window`（`g_any`）、`Record`（`g_local`）和 `Dependency`（`g_dep`，基于标准边或 LLM 生成的边），支持整份计划检查和逐步检查两种方式。第四种守卫 `Task` 拦截扣留集合 W\* 中任一记录所规定的写操作；它是扩展，不在论文中。论文实验中，守卫是运行脚本里的一个 Python 函数（`unified.py` 的 `guard_blocks`）。`reproduce/guard_parity.py` 驱动 `cmd/pledge-guard`，检查 Go 守卫在每份归档的 block S 计划上拦截的调用及触发记录与之完全相同。
+`guard` 实现论文在写调用执行前运行的确定性检查：`Window`（`g_any`）、`Record`（`g_local`）、`Dependency`（`g_dep`，基于标准边或 LLM 生成的边）以及 `Task`（$W^*_T$，拦截所有失效闭包并集内记录所规定的写操作），支持整份计划检查和逐步检查，以及三种归因模式：`Lexical`（工具名与标识参数词元匹配）、`Cited`（显式引用声明）与 `Hybrid`（`Lexical ∪ Cited` 叠加对 `Destructive` 调用要求携带至少一条有效且位于 $W^*_T$ 之外的声明引用，与 `SmashFormal/Optimizations.lean` 完全一致）。`reproduce/guard_parity.py` 与 `formal/verify_guard_parity.py` 驱动 `cmd/pledge-guard` 完成全部 3,240 项归档 block S 对拍。
 
 不在本模块中的部分：PostgreSQL 上的闭包读取、搜索和闭包感知门控。内部服务运行它们；[`pgstore/`](../pgstore/) 是一份独立的参考实现，内部服务的端到端测试报告归档在 `artifacts/arch-hardening/closure-aware-branch/`。
 

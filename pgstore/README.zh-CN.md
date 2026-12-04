@@ -15,7 +15,9 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/pgstore`，唯一依赖是 [pgx](
 | 定义 1、算法 1、不变式 1 | `closure.go` `ReadClosure`：在一个只读 `REPEATABLE READ` 事务内做广度优先暂存，沿出向 `requires`、相邻的 `supplements`/`corrects` 以及当前头修订中的入向 `supplements`/`corrects` 展开，检查每个条目的实时头状态，并执行节点、边、读取字节和编码字节预算；随后用一条 SQL 语句重新证明暂存修订清单的并集。结果要么是完整闭包，要么是一个不含任何内容的错误。 |
 | 多种子的部分扣留 | `closure.go` `ReadDelivery`：每个出故障的种子，其闭包被整体扣留，只返回标识符和原因码。 |
 | 不变式 2b：搜索在 `LIMIT` 之前应用 `Visible_T` | `search.go` `Search`：键集分页，游标用 HMAC 绑定（作用域、查询、位置）。`FilterAfterLimit` 是消融对照。 |
-| 不变式 2c：闭包感知门控 `W*_T` | `gate.go` `Gate`：一个 Memory Branch 候选被放行，当且仅当它自身能重新证明，且引用其支撑键的活跃头条目中没有闭包失败的条目。在单一快照中执行，有候选数和条目数上限，只返回布尔值。`GateRowLevel` 是消融对照。 |
+| 不变式 2c：闭包感知门控 `W*_T` | `gate.go` `Gate`：一个 Memory Branch 候选被放行，当且仅当它自身能重新证明，且引用其支撑键的活跃头条目中没有闭包失败的条目。在单一快照中执行，有候选数和条目数上限，只返回布尔值。`GateRowLevel` 是消融对照；`GateEntryAware` 支持条目级清单（`pm_entry_manifest`）。 |
+| 会话执行超图 `E`（§2.1 定义 1、§3.2） | `hypergraph.go`（`PutArtifact`、`AppendHyperedge`、`AppendCheckpoint`、`Backtrace`）与 `schema.sql` 中的只追加 `pm_hg_*` 表：有向超边 `Vis(m) -> Out(m)`、配对 `F_E` 函数边、带 SHA-256 校验的压缩 checkpoint，以及按实体数据流排序、隔离并行兄弟并跨压缩 `frontier_refs` 回溯的快照回查。 |
+| Lean 形式化验证的闭包与清单优化 | `optimizations.go`：`ReadPolarizedClosure`（消除共享修饰节点引发的跨规则传染）、`CommitEntries` / `ReadEntryClosure` / `GateEntryAware`（消除同日同文档修订共驻误删），以及 `ReadClosureFrontier`（在 365+ 天长链上保持 `O(1)` 自包含 `supersedes` 活跃前沿，并在前沿漂移时失败关闭）。 |
 
 ## 运行
 
@@ -24,7 +26,7 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/pgstore`，唯一依赖是 [pgx](
 ```bash
 cd pgstore
 go vet ./...
-PGSTORE_REQUIRE_PG=1 go test ./...          # 14 个测试；没有 PostgreSQL 时跳过
+PGSTORE_REQUIRE_PG=1 go test ./...          # 18 个测试（含存储、超图、优化与评测）；没有 PostgreSQL 时跳过
 go run ./cmd/pgstore-eval -out eval_report.json
 ```
 

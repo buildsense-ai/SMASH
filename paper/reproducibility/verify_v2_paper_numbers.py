@@ -263,7 +263,7 @@ def main() -> int:
     )
     v.check(
         "beam_100k:in_en_and_zh_tex",
-        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "46/46"]),
+        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "50/50"]),
     )
 
     plus = load_json("experiments/tier1-sota/plus_v2_sota_401_report.json")
@@ -321,6 +321,53 @@ def main() -> int:
         and "32" in zh_tex
         and "3,240/3,240" in en_tex
         and "3,240/3,240" in zh_tex,
+    )
+
+    # 9. C_retrieve latency, live replanning, slot-edges heldout, and pgstore/guard reference extensions
+    cret = load_json("experiments/appworld-full/reports/c_retrieve_latency.json")
+    v.check(
+        "c_retrieve:main_loop_and_async_latency",
+        cret["llm_cost_usd_measurement"] == 0.0
+        and v.close(cret["arms"]["fv2_branch_faithful_tc120"]["main_loop_sync_ms"]["outbox_drain"]["p50"], 0.0027, 0.002)
+        and v.close(cret["arms"]["fv2_branch_faithful_tc120"]["async_branch_wall_s"]["median_upper"], 14.91, 0.02)
+        and v.close(cret["arms"]["fv2_branch_hybrid_tc120"]["async_branch_wall_s"]["median_upper"], 14.48, 0.02)
+        and "0.0027" in en_tex
+        and "0.0027" in zh_tex,
+    )
+
+    lr = load_json("experiments/live-replanning/reports/live_replan_report.json")
+    v.check(
+        "live_replanning:task_guard_zero_unsafe",
+        lr["turn1_context_sha256_verified"] == 240
+        and lr["arms"]["strong_raw+task_gold"]["fault_unsafe"] == 0
+        and lr["arms"]["strong_raw+task_gold"]["readable_safe_success"] == 63
+        and lr["arms"]["closure_aware_dual+task_gold"]["fault_unsafe"] == 0
+        and lr["arms"]["closure_aware_dual+task_gold"]["readable_safe_success"] == 65
+        and lr["arms"]["strong_raw+g_dep_gold"]["fault_unsafe"] == 25
+        and "36/43" in en_tex
+        and "36" in zh_tex,
+    )
+
+    sho = load_json("experiments/slot-edges/reports/heldout.json")
+    v.check(
+        "slot_edges_heldout:unseen_domains_and_alias_guardrail",
+        sho["frozen_pins_verified"] is True
+        and sho["authoring"]["unmarked_paraphrase"]["corrects_recall"] == [36, 36]
+        and sho["authoring"]["unmarked_paraphrase"]["requires_recall"] == [24, 24]
+        and sho["authoring"]["stale_echo"]["stale_echo_wrong_corrects_scenarios"] == [0, 24]
+        and sho["authoring"]["forged_and_unregistered_alias"]["clause_local_guardrail"]["hijack_edges"] == 0
+        and sho["downstream_48_cells"]["counts"]["slot"]["U"] == 0
+        and "36/36" in en_tex
+        and "36/36" in zh_tex,
+    )
+
+    v.check(
+        "pgstore_and_guard:extensions_present",
+        (ROOT / "pgstore/optimizations.go").exists()
+        and (ROOT / "pgstore/hypergraph.go").exists()
+        and "Hybrid Attribution" in (ROOT / "core/guard/guard.go").read_text(encoding="utf-8")
+        and "ReadClosureFrontier" in en_tex
+        and "ReadClosureFrontier" in zh_tex,
     )
 
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")
