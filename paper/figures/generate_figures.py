@@ -552,7 +552,7 @@ def make_fig3_index_tradeoff():
         arrowprops=dict(arrowstyle="-", color=COLORS["slate_mid"], lw=0.6)
     )
     ax2.annotate(
-        "Feynman pairwise ($15.64)\n86/144 (59.7%), 0.07 prec.\n(pre-reg., p = 0.26)",
+        "Feynman v1 pairwise ($15.64)\n86/144 (59.7%), 0.07 prec.\n(pre-reg., p = 0.26)",
         xy=(15.64, 59.7), xytext=(12.5, 39.5),
         fontsize=5.9, fontweight="bold", color=COLORS["red"], ha="right", va="center",
         arrowprops=dict(arrowstyle="-|>,head_length=0.35,head_width=0.2",
