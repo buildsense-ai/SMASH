@@ -281,7 +281,7 @@ def main() -> int:
     lean_files = sorted((ROOT / "formal/SmashFormal").glob("*.lean"))
     v.check(
         "formal_lean4:zero_sorry_and_referenced",
-        len(lean_files) == 4
+        {"Hypergraph.lean", "Closure.lean", "Gate.lean", "Guard.lean"}.issubset({lf.name for lf in lean_files})
         and all(re.search(r"\bsorry\b", lf.read_text(encoding="utf-8")) is None for lf in lean_files)
         and "\\texttt{formal/}" in en_tex
         and "\\texttt{formal/}" in zh_tex,

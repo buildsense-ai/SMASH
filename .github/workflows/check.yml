@@ -24,3 +24,26 @@ jobs:
         run: python3 -I reproduce/guard_parity.py
       - name: reports are byte-stable
         run: git diff --exit-code -- reproduce/reports/selfcheck_report.json reproduce/reports/guard_parity_report.json paper/reproducibility/verification_report.json
+
+  formal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: install elan
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: zero sorry / custom axiom gate
+        run: |
+          ! grep -rnE '\b(sorry|admit|axiom)\b' formal/SmashFormal formal/SmashFormal.lean formal/Tests.lean formal/LeanGuardCli.lean
+      - name: lake build & test (32 theorems + axiom audit)
+        working-directory: formal
+        run: lake build && lake test
+      - name: Go vs Lean differential parity (3,240 archived v13 checks)
+        run: python3 -I formal/verify_guard_parity.py

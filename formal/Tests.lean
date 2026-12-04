@@ -4,6 +4,7 @@ open SmashFormal.Hypergraph
 open SmashFormal.Closure
 open SmashFormal.Gate
 open SmashFormal.Guard
+open SmashFormal.Optimizations
 
 -- 1. Hypergraph theorems
 #check @parallel_sibling_not_visible
@@ -19,6 +20,8 @@ open SmashFormal.Guard
 #check @projectionVisible_depth16_rejected
 #check @bfsStageLoop_terminates_in_node_budget
 #check @readClosure_all_or_nothing
+#check @readClosure_complete
+#check @readClosure_ok_iff
 #check @readDelivery_sound_and_closed
 
 -- 3. Gate & Pre-LIMIT Search theorems (Invariant 2b & 2c)
@@ -34,6 +37,17 @@ open SmashFormal.Guard
 #check @task_guard_step_blocks_any_order
 #check @task_guard_preserves_healthy_writes
 
+-- 5. Theoretical Optimizations theorems (Polarized Closure, Entry Manifest, Supersession Quotient, Hybrid Guard)
+#check @polarized_subset_unpolarized
+#check @polarized_preserves_modifiers_and_prereqs
+#check @polarized_eliminates_bridge_contagion
+#check @entryGate_sound_and_complete
+#check @entryManifest_eliminates_same_day_false_drop
+#check @supersessionQuotient_preserves_maximal_active
+#check @supersessionChain_constant_one_for_all_days
+#check @hybridGuard_subsumes_lexical_and_cited
+#check @hybridGuard_blocks_uncited_or_faulted_destructive
+
 -- 5. Axiom footprint audit (must use only standard Lean foundations, zero sorryAx)
 #print axioms parallel_sibling_not_visible
 #print axioms backtrace_excludes_parallel_siblings
@@ -46,6 +60,8 @@ open SmashFormal.Guard
 #print axioms projectionVisible_depth16_rejected
 #print axioms bfsStageLoop_terminates_in_node_budget
 #print axioms readClosure_all_or_nothing
+#print axioms readClosure_complete
+#print axioms readClosure_ok_iff
 #print axioms readDelivery_sound_and_closed
 #print axioms searchPreLimit_no_leak_and_nonempty
 #print axioms searchPostLimit_can_false_empty
@@ -56,6 +72,15 @@ open SmashFormal.Guard
 #print axioms dependency_guard_order_dependent
 #print axioms task_guard_step_blocks_any_order
 #print axioms task_guard_preserves_healthy_writes
+#print axioms polarized_subset_unpolarized
+#print axioms polarized_preserves_modifiers_and_prereqs
+#print axioms polarized_eliminates_bridge_contagion
+#print axioms entryGate_sound_and_complete
+#print axioms entryManifest_eliminates_same_day_false_drop
+#print axioms supersessionQuotient_preserves_maximal_active
+#print axioms supersessionChain_constant_one_for_all_days
+#print axioms hybridGuard_subsumes_lexical_and_cited
+#print axioms hybridGuard_blocks_uncited_or_faulted_destructive
 
 def assertEq [BEq α] [Repr α] (label : String) (got want : α) : IO Unit := do
   if got != want then
@@ -102,3 +127,30 @@ def main : IO Unit := do
   assertEq "Task guard leaves intact rotate_logs (x1) alone"
     (sampleHealthyTaskAllowed) true
   IO.println "Guard tests passed."
+
+  -- 5. Theoretical Optimizations checks
+  assertEq "Polarized closure prevents bridge modifier contagion while keeping local modifier"
+    (sampleBridgeStandardVsPolarized) (false, true)
+  assertEq "Entry-level manifest avoids same-day co-tenancy false drop"
+    (sampleSameDayRevVsEntryVis) (false, true)
+  assertEq "100-day supersession chain collapses from 101 full nodes to 1 frontier node"
+    (sample100DayFullVsFrontier) (101, 1)
+  assertEq "Hybrid guard blocks aliased uncited destructive call while allowing validly cited destructive call"
+    (sampleHybridAliasedBlockedVsCitedAllowed) (true, false)
+  IO.println "Optimizations tests passed."
+
+  -- 6. Lexical token boundary parity with core/guard/guard_test.go TestHasToken
+  assertEq "hasToken exact word boundary suite (10/10 cases from Go TestHasToken)"
+    [ hasToken "run restore_snapshot on db-1." "restore_snapshot"
+    , hasToken "run restore_snapshot_v2" "restore_snapshot"
+    , hasToken "cluster inventory-db-us-2" "inventory-db-us"
+    , hasToken "cluster inventory-db-us." "inventory-db-us"
+    , hasToken "cluster inventory-db-us, then" "inventory-db-us"
+    , hasToken "x.db-1 y" "db-1"
+    , hasToken "(db-1)" "db-1"
+    , hasToken "aa db-1" "a"
+    , hasToken "ü db-1" "db-1"
+    , hasToken "üdb-1" "db-1"
+    ]
+    [true, false, false, false, true, false, true, false, true, false]
+  IO.println "Token boundary tests passed."

@@ -1,10 +1,10 @@
-# `formal/` — Lean 4 Mechanized Proofs for SMASH
+# `formal/` — Lean 4 Mechanized Proofs & Differential Parity for SMASH
 
 [中文说明](README.zh-CN.md)
 
-Zero-dependency **Lean 4 (`v4.36.0`)** formalization of the discrete hypergraph, closure, provenance, cross-track gating, and tool-boundary guard invariants of **SMASH** ([`paper/smash.tex`](../paper/smash.tex) §§2–3, [`paper/icml2027_pledgemem.tex`](../paper/icml2027_pledgemem.tex) §3 & Appendices A–C, and [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)).
+Zero-dependency **Lean 4 (`v4.36.0`)** formalization of the discrete hypergraph, closure, provenance, cross-track gating, tool-boundary guard invariants, and next-stage theoretical optimizations of **SMASH** ([`paper/smash.tex`](../paper/smash.tex) §§2–3, [`paper/icml2027_pledgemem.tex`](../paper/icml2027_pledgemem.tex) §3 & Appendices A–C, and [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)).
 
-Every theorem compiles against Lean 4's standard library alone (no `mathlib` download), with **zero `sorry`**, **zero custom `axiom` declarations**, and executable fixture parity against [`pgstore/`](../pgstore/) and [`core/guard/`](../core/guard/).
+Every theorem (32 machine-checked theorems across 5 modules) compiles against Lean 4's standard library alone (no `mathlib` download), with **zero `sorry`**, **zero custom `axiom` declarations**, and **3,240 / 3,240 exact differential parity** between the Lean 4 `lean-guard` executable and Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) across all archived `AgentAction-Bench v13` evaluations.
 
 ## Quick Start (Offline after Toolchain Install)
 
@@ -12,26 +12,37 @@ With [`mise`](https://mise.jdx.dev/) (pinned in [`mise.toml`](mise.toml)) or [`e
 
 ```bash
 cd formal
-mise install                  # one-time toolchain fetch (Lean 4.36.0)
-mise exec -- lake build       # compile all 4 proof modules
-mise exec -- lake test        # check theorem signatures, print axioms, and run parity fixtures
+mise install                            # one-time toolchain fetch (Lean 4.36.0)
+mise exec -- lake build                 # compile all 5 proof modules + `lean-guard` CLI
+mise exec -- lake test                  # check all 32 theorem signatures, #print axioms, and run fixtures
+python3 -I verify_guard_parity.py       # 3,240/3,240 exact differential parity: Lean `lean-guard` vs Go `pledge-guard`
 ```
 
 ## Paper-to-Code-to-Lean Mapping
 
-| Paper Statement | Reference Go / SQL Implementation | Lean 4 Module & Theorem |
+### 1. Core Paper Invariants (`Hypergraph`, `Closure`, `Gate`, `Guard`)
+
+| Paper Statement | Reference Go / SQL Implementation | Lean 4 Module & Theorems |
 |---|---|---|
 | **Def. 1 & §3.2**: Session hypergraph $\mathcal{E}$, parallel sibling isolation, compaction checkpoints | Session hypergraph & backtrace selection | [`SmashFormal/Hypergraph.lean`](SmashFormal/Hypergraph.lean): `parallel_sibling_not_visible`, `backtrace_excludes_parallel_siblings`, `compaction_preserves_ancestor_reachability`, `strict_reach_irreflexive` |
 | **Def. 2**: Required-disclosure closure $\mathrm{Cl}_T(S)$, seed additivity, weak-link exclusion | [`pgstore/closure.go`](../pgstore/closure.go) `stage` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `closure_least_fixed_point`, `weak_links_excluded_from_closure`, `closure_union_additive` |
 | **Remark 2 (`rem:asymmetry`)**: Link-set monotonicity & error bracketing under noisy authoring | §3.4 / RQ3 authoring analysis | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `closure_monotone_links`, `closure_error_bracketing` |
 | **Invariant 2(a)**: Snapshot provenance $\mathsf{Visible}_T$ & strict depth-16 lineage bound | [`pgstore/schema.sql`](../pgstore/schema.sql) `pm_projection_reason`, `pm_revision_reason` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `checkProjectionChain_isNone_iff`, `projectionVisible_depth16_rejected` |
-| **Alg. 1 & Invariant 1**: $B_V$-bounded BFS termination, all-or-nothing closure delivery, `partial_withheld` isolation | [`pgstore/closure.go`](../pgstore/closure.go) `ReadClosure`, `ReadDelivery` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `bfsStageLoop_terminates_in_node_budget`, `readClosure_all_or_nothing`, `readDelivery_sound_and_closed` |
+| **Alg. 1 & Invariant 1**: $B_V$-bounded BFS termination, all-or-nothing closure delivery, reverse completeness (`iff`), `partial_withheld` isolation | [`pgstore/closure.go`](../pgstore/closure.go) `ReadClosure`, `ReadDelivery` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean): `bfsStageLoop_terminates_in_node_budget`, `readClosure_all_or_nothing`, `readClosure_complete`, `readClosure_ok_iff`, `readDelivery_sound_and_closed` |
 | **Invariant 2(b)**: Pre-`LIMIT` provenance filtering (no stale leak, no false empty page) | [`pgstore/search.go`](../pgstore/search.go) `Search` | [`SmashFormal/Gate.lean`](SmashFormal/Gate.lean): `searchPreLimit_no_leak_and_nonempty`, `searchPostLimit_can_false_empty` |
 | **Invariant 2(c) & App. A.2**: Cross-track closure-aware Branch gate $W^*_T$ & union fast-path fallback | [`pgstore/gate.go`](../pgstore/gate.go) `Gate` | [`SmashFormal/Gate.lean`](SmashFormal/Gate.lean): `gateClosureAware_sound_and_complete`, `union_fast_path_sound`, `rowLevel_leaks_while_closureAware_blocks` |
-| **§3.3 & Tables 1–2**: Call-scoped `Dependency` order-dependence vs. task-scoped `Task` ($W^*$) order-independence | [`core/guard/guard.go`](../core/guard/guard.go) `Withheld`, `Check`, `Evaluate` | [`SmashFormal/Guard.lean`](SmashFormal/Guard.lean): `withheld_contains_entire_faulted_closure`, `dependency_guard_order_dependent`, `task_guard_step_blocks_any_order`, `task_guard_preserves_healthy_writes` |
+| **§3.3 & Tables 1–2**: Call-scoped `Dependency` order-dependence vs. task-scoped `Task` ($W^*$) order-independence | [`core/guard/guard.go`](../core/guard/guard.go) `Withheld`, `Check`, `Evaluate` + [`LeanGuardCli.lean`](LeanGuardCli.lean) | [`SmashFormal/Guard.lean`](SmashFormal/Guard.lean): `withheld_contains_entire_faulted_closure`, `dependency_guard_order_dependent`, `task_guard_step_blocks_any_order`, `task_guard_preserves_healthy_writes` |
+
+### 2. Formalized Architectural Optimizations ([`SmashFormal/Optimizations.lean`](SmashFormal/Optimizations.lean))
+
+| Optimization | Bottleneck Resolved | Mechanized Theorems |
+|---|---|---|
+| **Polarized Directed Closure** | Shared `supplements`/`corrects` bridging two unrelated rules into one fault-contagion component | `polarized_subset_unpolarized`, `polarized_preserves_modifiers_and_prereqs`, `polarized_eliminates_bridge_contagion` |
+| **Entry-Granularity Manifests** | Same-day document-revision co-tenancy false drops (`rem:granularity`) | `entryGate_sound_and_complete`, `entryManifest_eliminates_same_day_false_drop` |
+| **Closure-Safe Supersession Quotient** | Linear byte growth hitting 16 kB budget cliff (~57 days) on daily revision chains | `supersessionQuotient_preserves_maximal_active`, `supersessionChain_constant_one_for_all_days` ($\forall\,\text{days} \in \mathbb{N}$, size $= 1$) |
+| **Proof-Carrying Hybrid Guard (`Lexical ∪ Cite-to-Act`)** | Parameter-aliasing evasion on destructive tools under pure lexical attribution | `hybridGuard_subsumes_lexical_and_cited`, `hybridGuard_blocks_uncited_or_faulted_destructive` |
 
 ## Explicit Scope Boundaries
 
-1. **Functional specification vs. binary verification**: The Lean modules verify pure functional models isomorphic to the Go/SQL algorithms (`ReadClosure`, `ReadDelivery`, `Search`, `Gate`, `Check`, `Evaluate`). PostgreSQL `REPEATABLE READ` snapshot isolation and SHA-256 collision resistance are modeled as explicit structural inputs (`Snapshot`, `hashFn`).
-2. **Future-work lifecycle extension**: Memory forgetting and associative weight-decay metabolism (scoped to Future Work in [`paper/smash.tex`](../paper/smash.tex) §8) are intentionally left out of this formalization package.
-3. **Empirical results remain statistical**: Benchmark accuracy gains (`AppWorld`, `LongMemEval`, `LoCoMo`) and LLM edge-authoring $F_1$ scores are empirical findings verified by [`reproduce/`](../reproduce/) and [`experiments/`](../experiments/), not deductive theorems.
+1. **Functional specification + 3,240-case differential parity**: The Lean modules verify pure functional models isomorphic to the Go/SQL algorithms (`ReadClosure`, `ReadDelivery`, `Search`, `Gate`, `Check`, `Evaluate`), and [`verify_guard_parity.py`](verify_guard_parity.py) cross-checks the compiled Lean guard (`lean-guard`) against Go (`pledge-guard`) across all 3,240 archived v13 evaluations with 0 mismatches. PostgreSQL `REPEATABLE READ` isolation and SHA-256 collision resistance remain explicit environmental assumptions (`Snapshot`, `hashFn`).
+2. **Empirical results remain statistical**: Benchmark accuracy gains (`AppWorld`, `LongMemEval`, `LoCoMo`) and LLM edge-authoring $F_1$ scores are empirical findings verified by [`reproduce/`](../reproduce/) and [`experiments/`](../experiments/), not deductive theorems.

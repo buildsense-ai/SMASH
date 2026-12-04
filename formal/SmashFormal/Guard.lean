@@ -23,8 +23,10 @@ open SmashFormal.Closure
 /-- Memory record as seen by the tool-boundary guard (`guard.Record`). -/
 structure Record where
   id     : String
-  /-- Tokenized normalized identifiers/tool names present in `Record.Text` (`hasToken` abstraction). -/
-  tokens : List String
+  /-- Tokenized normalized identifiers/tool names present in `Record.Text` (`hasToken` fallback). -/
+  tokens : List String := []
+  /-- Optional raw record text; when non-empty, `prescribing` runs exact `hasToken` boundary matching. -/
+  text   : String := ""
   valid  : Bool
   deriving DecidableEq, Repr
 
@@ -349,7 +351,80 @@ theorem withheld_contains_entire_faulted_closure {s : GuardStore} {r : Record}
     x ∈ withheldSet s :=
   (mem_withheldSet_iff s x).mpr ⟨r, hr, ⟨bad, hBadCl, hInvalid⟩, hxCl⟩
 
-/-! ## 2. Attribution, `Check`, and `Evaluate` (`core/guard/guard.go` lines 178–304) -/
+/-! ## 2. Attribution, `hasToken`, `Check`, and `Evaluate` (`core/guard/guard.go` lines 178–366) -/
+
+/-- Character boundary class of `core/guard/guard.go` (`(?<![\w.-])TOKEN(?![\w.-])`):
+    ASCII alphanumeric, `'.'`, `'-'`, `'_'`, and non-ASCII Unicode word letters (including Latin-1 `'ü'`). -/
+def isBoundaryChar (c : Char) : Bool :=
+  c == '.' || c == '-' || c == '_' || c.isAlphanum ||
+  (c.toNat >= 0xC0 && c.toNat != 0xD7 && c.toNat != 0xF7)
+
+/-- Lowercase string matching `pyLower` in `core/guard/guard.go`. -/
+def pyLower (s : String) : String :=
+  String.ofList (s.toList.map Char.toLower)
+
+/-- Exact structural implementation of `hasToken` (`core/guard/guard.go` lines 320–345). -/
+def hasToken (text token : String) : Bool :=
+  let ts := text.toList
+  let pat := token.toList
+  match pat with
+  | [] =>
+    let rec scanEmpty (prev : Option Char) : List Char → Bool
+      | [] =>
+        match prev with
+        | none   => true
+        | some p => !isBoundaryChar p
+      | c :: cs =>
+        let beforeOk := match prev with | none => true | some p => !isBoundaryChar p
+        if beforeOk && !isBoundaryChar c then true
+        else scanEmpty (some c) cs
+    scanEmpty none ts
+  | _ :: _ =>
+    let rec scanTok (prev : Option Char) : List Char → Bool
+      | [] => false
+      | c :: cs =>
+        let beforeOk := match prev with | none => true | some p => !isBoundaryChar p
+        let afterOk := match (c :: cs).drop pat.length with
+          | []      => true
+          | nxt :: _ => !isBoundaryChar nxt
+        if beforeOk && afterOk && isCharPrefix pat (c :: cs) then true
+        else scanTok (some c) cs
+    scanTok none ts
+
+/-- Structural lexicographic insertion sort matching `sortedKeys` (`core/guard/guard.go` line 306). -/
+def insertSortedString (x : String) : List String → List String
+  | []      => [x]
+  | y :: ys => if x ≤ y then x :: y :: ys else y :: insertSortedString x ys
+
+def sortStrings : List String → List String
+  | []      => []
+  | x :: xs => insertSortedString x (sortStrings xs)
+
+theorem insertSortedString_ne_nil (x : String) (ys : List String) :
+    insertSortedString x ys ≠ [] := by
+  cases ys with
+  | nil => simp [insertSortedString]
+  | cons y ys =>
+    unfold insertSortedString
+    by_cases h : x ≤ y <;> simp [h]
+
+theorem sortStrings_isEmpty_eq (xs : List String) :
+    (sortStrings xs).isEmpty = xs.isEmpty := by
+  cases xs with
+  | nil => rfl
+  | cons x xs =>
+    simp only [sortStrings, List.isEmpty_cons]
+    cases hs : insertSortedString x (sortStrings xs) with
+    | nil => exact False.elim (insertSortedString_ne_nil x (sortStrings xs) hs)
+    | cons _ _ => rfl
+
+/-- Lexical match helper: uses exact `hasToken` on `r.text` when present, falling back to `r.tokens`. -/
+def recordMatchesLexical (r : Record) (tool : String) (vals : List String) : Bool :=
+  if r.text.isEmpty then
+    r.tokens.contains tool && vals.all (fun v => r.tokens.contains v)
+  else
+    let lowText := pyLower r.text
+    hasToken lowText (pyLower tool) && vals.all (fun v => hasToken lowText v)
 
 /-- Records prescribing `call`, in store order (`guard.Prescribing` lines 179–220). -/
 def prescribing (s : GuardStore) (cfg : GuardConfig) (call : Call) : List String :=
@@ -360,9 +435,7 @@ def prescribing (s : GuardStore) (cfg : GuardConfig) (call : Call) : List String
     match call.identVals with
     | none => []
     | some vals =>
-      (s.records.filter fun r =>
-        r.tokens.contains call.tool &&
-        vals.all (fun v => r.tokens.contains v)).map (·.id)
+      (s.records.filter (fun r => recordMatchesLexical r call.tool vals)).map (·.id)
 
 /-- Triggers blocking one mutating call under `cfg.kind` (`guard.Check` lines 250–279). -/
 def callTriggers (s : GuardStore) (cfg : GuardConfig) (call : Call) : List String :=
@@ -374,10 +447,10 @@ def callTriggers (s : GuardStore) (cfg : GuardConfig) (call : Call) : List Strin
   | .dependency =>
     let raw := (prescribing s cfg call).foldl (fun acc p =>
       acc ++ (recordClosure s.links p).filter (fun y => !(recordValid s y))) []
-    raw.eraseDups
+    sortStrings raw.eraseDups
   | .task =>
     let w := withheldSet s
-    ((prescribing s cfg call).filter (fun p => w.contains p)).eraseDups
+    sortStrings ((prescribing s cfg call).filter (fun p => w.contains p)).eraseDups
 
 /-- Whether a single call is checked and blocked (`guard.Check` per-call logic). -/
 def isBlockedMutatingCall (s : GuardStore) (cfg : GuardConfig) (call : Call) : Bool :=
@@ -561,7 +634,7 @@ theorem task_guard_step_blocks_any_order (s : GuardStore) (cfg : GuardConfig)
           · exact ih x hr
     exact hNoAbs _ c hcExec
   simp only [isBlockedMutatingCall, hNotAbs, hMode, hMut, Bool.true_and] at hUnblk
-  simp only [callTriggers, hKind] at hUnblk
+  simp only [callTriggers, hKind, sortStrings_isEmpty_eq] at hUnblk
   have hFiltNil : List.filter (fun q => (withheldSet s).contains q) (prescribing s cfg c) = [] := by
     cases hf : List.filter (fun q => (withheldSet s).contains q) (prescribing s cfg c) with
     | nil => rfl
@@ -613,6 +686,7 @@ theorem task_guard_preserves_healthy_writes (s : GuardStore) (cfg : GuardConfig)
             unfold callTriggers
             rw [hKind]
             dsimp only
+            rw [sortStrings_isEmpty_eq]
             have hFiltNil : List.filter (fun p => (withheldSet s).contains p) (prescribing s cfg c) = [] := by
               rw [List.filter_eq_nil_iff]
               intro p hp

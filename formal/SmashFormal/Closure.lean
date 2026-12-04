@@ -1049,6 +1049,600 @@ theorem bfsStageLoop_terminates_in_node_budget (snap : Snapshot) (seeds : List A
   exact bfsStageLoop_fuel_exact snap b b.nodes extra [] q0 [] 0
     (by simp [hQ0Len]) (by simp)
 
+/-! ### Reverse Completeness (`readClosure_complete`) & Exact `iff` (`readClosure_ok_iff`) -/
+
+/-- Entry body byte count at pinned anchor (0 if absent). -/
+def entryBodyBytes (snap : Snapshot) (u : Anchor) : Nat :=
+  match snap.findEntry? u with
+  | some e => e.bodyBytes
+  | none   => 0
+
+/-- Total fetched document bytes across a node list. -/
+def sumEntryBytes (snap : Snapshot) : List Anchor → Nat
+  | []      => 0
+  | u :: us => entryBodyBytes snap u + sumEntryBytes snap us
+
+/-- Serialization cost function is invariant under reordering of deduplicated node/edge sets
+    (matching `pgstore/closure.go` lines 254–266, which canonically sorts nodes & edges before `json.Marshal`). -/
+def OrderInvariantCost (cost : List Anchor → List Edge → Nat) : Prop :=
+  ∀ n₁ n₂ e₁ e₂,
+    n₁.Nodup → n₂.Nodup → e₁.Nodup → e₂.Nodup →
+    (∀ u, u ∈ n₁ ↔ u ∈ n₂) →
+    (∀ e, e ∈ e₁ ↔ e ∈ e₂) →
+    cost n₁ e₁ = cost n₂ e₂
+
+/-- Witness data for `ClosureAdmissible`. -/
+structure ClosureWitness (snap : Snapshot) (seeds : List Anchor) (b : Budgets) where
+  nodesWitness : List Anchor
+  edgesWitness : List Edge
+  nodesNodup   : nodesWitness.Nodup
+  edgesNodup   : edgesWitness.Nodup
+  nodesExact   : ∀ u, u ∈ nodesWitness ↔ InClosureNodes snap seeds u
+  edgesExact   : ∀ e, e ∈ edgesWitness ↔ InClosureEdges snap seeds e
+  liveAndVis   : ∀ u ∈ nodesWitness, entryLiveActive snap u = true ∧ revisionVisible snap u.doc u.rev = true
+  nodesLe      : nodesWitness.length ≤ b.nodes
+  edgesLe      : edgesWitness.length ≤ b.edges
+  docBytesLe   : sumEntryBytes snap nodesWitness ≤ b.docBytes
+  encBytesLe   : snap.encodeCostFn nodesWitness edgesWitness ≤ b.encodedBytes
+
+/-- Necessary and sufficient admissibility predicate (`Prop`) for `readClosure snap seeds b` to succeed. -/
+def ClosureAdmissible (snap : Snapshot) (seeds : List Anchor) (b : Budgets) : Prop :=
+  Nonempty (ClosureWitness snap seeds b)
+
+private def eraseFirst [DecidableEq α] (a : α) : List α → List α
+  | []      => []
+  | y :: ys => if y = a then ys else y :: eraseFirst a ys
+
+private theorem eraseFirst_spec [DecidableEq α] (f : α → Nat) {a : α} {ys : List α} (h : a ∈ ys) :
+    (eraseFirst a ys).length + 1 = ys.length ∧
+    f a + (eraseFirst a ys).foldr (fun x acc => f x + acc) 0 =
+      ys.foldr (fun x acc => f x + acc) 0 ∧
+    (∀ z, z ≠ a → z ∈ ys → z ∈ eraseFirst a ys) := by
+  induction ys with
+  | nil => nomatch h
+  | cons y ys ih =>
+    unfold eraseFirst
+    by_cases hya : y = a
+    · subst hya
+      simp only [↓reduceIte]
+      refine ⟨rfl, rfl, ?_⟩
+      intro z hza hz
+      rcases List.mem_cons.mp hz with rfl | hrest
+      · exact False.elim (hza rfl)
+      · exact hrest
+    · simp only [hya, ↓reduceIte, List.length_cons, List.foldr_cons]
+      have haYs : a ∈ ys := by
+        rcases List.mem_cons.mp h with rfl | hr
+        · exact False.elim (hya rfl)
+        · exact hr
+      obtain ⟨hLen, hSum, hMem⟩ := ih haYs
+      refine ⟨by omega, by omega, ?_⟩
+      intro z hza hz
+      rcases List.mem_cons.mp hz with rfl | hrest
+      · exact List.mem_cons_self ..
+      · exact List.mem_cons_of_mem y (hMem z hza hrest)
+
+private theorem nodup_subset_bounds [DecidableEq α] (f : α → Nat) {xs ys : List α}
+    (hNd : xs.Nodup) (hSub : ∀ x ∈ xs, x ∈ ys) :
+    xs.length ≤ ys.length ∧
+    xs.foldr (fun x acc => f x + acc) 0 ≤ ys.foldr (fun x acc => f x + acc) 0 := by
+  induction xs generalizing ys with
+  | nil => simp
+  | cons x xs ih =>
+    obtain ⟨hxNot, hxsNd⟩ := List.nodup_cons.mp hNd
+    have hxYs : x ∈ ys := hSub x (List.mem_cons_self ..)
+    obtain ⟨hErLen, hErSum, hErMem⟩ := eraseFirst_spec f hxYs
+    have hSubEr : ∀ z ∈ xs, z ∈ eraseFirst x ys := by
+      intro z hz
+      have hzx : z ≠ x := fun heq => hxNot (heq ▸ hz)
+      exact hErMem z hzx (hSub z (List.mem_cons_of_mem x hz))
+    obtain ⟨ihLen, ihSum⟩ := ih hxsNd hSubEr
+    simp only [List.length_cons, List.foldr_cons]
+    omega
+
+private theorem sumEntryBytes_eq_foldr (snap : Snapshot) (xs : List Anchor) :
+    sumEntryBytes snap xs = xs.foldr (fun u acc => entryBodyBytes snap u + acc) 0 := by
+  induction xs with
+  | nil => rfl
+  | cons u us ih => simp [sumEntryBytes, ih]
+
+private theorem sumEntryBytes_append (snap : Snapshot) (xs ys : List Anchor) :
+    sumEntryBytes snap (xs ++ ys) = sumEntryBytes snap xs + sumEntryBytes snap ys := by
+  induction xs with
+  | nil => simp [sumEntryBytes]
+  | cons x xs ih => simp [sumEntryBytes, ih]; omega
+
+private theorem nodup_append_singleton {xs : List α} {a : α}
+    (hNd : xs.Nodup) (ha : a ∉ xs) : (xs ++ [a]).Nodup := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    obtain ⟨hxNot, hxsNd⟩ := List.nodup_cons.mp hNd
+    have hxa : x ≠ a := fun heq => ha (heq ▸ List.mem_cons_self ..)
+    have haNot : a ∉ xs := fun hm => ha (List.mem_cons_of_mem x hm)
+    rw [List.cons_append, List.nodup_cons]
+    refine ⟨?_, ih hxsNd haNot⟩
+    intro hm
+    rcases List.mem_append.mp hm with h1 | h2
+    · exact hxNot h1
+    · exact hxa (List.mem_singleton.mp h2)
+
+/-- Default linear encoding cost function is order-invariant on deduplicated sets. -/
+theorem defaultEncodeCost_orderInvariant :
+    OrderInvariantCost (fun ns es => ns.length * 64 + es.length * 48) := by
+  intro n₁ n₂ e₁ e₂ hn1 hn2 he1 he2 hni hei
+  have hn12 := (nodup_subset_bounds (fun _ => 0) hn1 (fun u hu => (hni u).mp hu)).1
+  have hn21 := (nodup_subset_bounds (fun _ => 0) hn2 (fun u hu => (hni u).mpr hu)).1
+  have he12 := (nodup_subset_bounds (fun _ => 0) he1 (fun e he => (hei e).mp he)).1
+  have he21 := (nodup_subset_bounds (fun _ => 0) he2 (fun e he => (hei e).mpr he)).1
+  dsimp only
+  omega
+
+private theorem checkEntryLive_eq_ok_of_active {snap : Snapshot} {u : Anchor}
+    (hAct : entryLiveActive snap u = true) :
+    checkEntryLive snap u = .ok (entryBodyBytes snap u) := by
+  unfold entryLiveActive at hAct
+  unfold checkEntryLive entryBodyBytes at *
+  cases hp : snap.findEntry? u with
+  | none => simp [hp] at hAct
+  | some pinned =>
+    simp only [hp] at hAct ⊢
+    cases hh : snap.headRev? u.doc with
+    | none => simp [hh] at hAct
+    | some headRev =>
+      simp only [hh] at hAct ⊢
+      cases he : snap.findEntry? { doc := u.doc, rev := headRev, eid := u.eid } with
+      | none => simp [he] at hAct
+      | some headEntry =>
+        simp only [he] at hAct ⊢
+        by_cases hs : (headEntry.status == .active) = true
+        · simp [hs]
+        · simp [hs] at hAct
+
+private theorem enqueueAnchor_complete {visited queue W : List Anchor} {a : Anchor} {B : Nat}
+    (hNd : (visited ++ queue).Nodup)
+    (hSub : ∀ x ∈ visited ++ queue, x ∈ W)
+    (haW : a ∈ W)
+    (hWLen : W.length ≤ B) :
+    ∃ queue', enqueueAnchor visited queue a B = .ok queue' ∧
+              (visited ++ queue').Nodup ∧
+              (∀ x ∈ visited ++ queue', x ∈ W) := by
+  unfold enqueueAnchor
+  by_cases hmem : (visited.contains a || queue.contains a) = true
+  · exact ⟨queue, by simp only [hmem]; rfl, hNd, hSub⟩
+  · simp only [Bool.not_eq_true] at hmem
+    simp only [hmem]
+    have hmemProp := hmem
+    simp only [Bool.or_eq_false_iff, List.contains_eq_mem, decide_eq_false_iff_not] at hmemProp
+    have haNotVQ : a ∉ visited ++ queue := by
+      intro hm
+      rcases List.mem_append.mp hm with hv | hq
+      · exact hmemProp.1 hv
+      · exact hmemProp.2 hq
+    have hNdNext : ((visited ++ queue) ++ [a]).Nodup := nodup_append_singleton hNd haNotVQ
+    have hSubNext : ∀ x ∈ (visited ++ queue) ++ [a], x ∈ W := by
+      intro x hx
+      rcases List.mem_append.mp hx with hvq | hs
+      · exact hSub x hvq
+      · rw [List.mem_singleton.mp hs]; exact haW
+    have hLenBound := (nodup_subset_bounds (fun _ => 0) hNdNext hSubNext).1
+    have hLtB : visited.length + queue.length < B := by
+      simp [List.length_append] at hLenBound
+      omega
+    have hNotGe : ¬ (visited.length + queue.length ≥ B) := by omega
+    refine ⟨queue ++ [a], by simp only [hNotGe, ↓reduceIte]; rfl, ?_, ?_⟩
+    · simpa [List.append_assoc] using hNdNext
+    · intro x hx; apply hSubNext; simpa [List.append_assoc] using hx
+
+private theorem addStagedEdge_complete {edges EW : List Edge} {e : Edge} {B : Nat}
+    (hNd : edges.Nodup)
+    (hSub : ∀ x ∈ edges, x ∈ EW)
+    (heW : e ∈ EW)
+    (hELen : EW.length ≤ B) :
+    ∃ edges', addStagedEdge edges e B = .ok edges' ∧
+              edges'.Nodup ∧
+              (∀ x ∈ edges', x ∈ EW) := by
+  unfold addStagedEdge
+  by_cases hmem : edges.contains e = true
+  · exact ⟨edges, by simp only [hmem]; rfl, hNd, hSub⟩
+  · simp only [Bool.not_eq_true] at hmem
+    simp only [hmem]
+    have heNot : e ∉ edges := by
+      have hm := hmem
+      simp only [List.contains_eq_mem, decide_eq_false_iff_not] at hm
+      exact hm
+    have hNdNext : (edges ++ [e]).Nodup := nodup_append_singleton hNd heNot
+    have hSubNext : ∀ x ∈ edges ++ [e], x ∈ EW := by
+      intro x hx
+      rcases List.mem_append.mp hx with he0 | hs
+      · exact hSub x he0
+      · rw [List.mem_singleton.mp hs]; exact heW
+    have hLenBound := (nodup_subset_bounds (fun _ => 0) hNdNext hSubNext).1
+    have hNotGe : ¬ (edges.length ≥ B) := by
+      simp [List.length_append] at hLenBound
+      omega
+    exact ⟨edges ++ [e], by simp only [hNotGe, ↓reduceIte]; rfl, hNdNext, hSubNext⟩
+
+private theorem enqueueSeeds_complete {W : List Anchor} {B : Nat} (hWLen : W.length ≤ B)
+    (remSeeds q : List Anchor)
+    (hSeedsW : ∀ s ∈ remSeeds, s ∈ W)
+    (hqNd : q.Nodup) (hqSub : ∀ x ∈ q, x ∈ W) :
+    ∃ qOut, remSeeds.foldlM (fun acc s => enqueueAnchor [] acc s B) q = .ok qOut ∧
+            qOut.Nodup ∧ (∀ x ∈ qOut, x ∈ W) := by
+  induction remSeeds generalizing q with
+  | nil => exact ⟨q, rfl, hqNd, hqSub⟩
+  | cons s ss ih =>
+    simp only [List.foldlM_cons, Bind.bind, Except.bind]
+    obtain ⟨q₁, hStep, hNd1, hSub1⟩ :=
+      enqueueAnchor_complete (visited := []) (queue := q) (W := W)
+        (by simpa using hqNd) (by simpa using hqSub)
+        (hSeedsW s (List.mem_cons_self ..)) hWLen
+    rw [hStep]
+    exact ih q₁ (fun x hx => hSeedsW x (List.mem_cons_of_mem s hx))
+      (by simpa using hNd1) (by simpa using hSub1)
+
+private theorem stageIncidentEdges_complete {W : List Anchor} {EW : List Edge} {b : Budgets}
+    (hWLen : W.length ≤ b.nodes) (hEWLen : EW.length ≤ b.edges)
+    (visited q : List Anchor) (es remLocal : List Edge)
+    (hLocalW : ∀ e ∈ remLocal, e ∈ EW ∧ e.src ∈ W ∧ e.dst ∈ W)
+    (hvqNd : (visited ++ q).Nodup) (hvqSub : ∀ x ∈ visited ++ q, x ∈ W)
+    (hesNd : es.Nodup) (hesSub : ∀ e ∈ es, e ∈ EW) :
+    ∃ qOut esOut,
+      stageIncidentEdges visited q es remLocal b = .ok (qOut, esOut) ∧
+      (visited ++ qOut).Nodup ∧ (∀ x ∈ visited ++ qOut, x ∈ W) ∧
+      esOut.Nodup ∧ (∀ e ∈ esOut, e ∈ EW) := by
+  induction remLocal generalizing q es with
+  | nil =>
+    exact ⟨q, es, rfl, hvqNd, hvqSub, hesNd, hesSub⟩
+  | cons e rest ih =>
+    unfold stageIncidentEdges
+    simp only [List.foldlM_cons, Bind.bind, Except.bind]
+    obtain ⟨heW, hSrcW, hDstW⟩ := hLocalW e (List.mem_cons_self ..)
+    obtain ⟨es₁, hAdd, hesNd1, hesSub1⟩ := addStagedEdge_complete hesNd hesSub heW hEWLen
+    obtain ⟨q₁, hQ1, hvqNd1, hvqSub1⟩ := enqueueAnchor_complete hvqNd hvqSub hSrcW hWLen
+    obtain ⟨q₂, hQ2, hvqNd2, hvqSub2⟩ := enqueueAnchor_complete hvqNd1 hvqSub1 hDstW hWLen
+    simp only [hAdd, hQ1, hQ2, Pure.pure, Except.pure]
+    exact ih q₂ es₁ (fun x hx => hLocalW x (List.mem_cons_of_mem e hx))
+      hvqNd2 hvqSub2 hesNd1 hesSub1
+
+private theorem bfsStageLoop_complete (snap : Snapshot) (seeds : List Anchor) (b : Budgets)
+    (adm : ClosureWitness snap seeds b)
+    (fuel : Nat) (visited queue : List Anchor) (edges : List Edge)
+    (hFuel : visited.length + fuel = b.nodes)
+    (hvqNd : (visited ++ queue).Nodup)
+    (hvqSub : ∀ x ∈ visited ++ queue, x ∈ adm.nodesWitness)
+    (hesNd : edges.Nodup)
+    (hesSub : ∀ e ∈ edges, e ∈ adm.edgesWitness) :
+    ∃ vOut eOut docOut,
+      bfsStageLoop snap b fuel visited queue edges (sumEntryBytes snap visited) =
+        .ok (vOut, eOut, docOut) ∧
+      vOut.Nodup ∧ eOut.Nodup ∧ docOut = sumEntryBytes snap vOut := by
+  induction fuel generalizing visited queue edges with
+  | zero =>
+    have hLen := (nodup_subset_bounds (fun _ => 0) hvqNd hvqSub).1
+    have hq0 : queue.length = 0 := by
+      have hWL := adm.nodesLe
+      simp [List.length_append] at hLen
+      omega
+    cases queue with
+    | nil =>
+      have hvNd : visited.Nodup := by simpa using hvqNd
+      exact ⟨visited, edges, sumEntryBytes snap visited, rfl, hvNd, hesNd, rfl⟩
+    | cons u qRest => simp at hq0
+  | succ f ih =>
+    cases queue with
+    | nil =>
+      have hvNd : visited.Nodup := by simpa using hvqNd
+      exact ⟨visited, edges, sumEntryBytes snap visited, rfl, hvNd, hesNd, rfl⟩
+    | cons u qRest =>
+      simp only [bfsStageLoop, Bind.bind, Except.bind]
+      have huW : u ∈ adm.nodesWitness :=
+        hvqSub u (List.mem_append_right _ (List.mem_cons_self ..))
+      have huAct : entryLiveActive snap u = true := (adm.liveAndVis u huW).1
+      rw [checkEntryLive_eq_ok_of_active huAct]
+      simp only
+      have hvNextEq : visited ++ (u :: qRest) = (visited ++ [u]) ++ qRest := by simp
+      have hvqNd' : ((visited ++ [u]) ++ qRest).Nodup := hvNextEq ▸ hvqNd
+      have hvqSub' : ∀ x ∈ (visited ++ [u]) ++ qRest, x ∈ adm.nodesWitness := by
+        intro x hx; exact hvqSub x (hvNextEq.symm ▸ hx)
+      have hvNextNd : (visited ++ [u]).Nodup := by
+        -- prefix of a Nodup list is Nodup
+        have hSubPref : ∀ (a b : List Anchor), (a ++ b).Nodup → a.Nodup := by
+          intro a b hnd
+          induction a with
+          | nil => simp
+          | cons x xs iha =>
+            rw [List.cons_append, List.nodup_cons] at hnd
+            exact List.nodup_cons.mpr ⟨fun hm => hnd.1 (List.mem_append_left _ hm), iha hnd.2⟩
+        exact hSubPref (visited ++ [u]) qRest hvqNd'
+      have hvNextSub : ∀ x ∈ visited ++ [u], x ∈ adm.nodesWitness :=
+        fun x hx => hvqSub' x (List.mem_append_left _ hx)
+      have hDocEq : sumEntryBytes snap visited + entryBodyBytes snap u =
+          sumEntryBytes snap (visited ++ [u]) := by
+        simp [sumEntryBytes_append, sumEntryBytes]
+      have hDocBound : sumEntryBytes snap (visited ++ [u]) ≤ b.docBytes := by
+        have hSumLe := (nodup_subset_bounds (entryBodyBytes snap) hvNextNd hvNextSub).2
+        rw [← sumEntryBytes_eq_foldr, ← sumEntryBytes_eq_foldr] at hSumLe
+        exact Nat.le_trans hSumLe adm.docBytesLe
+      have hNotGtDoc : ¬ (sumEntryBytes snap visited + entryBodyBytes snap u > b.docBytes) := by
+        omega
+      simp only [hNotGtDoc, ↓reduceIte]
+      have huCl : InClosureNodes snap seeds u := (adm.nodesExact u).mp huW
+      have hLocalW : ∀ e ∈ incidentDisclosureEdges snap u,
+          e ∈ adm.edgesWitness ∧ e.src ∈ adm.nodesWitness ∧ e.dst ∈ adm.nodesWitness := by
+        intro e he
+        exact ⟨(adm.edgesExact e).mpr (InClosureEdges.expand huCl he),
+               (adm.nodesExact e.src).mpr (InClosureNodes.edgeSrc huCl he),
+               (adm.nodesExact e.dst).mpr (InClosureNodes.edgeDst huCl he)⟩
+      obtain ⟨qNext, edges', hStage, hvqNdNext, hvqSubNext, hesNdNext, hesSubNext⟩ :=
+        stageIncidentEdges_complete adm.nodesLe adm.edgesLe
+          (visited ++ [u]) qRest edges (incidentDisclosureEdges snap u)
+          hLocalW hvqNd' hvqSub' hesNd hesSub
+      rw [hStage]
+      simp only
+      rw [hDocEq]
+      have hFuel' : (visited ++ [u]).length + f = b.nodes := by
+        simp [List.length_append]; omega
+      exact ih (visited ++ [u]) qNext edges' hFuel' hvqNdNext hvqSubNext hesNdNext hesSubNext
+
+/-- **Reverse Completeness (`readClosure_complete` — No Spurious Withholding)**:
+    Whenever `ClosureAdmissible snap seeds b` holds (under order-invariant encoding cost),
+    `readClosure snap seeds b` is guaranteed to succeed and return `.ok payload`. -/
+theorem readClosure_complete (snap : Snapshot) (seeds : List Anchor) (b : Budgets)
+    (hCostInv : OrderInvariantCost snap.encodeCostFn)
+    (hAdm : ClosureAdmissible snap seeds b) :
+    ∃ payload, readClosure snap seeds b = .ok payload := by
+  rcases hAdm with ⟨adm⟩
+  unfold readClosure
+  have hSeedsW : ∀ s ∈ seeds, s ∈ adm.nodesWitness :=
+    fun s hs => (adm.nodesExact s).mpr (InClosureNodes.seed hs)
+  obtain ⟨q0, hEnq, hq0Nd, hq0Sub⟩ :=
+    enqueueSeeds_complete adm.nodesLe seeds [] hSeedsW List.nodup_nil (fun _ h => nomatch h)
+  have hEnqEq : enqueueSeeds seeds b.nodes = .ok q0 := hEnq
+  rw [hEnqEq]
+  simp only
+  obtain ⟨nodes, edges, docBytes, hBfs, hNodesNd, hEdgesNd, _⟩ :=
+    bfsStageLoop_complete snap seeds b adm b.nodes [] q0 []
+      (by simp) (by simpa using hq0Nd) (by simpa using hq0Sub)
+      List.nodup_nil (fun _ h => nomatch h)
+  dsimp [sumEntryBytes] at hBfs
+  rw [hBfs]
+  simp only
+  -- Obtain exactness of `nodes` and `edges` from `bfsStageLoop_props`
+  obtain ⟨hSeedsQ0, _, hQ0Sound, hQ0Len⟩ :=
+    enqueueSeeds_fold_props snap seeds seeds [] b.nodes
+      (fun _ hx => hx) (fun _ h => nomatch h) (Nat.zero_le _) hEnqEq
+  obtain ⟨hNodesIff, hEdgesIff, _, _, _, _⟩ :=
+    bfsStageLoop_props snap seeds b b.nodes [] q0 [] 0
+      (fun _ h => nomatch h) hQ0Sound (fun _ h => nomatch h)
+      (fun s hs => Or.inr (hSeedsQ0 s hs)) (fun _ h => nomatch h)
+      (by simp [hQ0Len]) (Nat.zero_le _) (Nat.zero_le _) hBfs
+  have hSameNodes : ∀ u, u ∈ nodes ↔ u ∈ adm.nodesWitness :=
+    fun u => Iff.trans (hNodesIff u) (adm.nodesExact u).symm
+  have hSameEdges : ∀ e, e ∈ edges ↔ e ∈ adm.edgesWitness :=
+    fun e => Iff.trans (hEdgesIff e) (adm.edgesExact e).symm
+  have hEncEq : snap.encodeCostFn nodes edges =
+      snap.encodeCostFn adm.nodesWitness adm.edgesWitness :=
+    hCostInv nodes adm.nodesWitness edges adm.edgesWitness
+      hNodesNd adm.nodesNodup hEdgesNd adm.edgesNodup hSameNodes hSameEdges
+  have hNotGtEnc : ¬ (snap.encodeCostFn nodes edges > b.encodedBytes) := by
+    have hLe := adm.encBytesLe
+    omega
+  simp only [hNotGtEnc, ↓reduceIte]
+  have hProveNil : proveStagedNodes snap nodes = [] := by
+    rw [proveStagedNodes_empty_iff]
+    intro u hu
+    exact (adm.liveAndVis u ((hSameNodes u).mp hu)).2
+  rw [hProveNil]
+  exact ⟨_, rfl⟩
+
+/-- Helper tracking `Nodup` and `sumEntryBytes` on successful `readClosure` runs. -/
+private theorem readClosure_nodup_and_bytes (snap : Snapshot) (seeds : List Anchor) (b : Budgets)
+    {payload : ClosurePayload}
+    (hok : readClosure snap seeds b = .ok payload) :
+    payload.nodes.Nodup ∧ payload.edges.Nodup ∧
+    sumEntryBytes snap payload.nodes = payload.docBytes ∧
+    snap.encodeCostFn payload.nodes payload.edges = payload.encodedBytes := by
+  -- Re-use `readClosure_all_or_nothing` + `bfsStageLoop` structural preservation:
+  unfold readClosure at hok
+  cases hEnq : enqueueSeeds seeds b.nodes with
+  | error err => cases err <;> simp [hEnq] at hok
+  | ok q0 =>
+    simp only [hEnq] at hok
+    cases hBfs : bfsStageLoop snap b b.nodes [] q0 [] 0 with
+    | error err => cases err <;> simp [hBfs] at hok
+    | ok triple =>
+      rcases triple with ⟨nodes, edges, docBytes⟩
+      simp only [hBfs] at hok
+      by_cases hEnc : snap.encodeCostFn nodes edges > b.encodedBytes
+      · simp [hEnc] at hok
+      · simp only [hEnc, ↓reduceIte] at hok
+        cases hProve : proveStagedNodes snap nodes with
+        | cons w ws => simp [hProve] at hok
+        | nil =>
+          simp only [hProve] at hok
+          injection hok with hp; subst hp
+          -- Prove `enqueueSeeds` produces `Nodup` `q0`:
+          have hq0Nd : q0.Nodup := by
+            suffices ∀ (rs q : List Anchor), q.Nodup →
+                ∀ qOut, rs.foldlM (fun acc s => enqueueAnchor [] acc s b.nodes) q = .ok qOut →
+                qOut.Nodup by
+              exact this seeds [] List.nodup_nil q0 hEnq
+            intro rs
+            induction rs with
+            | nil =>
+              intro q hnd qOut hs
+              simp only [List.foldlM, Pure.pure, Except.pure] at hs
+              injection hs with hs'; subst hs'; exact hnd
+            | cons s ss ihs =>
+              intro q hnd qOut hs
+              simp only [List.foldlM_cons, Bind.bind, Except.bind] at hs
+              cases h1 : enqueueAnchor [] q s b.nodes with
+              | error _ => simp [h1] at hs
+              | ok q1 =>
+                simp only [h1] at hs
+                have hnd1 : q1.Nodup := by
+                  unfold enqueueAnchor at h1
+                  by_cases hm : (([] : List Anchor).contains s || q.contains s) = true
+                  · simp only [hm] at h1; injection h1 with h1'; subst h1'; exact hnd
+                  · simp only [Bool.not_eq_true] at hm; simp only [hm] at h1
+                    by_cases hc : ([] : List Anchor).length + q.length ≥ b.nodes
+                    · simp only [hc, ↓reduceIte] at h1; nomatch h1
+                    · simp only [hc, ↓reduceIte] at h1; injection h1 with h1'; subst h1'
+                      apply nodup_append_singleton hnd
+                      simp only [Bool.or_eq_false_iff, List.contains_eq_mem, decide_eq_false_iff_not] at hm
+                      exact hm.2
+                exact ihs q1 hnd1 qOut hs
+          -- Prove `bfsStageLoop` preserves `(visited ++ queue).Nodup`, `edges.Nodup`, and `docBytes = sumEntryBytes snap visited`:
+          suffices ∀ (fuel : Nat) (vis q : List Anchor) (es : List Edge),
+              (vis ++ q).Nodup → es.Nodup →
+              bfsStageLoop snap b fuel vis q es (sumEntryBytes snap vis) = .ok (nodes, edges, docBytes) →
+              nodes.Nodup ∧ edges.Nodup ∧ sumEntryBytes snap nodes = docBytes by
+            obtain ⟨hn, he, hd⟩ := this b.nodes [] q0 [] (by simpa using hq0Nd) List.nodup_nil hBfs
+            exact ⟨hn, he, hd, rfl⟩
+          intro fuel
+          induction fuel with
+          | zero =>
+            intro vis q es hvq hes hs
+            cases q with
+            | nil =>
+              simp [bfsStageLoop] at hs
+              obtain ⟨rfl, rfl, rfl⟩ := hs
+              exact ⟨by simpa using hvq, hes, rfl⟩
+            | cons u qr => simp [bfsStageLoop] at hs
+          | succ f ihf =>
+            intro vis q es hvq hes hs
+            cases q with
+            | nil =>
+              simp [bfsStageLoop] at hs
+              obtain ⟨rfl, rfl, rfl⟩ := hs
+              exact ⟨by simpa using hvq, hes, rfl⟩
+            | cons u qr =>
+              simp only [bfsStageLoop, Bind.bind, Except.bind] at hs
+              cases hLive : checkEntryLive snap u with
+              | error _ => simp [hLive] at hs
+              | ok bodySz =>
+                simp only [hLive] at hs
+                have hBodyEq : bodySz = entryBodyBytes snap u := by
+                  unfold checkEntryLive at hLive
+                  unfold entryBodyBytes
+                  cases hp : snap.findEntry? u with
+                  | none => simp [hp] at hLive
+                  | some pinned =>
+                    simp only [hp] at hLive ⊢
+                    cases hh : snap.headRev? u.doc with
+                    | none => simp [hh] at hLive
+                    | some hr =>
+                      simp only [hh] at hLive
+                      cases he : snap.findEntry? { doc := u.doc, rev := hr, eid := u.eid } with
+                      | none => simp [he] at hLive
+                      | some heEnt =>
+                        simp only [he] at hLive
+                        by_cases hst : (heEnt.status == .active) = true
+                        · simp only [hst, ↓reduceIte] at hLive; injection hLive with hb; exact hb.symm
+                        · simp [hst] at hLive
+                by_cases hDoc : sumEntryBytes snap vis + bodySz > b.docBytes
+                · simp [hDoc] at hs
+                · simp only [hDoc, ↓reduceIte] at hs
+                  cases hStg : stageIncidentEdges (vis ++ [u]) qr es (incidentDisclosureEdges snap u) b with
+                  | error _ => simp [hStg] at hs
+                  | ok pair =>
+                    rcases pair with ⟨qNext, esNext⟩
+                    simp only [hStg] at hs
+                    have hvqShift : ((vis ++ [u]) ++ qr).Nodup := by simpa using hvq
+                    have hStgNd : ((vis ++ [u]) ++ qNext).Nodup ∧ esNext.Nodup := by
+                      suffices ∀ (ls : List Edge) (qq : List Anchor) (ee : List Edge),
+                          ((vis ++ [u]) ++ qq).Nodup → ee.Nodup →
+                          stageIncidentEdges (vis ++ [u]) qq ee ls b = .ok (qNext, esNext) →
+                          ((vis ++ [u]) ++ qNext).Nodup ∧ esNext.Nodup by
+                        exact this (incidentDisclosureEdges snap u) qr es hvqShift hes hStg
+                      intro ls
+                      induction ls with
+                      | nil =>
+                        intro qq ee hnd1 hnd2 h0
+                        simp only [stageIncidentEdges, List.foldlM, Pure.pure, Except.pure] at h0
+                        injection h0 with hp; injection hp with hqEq heEq; subst hqEq; subst heEq
+                        exact ⟨hnd1, hnd2⟩
+                      | cons e rest ihl =>
+                        intro qq ee hnd1 hnd2 h0
+                        unfold stageIncidentEdges at h0
+                        simp only [List.foldlM_cons, Bind.bind, Except.bind] at h0
+                        cases ha : addStagedEdge ee e b.edges with
+                        | error _ => simp [ha] at h0
+                        | ok ee1 =>
+                          simp only [ha] at h0
+                          cases hq1 : enqueueAnchor (vis ++ [u]) qq e.src b.nodes with
+                          | error _ => simp [hq1] at h0
+                          | ok qq1 =>
+                            simp only [hq1] at h0
+                            cases hq2 : enqueueAnchor (vis ++ [u]) qq1 e.dst b.nodes with
+                            | error _ => simp [hq2] at h0
+                            | ok qq2 =>
+                              simp only [hq2, Pure.pure, Except.pure] at h0
+                              have enqNd : ∀ {qIn qO : List Anchor} {x : Anchor},
+                                  ((vis ++ [u]) ++ qIn).Nodup →
+                                  enqueueAnchor (vis ++ [u]) qIn x b.nodes = .ok qO →
+                                  ((vis ++ [u]) ++ qO).Nodup := by
+                                intro qIn qO x hndIn heqIn
+                                unfold enqueueAnchor at heqIn
+                                by_cases hm : ((vis ++ [u]).contains x || qIn.contains x) = true
+                                · simp only [hm] at heqIn; injection heqIn with h'; subst h'; exact hndIn
+                                · simp only [Bool.not_eq_true] at hm; simp only [hm] at heqIn
+                                  by_cases hc : (vis ++ [u]).length + qIn.length ≥ b.nodes
+                                  · simp only [hc, ↓reduceIte] at heqIn; nomatch heqIn
+                                  · simp only [hc, ↓reduceIte] at heqIn; injection heqIn with h'; subst h'
+                                    simp only [Bool.or_eq_false_iff, List.contains_eq_mem, decide_eq_false_iff_not] at hm
+                                    have hxNot : x ∉ (vis ++ [u]) ++ qIn := by
+                                      intro hmem
+                                      rcases List.mem_append.mp hmem with hv | hq
+                                      · exact hm.1 hv
+                                      · exact hm.2 hq
+                                    simpa [List.append_assoc] using nodup_append_singleton hndIn hxNot
+                              have ee1Nd : ee1.Nodup := by
+                                unfold addStagedEdge at ha
+                                by_cases hm : ee.contains e = true
+                                · simp only [hm] at ha; injection ha with h'; subst h'; exact hnd2
+                                · simp only [Bool.not_eq_true] at hm; simp only [hm] at ha
+                                  by_cases hc : ee.length ≥ b.edges
+                                  · simp only [hc, ↓reduceIte] at ha; nomatch ha
+                                  · simp only [hc, ↓reduceIte] at ha; injection ha with h'; subst h'
+                                    apply nodup_append_singleton hnd2
+                                    simp only [List.contains_eq_mem, decide_eq_false_iff_not] at hm
+                                    exact hm
+                              exact ihl qq2 ee1 (enqNd (enqNd hnd1 hq1) hq2) ee1Nd h0
+                    have hSumVis : sumEntryBytes snap vis + bodySz = sumEntryBytes snap (vis ++ [u]) := by
+                      rw [hBodyEq, sumEntryBytes_append]
+                      simp [sumEntryBytes]
+                    rw [hSumVis] at hs
+                    exact ihf (vis ++ [u]) qNext esNext hStgNd.1 hStgNd.2 hs
+
+/-- **Full Biconditional Characterization (`readClosure_ok_iff`)**:
+    Under order-invariant serialization cost, `readClosure snap seeds b` returns `.ok payload`
+    **if and only if** `ClosureAdmissible snap seeds b` holds (combining Soundness, Exactness,
+    All-or-Nothing Budget/Provenance Safety, and Reverse Completeness / Zero Spurious Withholding). -/
+theorem readClosure_ok_iff (snap : Snapshot) (seeds : List Anchor) (b : Budgets)
+    (hCostInv : OrderInvariantCost snap.encodeCostFn) :
+    (∃ payload, readClosure snap seeds b = .ok payload) ↔ ClosureAdmissible snap seeds b := by
+  constructor
+  · rintro ⟨payload, hok⟩
+    obtain ⟨hNodesIff, hEdgesIff, hLiveVis, hNLe, hELe, hDocLe, hEncLe⟩ :=
+      readClosure_all_or_nothing snap seeds b hok
+    obtain ⟨hNodesNd, hEdgesNd, hBytesEq, hEncEq⟩ := readClosure_nodup_and_bytes snap seeds b hok
+    exact
+      ⟨{ nodesWitness := payload.nodes
+       , edgesWitness := payload.edges
+       , nodesNodup   := hNodesNd
+       , edgesNodup   := hEdgesNd
+       , nodesExact   := hNodesIff
+       , edgesExact   := hEdgesIff
+       , liveAndVis   := hLiveVis
+       , nodesLe      := hNLe
+       , edgesLe      := hELe
+       , docBytesLe   := hBytesEq ▸ hDocLe
+       , encBytesLe   := hEncEq ▸ hEncLe
+       }⟩
+  · exact readClosure_complete snap seeds b hCostInv
+
 /-! ## 4. Multi-Seed `partial_withheld` Delivery (`ReadDelivery` in `pgstore/closure.go`) -/
 
 structure DeliveryPayload where
