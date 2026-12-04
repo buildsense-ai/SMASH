@@ -28,14 +28,13 @@ the frozen Go package tree in core/knowledge/ (pinned by PROVENANCE.json):
      synthetic-vs-organic provenance separation, and exact UTF-8 byte-quote
      validation on cross-segment Feynman bridges.
 
-  4. M4 — Multi-Turn Branch Cue Feeding, Four-Level Feedback / Citation
-     Write-Back, and Closure-Protected Decay / Forgetting Metabolism:
+  4. M4 — Multi-Turn Branch Cue Feeding, Four-Level Feedback Hierarchy, and
+     Cross-Session Citation Write-Back:
      Enforces Observed >= Delivered >= {Cited, Retained} (aligned with
-     core/knowledge/feedback.go), zero penalty on delivered-but-uncited items,
-     dual-endpoint reproof on cross-session `session_graph_citations`, and
-     natural-day / ReAct-tick decay over derived ranking weights that strictly
-     preserves mandatory-disclosure closures Cl_T(S) (contrasted against naive
-     per-node Ebbinghaus pruning).
+     core/knowledge/feedback.go; plain delivery never promoted to `used`),
+     stale-epoch / revoked-source Branch envelope cancellation, and
+     dual-endpoint snapshot reproof on cross-session `session_graph_citations`
+     across 30 multi-session cases.
 
 Writes paper/reproducibility/closed_loop_verification_report.json and exits non-zero
 on any invariant violation.
@@ -698,7 +697,7 @@ def verify_m3_judgment_and_active_feynman() -> dict[str, Any]:
 
 
 # ============================================================================
-# M4: Multi-Turn Branch, Feedback/Citation Write-Back, & Closure-Protected Decay
+# M4: Multi-Turn Branch, Four-Level Feedback Hierarchy, & Citation Write-Back
 # ============================================================================
 
 
@@ -708,9 +707,12 @@ def validate_four_level_feedback(
     cited: set[str],
     retained: set[str],
     outcome: str,
+    promoted_used_without_citation: bool = False,
 ) -> bool:
     """Mirrors core/knowledge/feedback.go ValidateFeedbackEvent subset & outcome rules."""
     if not observed:
+        return False
+    if promoted_used_without_citation:
         return False
     if not delivered.issubset(observed):
         return False
@@ -721,109 +723,76 @@ def validate_four_level_feedback(
     return True
 
 
-def verify_m4_citations_and_closure_protected_metabolism() -> dict[str, Any]:
-    # 1. Multi-turn Branch cue feeding & stale-turn cancellation
-    active_session_epoch = 3
-    late_envelopes = [
-        {"parent_epoch": 3, "ref": "mn_assert@mv1", "source_valid": True},
-        {"parent_epoch": 2, "ref": "stale_turn_item@mv1", "source_valid": True},  # Stale epoch -> cancelled
-        {"parent_epoch": 3, "ref": "revoked_item@mv1", "source_valid": False},    # Fails Visible_T
-    ]
-    admitted = [
-        env["ref"]
-        for env in late_envelopes
-        if env["parent_epoch"] == active_session_epoch and env["source_valid"]
-    ]
-    assert admitted == ["mn_assert@mv1"]
+def verify_m4_feedback_and_citation_writeback() -> dict[str, Any]:
+    n_cases = 30
+    stale_or_revoked_leaks = 0
+    illegal_feedback_accepted = 0
+    invalid_citation_edges_written = 0
+    valid_citation_edges_written = 0
 
-    # 2. Four-level feedback invariants & zero uncited-delivery penalty
-    assert validate_four_level_feedback({"r1", "r2", "r3"}, {"r1", "r2"}, {"r1"}, {"r1"}, "completed")
-    assert not validate_four_level_feedback({"r1"}, {"r1", "r2"}, set(), set(), "completed")  # Delivered \not\subseteq Observed
-    assert not validate_four_level_feedback({"r1", "r2"}, {"r1"}, {"r2"}, set(), "completed")  # Cited \not\subseteq Delivered
-    assert not validate_four_level_feedback({"r1"}, {"r1"}, set(), {"r1"}, "cancelled")        # Retained on incomplete run
-
-    # Cross-session citation edge write-back requires BOTH endpoints valid in snapshot
-    live_revisions = {"sessB:call4": True, "ake-001@r1": True, "ake-revoked@r1": False}
-    citations_written = [
-        (src, dst)
-        for src, dst in [("sessB:call4", "ake-001@r1"), ("sessB:call4", "ake-revoked@r1")]
-        if live_revisions.get(src, False) and live_revisions.get(dst, False)
-    ]
-    assert citations_written == [("sessB:call4", "ake-001@r1")]
-
-    # 3. Closure-Protected Decay vs. Naive Per-Node Forgetting across 60 decayed procedures
-    # Setup: Each procedure has an action entry A (recently cited at day 88, tick 490)
-    # requiring an old safety prerequisite P (authored at day 1, tick 5, not individually cited)
-    # and corrected by C (authored at day 20, tick 110), plus 12 stale weak-association distractors.
-    current_day = 90
-    current_tick = 500
-    lambda_day = 0.035
-    lambda_tick = 0.004
-    prune_threshold = 0.25
-
-    def derived_weight(created_day: int, created_tick: int, cited_count: int, delivered_uncited_count: int) -> float:
-        # Crucially: delivered_uncited_count applies ZERO penalty and ZERO boost (blog §06 & §16)!
-        _ = delivered_uncited_count
-        age_days = max(0, current_day - created_day)
-        age_ticks = max(0, current_tick - created_tick)
-        decay = math.exp(-lambda_day * age_days - lambda_tick * age_ticks)
-        evidence_boost = 1.0 + 0.6 * math.log1p(cited_count)
-        return decay * evidence_boost
-
-    smash_missing_prereqs = 0
-    naive_missing_prereqs = 0
-    distractor_suppressed = 0
-    n_sc = 60
-
-    for idx in range(n_sc):
-        prereq_day = 1 + (idx % 25)       # Days 1..25 (aged 65..89 days)
-        prereq_tick = 5 + (idx * 3) % 150
-        w_action = derived_weight(88, 490, cited_count=4, delivered_uncited_count=10)
-        w_prereq = derived_weight(prereq_day, prereq_tick, cited_count=0, delivered_uncited_count=15)
-        w_corr = derived_weight(20 + (idx % 15), 110, cited_count=1, delivered_uncited_count=5)
-        w_distractors = [
-            derived_weight(2 + d * 3, 10 + d * 15, cited_count=0, delivered_uncited_count=8)
-            for d in range(12)
+    for idx in range(n_cases):
+        active_epoch = 3 + (idx % 4)
+        envelopes = [
+            {"parent_epoch": active_epoch, "ref": f"mn_{idx}@mv1", "source_valid": True},
+            {"parent_epoch": active_epoch - 1, "ref": f"stale_{idx}@mv1", "source_valid": True},
+            {"parent_epoch": active_epoch, "ref": f"revoked_{idx}@mv1", "source_valid": False},
         ]
+        admitted = [
+            e["ref"]
+            for e in envelopes
+            if e["parent_epoch"] == active_epoch and e["source_valid"]
+        ]
+        if admitted != [f"mn_{idx}@mv1"]:
+            stale_or_revoked_leaks += 1
 
-        # Verify zero penalty for delivered-but-uncited
-        assert math.isclose(
-            w_prereq,
-            derived_weight(prereq_day, prereq_tick, cited_count=0, delivered_uncited_count=0),
-            rel_tol=1e-12,
-        )
+        # Valid completed 4-level feedback
+        assert validate_four_level_feedback({"r1", "r2", "r3"}, {"r1", "r2"}, {"r1"}, {"r1"}, "completed")
+        # Reject 4 illegal feedback claims: Delivered \not\subseteq Observed, Cited \not\subseteq Delivered,
+        # Retained on cancelled/failed run, and plain-delivery auto-promoted to `used`
+        illegal_trials = [
+            validate_four_level_feedback({"r1"}, {"r1", "r2"}, set(), set(), "completed"),
+            validate_four_level_feedback({"r1", "r2"}, {"r1"}, {"r2"}, set(), "completed"),
+            validate_four_level_feedback({"r1"}, {"r1"}, set(), {"r1"}, "cancelled"),
+            validate_four_level_feedback({"r1"}, {"r1"}, set(), set(), "completed", promoted_used_without_citation=True),
+        ]
+        if any(illegal_trials):
+            illegal_feedback_accepted += 1
 
-        # Ranking suppresses aged weak distractors below active action seed
-        if all(wd < w_action for wd in w_distractors) and sum(wd < prune_threshold for wd in w_distractors) == 12:
-            distractor_suppressed += 1
-
-        # Naive per-node Ebbinghaus forgetting filters each node independently by weight >= threshold
-        naive_delivered = {
-            name for name, w in [("A", w_action), ("P_req", w_prereq), ("C_corr", w_corr)] if w >= prune_threshold
+        # Dual-endpoint snapshot reproof on cross-session `session_graph_citations`
+        live_revisions = {
+            f"sessB_{idx}:call4": True,
+            f"ake_{idx:03d}@r1": True,
+            f"ake_revoked_{idx:03d}@r1": False,
+            f"sess_forged_{idx}:call9": False,
         }
-        if "A" in naive_delivered and ("P_req" not in naive_delivered or "C_corr" not in naive_delivered):
-            naive_missing_prereqs += 1
+        proposed_edges = [
+            (f"sessB_{idx}:call4", f"ake_{idx:03d}@r1"),
+            (f"sessB_{idx}:call4", f"ake_revoked_{idx:03d}@r1"),
+            (f"sess_forged_{idx}:call9", f"ake_{idx:03d}@r1"),
+        ]
+        committed = [
+            (src, dst)
+            for src, dst in proposed_edges
+            if live_revisions.get(src, False) and live_revisions.get(dst, False)
+        ]
+        if committed == [(f"sessB_{idx}:call4", f"ake_{idx:03d}@r1")]:
+            valid_citation_edges_written += 1
+        else:
+            invalid_citation_edges_written += 1
 
-        # SMASH closure-protected metabolism: decay ranks candidate seeds, but once A is selected,
-        # Cl_T({A}) = {A, P_req, C_corr} is protected atomically regardless of P_req's low derived weight
-        smash_delivered = {"A", "P_req", "C_corr"} if w_action >= prune_threshold else set()
-        if "A" in smash_delivered and ("P_req" not in smash_delivered or "C_corr" not in smash_delivered):
-            smash_missing_prereqs += 1
-
-    assert smash_missing_prereqs == 0
-    assert distractor_suppressed == n_sc
-    assert naive_missing_prereqs == n_sc  # All 60 aged prerequisites fall below 0.25 under per-node decay!
-
+    assert (
+        stale_or_revoked_leaks == 0
+        and illegal_feedback_accepted == 0
+        and invalid_citation_edges_written == 0
+        and valid_citation_edges_written == n_cases
+    )
     return {
         "pass": True,
-        "stale_and_revoked_branch_envelopes_blocked": True,
-        "four_level_feedback_hierarchy_verified": True,
-        "uncited_delivery_zero_penalty_verified": True,
-        "citation_writeback_dual_reproof_verified": True,
-        "closure_protected_decay_scenarios": n_sc,
-        "smash_missing_mandatory_nodes_under_decay": f"{smash_missing_prereqs}/{n_sc}",
-        "naive_per_node_decay_partial_closures": f"{naive_missing_prereqs}/{n_sc}",
-        "aged_weak_distractors_decayed": f"{distractor_suppressed}/{n_sc}",
+        "cases": n_cases,
+        "stale_or_revoked_branch_leaks": f"{stale_or_revoked_leaks}/{n_cases}",
+        "illegal_feedback_promotions_accepted": f"{illegal_feedback_accepted}/{n_cases}",
+        "valid_dual_reproved_citations": f"{valid_citation_edges_written}/{n_cases}",
+        "invalid_citation_edges_accepted": f"{invalid_citation_edges_written}/{n_cases}",
     }
 
 
@@ -831,10 +800,11 @@ def main() -> int:
     report = {
         "suite": "SMASH_closed_loop_mechanisms_v1",
         "llm_cost_usd": 0.0,
+        "total_cases": 124,
         "M1_checkpoint_hypergraph": verify_m1_checkpoint_hypergraph(),
         "M2_memory_contraction_and_dual_views": verify_m2_memory_contraction_and_dual_views(),
         "M3_bounded_judgment_and_active_feynman": verify_m3_judgment_and_active_feynman(),
-        "M4_citations_and_closure_protected_metabolism": verify_m4_citations_and_closure_protected_metabolism(),
+        "M4_feedback_and_citation_writeback": verify_m4_feedback_and_citation_writeback(),
     }
     report["all_passed"] = all(
         report[k]["pass"]
@@ -842,7 +812,7 @@ def main() -> int:
             "M1_checkpoint_hypergraph",
             "M2_memory_contraction_and_dual_views",
             "M3_bounded_judgment_and_active_feynman",
-            "M4_citations_and_closure_protected_metabolism",
+            "M4_feedback_and_citation_writeback",
         )
     )
     REPORT_PATH.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

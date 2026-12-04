@@ -419,7 +419,7 @@ def make_fig2_architecture():
     arrow(66.1, 23.8, 71.6, 23.8, color=COLORS["blue"], lw=0.88, ls="--",
           label="ptr.", lx=68.8, ly=25.6, lsize=4.55)
 
-    # --- Bottom Closed-Loop Write-Back, Citation & Closure-Protected Metabolism Band ---
+    # --- Bottom Closed-Loop Feedback & Cross-Session Citation Write-Back Band ---
     p_bar = FancyBboxPatch(
         (0.6, 0.8), 102.8, 7.4,
         boxstyle="round,pad=0.16,rounding_size=0.9",
@@ -427,23 +427,20 @@ def make_fig2_architecture():
     )
     ax.add_patch(p_bar)
     ax.text(52.0, 6.3,
-            "4. Continual Write-Back & Closure-Protected Metabolism  (over Shared Provenance Interface & Vector Cost "
-            + r"$\mathbf{C}_{\mathrm{total}}$)",
+            "4. Feedback Evidence & Cross-Session Citation Write-Back  (over Shared Provenance Interface)",
             ha="center", va="center", fontsize=5.85, fontweight="bold", color=COLORS["charcoal"], zorder=3)
     ax.text(52.0, 3.8,
             r"$\mathrm{Observed}\supseteq\mathrm{Delivered}\supseteq\{\mathrm{Cited},\mathrm{Retained}\}$"
-            + " (0 uncited penalty)  |  Dual-reproved cross-session session_graph_citations",
+            + " (plain delivery " + r"$\neq$" + " used)  |  Dual-reproved session_graph_citations",
             ha="center", va="center", fontsize=5.15, color=COLORS["charcoal"], zorder=3)
     ax.text(52.0, 1.8,
-            r"Natural-day & ReAct-tick ranking decay suppresses stale weak links while $\mathrm{Cl}_T(S)$ prerequisites remain strictly exempt",
+            r"Vector cost accounting:  $\mathbf{C}_{\mathrm{total}} = (\mathbf{C}_{\mathrm{index}}\;[\$0\text{ native}],\;\mathbf{C}_{\mathrm{retrieve}}\;[\text{off-loop}],\;\mathbf{C}_{\mathrm{inject}}\;[\text{bounded bytes \& verified}])$",
             ha="center", va="center", fontsize=5.0, style="italic", color=COLORS["muted"], zorder=3)
 
-    # Return loop arrows: Stage 3 -> Bottom Band -> Stage 1 (citations/logs) & Stage 2 (decayed ranking)
+    # Return loop arrows: Stage 3 -> Bottom Band -> Stage 1 (citations + new session logs)
     arrow(86.9, 11.5, 86.9, 8.5, color=COLORS["teal"], lw=0.85)
-    arrow(15.9, 8.5, 15.9, 11.1, color=COLORS["teal"], lw=0.85,
+    arrow(16.0, 8.5, 16.0, 11.1, color=COLORS["teal"], lw=0.85,
           label="citations + new logs", lx=24.8, ly=9.4, lsize=4.5)
-    arrow(50.8, 8.5, 50.8, 11.9, color=COLORS["blue"], lw=0.82, ls="--",
-          label="decayed rank", lx=57.4, ly=9.4, lsize=4.5)
 
     save_fig(fig, "fig2_architecture")
 

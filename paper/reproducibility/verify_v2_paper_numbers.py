@@ -262,19 +262,21 @@ def main() -> int:
         and cl["M3_bounded_judgment_and_active_feynman"]["non_verbatim_feynman_quotes_rejected"] == "40/40",
     )
     v.check(
-        "closed_loop:m4_citations_and_metabolism",
-        cl["M4_citations_and_closure_protected_metabolism"]["smash_missing_mandatory_nodes_under_decay"] == "0/60"
-        and cl["M4_citations_and_closure_protected_metabolism"]["naive_per_node_decay_partial_closures"] == "60/60"
-        and cl["M4_citations_and_closure_protected_metabolism"]["aged_weak_distractors_decayed"] == "60/60",
+        "closed_loop:m4_feedback_and_citations",
+        cl["total_cases"] == 124
+        and cl["M4_feedback_and_citation_writeback"]["stale_or_revoked_branch_leaks"] == "0/30"
+        and cl["M4_feedback_and_citation_writeback"]["illegal_feedback_promotions_accepted"] == "0/30"
+        and cl["M4_feedback_and_citation_writeback"]["valid_dual_reproved_citations"] == "30/30"
+        and cl["M4_feedback_and_citation_writeback"]["invalid_citation_edges_accepted"] == "0/30",
     )
     v.check(
-        "closed_loop:invariants_in_en_and_zh",
-        "\\label{inv:metabolism}" in en_tex
-        and "\\label{inv:metabolism}" in zh_tex
+        "closed_loop:no_premature_decay_invariant",
+        "\\label{inv:metabolism}" not in en_tex
+        and "\\label{inv:metabolism}" not in zh_tex
         and "24/24" in en_tex
         and "24/24" in zh_tex
-        and "60/60" in en_tex
-        and "60/60" in zh_tex,
+        and "124" in en_tex
+        and "124" in zh_tex,
     )
 
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")

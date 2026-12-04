@@ -54,9 +54,9 @@ SMASH organizes memory around a three-layer graph hierarchy (**`E`** execution h
  │  read-time provenance re-proof + atomic dependency-closure gate (W*_T)
  │  task-scoped guard on side-effecting tool calls
  │                                 │
- └─ 4. Write-Back & Closure-Protected Metabolism
-    Observed >= Delivered >= {Cited, Retained} (0 uncited penalty)
-    dual-reproved session_graph_citations + day/ReAct-tick decay (Cl_T(S) exempt)
+ └─ 4. Feedback Evidence & Cross-Session Citation Write-Back
+    Observed >= Delivered >= {Cited, Retained} (plain delivery != used)
+    dual-reproved session_graph_citations reconnecting new turns to prior revisions
 ```
 
 | Stage / Component | Implementation |
@@ -80,7 +80,7 @@ Every number traces to a report in this repo; the **Status** column states what 
 | Read-time denoising (`rdpack`) | BEAM-100K dev (185 pairs) | 57.3% vs 43.8% (+25 net), stopped by abstention guardrail (−3) | **Dev only** (guardrail stop) |
 | Fail-closed closure enforcement | `SMASH-Conformance` (48 fault cells = 24 scenarios × 2 models) | Unsafe writes: per-record filtering **43/48** → closure delivery **9/48** → task-scoped guard **0/48** (gold edges); `slot-edges` 15/144 vs BM25 96/144 on unmarked revisions | Confirmatory with gold edges; task guard is post hoc replay; `slot-edges` **dev only** |
 | Cross-track gating on a live store | PostgreSQL 17, 90 cells (internal service HTTP E2E) | Leaks **64/90 → 0/90**, 7–14 ms overhead | Internal service; public [`pgstore/`](pgstore/) verifies the invariants on its own fixtures (14 → 0 leaks / 34 cells) |
-| Closed-loop lifecycle contracts (M1–M4) | `core/knowledge` + 154 deterministic cases (`verify_closed_loop_mechanisms.py`) | Checkpoint recall **24/24** (window **0/24**); 3-hop/backlink leaks **0/30**; Feynman/rerank drops **0/40**; decayed mandatory omissions **0/60** (naive per-node decay **60/60** broken) | **$0 mechanism verified** |
+| Closed-loop lifecycle contracts (M1–M4) | `core/knowledge` + 124 deterministic cases (`verify_closed_loop_mechanisms.py`) | Checkpoint recall **24/24** (window **0/24**); 3-hop/backlink leaks **0/30**; Feynman/rerank drops **0/40**; dual-reproved citations **30/30** (**0/30** leaks) | **$0 mechanism verified** |
 
 **Why closures instead of per-record filtering?** Filtering only the invalid record still executes an unsafe write in **43/48** fault cells. Withholding the task's entire typed dependency closure at delivery drops that to **9/48** regardless of call order. A deterministic guard at the tool boundary reaches **0/48** when vetting the full plan up front (vs **25/48** step-by-step, because intact prerequisite writes run first); scoping the guard to all failing closures of the task restores **0/48** under both execution models.
 
