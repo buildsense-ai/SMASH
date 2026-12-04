@@ -258,9 +258,9 @@ def make_fig1_overview():
 # Figure 2: SMASH Three-Stage Architecture Overview (Nature Schematic)
 # ---------------------------------------------------------------------------
 def make_fig2_architecture():
-    fig, ax = plt.subplots(figsize=(6.75, 2.95))
+    fig, ax = plt.subplots(figsize=(6.75, 3.35))
     ax.set_xlim(0, 104)
-    ax.set_ylim(0, 44)
+    ax.set_ylim(0, 50)
     ax.axis("off")
 
     def box(x, y, w, h, title, subtitle="", fc="white", ec=COLORS["charcoal"],
@@ -310,107 +310,140 @@ def make_fig2_architecture():
                     bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.92),
                     zorder=6)
 
-    # Three stage swimlanes with generous inter-lane gaps (3.6 units)
-    lane(0.6,  8.6, 30.2, 34.4, "1. Index", "$0 native (+ opt. LLM)", "#F6FAF9", COLORS["teal"])
-    lane(34.4, 8.6, 32.8, 34.4, "2. Retrieve", "Dual-track", "#F5F7FB", COLORS["blue"])
-    lane(70.8, 8.6, 32.6, 34.4, "3. Inject & Guard", "Fail-closed", "#FDF7F6", COLORS["red"])
+    # Three stage swimlanes above the closed-loop write-back & metabolism band
+    lane(0.6,  10.2, 30.8, 39.0, "1. Index", "$0 native + opt. LLM", "#F6FAF9", COLORS["teal"])
+    lane(34.4, 10.2, 32.8, 39.0, "2. Retrieve", "Converge + Diverge", "#F5F7FB", COLORS["blue"])
+    lane(70.2, 10.2, 33.2, 39.0, "3. Inject & Guard", "Fail-closed", "#FDF7F6", COLORS["red"])
 
-    # --- Stage 1: Index (3 strictly one-way layers) ---
-    box(2.0, 31.4, 27.4, 6.4,
-        r"Memory Graph / Diary  $\mathcal{D}$",
-        "Opt. LLM-cleaned (Feynman v2 / slots)\n"
-        + r"Pinned anchors, $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$ (routing)",
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", sub_size=4.95)
+    # --- Stage 1: Index & Continual Learning (E -> M0 -> M -> D) ---
+    box(1.7, 39.4, 28.6, 6.0,
+        r"Diary / Wiki Graph  $\mathcal{D}$",
+        "Date Diary & topic Wiki; inbound backlinks\n"
+        + r"3-hop / direct pins; $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", title_size=5.65, sub_size=4.45)
 
-    box(2.0, 21.6, 27.4, 6.4,
+    box(1.7, 30.4, 28.6, 6.2,
+        r"Cleaned Memory Graph  $\mathcal{M}$  (opt.)",
+        "Exact-cut N:M contraction; assert./cond./omit.\n"
+        "Active Feynman (question_index) + typed judg.",
+        fc="#FBF6EE", ec=COLORS["ochre"], ls="--", title_color="#8C5311", title_size=5.55, sub_size=4.42)
+
+    box(1.7, 21.4, 28.6, 6.0,
         r"Lossless Substrate  $\mathcal{M}_0$",
         "Canonical turns, byte offsets & SHA-256\nIdempotent redaction ($0 write LLM)",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"])
+        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"], title_size=5.65, sub_size=4.5)
 
-    box(2.0, 11.8, 27.4, 6.4,
-        r"Session Hypergraph  $\mathcal{E}$",
-        r"Hyperedges $h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$" + "\nParallel siblings & call-ID links ($0 LLM)",
-        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"])
+    box(1.7, 11.4, 28.6, 7.0,
+        r"Session Hypergraph $\mathcal{E}$ + Checkpoints",
+        r"$h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$, sibling isolation" + "\n"
+        "Checkpoint: summary + last_message_ref",
+        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"], title_size=5.45, sub_size=4.45)
 
     # Strictly one-way upward derivation arrows
-    arrow(15.7, 18.5, 15.7, 21.3, color=COLORS["teal"], lw=0.85,
-          label="mechanical", lx=22.4, ly=19.9, lsize=4.9)
-    arrow(15.7, 28.3, 15.7, 31.1, color=COLORS["ochre"], lw=0.85,
-          label="pinned anchors", lx=22.9, ly=29.7, lsize=4.9)
+    arrow(16.0, 18.7, 16.0, 21.1, color=COLORS["teal"], lw=0.80,
+          label="mechanical ($0)", lx=23.4, ly=19.9, lsize=4.45)
+    arrow(16.0, 27.7, 16.0, 30.1, color=COLORS["ochre"], lw=0.80, ls="--",
+          label="N:M contraction", lx=23.5, ly=28.9, lsize=4.45)
+    arrow(16.0, 36.9, 16.0, 39.1, color=COLORS["ochre"], lw=0.80,
+          label="3-hop / direct pin", lx=23.6, ly=38.0, lsize=4.45)
 
-    ax.text(15.7, 9.8, "LLM cleans local structure; code & gates own truth",
-            ha="center", va="center", fontsize=4.8, style="italic", color=COLORS["muted"], zorder=4)
+    # --- Stage 2: Retrieve (Main Agent vs Async Branch + Multi-Turn Loop) ---
+    p_main = FancyBboxPatch(
+        (35.6, 34.4), 30.4, 10.8,
+        boxstyle="round,pad=0.20,rounding_size=0.85",
+        facecolor="white", edgecolor=COLORS["charcoal"], linewidth=0.85, zorder=3
+    )
+    ax.add_patch(p_main)
+    ax.text(50.8, 42.9, "Main Agent  (Converge, in-loop)", ha="center", va="center",
+            fontsize=5.75, fontweight="bold", color=COLORS["charcoal"], zorder=4)
+    ax.text(50.8, 38.2,
+            r"Queries $\mathcal{D}$ closures (Diary/Wiki) or direct $\mathcal{E}/\mathcal{M}_0$" + "\n"
+            "Streams new tool_results as cues to Branch\n"
+            "Consumes verified context & judges applicability",
+            ha="center", va="center", fontsize=4.55, color=COLORS["muted"], linespacing=1.24, zorder=4)
 
-    # --- Stage 2: Retrieve (Main Agent vs Async Branch) ---
-    box(35.9, 29.8, 29.8, 8.0,
-        "Main Agent  (Converge, in-loop)",
-        r"Queries $\mathcal{D}$ closures or direct $\mathcal{E}/\mathcal{M}_0$ index" + "\nConsumes verified evidence & judges reuse",
-        fc="white", ec=COLORS["charcoal"], lw=0.85)
+    p_branch = FancyBboxPatch(
+        (35.6, 12.0), 30.4, 15.0,
+        boxstyle="round,pad=0.20,rounding_size=0.85",
+        facecolor=COLORS["blue_light"], edgecolor=COLORS["blue"], linewidth=0.85, zorder=3
+    )
+    ax.add_patch(p_branch)
+    ax.text(50.8, 24.6, "Async Recall Branch (Diverge, off-loop)", ha="center", va="center",
+            fontsize=5.65, fontweight="bold", color=COLORS["blue"], zorder=4)
+    ax.text(50.8, 17.5,
+            "Seeds: pinned anchors + live tool_result cues\n"
+            + r"1) $\mathcal{E}$ & checkpoint backtrack (sibling-isolated)" + "\n"
+            + r"2) $\mathcal{M}/\mathcal{M}_0$ subgraph expand   3) Content search" + "\n"
+            "Typed rerank (orders only, 0 drops; <2.5% late)",
+            ha="center", va="center", fontsize=4.48, color=COLORS["muted"], linespacing=1.25, zorder=4)
 
-    box(35.9, 12.2, 29.8, 11.2,
-        "Async Recall Branch (off-loop)",
-        "Input: pinned source_anchors only (no prose)\n"
-        + r"1) $\mathcal{E}$ backtrack (dataflow, sibling-excl.)" + "\n"
-        + r"2) Bounded $\mathcal{M}_0$ expand   3) Content search",
-        fc=COLORS["blue_light"], ec=COLORS["blue"], lw=0.85, title_color=COLORS["blue"])
-
-    # Anchor handoff from Main to Branch
-    arrow(50.8, 29.5, 50.8, 23.8, color=COLORS["blue"], lw=0.9, ls="--",
-          label="pinned source_anchors only", lx=50.8, ly=26.7, lsize=5.0)
+    # Anchor + live tool_result cue handoff from Main to Branch
+    arrow(50.8, 34.1, 50.8, 27.3, color=COLORS["blue"], lw=0.88, ls="--",
+          label="pinned anchors + live cues", lx=50.8, ly=30.7, lsize=4.55)
 
     # Links from Stage 1 -> Stage 2
-    arrow(29.7, 34.4, 35.6, 34.4, color=COLORS["ochre"], lw=0.85)
-    arrow(29.7, 26.2, 35.6, 31.8, color=COLORS["teal"], lw=0.80, ls="--", rad=0.08)
-    arrow(29.7, 23.8, 35.6, 19.6, color=COLORS["teal"], lw=0.85, rad=-0.06)
-    arrow(29.7, 15.0, 35.6, 15.8, color=COLORS["blue"], lw=0.85, rad=0.05)
+    arrow(30.6, 42.4, 35.3, 41.2, color=COLORS["ochre"], lw=0.82)
+    arrow(30.6, 33.5, 35.3, 22.8, color=COLORS["ochre"], lw=0.78, ls="--", rad=-0.06)
+    arrow(30.6, 24.4, 35.3, 19.6, color=COLORS["teal"], lw=0.82, rad=-0.05)
+    arrow(30.6, 14.9, 35.3, 15.8, color=COLORS["blue"], lw=0.82, rad=0.05)
 
-    ax.text(50.8, 9.8, "Off-loop budgets  (<2.5% late delivery)",
-            ha="center", va="center", fontsize=4.85, style="italic", color=COLORS["muted"], zorder=4)
-
-    # --- Stage 3: Inject & Enforcement (4 deterministic checks) ---
-    box(72.3, 32.0, 29.6, 5.8,
+    # --- Stage 3: Inject, Guard & Metabolism ---
+    box(71.7, 38.6, 30.2, 6.6,
         r"1. Read-Time Reproof  ($\mathrm{Visible}_T$)",
-        "Scope, SHA-256 byte-window & ancestors",
-        fc="white", ec=COLORS["red"], lw=0.8, title_color="#9E2A20")
+        "3-hop / direct pins, scope, SHA-256 & ancestors",
+        fc="white", ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.65, sub_size=4.5)
 
-    box(72.3, 24.4, 29.6, 5.8,
+    box(71.7, 29.8, 30.2, 6.6,
         r"2. Fail-Closed Closure  $\mathrm{Cl}_T(S)$",
         r"All-or-nothing BFS; failing union $\to W^*_T$",
-        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20")
+        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.65, sub_size=4.5)
 
-    box(72.3, 16.8, 29.6, 5.8,
-        r"3. Cross-Track Branch Gate  ($\notin W^*_T$)",
-        "Blocks readable siblings of withheld closures",
-        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20")
+    box(71.7, 21.0, 30.2, 6.6,
+        r"3. Cross-Track Gate  ($\notin W^*_T$)",
+        "Blocks siblings of withheld closures & stale turns",
+        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.65, sub_size=4.5)
 
-    box(72.3, 9.8, 29.6, 5.2,
+    box(71.7, 11.8, 30.2, 7.0,
         "4. Pack & Task-Scoped Tool Guard",
-        "applicability/2, rdpack; block writes hitting " + r"$W^*_T$",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.85, title_color=COLORS["teal"])
+        "applicability/2, rdpack; block writes hitting " + r"$W^*_T$" + "\n"
+        "Emits Observed / Delivered / Cited / Retained",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.85, title_color=COLORS["teal"], title_size=5.65, sub_size=4.48)
 
     # Vertical flow inside Stage 3
-    arrow(87.1, 31.7, 87.1, 30.5, color=COLORS["red"], lw=0.75)
-    arrow(87.1, 24.1, 87.1, 22.9, color=COLORS["red"], lw=0.75)
-    arrow(87.1, 16.5, 87.1, 15.3, color=COLORS["teal"], lw=0.75)
+    arrow(86.9, 38.3, 86.9, 36.7, color=COLORS["red"], lw=0.75)
+    arrow(86.9, 29.5, 86.9, 27.9, color=COLORS["red"], lw=0.75)
+    arrow(86.9, 20.7, 86.9, 19.1, color=COLORS["teal"], lw=0.75)
 
     # Stage 2 -> Stage 3 connections
-    arrow(66.0, 34.4, 72.0, 34.4, color=COLORS["charcoal"], lw=0.9)
-    arrow(66.0, 19.6, 72.0, 19.6, color=COLORS["blue"], lw=0.9, ls="--",
-          label="cand.", lx=69.0, ly=21.4, lsize=4.7)
+    arrow(66.1, 41.8, 71.6, 41.8, color=COLORS["charcoal"], lw=0.88)
+    arrow(66.1, 23.8, 71.6, 23.8, color=COLORS["blue"], lw=0.88, ls="--",
+          label="ptr.", lx=68.8, ly=25.6, lsize=4.55)
 
-    # --- Bottom Shared Provenance & Cost Bar ---
+    # --- Bottom Closed-Loop Write-Back, Citation & Closure-Protected Metabolism Band ---
     p_bar = FancyBboxPatch(
-        (0.6, 0.8), 102.8, 5.6,
-        boxstyle="round,pad=0.15,rounding_size=0.9",
-        facecolor="#F2F4F7", edgecolor=COLORS["charcoal"], linewidth=0.6, zorder=2
+        (0.6, 0.8), 102.8, 7.4,
+        boxstyle="round,pad=0.16,rounding_size=0.9",
+        facecolor="#F2F4F7", edgecolor=COLORS["charcoal"], linewidth=0.65, zorder=2
     )
     ax.add_patch(p_bar)
-    ax.text(52.0, 4.5,
-            "Shared Provenance Interface  (immutable byte offsets, SHA-256 digests, and pinned source_anchors)",
-            ha="center", va="center", fontsize=6.2, fontweight="bold", color=COLORS["charcoal"], zorder=3)
-    ax.text(52.0, 2.2,
-            r"Vector cost accounting:  $\mathbf{C}_{\mathrm{total}} = (\mathbf{C}_{\mathrm{index}}\;[\$0\text{ native}],\;\mathbf{C}_{\mathrm{retrieve}}\;[\text{off-loop}],\;\mathbf{C}_{\mathrm{inject}}\;[\text{bounded bytes \& verified}])$",
-            ha="center", va="center", fontsize=5.7, color=COLORS["muted"], zorder=3)
+    ax.text(52.0, 6.3,
+            "4. Continual Write-Back & Closure-Protected Metabolism  (over Shared Provenance Interface & Vector Cost "
+            + r"$\mathbf{C}_{\mathrm{total}}$)",
+            ha="center", va="center", fontsize=5.85, fontweight="bold", color=COLORS["charcoal"], zorder=3)
+    ax.text(52.0, 3.8,
+            r"$\mathrm{Observed}\supseteq\mathrm{Delivered}\supseteq\{\mathrm{Cited},\mathrm{Retained}\}$"
+            + " (0 uncited penalty)  |  Dual-reproved cross-session session_graph_citations",
+            ha="center", va="center", fontsize=5.15, color=COLORS["charcoal"], zorder=3)
+    ax.text(52.0, 1.8,
+            r"Natural-day & ReAct-tick ranking decay suppresses stale weak links while $\mathrm{Cl}_T(S)$ prerequisites remain strictly exempt",
+            ha="center", va="center", fontsize=5.0, style="italic", color=COLORS["muted"], zorder=3)
+
+    # Return loop arrows: Stage 3 -> Bottom Band -> Stage 1 (citations/logs) & Stage 2 (decayed ranking)
+    arrow(86.9, 11.5, 86.9, 8.5, color=COLORS["teal"], lw=0.85)
+    arrow(15.9, 8.5, 15.9, 11.1, color=COLORS["teal"], lw=0.85,
+          label="citations + new logs", lx=24.8, ly=9.4, lsize=4.5)
+    arrow(50.8, 8.5, 50.8, 11.9, color=COLORS["blue"], lw=0.82, ls="--",
+          label="decayed rank", lx=57.4, ly=9.4, lsize=4.5)
 
     save_fig(fig, "fig2_architecture")
 

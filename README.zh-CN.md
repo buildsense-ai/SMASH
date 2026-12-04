@@ -19,7 +19,10 @@
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go test ./...)          # PostgreSQL 相关测试需设置 PGSTORE_REQUIRE_PG=1（见下文第 8 步）
 
-# 2. 核对归档 v1 稿件的全部 60 项主要数字与冻结分析结果一致
+# 2. 核对 v2 全部核心指标、闭环生命周期契约（M1-M4）及归档 v1 全部 60 项数字
+python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
+python3 -I paper/reproducibility/verify_v2_paper_numbers.py
+# -> Summary: 41/41 v2 checks passed
 python3 -I paper/reproducibility/verify_paper_numbers.py
 # -> Summary: 60/60 checks passed -> paper/reproducibility/verification_report.json
 
@@ -33,26 +36,27 @@ python -I experiments/appworld-full/test_feynman_v2.py
 
 ## 架构
 
-SMASH 围绕严格单向派生的三类记忆层（**`E`** 执行超图、**`M0`** 无损原文底座、**`D`** 不可变跨会话日记）组织，分为三个阶段：
+SMASH 围绕严格单向派生的三层核心图架构（**`E`** 执行超图与压缩 checkpoint、**`M0` / `M`** 无损原文底座与可选精确切面 N:M 清洗投影、**`D`** 跨会话 Diary 与 Wiki 双视图）构建完整四阶段闭环：
 
 ```
-   agent 会话日志：对话轮次、工具调用与返回、逐步数据库变更
+   agent 会话日志：对话轮次、工具调用/返回、压缩 checkpoint、逐步数据库变更
                                    │
- ┌─ 索引（E + M0 写时 LLM 成本 $0）
- │  E:  会话内执行超图（带类型边、并行工具调用）
- │  M0: 无损原文底座（按字节固定的 SHA-256 source_refs）
- │  D:  跨会话修订日记（可选 slot-edges / Feynman v2）
+ ┌─ 1. 索引（E + M0 写时 LLM 成本 $0；受控清洗契约）
+ │  E:       会话内执行超图 + 跨压缩 checkpoint 祖先链
+ │  M0 / M:  无损字节锚底座 + 可选 N:M 子图收缩 / 主动式 Feynman 桥接
+ │  D:       Diary（按日）与 Wiki（按主题）双视图（三跳或直连锚点、slot-edges）
  │                                 │
- ├─ 检索
- │  主循环收敛 + 从固定来源锚点沿执行图回溯
- │  可选后台异步 Branch Agent（仅指针遍历 E + M0 + D）
+ ├─ 2. 检索（主线收敛 + 多轮持续发散）
+ │  主循环查询 D 必披露闭包 + 将实时 tool_result 线索持续喂给异步分支
+ │  后台异步 Branch Agent（仅指针遍历 E + M/M0，只排序不丢弃候选的类型化重排）
  │                                 │
- └─ 注入（失效关闭）
-    读时来源重证 + 原子依赖闭包门控
-    对有副作用的工具调用做任务级守卫
-                                   │
-                                   ▼
-               已核验证据 → agent 上下文 / 工具边界
+ ├─ 3. 注入与守卫（失效关闭）
+ │  读时来源重证 + 原子依赖闭包门控（W*_T）
+ │  对有副作用的工具调用做任务级守卫
+ │                                 │
+ └─ 4. 引用写回与保护闭包的遗忘代谢
+    Observed >= Delivered >= {Cited, Retained}（未引用交付零惩罚）
+    双端重证 session_graph_citations + 按日/ReAct-tick 权重衰减（Cl_T(S) 严格豁免）
 ```
 
 | 阶段 / 组件 | 代码位置 |
@@ -76,6 +80,7 @@ SMASH 围绕严格单向派生的三类记忆层（**`E`** 执行超图、**`M0`
 | 读时去噪（`rdpack`） | BEAM-100K 开发集（185 对） | 57.3% vs 43.8%（净 +25），因弃答护栏（−3）触发停止 | **仅开发集**（护栏停止） |
 | 失效关闭的闭包强制 | `SMASH-Conformance`（48 个故障单元 = 24 场景 × 2 模型） | 不安全写入：逐记录过滤 **43/48** → 闭包交付 **9/48** → 任务级守卫 **0/48**（金标边）；无标记修订下 `slot-edges` 15/144 vs BM25 96/144 | 金标边下已确认；任务级守卫为事后重放；`slot-edges` **仅开发集** |
 | 在线存储跨轨门控 | PostgreSQL 17，90 单元（内部服务 HTTP E2E） | 泄漏 **64/90 → 0/90**，额外开销 7–14 ms | 内部服务实测；公开 [`pgstore/`](pgstore/) 在自有测试集复核不变式（34 单元中泄漏 14 → 0） |
+| 闭环生命周期契约（M1–M4） | `core/knowledge` + 154 个确定性用例（`verify_closed_loop_mechanisms.py`） | 跨压缩回溯 **24/24**（窗口 **0/24**）；三跳与反链越权 **0/30**；Feynman/重排丢失 **0/40**；衰减后必披露遗漏 **0/60**（朴素逐节点遗忘 **60/60** 残缺） | **$0 机制核验** |
 
 **为什么必须按闭包拦截，而不是逐条过滤？** 只过滤掉失效的那条记录，在 48 个故障单元里仍有 **43 个**会执行不安全写入。改为在交付层整组扣留任务依赖闭包，无论调用顺序如何都能压到 **9/48**。在工具边界加上确定性守卫后，若能事先审查整份计划可降到 **0/48**（逐条审查则剩 **25/48**，因为完好的前置写入会先执行）；把守卫检查范围扩大到整个任务的所有失效闭包后，两种执行方式都能稳定归 **0/48**。
 

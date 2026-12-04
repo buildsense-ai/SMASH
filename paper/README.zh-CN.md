@@ -11,7 +11,8 @@
 | [`smash.pdf`](smash.pdf)（`.tex`） | v2 预印本稿件，英文 |
 | [`smash_zh.pdf`](smash_zh.pdf)（`.tex`） | v2 预印本稿件，中文 |
 | `references.bib` | 参考文献（与 v1 共用） |
-| `reproducibility/verify_v2_paper_numbers.py` | 零 API 校验脚本，核验 v2 核心表格、p 值、成本与中英文引用对称性 |
+| `reproducibility/verify_v2_paper_numbers.py` | 零 API 校验脚本，核验 v2 核心表格、p 值、成本、闭环不变量与中英文引用对称性 |
+| `reproducibility/verify_closed_loop_mechanisms.py` | 零 API 确定性核验脚本，覆盖 M1–M4 闭环生命周期契约（生成 `closed_loop_verification_report.json`） |
 
 v2 背后的实验索引见 [`../experiments/README.md`](../experiments/README.md)，其中列出每个目录对应的章节、状态、报告和入口脚本。
 

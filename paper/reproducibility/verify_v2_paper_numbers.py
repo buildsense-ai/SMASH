@@ -238,6 +238,45 @@ def main() -> int:
     t281 = plus["primary_endpoint_test281"]
     v.check("locomo_plus:test281_155_281", t281["correct"] == 155 and t281["n"] == 281 and v.close(t281["accuracy"], 0.5516, 0.001))
 
+    # 8. Sections 2, 3 & 6.2: Closed-loop mechanism verification (M1-M4, $0)
+    cl = load_json("paper/reproducibility/closed_loop_verification_report.json")
+    v.check("closed_loop:all_passed_zero_usd", cl["all_passed"] is True and cl["llm_cost_usd"] == 0.0)
+    v.check(
+        "closed_loop:m1_checkpoint_hypergraph",
+        cl["M1_checkpoint_hypergraph"]["hypergraph_cross_compaction_recall"] == "24/24"
+        and cl["M1_checkpoint_hypergraph"]["post_compaction_window_recall"] == "0/24"
+        and cl["M1_checkpoint_hypergraph"]["parallel_sibling_false_inclusions"] == "0/24"
+        and cl["M1_checkpoint_hypergraph"]["forged_or_drifted_checkpoints_rejected"] == "2/2",
+    )
+    v.check(
+        "closed_loop:m2_contraction_and_dual_views",
+        cl["M2_memory_contraction_and_dual_views"]["illegal_contractions_rejected"] == "3/3"
+        and cl["M2_memory_contraction_and_dual_views"]["backlink_scope_leaks"] == "0/30"
+        and cl["M2_memory_contraction_and_dual_views"]["target_revision_hash_mutations"] == "0/30",
+    )
+    v.check(
+        "closed_loop:m3_judgment_and_feynman",
+        cl["M3_bounded_judgment_and_active_feynman"]["rerank_candidate_drops"] == "0/40"
+        and cl["M3_bounded_judgment_and_active_feynman"]["question_index_duplicate_suppression"] == "40/40"
+        and cl["M3_bounded_judgment_and_active_feynman"]["synthetic_execution_spoofs_rejected"] == "40/40"
+        and cl["M3_bounded_judgment_and_active_feynman"]["non_verbatim_feynman_quotes_rejected"] == "40/40",
+    )
+    v.check(
+        "closed_loop:m4_citations_and_metabolism",
+        cl["M4_citations_and_closure_protected_metabolism"]["smash_missing_mandatory_nodes_under_decay"] == "0/60"
+        and cl["M4_citations_and_closure_protected_metabolism"]["naive_per_node_decay_partial_closures"] == "60/60"
+        and cl["M4_citations_and_closure_protected_metabolism"]["aged_weak_distractors_decayed"] == "60/60",
+    )
+    v.check(
+        "closed_loop:invariants_in_en_and_zh",
+        "\\label{inv:metabolism}" in en_tex
+        and "\\label{inv:metabolism}" in zh_tex
+        and "24/24" in en_tex
+        and "24/24" in zh_tex
+        and "60/60" in en_tex
+        and "60/60" in zh_tex,
+    )
+
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")
     if v.failed:
         for f in v.failed:

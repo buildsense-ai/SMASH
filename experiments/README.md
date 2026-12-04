@@ -45,7 +45,9 @@ Section numbers refer to the v2 paper: §4 Index, §5 Retrieve, §6 Inject, §8 
 
 ## Where the numbers are checked
 
+- [`../paper/reproducibility/verify_closed_loop_mechanisms.py`](../paper/reproducibility/verify_closed_loop_mechanisms.py)
+  verifies the 154 deterministic M1–M4 closed-loop lifecycle cases ($0 LLM cost) and writes `closed_loop_verification_report.json`.
 - [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py)
-  checks the v2 paper's headline numbers, p-values, costs, and citation parity against the reports linked above.
+  checks the v2 paper's headline numbers, p-values, costs, closed-loop invariants, and citation parity (41/41) against the reports linked above.
 - [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py)
   checks the archived v1 paper's headline numbers and the `feynman-edges` / `slot-edges` reports (60/60).
