@@ -271,7 +271,7 @@ def main() -> int:
     s1m = beam_scale["splits"]["1m"]
     spooled = beam_scale["pooled_1400"]
     v.check(
-        "beam_scale:strict_models_and_zero_budget_refusals",
+        "beam_scale:strict_models_and_closure_counts",
         beam_scale["models_verified"] == ["catsco/deepseek-flash", "zai/glm-5.4"]
         and spooled["n_probes"] == 1400
         and spooled["closures_delivered"] == 1398
@@ -308,6 +308,30 @@ def main() -> int:
             tok in en_tex and tok in zh_tex
             for tok in ["71.35", "71.16", "73.58", "75.06", "74.32", "81.30", "1,398/1,400", "75.11", "73.70"]
         ),
+    )
+
+    receipts = load_json("experiments/beam-scale/reports/closure_receipts.json")
+    ro = receipts["overall"]
+    v.check(
+        "beam_scale:closure_receipt_census",
+        receipts["census_reproduced"] is True
+        and receipts["llm_calls"] == 0
+        and ro["probes"] == 1400
+        and ro["delivered_matches_cache"] == 1400
+        and ro["top5_dropped"] == 3059
+        and ro["top5_slots"] == 7000
+        and ro["probes_with_top5_drop"] == 1309
+        and ro["rank1_dropped"] == 319
+        and receipts["500k"]["budget_exceeded"] == 237
+        and receipts["1m"]["budget_exceeded"] == 82
+        and v.close(ro["mean_delivered_nodes"], 8.96, 0.01)
+        and v.close(ro["mean_unbounded_nodes"], 72.22, 0.01),
+    )
+    v.check(
+        "beam_scale:closure_receipt_in_en_and_zh_tex",
+        all(tok in en_tex and tok in zh_tex for tok in ["43.7", "93.5", "22.8", "72.2", "33.9", "11.7", "3,059/7,000"])
+        and "bounded closure delivery" not in en_tex
+        and "闭包交付有界" not in zh_tex,
     )
 
     plus = load_json("experiments/tier1-sota/plus_v2_sota_401_report.json")
