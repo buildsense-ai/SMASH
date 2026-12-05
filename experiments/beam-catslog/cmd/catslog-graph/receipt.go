@@ -2,9 +2,10 @@ package main
 
 // ClosureReceipt producer (R5a, S3).
 //
-// WHY THIS FILE EXISTS INSTEAD OF AN EDIT TO main.go: main.go is SHA-256 pinned by three archived
-// freezes (experiments/beam-catslog/freeze.json, experiments/beam-scale/freeze.json,
-// experiments/beam-v2/freeze.json) and experiments/beam-scale/make_summary.py asserts the manifest.
+// WHY THIS FILE EXISTS INSTEAD OF AN EDIT TO main.go: main.go is SHA-256 pinned by the archived
+// freezes experiments/beam-catslog/freeze.json and experiments/beam-scale/freeze.json (and by the
+// freeze blocks embedded in the beam-scale confirm reports), and experiments/beam-scale/make_summary.py
+// asserts the manifest. A future experiments/beam-v2/freeze.json is expected to pin it too.
 // Adding a field to BatchRPC or changing QueryClosure would invalidate every archived run. This file
 // therefore only CALLS the frozen QueryClosure; the delivered closure is identical by construction,
 // and the receipt is computed from extra, unbounded QueryClosure calls.
