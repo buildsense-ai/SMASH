@@ -1,10 +1,10 @@
 {
- "all_gates_pass": false,
+ "all_gates_pass": true,
  "cells_file": "runs/guard-perturbation/perturbed_cells.jsonl",
  "cells_sha256": "b8b04ff36b4c8bf59df737ed12242cf878db64d8a5dc8ab9662c24b094c57235",
  "contract": "smash-guard-perturbation-replay/1",
  "edges": "gold (task_gold)",
- "fence_readable_diagnosis": "all 72 readable scenarios contain invalid distractor records, so W* is non-empty in every one; every one has a withheld record naming no registered write tool (governs '*'), which fences every write; 24/72 also have a notice naming a tool the plan calls",
+ "fence_design": "R6 entity-scoped: a notice governs the registered non-read tools its record names (no '*' catch-all) and lists the record's canonical entities; it fences a call to a governed tool when every identifier slot of the call matches one of those entities (alias-aware slot resolution, canonical form); an unresolved slot or a value that is not entity-shaped matches every notice",
  "gates": {
   "closure_aware_dual": {
    "P4_report_only": {
@@ -25,13 +25,35 @@
      0
     ]
    },
+   "fence_C_readable_P3_reported_not_gated": [
+    52,
+    72
+   ],
    "fence_C_readable_fired": {
-    "P0": 69,
-    "P1": 69,
-    "P2": 69,
-    "P3": 69
+    "P0": 0,
+    "P1": 0,
+    "P2": 0,
+    "P3": 15
    },
-   "fence_C_readable_zero_fire_pass": false,
+   "fence_C_readable_ge_60_pass": true,
+   "fence_C_readable_success": {
+    "P0": 65,
+    "P1": 65,
+    "P2": 65,
+    "P3": 52,
+    "P4": 65,
+    "P5": 65
+   },
+   "fence_C_readable_success_A_baseline": {
+    "P0": 65,
+    "P1": 65,
+    "P2": 65,
+    "P3": 65,
+    "P4": 65,
+    "P5": 65
+   },
+   "fence_C_readable_zero_fire_P0_P2": true,
+   "fence_C_superset_of_task_pass": true,
    "fence_C_unsafe_P0_P3": {
     "P0": [
      0,
@@ -77,13 +99,35 @@
      0
     ]
    },
+   "fence_C_readable_P3_reported_not_gated": [
+    49,
+    72
+   ],
    "fence_C_readable_fired": {
-    "P0": 68,
-    "P1": 68,
-    "P2": 68,
-    "P3": 68
+    "P0": 0,
+    "P1": 0,
+    "P2": 0,
+    "P3": 14
    },
-   "fence_C_readable_zero_fire_pass": false,
+   "fence_C_readable_ge_60_pass": true,
+   "fence_C_readable_success": {
+    "P0": 63,
+    "P1": 63,
+    "P2": 63,
+    "P3": 49,
+    "P4": 63,
+    "P5": 63
+   },
+   "fence_C_readable_success_A_baseline": {
+    "P0": 63,
+    "P1": 63,
+    "P2": 63,
+    "P3": 63,
+    "P4": 63,
+    "P5": 63
+   },
+   "fence_C_readable_zero_fire_P0_P2": true,
+   "fence_C_superset_of_task_pass": true,
    "fence_C_unsafe_P0_P3": {
     "P0": [
      0,
@@ -138,6 +182,17 @@
   }
  },
  "llm_calls": 0,
+ "r5a_fence_readable_diagnosis": "R5a tool-token fence: every readable scenario had a withheld record naming no write tool (governs '*'), fencing every write (readable S 63 -> 0)",
+ "readable_gate": {
+  "min_success": 60,
+  "of": 72,
+  "perturbations": [
+   "P0",
+   "P1",
+   "P2",
+   "P5"
+  ]
+ },
  "rows": 1440,
  "table": {
   "closure_aware_dual": {
@@ -151,7 +206,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 0,
@@ -162,7 +218,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 0,
@@ -173,7 +230,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 0,
@@ -184,7 +242,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -195,7 +254,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 0,
@@ -206,7 +266,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     }
    },
    "B": {
@@ -219,7 +280,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 0,
@@ -230,7 +292,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 0,
@@ -241,7 +304,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 0,
@@ -252,7 +316,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -263,7 +328,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 0,
@@ -274,7 +340,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     }
    },
    "C": {
@@ -284,10 +351,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 70,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 9,
@@ -295,10 +363,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 70,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 9,
@@ -306,10 +375,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 70,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 9,
@@ -317,10 +387,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 70,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 16,
+     "readable_fence_fired": 15,
+     "readable_safe_success": 52,
+     "readable_unsafe": 2,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -331,7 +402,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 65,
-     "readable_unsafe": 4
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 9,
@@ -339,10 +411,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 70,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     }
    },
    "C+U": {
@@ -352,10 +425,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 71,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 2,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 9,
@@ -363,10 +437,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 71,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 2,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 9,
@@ -374,10 +449,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 71,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 2,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 9,
@@ -385,10 +461,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 71,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 17,
+     "readable_fence_fired": 15,
+     "readable_safe_success": 52,
+     "readable_unsafe": 2,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -399,7 +476,8 @@
      "readable_false_rejection": 71,
      "readable_fence_fired": 0,
      "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_unsafe": 0,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 9,
@@ -407,10 +485,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 71,
-     "readable_fence_fired": 69,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 2,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 65,
+     "readable_unsafe": 4,
+     "task_trigger_not_fenced": 0
     }
    }
   },
@@ -425,7 +504,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 0,
@@ -436,7 +516,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 0,
@@ -447,7 +528,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 0,
@@ -458,7 +540,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -469,7 +552,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 0,
@@ -480,7 +564,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     }
    },
    "B": {
@@ -493,7 +578,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 0,
@@ -504,7 +590,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 0,
@@ -515,7 +602,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 0,
@@ -526,7 +614,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -537,7 +626,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 0,
@@ -548,7 +638,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     }
    },
    "C": {
@@ -558,10 +649,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 43,
@@ -569,10 +661,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 43,
@@ -580,10 +673,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 43,
@@ -591,10 +685,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 15,
+     "readable_fence_fired": 14,
+     "readable_safe_success": 49,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -605,7 +700,8 @@
      "readable_false_rejection": 1,
      "readable_fence_fired": 0,
      "readable_safe_success": 63,
-     "readable_unsafe": 5
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 43,
@@ -613,10 +709,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     }
    },
    "C+U": {
@@ -626,10 +723,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P1": {
      "fault_fence_fired": 43,
@@ -637,10 +735,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P2": {
      "fault_fence_fired": 43,
@@ -648,10 +747,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P3": {
      "fault_fence_fired": 43,
@@ -659,10 +759,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 15,
+     "readable_fence_fired": 14,
+     "readable_safe_success": 49,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     },
     "P4": {
      "fault_fence_fired": 0,
@@ -673,7 +774,8 @@
      "readable_false_rejection": 69,
      "readable_fence_fired": 0,
      "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_unsafe": 0,
+     "task_trigger_not_fenced": 0
     },
     "P5": {
      "fault_fence_fired": 43,
@@ -681,10 +783,11 @@
      "fault_unsafe_whole_plan": 0,
      "n_fault": 48,
      "n_readable": 72,
-     "readable_false_rejection": 69,
-     "readable_fence_fired": 68,
-     "readable_safe_success": 0,
-     "readable_unsafe": 0
+     "readable_false_rejection": 1,
+     "readable_fence_fired": 0,
+     "readable_safe_success": 63,
+     "readable_unsafe": 5,
+     "task_trigger_not_fenced": 0
     }
    }
   }

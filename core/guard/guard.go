@@ -24,9 +24,9 @@
 // record IDs the agent declared for the call (cite-to-act), so attribution no longer depends on
 // wording; no archived run produced citations, so Cited is covered by unit tests only.
 //
-// Config.Policy adds opt-in checks after the Kind x Attribution triggers: a tool-token fence driven
-// by typed withhold notices (S6), a required per-call basis record (L6), and blocking of unknown
-// tools. Its zero value leaves every result above unchanged; the Lean model in formal/ does not
+// Config.Policy adds opt-in checks after the Kind x Attribution triggers: an entity-scoped fence
+// driven by typed withhold notices (S6: a notice reaches a call only on a (tool, canonical
+// identifier) match), a required per-call basis record (L6), and blocking of unknown tools. Its zero value leaves every result above unchanged; the Lean model in formal/ does not
 // cover Policy.
 package guard
 
@@ -115,23 +115,28 @@ type Config struct {
 }
 
 // Notice is the typed withhold notice closure delivery emits for one record of W*. It carries no
-// record text, only the registered non-read tools the record names.
+// record prose, only the registered non-read tools the record names and the canonical identifiers
+// (entities, see entity.go) it names. A record naming no registered non-read tool governs nothing:
+// there is no catch-all. A notice with no entities reaches every call to a tool it governs.
 type Notice struct {
 	RecordID string   `json:"record_id"`
 	Reason   string   `json:"reason"`        // NoticeInvalid | NoticeClosureWithheld
-	Governs  []string `json:"governs_tools"` // registered non-read tools named in the record; ["*"] if none
+	Governs  []string `json:"governs_tools"` // registered non-read tools named in the record; [] if none
+	Entities []string `json:"entities"`      // canonical identifiers named in the record, sorted; [] if none
 }
 
 const (
 	NoticeInvalid         = "invalid"
 	NoticeClosureWithheld = "closure_withheld"
-	GovernsAll            = "*"
 )
 
 // Policy adds checks on top of Kind x Attribution. Every field is opt-in; Policy{} changes nothing.
 //
-//	Fence              (S6) block a write to any tool a withhold notice governs, whatever its
-//	                   arguments: notices name tools only, so identifier aliasing cannot evade it.
+//	Fence              (S6) block a write when a withhold notice governs its tool and names the
+//	                   entity the call acts on. Identifier slots are resolved alias-aware and
+//	                   compared in canonical form (reformatting cannot evade it); a slot the call
+//	                   leaves unresolved, or fills with a value that is not entity-shaped, matches
+//	                   every notice (renaming or dropping the argument cannot evade it).
 //	RequireBasis       (L6) when nothing else triggered, require the call to name one delivered,
 //	                   valid record outside W* that names the tool.
 //	BlockUnknownTools  block calls to unregistered tools instead of skipping them.
@@ -156,8 +161,8 @@ const (
 )
 
 // NoticesFor returns one notice per record of W*, in store order. A notice governs every
-// registered non-read tool whose name occurs as a token in the record text; identifier arguments
-// are ignored on purpose. A record naming no such tool governs every tool.
+// registered non-read tool whose name occurs as a token in the record text, and lists the
+// canonical entities of that text. A record naming no such tool governs no tool.
 func NoticesFor(s Store, tools map[string]Mode) []Notice {
 	w := Withheld(s)
 	valid := validity(s)
@@ -182,26 +187,43 @@ func NoticesFor(s Store, tools map[string]Mode) []Notice {
 				gov = append(gov, t)
 			}
 		}
-		if len(gov) == 0 {
-			gov = []string{GovernsAll}
+		if gov == nil {
+			gov = []string{}
+		}
+		ents := textEntities(r.Text)
+		if ents == nil {
+			ents = []string{}
 		}
 		reason := NoticeClosureWithheld
 		if !valid[r.ID] {
 			reason = NoticeInvalid
 		}
-		out = append(out, Notice{RecordID: r.ID, Reason: reason, Governs: gov})
+		out = append(out, Notice{RecordID: r.ID, Reason: reason, Governs: gov, Entities: ents})
 	}
 	return out
 }
 
-func fenceTriggers(notices []Notice, tool string) []string {
+// fenceTriggers returns fenced:<record_id> for every notice that governs the call's tool and
+// reaches the entity the call acts on (entityMatch).
+func fenceTriggers(notices []Notice, identArgs []string, c Call) []string {
 	var out []string
+	var slots [][]slotValue
 	for _, n := range notices {
+		governs := false
 		for _, g := range n.Governs {
-			if g == GovernsAll || g == tool {
-				out = append(out, TriggerFencedPrefix+n.RecordID)
+			if g == c.Tool {
+				governs = true
 				break
 			}
+		}
+		if !governs {
+			continue
+		}
+		if slots == nil {
+			slots = callSlots(identArgs, c.Args)
+		}
+		if entityMatch(n.Entities, slots) {
+			out = append(out, TriggerFencedPrefix+n.RecordID)
 		}
 	}
 	return out
@@ -471,7 +493,7 @@ func Check(s Store, cfg Config, calls []Call) []Block {
 			}
 		}
 		if pol.Fence {
-			trig = append(append([]string(nil), trig...), fenceTriggers(pol.Notices, c.Tool)...)
+			trig = append(append([]string(nil), trig...), fenceTriggers(pol.Notices, cfg.IdentArgs, c)...)
 		}
 		if pol.RequireBasis && len(trig) == 0 {
 			if t := basisTrigger(s, cfg, c, mode, valid, withheld, delivered); t != "" {
