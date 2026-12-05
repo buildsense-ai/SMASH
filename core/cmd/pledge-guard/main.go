@@ -5,6 +5,10 @@
 //	{"store": {...}, "kind": "dependency", "attribution": "lexical", "tools": {"restore_snapshot": "write"},
 //	 "ident_args": ["cluster"], "window": [], "calls": [...]}
 //	-> {"blocked": true, "step_executed": 2, "blocks": [{"call": 2, "triggers": ["n004"]}]}
+//
+// An optional "policy" object ({"fence", "notices", "require_basis", "delivered",
+// "block_unknown_tools"}) maps to guard.Policy. When "fence" is true and "notices" is absent, the
+// notices are computed with guard.NoticesFor; an explicit [] means no notices.
 package main
 
 import (
@@ -25,6 +29,7 @@ type request struct {
 	IdentArgs   []string              `json:"ident_args"`
 	Window      []string              `json:"window"`
 	Calls       []guard.Call          `json:"calls"`
+	Policy      *guard.Policy         `json:"policy,omitempty"`
 }
 
 type response struct {
@@ -63,8 +68,15 @@ func main() {
 			_ = enc.Encode(response{Error: fmt.Sprintf("unknown attribution %q", req.Attribution)})
 			continue
 		}
+		var pol guard.Policy
+		if req.Policy != nil {
+			pol = *req.Policy
+			if pol.Fence && pol.Notices == nil {
+				pol.Notices = guard.NoticesFor(req.Store, req.Tools)
+			}
+		}
 		v := guard.Evaluate(req.Store, guard.Config{Kind: req.Kind, Attribution: req.Attribution, Tools: req.Tools,
-			IdentArgs: req.IdentArgs, Window: req.Window}, req.Calls)
+			IdentArgs: req.IdentArgs, Window: req.Window, Policy: pol}, req.Calls)
 		blocks := v.Blocks
 		if blocks == nil {
 			blocks = []guard.Block{}

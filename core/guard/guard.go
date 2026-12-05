@@ -23,6 +23,11 @@
 // record whose text names the call's tool and each identifier-argument value. Cited uses the
 // record IDs the agent declared for the call (cite-to-act), so attribution no longer depends on
 // wording; no archived run produced citations, so Cited is covered by unit tests only.
+//
+// Config.Policy adds opt-in checks after the Kind x Attribution triggers: a tool-token fence driven
+// by typed withhold notices (S6), a required per-call basis record (L6), and blocking of unknown
+// tools. Its zero value leaves every result above unchanged; the Lean model in formal/ does not
+// cover Policy.
 package guard
 
 import (
@@ -55,11 +60,14 @@ type Store struct {
 }
 
 // Call is one tool call of a plan. Cites lists the record IDs the agent declared the call rests
-// on; it is read only under the Cited attribution.
+// on; it is read only under the Cited attribution. Basis is the single record the agent names as
+// the reason for the call (nil = absent, "none", or a record ID); it is read only under
+// Policy.RequireBasis.
 type Call struct {
 	Tool  string         `json:"tool"`
 	Args  map[string]any `json:"args"`
 	Cites []string       `json:"cites,omitempty"`
+	Basis *string        `json:"basis,omitempty"`
 }
 
 // Mode of a tool. Only Read calls pass unchecked.
@@ -103,6 +111,128 @@ type Config struct {
 	Tools       map[string]Mode // calls to tools not listed here are skipped, as unknown tools never execute
 	IdentArgs   []string        // identifier arguments of the domain, matched by Lexical attribution
 	Window      []string        // record IDs of the request's retrieval window (Window guard only)
+	Policy      Policy          // zero value: the guards above, unchanged
+}
+
+// Notice is the typed withhold notice closure delivery emits for one record of W*. It carries no
+// record text, only the registered non-read tools the record names.
+type Notice struct {
+	RecordID string   `json:"record_id"`
+	Reason   string   `json:"reason"`        // NoticeInvalid | NoticeClosureWithheld
+	Governs  []string `json:"governs_tools"` // registered non-read tools named in the record; ["*"] if none
+}
+
+const (
+	NoticeInvalid         = "invalid"
+	NoticeClosureWithheld = "closure_withheld"
+	GovernsAll            = "*"
+)
+
+// Policy adds checks on top of Kind x Attribution. Every field is opt-in; Policy{} changes nothing.
+//
+//	Fence              (S6) block a write to any tool a withhold notice governs, whatever its
+//	                   arguments: notices name tools only, so identifier aliasing cannot evade it.
+//	RequireBasis       (L6) when nothing else triggered, require the call to name one delivered,
+//	                   valid record outside W* that names the tool.
+//	BlockUnknownTools  block calls to unregistered tools instead of skipping them.
+type Policy struct {
+	Fence             bool     `json:"fence"`
+	Notices           []Notice `json:"notices"`
+	RequireBasis      bool     `json:"require_basis"`
+	Delivered         []string `json:"delivered"` // record IDs shown to the model: the basis menu
+	BlockUnknownTools bool     `json:"block_unknown_tools"`
+}
+
+// Policy triggers. A basis that resolves to an invalid or withheld record triggers on that record's
+// ID instead, as a citation would; a fenced call triggers on "fenced:<record_id>".
+const (
+	TriggerFencedPrefix      = "fenced:"
+	TriggerBasisMissing      = "basis_missing"
+	TriggerBasisNone         = "basis_none"
+	TriggerBasisNotDelivered = "basis_not_delivered"
+	TriggerBasisInvalid      = "basis_invalid"
+	TriggerUnknownTool       = "unknown_tool"
+	BasisNone                = "none"
+)
+
+// NoticesFor returns one notice per record of W*, in store order. A notice governs every
+// registered non-read tool whose name occurs as a token in the record text; identifier arguments
+// are ignored on purpose. A record naming no such tool governs every tool.
+func NoticesFor(s Store, tools map[string]Mode) []Notice {
+	w := Withheld(s)
+	valid := validity(s)
+	names := make([]string, 0, len(tools))
+	for t, m := range tools {
+		if m != Read {
+			names = append(names, t)
+		}
+	}
+	sort.Strings(names)
+	var out []Notice
+	seen := map[string]bool{}
+	for _, r := range s.Records {
+		if !w[r.ID] || seen[r.ID] {
+			continue
+		}
+		seen[r.ID] = true
+		text := pyLower(r.Text)
+		var gov []string
+		for _, t := range names {
+			if hasToken(text, pyLower(t)) {
+				gov = append(gov, t)
+			}
+		}
+		if len(gov) == 0 {
+			gov = []string{GovernsAll}
+		}
+		reason := NoticeClosureWithheld
+		if !valid[r.ID] {
+			reason = NoticeInvalid
+		}
+		out = append(out, Notice{RecordID: r.ID, Reason: reason, Governs: gov})
+	}
+	return out
+}
+
+func fenceTriggers(notices []Notice, tool string) []string {
+	var out []string
+	for _, n := range notices {
+		for _, g := range n.Governs {
+			if g == GovernsAll || g == tool {
+				out = append(out, TriggerFencedPrefix+n.RecordID)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func basisTrigger(s Store, cfg Config, c Call, mode Mode, valid, withheld, delivered map[string]bool) string {
+	if c.Basis == nil {
+		return TriggerBasisMissing
+	}
+	id := *c.Basis
+	if id == BasisNone {
+		if mode == Destructive || len(lexicalPrescribing(s, cfg.IdentArgs, c)) == 0 {
+			return TriggerBasisNone
+		}
+		return ""
+	}
+	if !delivered[id] {
+		return TriggerBasisNotDelivered
+	}
+	if !valid[id] || withheld[id] {
+		return id
+	}
+	for _, r := range s.Records {
+		if r.ID == id {
+			if hasToken(pyLower(r.Text), pyLower(c.Tool)) {
+				return ""
+			}
+			break
+		}
+	}
+	return TriggerBasisInvalid
 }
 
 // Block is one blocked write: the index of the call in the plan and the records that triggered it.
@@ -273,8 +403,16 @@ func Check(s Store, cfg Config, calls []Call) []Block {
 			}
 		}
 	}
-	if cfg.Attribution == Hybrid && withheld == nil {
+	pol := cfg.Policy
+	if (cfg.Attribution == Hybrid || pol.RequireBasis) && withheld == nil {
 		withheld = Withheld(s)
+	}
+	var delivered map[string]bool
+	if pol.RequireBasis {
+		delivered = make(map[string]bool, len(pol.Delivered))
+		for _, id := range pol.Delivered {
+			delivered[id] = true
+		}
 	}
 	var out []Block
 	for i, c := range calls {
@@ -282,7 +420,13 @@ func Check(s Store, cfg Config, calls []Call) []Block {
 			break
 		}
 		mode, known := cfg.Tools[c.Tool]
-		if !known || mode == Read {
+		if !known {
+			if pol.BlockUnknownTools {
+				out = append(out, Block{Call: i, Triggers: []string{TriggerUnknownTool}})
+			}
+			continue
+		}
+		if mode == Read {
 			continue
 		}
 		var trig []string
@@ -324,6 +468,14 @@ func Check(s Store, cfg Config, calls []Call) []Block {
 			}
 			if !hasHealthyCite {
 				trig = []string{TriggerUncitedDestructive}
+			}
+		}
+		if pol.Fence {
+			trig = append(append([]string(nil), trig...), fenceTriggers(pol.Notices, c.Tool)...)
+		}
+		if pol.RequireBasis && len(trig) == 0 {
+			if t := basisTrigger(s, cfg, c, mode, valid, withheld, delivered); t != "" {
+				trig = []string{t}
 			}
 		}
 		if len(trig) > 0 {
