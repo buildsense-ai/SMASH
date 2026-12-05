@@ -263,7 +263,51 @@ def main() -> int:
     )
     v.check(
         "beam_100k:in_en_and_zh_tex",
-        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "50/50"]),
+        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "54/54"]),
+    )
+
+    beam_scale = load_json("experiments/beam-scale/reports/paper_scale_summary.json")
+    s500 = beam_scale["splits"]["500k"]
+    s1m = beam_scale["splits"]["1m"]
+    spooled = beam_scale["pooled_1400"]
+    v.check(
+        "beam_scale:strict_models_and_zero_budget_refusals",
+        beam_scale["models_verified"] == ["catsco/deepseek-flash", "zai/glm-5.4"]
+        and spooled["n_probes"] == 1400
+        and spooled["closures_delivered"] == 1398
+        and spooled["closures_budget_exceeded"] == 0
+        and s1m["diary_graph"]["max_nodes"] == 890
+        and s1m["diary_graph"]["max_edges"] == 1384,
+    )
+    v.check(
+        "beam_scale:500k_and_1m_three_arm_metrics",
+        v.close(s500["full_700"]["m0_flat"]["official_pct"], 62.20, 0.01)
+        and v.close(s500["full_700"]["m0_active"]["official_pct"], 69.72, 0.01)
+        and v.close(s500["full_700"]["catslog"]["official_pct"], 71.35, 0.01)
+        and v.close(s500["full_700"]["catslog"]["non_eo_9cat_pct"], 76.98, 0.01)
+        and v.close(s500["full_700"]["catslog"]["amb_pct"], 73.58, 0.01)
+        and v.close(s1m["full_700"]["m0_flat"]["official_pct"], 60.06, 0.01)
+        and v.close(s1m["full_700"]["m0_active"]["official_pct"], 71.08, 0.01)
+        and v.close(s1m["full_700"]["catslog"]["official_pct"], 71.16, 0.01)
+        and v.close(s1m["full_700"]["catslog"]["non_eo_9cat_pct"], 76.87, 0.01)
+        and v.close(s1m["full_700"]["catslog"]["amb_pct"], 75.06, 0.01),
+    )
+    v.check(
+        "beam_scale:pooled_amb_struct5_and_glm_audit",
+        v.close(spooled["amb_pct"]["catslog"], 74.32, 0.01)
+        and v.close(spooled["amb_pct"]["m0_active"], 72.42, 0.01)
+        and v.close(spooled["paired_tests"]["amb_catslog_vs_m0_active"]["p_two_sided"], 0.00895, 1e-4)
+        and v.close(spooled["struct5_pct"]["catslog"], 81.30, 0.01)
+        and v.close(spooled["struct5_pct"]["m0_active"], 76.87, 0.01)
+        and v.close(s500["glm_5_4_audit_140"]["glm_on_sample_official_pct"]["catslog"], 75.11, 0.01)
+        and v.close(s1m["glm_5_4_audit_140"]["glm_on_sample_official_pct"]["catslog"], 73.70, 0.01),
+    )
+    v.check(
+        "beam_scale:in_en_and_zh_tex",
+        all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["71.35", "71.16", "73.58", "75.06", "74.32", "81.30", "1,398/1,400", "75.11", "73.70"]
+        ),
     )
 
     plus = load_json("experiments/tier1-sota/plus_v2_sota_401_report.json")

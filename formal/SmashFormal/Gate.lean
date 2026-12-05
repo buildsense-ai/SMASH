@@ -14,11 +14,11 @@ open SmashFormal.Closure
 
 /-! ## 1. Invariant 2(b): Pre-`LIMIT` Provenance Filtering (`pgstore/search.go`) -/
 
-/-- `FilterBeforeLimit` (`pgstore/search.go` line 36): applies `Visible_T` strictly prior to `LIMIT`. -/
+/-- `FilterBeforeLimit` (symbol `FilterBeforeLimit` in `pgstore/search.go`): applies `Visible_T` strictly prior to `LIMIT`. -/
 def searchPreLimit (matchesList : List α) (visible : α → Bool) (limit : Nat) : List α :=
   (matchesList.filter visible).take limit
 
-/-- `FilterAfterLimit` ablation (`pgstore/search.go` line 40): takes `LIMIT` first, filters after. -/
+/-- `FilterAfterLimit` ablation (symbol `FilterAfterLimit` in `pgstore/search.go`): takes `LIMIT` first, filters after. -/
 def searchPostLimit (matchesList : List α) (visible : α → Bool) (limit : Nat) : List α :=
   (matchesList.take limit).filter visible
 
@@ -76,7 +76,7 @@ structure GateLimits where
   closure       : Budgets
   deriving DecidableEq, Repr
 
-/-- Server-derived backing keys `K(c)` (`pgstore/gate.go` lines 124–133):
+/-- Server-derived backing keys `K(c)` (backing-key walk inside `citingEntries`, `pgstore/gate.go`):
     Walks `c.projectionId`'s parent chain up to depth `< 16` (`rem = 15`), collecting
     `projectionId` and `sourceId` at each hop. -/
 def collectBackingKeys (snap : Snapshot) (cur : String) : Nat → List String
@@ -97,7 +97,7 @@ def backingKeys (snap : Snapshot) (c : Candidate) : List String :=
   (collectBackingKeys snap c.projectionId 15).eraseDups
 
 /-- Active head entries `A_T(sigma, c)` citing any key in `K(c)` at document-revision manifest
-    granularity (`citingEntries` in `pgstore/gate.go` lines 134–140). -/
+    granularity (`citingEntries` in `pgstore/gate.go`). -/
 def citingEntries (snap : Snapshot) (c : Candidate) : List Anchor :=
   let keys := backingKeys snap c
   let headDocs := snap.heads.filter fun hd =>
@@ -111,7 +111,7 @@ def citingEntries (snap : Snapshot) (c : Candidate) : List Anchor :=
     headDocs.any (fun hd => e.anchor.doc == hd.doc && e.anchor.rev == hd.headRev)
   (entries.map (·.anchor)).eraseDups
 
-/-- `closureHealthy` (`pgstore/gate.go` lines 158–181):
+/-- `closureHealthy` (symbol `closureHealthy` in `pgstore/gate.go`):
     `true` iff `readClosure snap [e] b` succeeds; both `.withheld` and `.budgetExceeded` map to `false`. -/
 def closureHealthy (snap : Snapshot) (e : Anchor) (b : Budgets) : Bool :=
   match readClosure snap [e] b with
@@ -120,7 +120,10 @@ def closureHealthy (snap : Snapshot) (e : Anchor) (b : Budgets) : Bool :=
 
 /-- Withheld set predicate `c ∈ W*_T(sigma)` (Invariant 2c):
     `c` backs at least one active head entry whose required-disclosure closure fails staging,
-    budget, or provenance re-proof. -/
+    budget, or provenance re-proof.
+    Note: this is the *own-closure* set (`W_up`: entries `e` with `Cl({e})` failing). It is not
+    the task guard's `withheldSet` (`SmashFormal/Guard.lean`, `core/guard` `Withheld`), which is
+    the union of every failing closure (`W_union`). `W_up ⊆ W_union`; no bridging theorem yet. -/
 def inWithheldStar (snap : Snapshot) (b : Budgets) (c : Candidate) : Prop :=
   ∃ e ∈ citingEntries snap c, closureHealthy snap e b = false
 
@@ -133,7 +136,7 @@ def distinctCitedEntries (snap : Snapshot) (cands : List Candidate) : List Ancho
   let visibleCands := cands.filter (fun c => projectionVisible snap c.projectionId)
   (visibleCands.foldl (fun acc c => acc ++ citingEntries snap c) []).eraseDups
 
-/-- `Gate` (`pgstore/gate.go` lines 66–118):
+/-- `Gate` (method `(*Store).Gate` in `pgstore/gate.go`):
     Evaluates all candidates in snapshot `snap` with fail-closed candidate and entry ceilings. -/
 def gateEval (snap : Snapshot) (cands : List Candidate) (mode : GateMode)
     (lim : GateLimits) : Except GateError (List Bool) :=
