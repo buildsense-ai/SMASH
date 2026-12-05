@@ -26,7 +26,10 @@ jobs:
           go vet ./... && PGSTORE_REQUIRE_PG=1 go test ./...
       - name: beam-catslog Go helper
         working-directory: experiments/beam-catslog/cmd/catslog-graph
-        run: go vet ./... && go test ./...
+        run: |
+          go vet ./... && go test ./...
+          mkdir -p ../../../../runs/beam-catslog/bin
+          go build -o ../../../../runs/beam-catslog/bin/catslog-graph .
       - name: v1 conformance & edge-discovery numbers (zero API, 60/60)
         run: python3 -I paper/reproducibility/verify_paper_numbers.py
       - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 50/50)
