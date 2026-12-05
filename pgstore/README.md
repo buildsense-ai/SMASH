@@ -24,6 +24,9 @@ algorithm and invariants in about 1.2k lines (2.4k with tests and evaluation) an
 | Invariant 2c: closure-aware gate, `W*_T` | `gate.go` `Gate`: a Memory Branch candidate is admitted iff it re-proves and no active head entry citing its backing keys has a failing closure. It works in one snapshot with candidate and entry caps, and returns booleans only. `GateRowLevel` is the ablation; `GateEntryAware` refines gating to entry-granularity manifests (`pm_entry_manifest`). |
 | Session Execution Hypergraph `E` (§2.1 Def. 1, §3.2) | `hypergraph.go` (`PutArtifact`, `AppendHyperedge`, `AppendCheckpoint`, `Backtrace`) + `pm_hg_*` tables in `schema.sql`: append-only directed hyperedges `Vis(m) -> Out(m)`, paired `F_E` edges, SHA-256 compaction checkpoints, and snapshot backtracking with entity dataflow ranking, parallel-sibling isolation, and cross-compaction `frontier_refs` reachability. |
 | Lean-verified closure & manifest optimizations | `optimizations.go`: `ReadPolarizedClosure` (eliminates shared-modifier bridge contagion), `CommitEntries` / `ReadEntryClosure` / `GateEntryAware` (eliminates same-day document co-tenancy false drops), and `ReadClosureFrontier` (`O(1)` self-contained `supersedes` active frontier across 365+ day chains, failing closed on frontier drift). |
+| Zero-embedding structured retrieval | `primitives.go` `SearchFTS`: full-text search over the generated `body_tsv` tsvector columns (`schema.sql`, GIN-indexed) using `websearch_to_tsquery` — exact `"phrase"`, `OR` and `-negation` with no external embedding API. `Visible_T` before `LIMIT` (Invariant 2b), keyset pages, HMAC cursors domain-separated (`"fts\x00"+query`) so `Search` and `SearchFTS` cursors cannot be cross-replayed. |
+| Chronological timeline & range scan | `primitives.go` `ScanEntriesRange`: inclusive `(doc_id, eid)` range scan across Event-Day documents with pre-`LIMIT` `Visible_T`; `ScanProjectionsTimeline`: strict monotonic append-order scan over the M layer using the `seq bigserial` coordinate, drifted/withdrawn/missing projections excluded before `ORDER BY seq ASC LIMIT`. |
+| Closure-aware gated aggregation | `primitives.go` `CountClosureAware` / `GroupCountByDocClosureAware`: inside one `REPEATABLE READ` snapshot, count active head entries (optionally filtered by a websearch FTS query) that are `Visible_T` and whose mandatory closure succeeds whole (`e ∉ W*_T`); `CountRowLevel` is the ablation control that leaks readable siblings of a faulted closure into cross-session totals. |
 
 ## Run it
 
@@ -34,7 +37,7 @@ removed, or set `PGSTORE_DSN` to a database where the role may create schemas.
 ```bash
 cd pgstore
 go vet ./...
-PGSTORE_REQUIRE_PG=1 go test ./...          # 18 tests across store, hypergraph, optimizations & evaluation; skipped without PostgreSQL
+PGSTORE_REQUIRE_PG=1 go test ./...          # 21 tests across store, hypergraph, optimizations, primitives & evaluation; skipped without PostgreSQL
 go run ./cmd/pgstore-eval -out eval_report.json
 ```
 
@@ -53,6 +56,13 @@ search pagination and cursors. Two tests guard the mechanisms themselves:
   makes the test fail.
 - `TestLeakAblation` (in `evaluation/`) fails with 14 leaks if the closure check in `Gate` is
   bypassed.
+
+`primitives_test.go` covers zero-embedding FTS phrases, `OR` and `-negation`, cross-primitive
+cursor replay rejection, `FilterBeforeLimit` vs `FilterAfterLimit`, chronological entry scans and
+projection timelines with strict monotonic `seq` ordering and immediate drift exclusion, and the
+closure-aware aggregation side channel: on the running example with `e4` drifted, row-level
+counting leaks the readable siblings while closure-aware counting withholds every faulted-closure
+entry, with `GroupCountByDocClosureAware` summing exactly to `CountClosureAware`.
 
 ## Results (`eval_report.json`: PostgreSQL 16.15, Apple M2 Max, Go 1.27)
 

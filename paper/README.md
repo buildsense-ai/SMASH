@@ -15,7 +15,7 @@
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | Zero-API verifier checking **60/60** archived conformance (`SMASH-Conformance`) and edge-discovery analyses (`verification_report.json`) |
 | [`reproducibility/README.md`](reproducibility/README.md) | Suite-to-artifact index for the archived conformance, scaling, and QA suites in [`../artifacts/`](../artifacts/) |
 | [`reproducibility/THEOREM_CODE_AUDIT.md`](reproducibility/THEOREM_CODE_AUDIT.md) | Formal statement-to-code audit mapping closures, provenance proofs, and guards to [`../core/`](../core/) and [`../pgstore/`](../pgstore/) |
-| [`../formal/`](../formal/README.md) | Zero-`sorry` Lean 4 mechanized proofs (32 theorems across 5 modules) and 3,240/3,240 Go-to-Lean guard differential parity (`verify_guard_parity.py`) |
+| [`../formal/`](../formal/README.md) | Zero-`sorry` Lean 4 mechanized proofs (36 theorems across 6 modules) and 3,240/3,240 Go-to-Lean guard differential parity (`verify_guard_parity.py`) |
 
 Experiments behind §§4–6 are indexed in [`../experiments/README.md`](../experiments/README.md), and deterministic replay / conformance harnesses over [`../artifacts/`](../artifacts/) live in [`../reproduce/`](../reproduce/README.md).
 

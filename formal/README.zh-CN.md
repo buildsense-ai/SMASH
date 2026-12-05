@@ -4,7 +4,7 @@
 
 基于 **Lean 4（`v4.36.0`）** 对 **SMASH** 核心离散理论（会话超图可见性、必披露闭包最小不动点、深度 16 溯源重证、有界去重 BFS 全有或全无交付与反向完备充要条件、跨轨门控 $W^*_T$、任务级工具边界守卫顺序无关性）及四项架构演进优化进行零外部依赖的机器检验形式化证明（对应 [`paper/smash_zh.tex`](../paper/smash_zh.tex) 第 2–3 节与 [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。
 
-全部 5 个模块共 **32 条定理**仅依赖 Lean 4 标准库（无需下载 `mathlib`），**零 `sorry`**、**零自定义 `axiom`**；同时提供 [`lean-guard`](LeanGuardCli.lean) CLI 可执行程序，在 `AgentAction-Bench v13` 全部 **3,240/3,240** 个真实归档评测上与 Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) 实现逐项 0 偏差对拍。
+全部 6 个模块共 **36 条定理**仅依赖 Lean 4 标准库（无需下载 `mathlib`），**零 `sorry`**、**零自定义 `axiom`**；同时提供 [`lean-guard`](LeanGuardCli.lean) CLI 可执行程序，在 `AgentAction-Bench v13` 全部 **3,240/3,240** 个真实归档评测上与 Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) 实现逐项 0 偏差对拍。
 
 ## 快速验证（安装工具链后完全离线）
 
@@ -13,8 +13,8 @@
 ```bash
 cd formal
 mise install                            # 首次安装 Lean 4.36.0 工具链
-mise exec -- lake build                 # 编译全部 5 个证明模块与 `lean-guard` CLI
-mise exec -- lake test                  # 核验全部 32 条定理签名、#print axioms 公理审计与内置测试
+mise exec -- lake build                 # 编译全部 6 个证明模块与 `lean-guard` CLI
+mise exec -- lake test                  # 核验全部 36 条定理签名、#print axioms 公理审计与内置测试
 python3 -I verify_guard_parity.py       # 跑通 3,240/3,240 归档用例 Lean `lean-guard` vs Go `pledge-guard` 差分对拍
 ```
 
@@ -33,7 +33,16 @@ python3 -I verify_guard_parity.py       # 跑通 3,240/3,240 归档用例 Lean `
 | **不变量 2(c) & 附录 A.2**：跨轨闭包门控 $W^*_T$ 与并集快路径回退零误杀 | [`pgstore/gate.go`](../pgstore/gate.go) `Gate` | [`SmashFormal/Gate.lean`](SmashFormal/Gate.lean)：`gateClosureAware_sound_and_complete`、`union_fast_path_sound`、`rowLevel_leaks_while_closureAware_blocks` |
 | **§3.3 & 表 1–2**：单调用依赖守卫执行顺序依赖 vs. 任务级守卫（$W^*$）任意顺序零不安全写入 | [`core/guard/guard.go`](../core/guard/guard.go) + [`LeanGuardCli.lean`](LeanGuardCli.lean) | [`SmashFormal/Guard.lean`](SmashFormal/Guard.lean)：`withheld_contains_entire_faulted_closure`、`dependency_guard_order_dependent`、`task_guard_step_blocks_any_order`、`task_guard_preserves_healthy_writes` |
 
-### 2. 四项理论与架构演进优化（[`SmashFormal/Optimizations.lean`](SmashFormal/Optimizations.lean)）
+### 2. 结构化读取原语（[`SmashFormal/Primitives.lean`](SmashFormal/Primitives.lean)）
+
+| 论文定义 / 不变量 | 仓库参考实现 | Lean 4 定理 |
+|---|---|---|
+| **不变量 2(d)**：`LIMIT` 前置时间线范围扫描严格有序、零越界/不可见泄漏、零虚假空页 | [`pgstore/primitives.go`](../pgstore/primitives.go) `ScanProjectionsTimeline`、`ScanEntriesRange` | `timelineRangeScan_strict_order_and_visible` |
+| **不变量 2(e)**：朴素行级 `COUNT(*)` 泄漏故障闭包兄弟条目（$W^*_T$ 侧信道污染跨会话总量） | [`pgstore/primitives.go`](../pgstore/primitives.go) `CountRowLevel` vs `CountClosureAware` | `rowLevelCount_leaks_faulted_closure_siblings`（构造性见证：活跃 `e1` 强制依赖已撤回 `e2`，`countRowLevel > 0` 而 `countClosureAware = 0`） |
+| **不变量 2(e)**：闭包感知计数对增删/篡改 $W^*_T$ 条目严格不变（零侧信道泄漏），且对健康闭包精确无误漏 | [`pgstore/primitives.go`](../pgstore/primitives.go) `CountClosureAware` | `closureAwareCount_non_leakage_and_exact` |
+| **不变量 2(e′)**：任意覆盖性去重桶键上分桶闭包感知计数之和精确等于全局总数（`multi_session_reasoning`） | [`pgstore/primitives.go`](../pgstore/primitives.go) `GroupCountByDocClosureAware` | `closureAwareGroupCount_partition_additive` |
+
+### 3. 四项理论与架构演进优化（[`SmashFormal/Optimizations.lean`](SmashFormal/Optimizations.lean)）
 
 | 优化机制 | 仓库 Go / SQL 参考实现 | 解决的理论/系统边界 | 形式化定理 |
 |---|---|---|---|

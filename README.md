@@ -22,7 +22,7 @@ Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only). All ch
 # 2. Reconcile all manuscript headline metrics, closed-loop contracts (M1-M4), & archived conformance analyses
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
-# -> Summary: 46/46 v2 checks passed
+# -> Summary: 50/50 v2 checks passed
 python3 -I paper/reproducibility/verify_paper_numbers.py
 # -> Summary: 60/60 checks passed -> paper/reproducibility/verification_report.json
 

@@ -18,6 +18,9 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/pgstore`，唯一依赖是 [pgx](
 | 不变式 2c：闭包感知门控 `W*_T` | `gate.go` `Gate`：一个 Memory Branch 候选被放行，当且仅当它自身能重新证明，且引用其支撑键的活跃头条目中没有闭包失败的条目。在单一快照中执行，有候选数和条目数上限，只返回布尔值。`GateRowLevel` 是消融对照；`GateEntryAware` 支持条目级清单（`pm_entry_manifest`）。 |
 | 会话执行超图 `E`（§2.1 定义 1、§3.2） | `hypergraph.go`（`PutArtifact`、`AppendHyperedge`、`AppendCheckpoint`、`Backtrace`）与 `schema.sql` 中的只追加 `pm_hg_*` 表：有向超边 `Vis(m) -> Out(m)`、配对 `F_E` 函数边、带 SHA-256 校验的压缩 checkpoint，以及按实体数据流排序、隔离并行兄弟并跨压缩 `frontier_refs` 回溯的快照回查。 |
 | Lean 形式化验证的闭包与清单优化 | `optimizations.go`：`ReadPolarizedClosure`（消除共享修饰节点引发的跨规则传染）、`CommitEntries` / `ReadEntryClosure` / `GateEntryAware`（消除同日同文档修订共驻误删），以及 `ReadClosureFrontier`（在 365+ 天长链上保持 `O(1)` 自包含 `supersedes` 活跃前沿，并在前沿漂移时失败关闭）。 |
+| 零嵌入结构化检索 | `primitives.go` `SearchFTS`：基于生成的 `body_tsv` tsvector 列（`schema.sql`，GIN 索引）和 `websearch_to_tsquery` 的全文搜索——精确 `"短语"`、`OR` 与 `-否定`，无需任何外部嵌入 API。在 `LIMIT` 前应用 `Visible_T`（不变式 2b），键集分页，HMAC 游标做了域分离（`"fts\x00"+query`），`Search` 与 `SearchFTS` 的游标无法交叉重放。 |
+| 时序时间线与范围扫描 | `primitives.go` `ScanEntriesRange`：跨 Event-Day 文档的闭区间 `(doc_id, eid)` 范围扫描，在 `LIMIT` 前应用 `Visible_T`；`ScanProjectionsTimeline`：利用 `seq bigserial` 坐标对 M 层做严格单调的追加序扫描，漂移/撤回/缺失的投影在 `ORDER BY seq ASC LIMIT` 之前即被排除。 |
+| 闭包感知门控聚合 | `primitives.go` `CountClosureAware` / `GroupCountByDocClosureAware`：在一个 `REPEATABLE READ` 快照内，统计 `Visible_T` 且必备闭包完整成功（`e ∉ W*_T`）的活跃头条目（可用 websearch FTS 查询过滤）；`CountRowLevel` 是消融对照，会把故障闭包中仍可读的兄弟条目泄漏进跨会话总计数。 |
 
 ## 运行
 
@@ -26,7 +29,7 @@ Go 模块 `github.com/buildsense-ai/pledge-mem/pgstore`，唯一依赖是 [pgx](
 ```bash
 cd pgstore
 go vet ./...
-PGSTORE_REQUIRE_PG=1 go test ./...          # 18 个测试（含存储、超图、优化与评测）；没有 PostgreSQL 时跳过
+PGSTORE_REQUIRE_PG=1 go test ./...          # 21 个测试（含存储、超图、优化、原语与评测）；没有 PostgreSQL 时跳过
 go run ./cmd/pgstore-eval -out eval_report.json
 ```
 
@@ -38,6 +41,8 @@ go run ./cmd/pgstore-eval -out eval_report.json
 
 - `TestSnapshotIsolation` 在**暂存与重新证明之间**让一个源漂移。在 `REPEATABLE READ` 下读取看到的是自己的快照；把事务改成 `READ COMMITTED`，这个测试就会失败。
 - `TestLeakAblation`（在 `evaluation/` 中）：如果绕过 `Gate` 中的闭包检查，它会以 14 次泄漏失败。
+
+`primitives_test.go` 覆盖零嵌入 FTS 短语、`OR` 与 `-否定`、跨原语游标重放拒绝、`FilterBeforeLimit` 与 `FilterAfterLimit` 对照、按严格单调 `seq` 排序且在漂移后立即排除的时序扫描，以及闭包感知聚合侧信道：在贯穿示例中 e4 漂移后，行级计数泄漏了可读的兄弟条目，而闭包感知计数将故障闭包中的每个条目整体扣留，且 `GroupCountByDocClosureAware` 的分组之和恰好等于 `CountClosureAware`。
 
 ## 结果（`eval_report.json`：PostgreSQL 16.15，Apple M2 Max，Go 1.27）
 

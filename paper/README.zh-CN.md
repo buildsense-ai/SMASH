@@ -15,7 +15,7 @@
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | 零 API 校验脚本，核验归档一致性套件（`SMASH-Conformance`）与边发现实验全部 **60/60** 项数字（写出 `verification_report.json`） |
 | [`reproducibility/README.md`](reproducibility/README.md) | [`../artifacts/`](../artifacts/) 中归档一致性、缩放与问答套件的数据划分与产物索引 |
 | [`reproducibility/THEOREM_CODE_AUDIT.md`](reproducibility/THEOREM_CODE_AUDIT.md) | 形式化命题—代码映射审计，对应 [`../core/`](../core/) 与 [`../pgstore/`](../pgstore/) 实现 |
-| [`../formal/`](../formal/README.zh-CN.md) | 零 `sorry` 的 Lean 4 机械化形式化证明（5 模块共 32 条定理）与 3,240/3,240 项 Go–Lean 守卫差分对拍（`verify_guard_parity.py`） |
+| [`../formal/`](../formal/README.zh-CN.md) | 零 `sorry` 的 Lean 4 机械化形式化证明（6 模块共 36 条定理）与 3,240/3,240 项 Go–Lean 守卫差分对拍（`verify_guard_parity.py`） |
 
 主稿第 4–6 节对应的实验索引见 [`../experiments/README.md`](../experiments/README.md)；针对 [`../artifacts/`](../artifacts/) 归档产物的确定性重放与守卫对拍工具见 [`../reproduce/`](../reproduce/README.zh-CN.md)。
 

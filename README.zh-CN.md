@@ -22,7 +22,7 @@
 # 2. 核对主稿全部核心指标、闭环生命周期契约（M1-M4）及归档一致性套件全部 60 项数字
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
-# -> Summary: 46/46 v2 checks passed
+# -> Summary: 50/50 v2 checks passed
 python3 -I paper/reproducibility/verify_paper_numbers.py
 # -> Summary: 60/60 checks passed -> paper/reproducibility/verification_report.json
 

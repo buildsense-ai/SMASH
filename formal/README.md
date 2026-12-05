@@ -4,7 +4,7 @@
 
 Zero-dependency **Lean 4 (`v4.36.0`)** formalization of the discrete hypergraph, closure, provenance, cross-track gating, tool-boundary guard invariants, and next-stage theoretical optimizations of **SMASH** ([`paper/smash.tex`](../paper/smash.tex) §§2–3 and [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)).
 
-Every theorem (32 machine-checked theorems across 5 modules) compiles against Lean 4's standard library alone (no `mathlib` download), with **zero `sorry`**, **zero custom `axiom` declarations**, and **3,240 / 3,240 exact differential parity** between the Lean 4 `lean-guard` executable and Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) across all archived `AgentAction-Bench v13` evaluations.
+Every theorem (36 machine-checked theorems across 6 modules) compiles against Lean 4's standard library alone (no `mathlib` download), with **zero `sorry`**, **zero custom `axiom` declarations**, and **3,240 / 3,240 exact differential parity** between the Lean 4 `lean-guard` executable and Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) across all archived `AgentAction-Bench v13` evaluations.
 
 ## Quick Start (Offline after Toolchain Install)
 
@@ -13,8 +13,8 @@ With [`mise`](https://mise.jdx.dev/) (pinned in [`mise.toml`](mise.toml)) or [`e
 ```bash
 cd formal
 mise install                            # one-time toolchain fetch (Lean 4.36.0)
-mise exec -- lake build                 # compile all 5 proof modules + `lean-guard` CLI
-mise exec -- lake test                  # check all 32 theorem signatures, #print axioms, and run fixtures
+mise exec -- lake build                 # compile all 6 proof modules + `lean-guard` CLI
+mise exec -- lake test                  # check all 36 theorem signatures, #print axioms, and run fixtures
 python3 -I verify_guard_parity.py       # 3,240/3,240 exact differential parity: Lean `lean-guard` vs Go `pledge-guard`
 ```
 
@@ -33,7 +33,16 @@ python3 -I verify_guard_parity.py       # 3,240/3,240 exact differential parity:
 | **Invariant 2(c) & App. A.2**: Cross-track closure-aware Branch gate $W^*_T$ & union fast-path fallback | [`pgstore/gate.go`](../pgstore/gate.go) `Gate` | [`SmashFormal/Gate.lean`](SmashFormal/Gate.lean): `gateClosureAware_sound_and_complete`, `union_fast_path_sound`, `rowLevel_leaks_while_closureAware_blocks` |
 | **§3.3 & Tables 1–2**: Call-scoped `Dependency` order-dependence vs. task-scoped `Task` ($W^*$) order-independence | [`core/guard/guard.go`](../core/guard/guard.go) `Withheld`, `Check`, `Evaluate` + [`LeanGuardCli.lean`](LeanGuardCli.lean) | [`SmashFormal/Guard.lean`](SmashFormal/Guard.lean): `withheld_contains_entire_faulted_closure`, `dependency_guard_order_dependent`, `task_guard_step_blocks_any_order`, `task_guard_preserves_healthy_writes` |
 
-### 2. Formalized Architectural Optimizations ([`SmashFormal/Optimizations.lean`](SmashFormal/Optimizations.lean))
+### 2. Structured Read Primitives ([`SmashFormal/Primitives.lean`](SmashFormal/Primitives.lean))
+
+| Paper Statement | Reference Go / SQL Implementation | Lean 4 Theorems |
+|---|---|---|
+| **Invariant 2(d)**: Pre-`LIMIT` timeline range scan is strictly ordered, leak-free in `[lo, hi]`, and free of false empty pages | [`pgstore/primitives.go`](../pgstore/primitives.go) `ScanProjectionsTimeline`, `ScanEntriesRange` | `timelineRangeScan_strict_order_and_visible` |
+| **Invariant 2(e)**: Naive row-level `COUNT(*)` leaks faulted-closure siblings ($W^*_T$ side channel polluting cross-session totals) | [`pgstore/primitives.go`](../pgstore/primitives.go) `CountRowLevel` vs `CountClosureAware` | `rowLevelCount_leaks_faulted_closure_siblings` (constructive witness: active `e1` requiring withdrawn `e2` yields `countRowLevel > 0` but `countClosureAware = 0`) |
+| **Invariant 2(e)**: Closure-aware counting is invariant to adding/mutating $W^*_T$ entries (zero side-channel leakage) and exact over healthy closures (zero false drops) | [`pgstore/primitives.go`](../pgstore/primitives.go) `CountClosureAware` | `closureAwareCount_non_leakage_and_exact` |
+| **Invariant 2(e′)**: Per-bucket closure-aware counts sum exactly to the global count over any covering distinct bucket keys (`multi_session_reasoning`) | [`pgstore/primitives.go`](../pgstore/primitives.go) `GroupCountByDocClosureAware` | `closureAwareGroupCount_partition_additive` |
+
+### 3. Formalized Architectural Optimizations ([`SmashFormal/Optimizations.lean`](SmashFormal/Optimizations.lean))
 
 | Optimization | Reference Go / SQL Implementation | Bottleneck Resolved | Mechanized Theorems |
 |---|---|---|---|

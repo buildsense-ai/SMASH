@@ -16,7 +16,7 @@ jobs:
       - name: core (encoders + guards)
         working-directory: core
         run: go vet ./... && go test ./...
-      - name: pgstore (PostgreSQL reference store + hypergraph + optimizations)
+      - name: pgstore (PostgreSQL reference store + hypergraph + optimizations + primitives)
         working-directory: pgstore
         run: |
           if [ -d /usr/lib/postgresql ]; then
@@ -65,7 +65,7 @@ jobs:
       - name: zero sorry / custom axiom gate
         run: |
           ! grep -rnE '\b(sorry|admit|axiom)\b' formal/SmashFormal formal/SmashFormal.lean formal/Tests.lean formal/LeanGuardCli.lean
-      - name: lake build & test (32 theorems + axiom audit)
+      - name: lake build & test (36 theorems + axiom audit)
         working-directory: formal
         run: lake build && lake test
       - name: Go vs Lean differential parity (3,240 archived v13 checks)

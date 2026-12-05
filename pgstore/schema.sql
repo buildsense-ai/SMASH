@@ -22,17 +22,22 @@ CREATE TABLE pm_sources (
 );
 
 CREATE TABLE pm_projections (
-    scope                text  NOT NULL,
-    projection_id        text  NOT NULL,
-    source_id            text  NOT NULL,
+    scope                text      NOT NULL,
+    projection_id        text      NOT NULL,
+    source_id            text      NOT NULL,
     parent_projection_id text,
-    byte_start           int   NOT NULL CHECK (byte_start >= 0),
-    byte_end             int   NOT NULL,
-    digest               bytea NOT NULL CHECK (length(digest) = 32),
-    body                 text  NOT NULL,
+    byte_start           int       NOT NULL CHECK (byte_start >= 0),
+    byte_end             int       NOT NULL,
+    digest               bytea     NOT NULL CHECK (length(digest) = 32),
+    body                 text      NOT NULL,
+    seq                  bigserial NOT NULL UNIQUE,
+    body_tsv             tsvector  GENERATED ALWAYS AS (to_tsvector('simple', body)) STORED,
     PRIMARY KEY (scope, projection_id),
     CHECK (byte_end > byte_start)
 );
+
+CREATE INDEX pm_projections_scope_seq ON pm_projections (scope, seq);
+CREATE INDEX pm_projections_body_tsv ON pm_projections USING GIN (body_tsv);
 
 CREATE TABLE pm_documents (
     scope         text NOT NULL,
@@ -58,15 +63,18 @@ CREATE TABLE pm_manifest (
 );
 
 CREATE TABLE pm_entries (
-    scope    text NOT NULL,
-    doc_id   text NOT NULL,
-    revision int  NOT NULL,
-    eid      text NOT NULL,
-    body     text NOT NULL,
-    status   text NOT NULL CHECK (status IN ('active', 'withdrawn')),
+    scope    text     NOT NULL,
+    doc_id   text     NOT NULL,
+    revision int      NOT NULL,
+    eid      text     NOT NULL,
+    body     text     NOT NULL,
+    status   text     NOT NULL CHECK (status IN ('active', 'withdrawn')),
+    body_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', body)) STORED,
     PRIMARY KEY (scope, doc_id, revision, eid),
     FOREIGN KEY (scope, doc_id, revision) REFERENCES pm_revisions
 );
+
+CREATE INDEX pm_entries_body_tsv ON pm_entries USING GIN (body_tsv);
 
 CREATE TABLE pm_links (
     scope        text NOT NULL,

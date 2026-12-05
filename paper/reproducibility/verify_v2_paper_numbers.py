@@ -313,12 +313,13 @@ def main() -> int:
     lean_files = sorted((ROOT / "formal/SmashFormal").glob("*.lean"))
     v.check(
         "formal_lean4:zero_sorry_and_referenced",
-        {"Hypergraph.lean", "Closure.lean", "Gate.lean", "Guard.lean", "Optimizations.lean"}.issubset({lf.name for lf in lean_files})
+        {"Hypergraph.lean", "Closure.lean", "Gate.lean", "Guard.lean", "Optimizations.lean", "Primitives.lean"}.issubset({lf.name for lf in lean_files})
+        and len(lean_files) == 6
         and all(re.search(r"\bsorry\b", lf.read_text(encoding="utf-8")) is None for lf in lean_files)
         and "\\texttt{formal/}" in en_tex
         and "\\texttt{formal/}" in zh_tex
-        and "32" in en_tex
-        and "32" in zh_tex
+        and "36" in en_tex
+        and "36" in zh_tex
         and "3,240/3,240" in en_tex
         and "3,240/3,240" in zh_tex,
     )
@@ -365,9 +366,14 @@ def main() -> int:
         "pgstore_and_guard:extensions_present",
         (ROOT / "pgstore/optimizations.go").exists()
         and (ROOT / "pgstore/hypergraph.go").exists()
+        and (ROOT / "pgstore/primitives.go").exists()
         and "Hybrid Attribution" in (ROOT / "core/guard/guard.go").read_text(encoding="utf-8")
         and "ReadClosureFrontier" in en_tex
-        and "ReadClosureFrontier" in zh_tex,
+        and "ReadClosureFrontier" in zh_tex
+        and "CountClosureAware" in en_tex
+        and "CountClosureAware" in zh_tex
+        and "SearchFTS" in en_tex
+        and "SearchFTS" in zh_tex,
     )
 
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")

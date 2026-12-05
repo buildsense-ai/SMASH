@@ -5,6 +5,7 @@ open SmashFormal.Closure
 open SmashFormal.Gate
 open SmashFormal.Guard
 open SmashFormal.Optimizations
+open SmashFormal.Primitives
 
 -- 1. Hypergraph theorems
 #check @parallel_sibling_not_visible
@@ -48,7 +49,13 @@ open SmashFormal.Optimizations
 #check @hybridGuard_subsumes_lexical_and_cited
 #check @hybridGuard_blocks_uncited_or_faulted_destructive
 
--- 5. Axiom footprint audit (must use only standard Lean foundations, zero sorryAx)
+-- 6. Structured Primitives theorems (Timeline Scan & Closure-Aware Aggregation)
+#check @timelineRangeScan_strict_order_and_visible
+#check @rowLevelCount_leaks_faulted_closure_siblings
+#check @closureAwareCount_non_leakage_and_exact
+#check @closureAwareGroupCount_partition_additive
+
+-- 7. Axiom footprint audit (must use only standard Lean foundations, zero sorryAx)
 #print axioms parallel_sibling_not_visible
 #print axioms backtrace_excludes_parallel_siblings
 #print axioms compaction_preserves_ancestor_reachability
@@ -81,6 +88,10 @@ open SmashFormal.Optimizations
 #print axioms supersessionChain_constant_one_for_all_days
 #print axioms hybridGuard_subsumes_lexical_and_cited
 #print axioms hybridGuard_blocks_uncited_or_faulted_destructive
+#print axioms timelineRangeScan_strict_order_and_visible
+#print axioms rowLevelCount_leaks_faulted_closure_siblings
+#print axioms closureAwareCount_non_leakage_and_exact
+#print axioms closureAwareGroupCount_partition_additive
 
 def assertEq [BEq α] [Repr α] (label : String) (got want : α) : IO Unit := do
   if got != want then
@@ -154,3 +165,14 @@ def main : IO Unit := do
     ]
     [true, false, false, false, true, false, true, false, true, false]
   IO.println "Token boundary tests passed."
+
+  -- 7. Structured Primitives checks (pgstore/primitives.go parity)
+  assertEq "pre-LIMIT timeline scan drops invisible s1/s3, keeps ordered visible page"
+    (sampleTimelineScanPage) ["s2", "s4"]
+  assertEq "paginated limit=1 scan yields [s2] and true-empty out-of-range scan yields []"
+    (sampleTimelineScanPaginated) (["s2"], ([] : List String))
+  assertEq "row-level count leaks faulted e1 (1) while closure-aware count is exact (0)"
+    (sampleWithdrawnRowVsClosureAware) (1, 0)
+  assertEq "per-bucket closure-aware counts sum to exact global total while row-level leaks f1"
+    (sampleTwoDocPartitionCounts) ([1, 1], 2, 2, 3)
+  IO.println "Primitives tests passed."
