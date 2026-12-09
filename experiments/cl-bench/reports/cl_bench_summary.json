@@ -1,0 +1,987 @@
+{
+  "formulas": {
+    "normalized_gain": "gain / (reference_reward - own_stateless_baseline)",
+    "normalized_reward": "(reward - gpt54_stateless_baseline) / (reference_reward - gpt54_stateless_baseline)",
+    "reference_reward": "r_max * n_instances"
+  },
+  "g54_stateless_baselines": {
+    "blind_spectrum_monitoring": 19.761000000000003,
+    "codebase_adaptation": 9.45,
+    "cohort_studies": -0.09771299999999994,
+    "database_exploration": 5.533333333333332,
+    "exploitable_poker": 133.6,
+    "sales_prediction": 5.5973
+  },
+  "official_leaderboard_reference": {
+    "ICL \u00b7 Claude Sonnet 4.6 (#1)": [
+      0.196006,
+      0.24061,
+      30.43
+    ],
+    "ICL \u00b7 GPT-5.4 (#2)": [
+      0.188955,
+      0.188955,
+      18.39
+    ],
+    "Claude Code \u00b7 Sonnet 4.6 (#3)": [
+      0.185459,
+      0.241398,
+      38.6
+    ],
+    "ICL \u00b7 Claude Opus 4.7 (#4)": [
+      0.18322,
+      0.194524,
+      49.62
+    ],
+    "Mem0 \u00b7 GPT-5.4 (#5)": [
+      0.148056,
+      0.223657,
+      18.34
+    ]
+  },
+  "systems": [
+    {
+      "system": "ace",
+      "system_params": {
+        "api_provider": "openai",
+        "curate_every_n_updates": 1,
+        "curator_model": "",
+        "curator_model_kwargs_json": "{}",
+        "generator_model": "",
+        "generator_model_kwargs_json": "{}",
+        "initial_playbook_path": "",
+        "model": "gpt-5.4",
+        "name": "ace",
+        "reflector_model": "",
+        "reflector_model_kwargs_json": "{}"
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.06471,
+      "normalized_gain_mean": 0.08155,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 7.8533,
+          "stateless_baseline_total": 5.4666,
+          "gain": 2.3867,
+          "normalized_gain": 0.06911,
+          "normalized_reward": 0.06731,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 11.58,
+          "stateless_baseline_total": 10.0,
+          "gain": 1.58,
+          "normalized_gain": 0.17556,
+          "normalized_reward": 0.22304,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.0747,
+          "stateless_baseline_total": -0.4787,
+          "gain": 0.404,
+          "normalized_gain": 0.10852,
+          "normalized_reward": 0.00687,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 6.1157,
+          "stateless_baseline_total": 5.203,
+          "gain": 0.9127,
+          "normalized_gain": 0.13427,
+          "normalized_reward": 0.08096,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 19.778,
+          "stateless_baseline_total": 19.761,
+          "gain": 0.017,
+          "normalized_gain": 0.00024,
+          "normalized_reward": 0.00024,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 143.5,
+          "stateless_baseline_total": 141.9,
+          "gain": 1.6,
+          "normalized_gain": 0.00161,
+          "normalized_reward": 0.00985,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "claude",
+      "system_params": {
+        "always_continue": true,
+        "docker_image": "node:22-slim",
+        "memory_instruction": "You should learn and store information from each interaction, so use your memory. You have a persistent, file-based memory system at {memory_dir}. The MEMORY.md file at {memory_dir}/MEMORY.md is an index of individual memory files in that directory. Read it at the start of each turn and update both the index and individual memory files as you learn new information that will be useful in future turns.",
+        "model": "claude-sonnet-4-6",
+        "name": "claude",
+        "reasoning_effort": "low",
+        "timeout": 300,
+        "version": "2.1.119"
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.16488,
+      "normalized_gain_mean": 0.23466,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 22.0528,
+          "stateless_baseline_total": 8.2,
+          "gain": 13.8528,
+          "normalized_gain": 0.43562,
+          "normalized_reward": 0.47929,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 6.63,
+          "stateless_baseline_total": 5.9,
+          "gain": 0.73,
+          "normalized_gain": 0.05573,
+          "normalized_reward": -0.29529,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -1.3448,
+          "stateless_baseline_total": -0.7374,
+          "gain": -0.6074,
+          "normalized_gain": -0.15256,
+          "normalized_reward": -0.3732,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 9.573,
+          "stateless_baseline_total": 5.0358,
+          "gain": 4.5372,
+          "normalized_gain": 0.6515,
+          "normalized_reward": 0.62093,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 44.2822,
+          "stateless_baseline_total": 19.7601,
+          "gain": 24.5221,
+          "normalized_gain": 0.34912,
+          "normalized_reward": 0.34911,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 343.02,
+          "stateless_baseline_total": 284.5,
+          "gain": 58.52,
+          "normalized_gain": 0.06852,
+          "normalized_reward": 0.2084,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "codex",
+      "system_params": {
+        "always_continue": true,
+        "docker_image": "node:22-slim",
+        "memory_dir_name": "memory",
+        "memory_instruction": "",
+        "model": "gpt-5.4",
+        "name": "codex",
+        "reasoning_effort": "none",
+        "timeout": 300,
+        "use_oauth": false,
+        "version": "0.125.0"
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.04598,
+      "normalized_gain_mean": 0.11721,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 9.5999,
+          "stateless_baseline_total": 3.4667,
+          "gain": 6.1332,
+          "normalized_gain": 0.16788,
+          "normalized_reward": 0.11799,
+          "runs_completed": 1,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 7.45,
+          "stateless_baseline_total": 8.25,
+          "gain": -0.8,
+          "normalized_gain": -0.07442,
+          "normalized_reward": -0.20942,
+          "runs_completed": 1,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.7513,
+          "stateless_baseline_total": -0.5393,
+          "gain": -0.212,
+          "normalized_gain": -0.05603,
+          "normalized_reward": -0.19558,
+          "runs_completed": 1,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 8.3199,
+          "stateless_baseline_total": 5.1761,
+          "gain": 3.1438,
+          "normalized_gain": 0.46071,
+          "normalized_reward": 0.42523,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 32.8277,
+          "stateless_baseline_total": 19.7601,
+          "gain": 13.0676,
+          "normalized_gain": 0.18604,
+          "normalized_reward": 0.18603,
+          "runs_completed": 1,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 85.0,
+          "stateless_baseline_total": 64.5,
+          "gain": 20.5,
+          "normalized_gain": 0.01909,
+          "normalized_reward": -0.04836,
+          "runs_completed": 1,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl",
+      "system_params": {
+        "model": "claude-opus-4-7",
+        "name": "icl_baseline",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.18322,
+      "normalized_gain_mean": 0.19452,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 15.6531,
+          "stateless_baseline_total": 6.0665,
+          "gain": 9.5866,
+          "normalized_gain": 0.28251,
+          "normalized_reward": 0.29361,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 10.36,
+          "stateless_baseline_total": 8.875,
+          "gain": 1.485,
+          "normalized_gain": 0.14667,
+          "normalized_reward": 0.09529,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.1207,
+          "stateless_baseline_total": -0.0298,
+          "gain": -0.0909,
+          "normalized_gain": -0.02776,
+          "normalized_reward": -0.00689,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 9.0388,
+          "stateless_baseline_total": 4.3896,
+          "gain": 4.6492,
+          "normalized_gain": 0.6109,
+          "normalized_reward": 0.53751,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 33.5723,
+          "stateless_baseline_total": 19.7597,
+          "gain": 13.8126,
+          "normalized_gain": 0.19665,
+          "normalized_reward": 0.19663,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 116.68,
+          "stateless_baseline_total": 157.7,
+          "gain": -41.02,
+          "normalized_gain": -0.04182,
+          "normalized_reward": -0.01684,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl",
+      "system_params": {
+        "model": "claude-sonnet-4-6",
+        "name": "icl_baseline",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.1742,
+      "normalized_gain_mean": 0.23991,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 15.0131,
+          "stateless_baseline_total": 6.5333,
+          "gain": 8.4798,
+          "normalized_gain": 0.25338,
+          "normalized_reward": 0.27504,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 9.755,
+          "stateless_baseline_total": 7.05,
+          "gain": 2.705,
+          "normalized_gain": 0.22636,
+          "normalized_reward": 0.03194,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -1.4245,
+          "stateless_baseline_total": -1.3442,
+          "gain": -0.0803,
+          "normalized_gain": -0.0175,
+          "normalized_reward": -0.39702,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 10.018,
+          "stateless_baseline_total": 5.1783,
+          "gain": 4.8397,
+          "normalized_gain": 0.70946,
+          "normalized_reward": 0.69044,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 36.5842,
+          "stateless_baseline_total": 19.7597,
+          "gain": 16.8245,
+          "normalized_gain": 0.23953,
+          "normalized_reward": 0.23951,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 339.92,
+          "stateless_baseline_total": 316.7,
+          "gain": 23.22,
+          "normalized_gain": 0.02826,
+          "normalized_reward": 0.20531,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl",
+      "system_params": {
+        "model": "gemini/gemini-3-flash-preview",
+        "name": "icl_baseline",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.08187,
+      "normalized_gain_mean": 0.15972,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 15.0263,
+          "stateless_baseline_total": 3.5333,
+          "gain": 11.493,
+          "normalized_gain": 0.31516,
+          "normalized_reward": 0.27542,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 7.42,
+          "stateless_baseline_total": 7.75,
+          "gain": -0.33,
+          "normalized_gain": -0.02933,
+          "normalized_reward": -0.21257,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.674,
+          "stateless_baseline_total": -1.1816,
+          "gain": 0.5075,
+          "normalized_gain": 0.11468,
+          "normalized_reward": -0.17246,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 8.4808,
+          "stateless_baseline_total": 5.2707,
+          "gain": 3.2101,
+          "normalized_gain": 0.47704,
+          "normalized_reward": 0.45036,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 33.0389,
+          "stateless_baseline_total": 19.7597,
+          "gain": 13.2792,
+          "normalized_gain": 0.18905,
+          "normalized_reward": 0.18904,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 94.84,
+          "stateless_baseline_total": 196.8,
+          "gain": -101.96,
+          "normalized_gain": -0.10827,
+          "normalized_reward": -0.03857,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl",
+      "system_params": {
+        "model": "gemini/gemini-3.1-pro-preview",
+        "name": "icl_baseline",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": -0.11171,
+      "normalized_gain_mean": 0.01064,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 11.5599,
+          "stateless_baseline_total": 4.7333,
+          "gain": 6.8266,
+          "normalized_gain": 0.19357,
+          "normalized_reward": 0.17485,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 5.125,
+          "stateless_baseline_total": 6.675,
+          "gain": -1.55,
+          "normalized_gain": -0.12576,
+          "normalized_reward": -0.45288,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -2.304,
+          "stateless_baseline_total": -0.3602,
+          "gain": -1.9439,
+          "normalized_gain": -0.53933,
+          "normalized_reward": -0.66022,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 6.468,
+          "stateless_baseline_total": 3.9084,
+          "gain": 2.5596,
+          "normalized_gain": 0.31633,
+          "normalized_reward": 0.13599,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 33.0325,
+          "stateless_baseline_total": 19.7597,
+          "gain": 13.2728,
+          "normalized_gain": 0.18896,
+          "normalized_reward": 0.18895,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 76.4,
+          "stateless_baseline_total": 43.5,
+          "gain": 32.9,
+          "normalized_gain": 0.03005,
+          "normalized_reward": -0.05692,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl",
+      "system_params": {
+        "model": "gpt-5.4",
+        "name": "icl_baseline",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.18039,
+      "normalized_gain_mean": 0.18282,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 13.8797,
+          "stateless_baseline_total": 5.5333,
+          "gain": 8.3464,
+          "normalized_gain": 0.24216,
+          "normalized_reward": 0.24216,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 10.14,
+          "stateless_baseline_total": 9.45,
+          "gain": 0.69,
+          "normalized_gain": 0.07225,
+          "normalized_reward": 0.07225,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.5594,
+          "stateless_baseline_total": -0.141,
+          "gain": -0.4184,
+          "normalized_gain": -0.12361,
+          "normalized_reward": -0.13816,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 9.23,
+          "stateless_baseline_total": 5.5973,
+          "gain": 3.6327,
+          "normalized_gain": 0.56737,
+          "normalized_reward": 0.56737,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 46.198,
+          "stateless_baseline_total": 19.761,
+          "gain": 26.437,
+          "normalized_gain": 0.37639,
+          "normalized_reward": 0.37639,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 95.76,
+          "stateless_baseline_total": 133.6,
+          "gain": -37.84,
+          "normalized_gain": -0.03766,
+          "normalized_reward": -0.03766,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl_notepad",
+      "system_params": {
+        "clear_context_between_instances": true,
+        "clear_notepad_between_instances": false,
+        "include_notepad": true,
+        "model": "claude-sonnet-4-6",
+        "name": "icl_notepad",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "stateless": false,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.13226,
+      "normalized_gain_mean": 0.18219,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 11.0,
+          "stateless_baseline_total": 7.3334,
+          "gain": 3.6666,
+          "normalized_gain": 0.11224,
+          "normalized_reward": 0.15861,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 8.765,
+          "stateless_baseline_total": 7.875,
+          "gain": 0.89,
+          "normalized_gain": 0.08,
+          "normalized_reward": -0.07173,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.7839,
+          "stateless_baseline_total": -1.5792,
+          "gain": 0.7953,
+          "normalized_gain": 0.16489,
+          "normalized_reward": -0.20533,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 10.0727,
+          "stateless_baseline_total": 4.2825,
+          "gain": 5.7902,
+          "normalized_gain": 0.75027,
+          "normalized_reward": 0.69898,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 35.993,
+          "stateless_baseline_total": 19.7597,
+          "gain": 16.2333,
+          "normalized_gain": 0.23111,
+          "normalized_reward": 0.2311,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 115.42,
+          "stateless_baseline_total": 317.0,
+          "gain": -201.58,
+          "normalized_gain": -0.24538,
+          "normalized_reward": -0.01809,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl_notepad",
+      "system_params": {
+        "clear_context_between_instances": true,
+        "clear_notepad_between_instances": false,
+        "include_notepad": true,
+        "model": "gemini/gemini-3.1-pro-preview",
+        "name": "icl_notepad",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "stateless": false,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": -0.01856,
+      "normalized_gain_mean": 0.06632,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 8.52,
+          "stateless_baseline_total": 4.2,
+          "gain": 4.32,
+          "normalized_gain": 0.12067,
+          "normalized_reward": 0.08665,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 7.11,
+          "stateless_baseline_total": 8.425,
+          "gain": -1.315,
+          "normalized_gain": -0.12435,
+          "normalized_reward": -0.24503,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -1.43,
+          "stateless_baseline_total": -0.3321,
+          "gain": -1.0979,
+          "normalized_gain": -0.30702,
+          "normalized_reward": -0.39869,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 8.108,
+          "stateless_baseline_total": 3.1562,
+          "gain": 4.9518,
+          "normalized_gain": 0.55991,
+          "normalized_reward": 0.39213,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 29.1217,
+          "stateless_baseline_total": 19.7597,
+          "gain": 9.362,
+          "normalized_gain": 0.13329,
+          "normalized_reward": 0.13327,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 53.5,
+          "stateless_baseline_total": 36.5,
+          "gain": 17.0,
+          "normalized_gain": 0.01543,
+          "normalized_reward": -0.07971,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "icl_notepad",
+      "system_params": {
+        "clear_context_between_instances": true,
+        "clear_notepad_between_instances": false,
+        "include_notepad": true,
+        "model": "gpt-5.4",
+        "name": "icl_notepad",
+        "openai_include_encrypted_reasoning": false,
+        "openai_store": true,
+        "provider_mode": "auto",
+        "reserve_tokens": 500,
+        "stateless": false,
+        "system_prompt": ""
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.09507,
+      "normalized_gain_mean": 0.15448,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 12.3734,
+          "stateless_baseline_total": 5.9999,
+          "gain": 6.3735,
+          "normalized_gain": 0.18745,
+          "normalized_reward": 0.19845,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 8.86,
+          "stateless_baseline_total": 8.25,
+          "gain": 0.61,
+          "normalized_gain": 0.05674,
+          "normalized_reward": -0.06178,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.5602,
+          "stateless_baseline_total": -0.4744,
+          "gain": -0.0858,
+          "normalized_gain": -0.02306,
+          "normalized_reward": -0.1384,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 8.4855,
+          "stateless_baseline_total": 4.4827,
+          "gain": 4.0028,
+          "normalized_gain": 0.53248,
+          "normalized_reward": 0.45109,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 31.9148,
+          "stateless_baseline_total": 19.7614,
+          "gain": 12.1534,
+          "normalized_gain": 0.17303,
+          "normalized_reward": 0.17304,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 81.34,
+          "stateless_baseline_total": 81.1,
+          "gain": 0.24,
+          "normalized_gain": 0.00023,
+          "normalized_reward": -0.05201,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    },
+    {
+      "system": "mem0",
+      "system_params": {
+        "embedding_model": "text-embedding-3-small",
+        "extraction_model": "",
+        "model": "gpt-5.4",
+        "system_prompt": "",
+        "top_k": 10,
+        "user_id": "benchmark_user"
+      },
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.13772,
+      "normalized_gain_mean": 0.22895,
+      "per_task": {
+        "database_exploration": {
+          "n_instances": 40,
+          "mean_total_reward": 17.2399,
+          "stateless_baseline_total": 4.3332,
+          "gain": 12.9067,
+          "normalized_gain": 0.36187,
+          "normalized_reward": 0.33965,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "mean_total_reward": 11.105,
+          "stateless_baseline_total": 8.125,
+          "gain": 2.98,
+          "normalized_gain": 0.27402,
+          "normalized_reward": 0.1733,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "mean_total_reward": -0.6754,
+          "stateless_baseline_total": -1.2689,
+          "gain": 0.5935,
+          "normalized_gain": 0.13151,
+          "normalized_reward": -0.17286,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "mean_total_reward": 7.8148,
+          "stateless_baseline_total": 4.7505,
+          "gain": 3.0643,
+          "normalized_gain": 0.42269,
+          "normalized_reward": 0.34634,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "mean_total_reward": 33.7935,
+          "stateless_baseline_total": 19.7601,
+          "gain": 14.0334,
+          "normalized_gain": 0.19979,
+          "normalized_reward": 0.19978,
+          "runs_completed": 5,
+          "schedule": "default"
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "mean_total_reward": 73.42,
+          "stateless_baseline_total": 90.4,
+          "gain": -16.98,
+          "normalized_gain": -0.0162,
+          "normalized_reward": -0.05989,
+          "runs_completed": 5,
+          "schedule": "default"
+        }
+      }
+    }
+  ]
+}

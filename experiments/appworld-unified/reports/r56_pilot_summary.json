@@ -1,0 +1,130 @@
+{
+  "experiment": "awu_pilot24",
+  "verdict": "KILL",
+  "go_checks": {
+    "net_ge_plus3": false,
+    "ctrl_regressions_le_1": false,
+    "pull_rate_ge_25pct": true,
+    "zero_secret_leaks": true,
+    "prefix_cache_ge_88pct": true
+  },
+  "kill_triggers": {
+    "net_le_0": true,
+    "ctrl_regressions_ge_3": false,
+    "pull_rate_lt_10pct": false
+  },
+  "slices": {
+    "fail_enriched_12": {
+      "n": 12,
+      "unified_pass": 4,
+      "unified_tgc": 33.33,
+      "unified_sgc": 25.0,
+      "det21_pass": 2,
+      "det21_tgc": 16.67,
+      "det21_sgc": 0.0,
+      "r33_detm_pass": 8,
+      "r33_detm_tgc": 66.67,
+      "r33_detm_sgc": 25.0,
+      "wins": [
+        "ce73d68_1",
+        "6474048_2"
+      ],
+      "losses": [],
+      "ties_count": 10,
+      "net_vs_det21": 2,
+      "mcnemar_p": 0.5
+    },
+    "control_12": {
+      "n": 12,
+      "unified_pass": 10,
+      "unified_tgc": 83.33,
+      "unified_sgc": 75.0,
+      "det21_pass": 12,
+      "det21_tgc": 100.0,
+      "det21_sgc": 100.0,
+      "r33_detm_pass": 7,
+      "r33_detm_tgc": 58.33,
+      "r33_detm_sgc": 0.0,
+      "wins": [],
+      "losses": [
+        "b6d1f70_1",
+        "b6d1f70_2"
+      ],
+      "ties_count": 10,
+      "net_vs_det21": -2,
+      "mcnemar_p": 0.5
+    },
+    "overall_24": {
+      "n": 24,
+      "unified_pass": 14,
+      "unified_tgc": 58.33,
+      "unified_sgc": 50.0,
+      "det21_pass": 14,
+      "det21_tgc": 58.33,
+      "det21_sgc": 50.0,
+      "r33_detm_pass": 15,
+      "r33_detm_tgc": 62.5,
+      "r33_detm_sgc": 12.5,
+      "wins": [
+        "ce73d68_1",
+        "6474048_2"
+      ],
+      "losses": [
+        "b6d1f70_1",
+        "b6d1f70_2"
+      ],
+      "ties_count": 20,
+      "net_vs_det21": 0,
+      "mcnemar_p": 1.0
+    }
+  },
+  "pull_telemetry": {
+    "tasks_pulled": 15,
+    "total_tasks": 24,
+    "pull_rate_pct": 62.5,
+    "per_tool_calls": {
+      "search_m0": 2,
+      "read_turns": 15,
+      "scan_timeline": 0,
+      "inspect_d_closure": 1,
+      "scan_d_all": 0
+    },
+    "total_pull_calls": 18,
+    "wins_with_pull": 1,
+    "wins_without_pull": 1,
+    "pulled_tasks_passed": "8/15",
+    "unpulled_tasks_passed": "6/9"
+  },
+  "operational_telemetry": {
+    "prefix_cache_pct": 92.65,
+    "prompt_tokens": 7347726,
+    "cached_tokens": 6807424,
+    "completion_tokens": 156484,
+    "mean_steps_unified": 16.71,
+    "mean_steps_det21": 15.67,
+    "share_4xx_unified": 25.0,
+    "share_4xx_app_unified": 25.0,
+    "share_4xx_det21": 12.5,
+    "share_4xx_app_det21": 12.5,
+    "max_step_note_bytes": 1151,
+    "stale_secret_reuse": 0,
+    "mask_placeholder_reuse": 0,
+    "sum_task_cost_usd": 0.195358
+  },
+  "ledger_reconciliation": {
+    "ledger_r56_usd": 0.195358,
+    "ledger_backstop_usd": 0.195358,
+    "diff_usd": 0.0,
+    "exact_match": true,
+    "billed_calls_main": 401,
+    "billed_calls_backstop": 401,
+    "open_reservations": 0,
+    "by_phase_usd": {
+      "agent": 0.195358
+    },
+    "code_stop": 0.65,
+    "hard_cap": 0.75
+  },
+  "go_main_sha256": "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b",
+  "go_main_sha_ok": true
+}

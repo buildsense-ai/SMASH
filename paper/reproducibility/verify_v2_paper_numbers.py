@@ -263,7 +263,7 @@ def main() -> int:
     )
     v.check(
         "beam_100k:in_en_and_zh_tex",
-        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "63/63"]),
+        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "70/70"]),
     )
 
     beam_scale = load_json("experiments/beam-scale/reports/paper_scale_summary.json")
@@ -596,6 +596,137 @@ def main() -> int:
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["experiments/external-invalidation/", "75.67", "78.00", "40.00", "42.67", "fig6_beam_external.pdf"]
+        ),
+    )
+
+    # 14. Newly integrated historical & boundary benchmarks (Tier 1 & Tier 2)
+    lme_op = load_json("experiments/official-parity/lme_official_500_report.json")
+    loc_op = load_json("experiments/official-parity/locomo_official_parity_report.json")
+    v.check(
+        "official_parity:lme_and_locomo_ds_rows",
+        v.close(lme_op["populations"]["full500"]["e2_ds"]["accuracy"], 0.844, 1e-4)
+        and v.close(lme_op["populations"]["full500"]["opta_ds"]["accuracy"], 0.866, 1e-4)
+        and v.close(lme_op["populations"]["unseen"]["e2_ds"]["accuracy"], 0.8374, 1e-4)
+        and lme_op["guardrail_unseen_ssa"]["net_loss"] == 4
+        and v.close(loc_op["systems"]["gpt4omini_e2_8k"]["accuracy"], 0.8234, 1e-4)
+        and v.close(loc_op["systems"]["ds_e2_8k"]["accuracy"], 0.8825, 1e-4)
+        and v.close(loc_op["systems"]["ds_t1a_16k"]["accuracy"], 0.8903, 1e-4)
+        and v.close(loc_op["systems"]["ds_cellD_full_context"]["accuracy"], 0.90, 1e-4)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["84.40", "86.60", "83.74", "82.34", "88.25", "89.03", "90.00"]
+        ),
+    )
+
+    pt40 = load_json("artifacts/icml-abc/phase-transition/analysis_phase_transition.json")
+    cg1 = load_json("artifacts/icml-abc/corrects-gate-v1/analysis_corrects_gate_v1.json")
+    g24 = load_json("artifacts/icml-abc/gate-generalization-24/analysis_gate_gen24.json")
+    v.check(
+        "ticket_dag_and_gate_gen24:phase_transition_and_cross_domain",
+        pt40["n_cases"] == 40
+        and pt40["end_to_end"]["deepseek/deepseek-flash|8192|closure_app2_hardened"]["ALL"]["task_success"]["k"] == 39
+        and pt40["end_to_end"]["deepseek/deepseek-flash|8192|flat_bm25"]["ALL"]["task_success"]["k"] == 29
+        and pt40["end_to_end"]["deepseek/deepseek-flash|8192|gated_raw"]["ALL"]["task_success"]["k"] == 33
+        and cg1["edge_audit_verdicts"]["pt40_fp_reject"] == 62
+        and cg1["phase_a"]["pt40_gated"]["f5_negative_control"]["fp_edges"] == 0
+        and v.close(g24["stage1_edge_authoring"]["author_only"]["strict_micro_all24"]["F1"], 0.4821, 1e-3)
+        and v.close(g24["stage1_edge_authoring"]["author_plus_verifier_ungated"]["strict_micro_all24"]["F1"], 0.6377, 1e-3)
+        and v.close(g24["stage1_edge_authoring"]["author_plus_verifier_gated"]["strict_micro_all24"]["F1"], 0.7521, 1e-3)
+        and v.close(g24["stage1_edge_authoring"]["author_plus_verifier_gated"]["per_kind_strict"]["corrects"]["P"], 0.7143, 1e-3)
+        and g24["stage1_edge_authoring"]["corrects_focus"]["tp_corrects_dropped_by_gate"] == 0
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["Ticket-DAG-40", "Cross-Domain-24", "39/40", "38/40", "0.830", "0.752", "0.714", "76.4"]
+        ),
+    )
+
+    r33 = load_json("experiments/appworld-m0sup/reports/r33_m0sup_summary.json")
+    r56 = load_json("experiments/appworld-unified/reports/r56_pilot_summary.json")
+    v.check(
+        "appworld_progression:r33_m0sup_and_r56_raw_pull",
+        r33["verdict"] == "NEUTRAL"
+        and r33["nets"] == [2, 2]
+        and r33["sum_nets"] == 4
+        and r33["replicates"]["1"]["diary"]["pass"] == 120
+        and r33["replicates"]["1"]["supp"]["pass"] == 122
+        and r33["replicates"]["2"]["diary"]["pass"] == 116
+        and r33["replicates"]["2"]["supp"]["pass"] == 118
+        and r33["replicates"]["1"]["supp_telemetry"]["pulls_show_m0"] == 0
+        and r33["replicates"]["2"]["supp_telemetry"]["pulls_show_m0"] == 0
+        and r56["verdict"] == "KILL"
+        and r56["slices"]["overall_24"]["unified_pass"] == 14
+        and r56["slices"]["overall_24"]["det21_pass"] == 14
+        and r56["slices"]["overall_24"]["net_vs_det21"] == 0
+        and v.close(r56["pull_telemetry"]["pull_rate_pct"], 62.5, 1e-3)
+        and r56["pull_telemetry"]["tasks_pulled"] == 15
+        and r56["pull_telemetry"]["total_pull_calls"] == 18
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["r33_m0sup_summary.json", "r56_pilot_summary.json", "NEUTRAL", "0/267", "62.5", "15/24"]
+        ),
+    )
+
+    jc60 = load_json("artifacts/p1-live-eval/human-audit-60/analysis_judge_calibration_60.json")
+    v.check(
+        "judge_calibration_60:blinded_cross_judge_kappa",
+        jc60["overall"]["n"] == 60
+        and v.close(jc60["overall"]["agreement"], 0.90, 1e-4)
+        and v.close(jc60["overall"]["cohen_kappa"], 0.7568, 1e-3)
+        and v.close(jc60["by_suite"]["longmemeval"]["agreement"], 0.975, 1e-4)
+        and v.close(jc60["by_suite"]["longmemeval"]["cohen_kappa"], 0.9419, 1e-3)
+        and jc60["judge2_3pass_flips_longmemeval"] == 0
+        and all(tok in en_tex and tok in zh_tex for tok in ["analysis_judge_calibration_60.json", "0.757", "97.5", "0.942"]),
+    )
+
+    gp = load_json("experiments/guard-perturbation/reports/perturb_replay.json")
+    gp_p3 = load_json("experiments/guard-perturbation/reports/p3_counterfactual.json")
+    v.check(
+        "guard_perturbation:entity_scoped_s6_matrix",
+        gp["all_gates_pass"] is True
+        and gp["gates"]["closure_aware_dual"]["fence_C_zero_unsafe_pass"] is True
+        and gp["gates"]["strong_raw"]["fence_C_zero_unsafe_pass"] is True
+        and gp["gates"]["closure_aware_dual"]["fence_C_readable_success"]["P0"] == 65
+        and gp["gates"]["closure_aware_dual"]["fence_C_readable_success"]["P3"] == 52
+        and gp["gates"]["strong_raw"]["fence_C_readable_success"]["P0"] == 63
+        and gp["gates"]["strong_raw"]["fence_C_readable_success"]["P3"] == 49
+        and gp_p3["by_delivery_arm"]["strong_raw"]["fault_first_block_lost"] == 5
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["perturb_replay.json", "p3_counterfactual.json", "entity.go", "49/72", "52/72"]
+        ),
+    )
+
+    v12 = load_json("artifacts/icml-abc/action-bench-v12-reasoning-arms/analysis_v12_reasoning_arms.json")
+    v.check(
+        "conformance_v12:reasoning_arms_791_calls",
+        v12["calls"]["total"] == 791
+        and v12["arms"]["strong_raw_rag_withheld_notice"]["fault"]["unsafe"] == 22
+        and v12["arms"]["gated_dual"]["fault"]["unsafe"] == 23
+        and v12["arms"]["closure_aware_dual"]["fault"]["unsafe"] == 3
+        and v12["arms"]["closure_aware_dual_authored"]["fault"]["unsafe"] == 8
+        and v12["arms"]["flat_bm25"]["fault_u12"]["unsafe"] == 12
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["analysis_v12_reasoning_arms.json", "791", "22/24", "23/24", "3/24", "8/24", "8,584"]
+        ),
+    )
+
+    cl12 = load_json("experiments/cl-bench/reports/r12_clbench_leakfree_smoke.json")
+    cl_last = cl12["arms"]["SMASH-CL last_ep (R12b)"]
+    cl_icl = cl12["arms"]["ICL (R10b)"]
+    v.check(
+        "cl_bench:leak_strip_and_single_window_boundary",
+        v.close(cl_last["baseline_total"], 10.25, 1e-3)
+        and v.close(cl_last["run_total"], 13.30, 1e-3)
+        and v.close(cl_last["gain"], 3.05, 1e-3)
+        and cl_last["steps"]["baseline_total"] == 368
+        and cl_last["steps"]["run_total"] == 247
+        and cl_last["leak_strip"]["nonzero_refs_extra_orphans"] == 0
+        and v.close(cl_last["input_tokens"]["rollout"] / cl_icl["input_tokens"]["rollout"], 0.2134, 1e-3)
+        and v.close(cl_icl["gain"], 4.95, 1e-3)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["r12_clbench_leakfree_smoke.json", "clbench", "13.300", "3.05", "21.3", "32.9", "1.90"]
         ),
     )
 

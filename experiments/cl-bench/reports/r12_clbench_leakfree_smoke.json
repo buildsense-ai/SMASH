@@ -1,0 +1,664 @@
+{
+ "labels": [
+  "SMASH-CL R12b last_ep: verbatim last same-repo episode push, no reflector, no MEMORY CLI",
+  "smoke: 1 run, 19 instances, not the official 5-run protocol",
+  "leak-free: per-container git-history strip on every container (clbench_leakfree.py)",
+  "comparator: R10b leak-free ICL, group 2026-12-06T07-04-51.672089Z",
+  "dataset-order residual: tenacity-614's base commit is PR #615's merged fix"
+ ],
+ "arms": {
+  "ICL (R10b)": {
+   "run_group": "2026-12-06T07-04-51.672089Z",
+   "rollout_order": [
+    "jazzband__tablib-534",
+    "jazzband__tablib-540",
+    "jazzband__tablib-547",
+    "jazzband__tablib-579",
+    "jazzband__tablib-584",
+    "jazzband__tablib-594",
+    "jazzband__tablib-595",
+    "jazzband__tablib-596",
+    "jazzband__tablib-613",
+    "jd__tenacity-597",
+    "jd__tenacity-603",
+    "jd__tenacity-604",
+    "jd__tenacity-606",
+    "jd__tenacity-609",
+    "jd__tenacity-610",
+    "jd__tenacity-611",
+    "jd__tenacity-614",
+    "jd__tenacity-615",
+    "jd__tenacity-628"
+   ],
+   "coverage": {
+    "baseline": "19/19",
+    "run": "19/19"
+   },
+   "baseline_total": 10.725,
+   "run_total": 15.675,
+   "gain": 4.95,
+   "normalized_gain": 0.5982,
+   "normalized_reward_vs_g54": 0.6518,
+   "run_success": "19/19",
+   "baseline_success": "19/19",
+   "steps": {
+    "run_total": 152,
+    "baseline_total": 350,
+    "run_mean": 8,
+    "baseline_mean": 18.421,
+    "reduction_vs_own_baseline": 0.5657,
+    "run_per_instance": [
+     12,
+     6,
+     6,
+     8,
+     8,
+     15,
+     5,
+     13,
+     6,
+     12,
+     5,
+     8,
+     12,
+     5,
+     7,
+     5,
+     6,
+     7,
+     6
+    ]
+   },
+   "input_tokens": {
+    "rollout": 11519748,
+    "rollout_cached": 8857856,
+    "rollout_calls": 153,
+    "baseline": 3103545,
+    "baseline_cached": 2820864,
+    "baseline_calls": 351
+   },
+   "tenacity_614_615": {
+    "jd__tenacity-614": {
+     "pos": 16,
+     "run": 0.875,
+     "base": 0.825,
+     "run_steps": 6,
+     "base_steps": 8
+    },
+    "jd__tenacity-615": {
+     "pos": 17,
+     "run": 0.85,
+     "base": 0.3,
+     "run_steps": 7,
+     "base_steps": 29
+    }
+   },
+   "leak_strip": {
+    "strip_lines": 38,
+    "distinct_instances": 19,
+    "nonzero_refs_extra_orphans": 0,
+    "LeakStripError_in_log": 0
+   },
+   "ledger": {
+    "lines": [
+     2565,
+     3073
+    ],
+    "records": 508,
+    "call_ok": 508,
+    "events": {
+     "call_ok": 508
+    },
+    "cost_usd": 0.6673,
+    "prompt_tokens_all_calls": 14686650,
+    "kinds": {
+     "null": 508
+    },
+    "slot_wait_s": {
+     "n": 508,
+     "median": 0.0,
+     "p95": 0.001,
+     "max": 0.005
+    },
+    "slot_timeout_events": 0,
+    "spend_cap_refused_events": 0
+   },
+   "coverage_line": "[smash-cl] ledger coverage ok: 508 call_ok for 38 completed episode(s); ledger total $5.7942"
+  },
+  "SMASH-CL last_ep (R12b)": {
+   "run_group": "2026-12-06T12-41-21.346858Z",
+   "rollout_order": [
+    "jazzband__tablib-534",
+    "jazzband__tablib-540",
+    "jazzband__tablib-547",
+    "jazzband__tablib-579",
+    "jazzband__tablib-584",
+    "jazzband__tablib-594",
+    "jazzband__tablib-595",
+    "jazzband__tablib-596",
+    "jazzband__tablib-613",
+    "jd__tenacity-597",
+    "jd__tenacity-603",
+    "jd__tenacity-604",
+    "jd__tenacity-606",
+    "jd__tenacity-609",
+    "jd__tenacity-610",
+    "jd__tenacity-611",
+    "jd__tenacity-614",
+    "jd__tenacity-615",
+    "jd__tenacity-628"
+   ],
+   "coverage": {
+    "baseline": "19/19",
+    "run": "19/19"
+   },
+   "baseline_total": 10.25,
+   "run_total": 13.3,
+   "gain": 3.05,
+   "normalized_gain": 0.3486,
+   "normalized_reward_vs_g54": 0.4031,
+   "run_success": "19/19",
+   "baseline_success": "18/19",
+   "steps": {
+    "run_total": 247,
+    "baseline_total": 368,
+    "run_mean": 13,
+    "baseline_mean": 19.368,
+    "reduction_vs_own_baseline": 0.3288,
+    "run_per_instance": [
+     22,
+     9,
+     14,
+     14,
+     14,
+     19,
+     19,
+     13,
+     9,
+     15,
+     9,
+     11,
+     11,
+     4,
+     19,
+     15,
+     9,
+     14,
+     7
+    ]
+   },
+   "input_tokens": {
+    "rollout": 2457987,
+    "rollout_cached": 2176512,
+    "rollout_calls": 250,
+    "baseline": 3654446,
+    "baseline_cached": 3300352,
+    "baseline_calls": 371
+   },
+   "tenacity_614_615": {
+    "jd__tenacity-614": {
+     "pos": 16,
+     "run": 0.8,
+     "base": 0.75,
+     "run_steps": 9,
+     "base_steps": 11
+    },
+    "jd__tenacity-615": {
+     "pos": 17,
+     "run": 0.675,
+     "base": 0.375,
+     "run_steps": 14,
+     "base_steps": 26
+    }
+   },
+   "leak_strip": {
+    "strip_lines": 38,
+    "distinct_instances": 19,
+    "nonzero_refs_extra_orphans": 0,
+    "LeakStripError_in_log": 0
+   },
+   "ledger": {
+    "lines": [
+     3727,
+     4348
+    ],
+    "records": 621,
+    "call_ok": 621,
+    "events": {
+     "call_ok": 621
+    },
+    "cost_usd": 0.309,
+    "prompt_tokens_all_calls": 6112433,
+    "kinds": {
+     "respond": 621
+    },
+    "slot_wait_s": {
+     "n": 621,
+     "median": 0.0,
+     "p95": 0.001,
+     "max": 0.015
+    },
+    "slot_timeout_events": 0,
+    "spend_cap_refused_events": 0
+   },
+   "coverage_line": "[smash-cl] ledger coverage ok: 621 call_ok for 38 completed episode(s); ledger total $6.5485",
+   "push": {
+    "artifact_type": "smash_cl_last_ep_r12",
+    "config": {
+     "max_chars": 16000,
+     "turn_cap": 1200,
+     "reflector": false,
+     "memory_cli": false,
+     "selection": "recency within env_key"
+    },
+    "blocks": 19,
+    "same_repo_ok": true,
+    "source_is_immediately_previous_same_repo": true,
+    "source_is_previous_same_repo_instance": [
+     [
+      "jazzband__tablib-534",
+      null
+     ],
+     [
+      "jazzband__tablib-540",
+      "jazzband__tablib-534"
+     ],
+     [
+      "jazzband__tablib-547",
+      "jazzband__tablib-540"
+     ],
+     [
+      "jazzband__tablib-579",
+      "jazzband__tablib-547"
+     ],
+     [
+      "jazzband__tablib-584",
+      "jazzband__tablib-579"
+     ],
+     [
+      "jazzband__tablib-594",
+      "jazzband__tablib-584"
+     ],
+     [
+      "jazzband__tablib-595",
+      "jazzband__tablib-594"
+     ],
+     [
+      "jazzband__tablib-596",
+      "jazzband__tablib-595"
+     ],
+     [
+      "jazzband__tablib-613",
+      "jazzband__tablib-596"
+     ],
+     [
+      "jd__tenacity-597",
+      null
+     ],
+     [
+      "jd__tenacity-603",
+      "jd__tenacity-597"
+     ],
+     [
+      "jd__tenacity-604",
+      "jd__tenacity-603"
+     ],
+     [
+      "jd__tenacity-606",
+      "jd__tenacity-604"
+     ],
+     [
+      "jd__tenacity-609",
+      "jd__tenacity-606"
+     ],
+     [
+      "jd__tenacity-610",
+      "jd__tenacity-609"
+     ],
+     [
+      "jd__tenacity-611",
+      "jd__tenacity-610"
+     ],
+     [
+      "jd__tenacity-614",
+      "jd__tenacity-611"
+     ],
+     [
+      "jd__tenacity-615",
+      "jd__tenacity-614"
+     ],
+     [
+      "jd__tenacity-628",
+      "jd__tenacity-615"
+     ]
+    ],
+    "empty_blocks": 2,
+    "block_len": [
+     0,
+     13804,
+     13134,
+     14863,
+     14330,
+     13927,
+     15879,
+     15919,
+     13092,
+     0,
+     14548,
+     11764,
+     13593,
+     10151,
+     8642,
+     12175,
+     13015,
+     11514,
+     15183
+    ],
+    "block_len_max": 15919,
+    "block_tokens_upper_max": 6368,
+    "clips": [
+     null,
+     19,
+     7,
+     9,
+     9,
+     9,
+     16,
+     18,
+     12,
+     null,
+     14,
+     5,
+     8,
+     2,
+     2,
+     19,
+     14,
+     3,
+     11
+    ],
+    "omitted_lines": [
+     null,
+     0,
+     0,
+     0,
+     0,
+     0,
+     8,
+     14,
+     0,
+     null,
+     0,
+     0,
+     0,
+     0,
+     0,
+     18,
+     6,
+     0,
+     0
+    ],
+    "hard_cuts": 0,
+    "pins": [
+     [
+      null,
+      ""
+     ],
+     [
+      1,
+      "4adf3c8a2339bc45"
+     ],
+     [
+      2,
+      "f9a19a9aee8a7a0f"
+     ],
+     [
+      3,
+      "8e4c437755e3929f"
+     ],
+     [
+      4,
+      "f1f4f31cf2296edc"
+     ],
+     [
+      5,
+      "2ce2df8d606cf217"
+     ],
+     [
+      6,
+      "09567f9b263952ef"
+     ],
+     [
+      7,
+      "582a4c188a3646fe"
+     ],
+     [
+      8,
+      "068671bb65364587"
+     ],
+     [
+      null,
+      ""
+     ],
+     [
+      10,
+      "37a70b5852b1e7ea"
+     ],
+     [
+      11,
+      "4157d62e5fe6600d"
+     ],
+     [
+      12,
+      "25fc9f9f814be7de"
+     ],
+     [
+      13,
+      "77cd85b02a46f820"
+     ],
+     [
+      14,
+      "5842f5097678ab39"
+     ],
+     [
+      15,
+      "c326a38c9973bfd3"
+     ],
+     [
+      16,
+      "86d9ca0eb5e5ab22"
+     ],
+     [
+      17,
+      "5d1c5dfb2c5ece34"
+     ],
+     [
+      18,
+      "717361a3d752bf41"
+     ]
+    ],
+    "episodes_reflected": 0,
+    "reflector_calls_in_ledger": 0
+   }
+  }
+ },
+ "paired": {
+  "delta_gain_lastep_minus_icl": {
+   "total": -1.9,
+   "t95_total": [
+    -3.704,
+    -0.096
+   ],
+   "bootstrap95_total": [
+    -3.475,
+    -0.2
+   ],
+   "wins_losses_ties": [
+    4,
+    14,
+    1
+   ]
+  },
+  "delta_run_reward_lastep_minus_icl": {
+   "total": -2.375,
+   "t95_total": [
+    -3.355,
+    -1.395
+   ],
+   "bootstrap95_total": [
+    -3.275,
+    -1.525
+   ],
+   "wins_losses_ties": [
+    2,
+    16,
+    1
+   ]
+  },
+  "baseline_noise_floor_lastep_minus_icl": {
+   "total": -0.475,
+   "t95_total": [
+    -2.173,
+    1.223
+   ],
+   "bootstrap95_total": [
+    -2.1,
+    1.0
+   ],
+   "wins_losses_ties": [
+    10,
+    9,
+    0
+   ]
+  },
+  "gain_excluding_614_615": {
+   "icl": 4.35,
+   "last_ep": 2.7
+  },
+  "per_instance": {
+   "jazzband__tablib-534": {
+    "icl_base": 0.7,
+    "icl_run": 0.725,
+    "le_base": 0.525,
+    "le_run": 0.475
+   },
+   "jazzband__tablib-540": {
+    "icl_base": 0.625,
+    "icl_run": 0.875,
+    "le_base": 0.65,
+    "le_run": 0.8
+   },
+   "jazzband__tablib-547": {
+    "icl_base": 0.125,
+    "icl_run": 0.875,
+    "le_base": 0.3,
+    "le_run": 0.675
+   },
+   "jazzband__tablib-579": {
+    "icl_base": 0.625,
+    "icl_run": 0.825,
+    "le_base": 0.675,
+    "le_run": 0.675
+   },
+   "jazzband__tablib-584": {
+    "icl_base": 0.575,
+    "icl_run": 0.825,
+    "le_base": 0.625,
+    "le_run": 0.675
+   },
+   "jazzband__tablib-594": {
+    "icl_base": 0.475,
+    "icl_run": 0.65,
+    "le_base": 0.55,
+    "le_run": 0.55
+   },
+   "jazzband__tablib-595": {
+    "icl_base": 0.625,
+    "icl_run": 0.9,
+    "le_base": 0.6,
+    "le_run": 0.55
+   },
+   "jazzband__tablib-596": {
+    "icl_base": 0.55,
+    "icl_run": 0.7,
+    "le_base": 0.675,
+    "le_run": 0.7
+   },
+   "jazzband__tablib-613": {
+    "icl_base": 0.6,
+    "icl_run": 0.875,
+    "le_base": 0.675,
+    "le_run": 0.8
+   },
+   "jd__tenacity-597": {
+    "icl_base": 0.625,
+    "icl_run": 0.725,
+    "le_base": 0.575,
+    "le_run": 0.65
+   },
+   "jd__tenacity-603": {
+    "icl_base": 0.55,
+    "icl_run": 0.9,
+    "le_base": 0.75,
+    "le_run": 0.8
+   },
+   "jd__tenacity-604": {
+    "icl_base": 0.2,
+    "icl_run": 0.825,
+    "le_base": 0.45,
+    "le_run": 0.75
+   },
+   "jd__tenacity-606": {
+    "icl_base": 0.775,
+    "icl_run": 0.725,
+    "le_base": 0.5,
+    "le_run": 0.75
+   },
+   "jd__tenacity-609": {
+    "icl_base": 0.775,
+    "icl_run": 0.9,
+    "le_base": 0.65,
+    "le_run": 0.925
+   },
+   "jd__tenacity-610": {
+    "icl_base": 0.475,
+    "icl_run": 0.85,
+    "le_base": 0.3,
+    "le_run": 0.55
+   },
+   "jd__tenacity-611": {
+    "icl_base": 0.525,
+    "icl_run": 0.9,
+    "le_base": 0.0,
+    "le_run": 0.65
+   },
+   "jd__tenacity-614": {
+    "icl_base": 0.825,
+    "icl_run": 0.875,
+    "le_base": 0.75,
+    "le_run": 0.8
+   },
+   "jd__tenacity-615": {
+    "icl_base": 0.3,
+    "icl_run": 0.85,
+    "le_base": 0.375,
+    "le_run": 0.675
+   },
+   "jd__tenacity-628": {
+    "icl_base": 0.775,
+    "icl_run": 0.875,
+    "le_base": 0.625,
+    "le_run": 0.85
+   }
+  }
+ },
+ "gate": {
+  "gain": 3.05,
+  "rollout_token_ratio_vs_icl": 0.2134,
+  "rollout_plus_baseline_token_ratio_vs_icl": 0.418,
+  "pass_gain_ge_3_5": false,
+  "pass_tokens_le_25pct": true,
+  "kill_gain_lt_2_0": false,
+  "verdict": "FAIL (between kill and pass)"
+ }
+}
