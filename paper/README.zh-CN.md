@@ -10,7 +10,7 @@
 | [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文 |
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig6_beam_external`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
-| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验主稿全部 **70/70** 项核心表格、p 值、成本、闭环不变量、外部基准与中英文引用对称性 |
+| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验主稿全部 **74/74** 项核心表格、p 值、成本、闭环不变量、外部基准与中英文引用对称性 |
 | [`reproducibility/verify_closed_loop_mechanisms.py`](reproducibility/verify_closed_loop_mechanisms.py) | 零 API 确定性核验脚本，覆盖 124 个 M1–M4 闭环生命周期契约（写出 `closed_loop_verification_report.json`） |
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | 零 API 校验脚本，核验归档一致性套件（`SMASH-Conformance`）与边发现实验全部 **60/60** 项数字（写出 `verification_report.json`） |
 | [`reproducibility/README.md`](reproducibility/README.md) | [`../artifacts/`](../artifacts/) 中归档一致性、缩放与问答套件的数据划分与产物索引 |

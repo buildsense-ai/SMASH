@@ -1,0 +1,1546 @@
+{
+  "experiment": "LongMemEval-M (~500 sessions, ~1.5M tokens) Zero-Embedding $0-Write SMASH",
+  "version": "smash-lme-m-v1",
+  "generated_utc": "2026-12-09T12:49:37Z",
+  "go_main_sha256": "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b",
+  "go_main_intact": true,
+  "judge_model": "openai/gpt-4o-2024-08-06",
+  "zero_embeddings": true,
+  "write_time_llm_usd": 0.0,
+  "corpus_geometry": {
+    "source_url": "https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_m_cleaned.json",
+    "total_scanned": 500,
+    "downloaded_bytes": 2737100077,
+    "elapsed_s": 865.05,
+    "jsonl_path": "runs/longmemeval-m/lme_m_135.jsonl",
+    "jsonl_sha256": "767052cec4a338300a6ea1995753adf6aee438b64407d490c375936dcbfe29d8",
+    "all_135": {
+      "n": 135,
+      "sessions": {
+        "min": 463,
+        "median": 476.0,
+        "mean": 476.3,
+        "max": 489
+      },
+      "messages": {
+        "min": 4658,
+        "median": 4891.0,
+        "mean": 4894.4,
+        "max": 5133
+      },
+      "paired_turns": {
+        "min": 2344,
+        "median": 2466.0,
+        "mean": 2466.5,
+        "max": 2581
+      },
+      "bytes": {
+        "min": 4508492,
+        "median": 4839711.0,
+        "mean": 4846633.3,
+        "max": 5170644
+      },
+      "words": {
+        "min": 729343,
+        "median": 776184.0,
+        "mean": 776267.0,
+        "max": 829988
+      },
+      "est_tokens_b4": {
+        "min": 1127123,
+        "median": 1209928.0,
+        "mean": 1211658.4,
+        "max": 1292661
+      },
+      "est_tokens_w133": {
+        "min": 970026,
+        "median": 1032325.0,
+        "mean": 1032435.1,
+        "max": 1103884
+      }
+    },
+    "dev_15": {
+      "n": 15,
+      "sessions": {
+        "min": 468,
+        "median": 474.0,
+        "mean": 474.5,
+        "max": 482
+      },
+      "messages": {
+        "min": 4761,
+        "median": 4847.0,
+        "mean": 4858.5,
+        "max": 4991
+      },
+      "paired_turns": {
+        "min": 2399,
+        "median": 2443.0,
+        "mean": 2449.2,
+        "max": 2519
+      },
+      "bytes": {
+        "min": 4620683,
+        "median": 4794371.0,
+        "mean": 4780233.3,
+        "max": 4896024
+      },
+      "words": {
+        "min": 739564,
+        "median": 771173.0,
+        "mean": 765837.3,
+        "max": 783764
+      },
+      "est_tokens_b4": {
+        "min": 1155171,
+        "median": 1198593.0,
+        "mean": 1195058.4,
+        "max": 1224006
+      },
+      "est_tokens_w133": {
+        "min": 983620,
+        "median": 1025660.0,
+        "mean": 1018563.7,
+        "max": 1042406
+      }
+    },
+    "holdout_120": {
+      "n": 120,
+      "sessions": {
+        "min": 463,
+        "median": 476.0,
+        "mean": 476.5,
+        "max": 489
+      },
+      "messages": {
+        "min": 4658,
+        "median": 4897.5,
+        "mean": 4898.9,
+        "max": 5133
+      },
+      "paired_turns": {
+        "min": 2344,
+        "median": 2468.5,
+        "mean": 2468.6,
+        "max": 2581
+      },
+      "bytes": {
+        "min": 4508492,
+        "median": 4844892.5,
+        "mean": 4854933.3,
+        "max": 5170644
+      },
+      "words": {
+        "min": 729343,
+        "median": 776542.0,
+        "mean": 777570.7,
+        "max": 829988
+      },
+      "est_tokens_b4": {
+        "min": 1127123,
+        "median": 1211223.0,
+        "mean": 1213733.4,
+        "max": 1292661
+      },
+      "est_tokens_w133": {
+        "min": 970026,
+        "median": 1032801.0,
+        "mean": 1034169.0,
+        "max": 1103884
+      }
+    },
+    "cached": false
+  },
+  "splits": {
+    "dev_15_n": 15,
+    "holdout_120_n": 120,
+    "holdout_100_n": 100,
+    "holdout_ss20_n": 20,
+    "dev_15_breakdown": {
+      "abstention": 3,
+      "knowledge-update": 2,
+      "multi-session": 2,
+      "single-session-assistant": 2,
+      "single-session-preference": 2,
+      "single-session-user": 2,
+      "temporal-reasoning": 2
+    },
+    "holdout_120_breakdown": {
+      "abstention": 18,
+      "knowledge-update": 30,
+      "multi-session": 22,
+      "single-session-assistant": 7,
+      "single-session-preference": 6,
+      "single-session-user": 7,
+      "temporal-reasoning": 30
+    }
+  },
+  "stage1_dev15": {
+    "pass": true,
+    "flat_m0_fts5_16k": {
+      "n": 15,
+      "correct": 8,
+      "accuracy": 0.5333,
+      "wilson95": [
+        0.3012,
+        0.7519
+      ],
+      "by_category": {
+        "KU": {
+          "category": "knowledge-update",
+          "k": 1,
+          "n": 2,
+          "acc": 0.5,
+          "wilson95": [
+            0.0945,
+            0.9055
+          ]
+        },
+        "TR": {
+          "category": "temporal-reasoning",
+          "k": 1,
+          "n": 2,
+          "acc": 0.5,
+          "wilson95": [
+            0.0945,
+            0.9055
+          ]
+        },
+        "MS": {
+          "category": "multi-session",
+          "k": 1,
+          "n": 2,
+          "acc": 0.5,
+          "wilson95": [
+            0.0945,
+            0.9055
+          ]
+        },
+        "SSU": {
+          "category": "single-session-user",
+          "k": 1,
+          "n": 2,
+          "acc": 0.5,
+          "wilson95": [
+            0.0945,
+            0.9055
+          ]
+        },
+        "SSA": {
+          "category": "single-session-assistant",
+          "k": 1,
+          "n": 2,
+          "acc": 0.5,
+          "wilson95": [
+            0.0945,
+            0.9055
+          ]
+        },
+        "Pref": {
+          "category": "single-session-preference",
+          "k": 0,
+          "n": 2,
+          "acc": 0.0,
+          "wilson95": [
+            0.0,
+            0.6576
+          ]
+        },
+        "Abs": {
+          "category": "abstention",
+          "k": 3,
+          "n": 3,
+          "acc": 1.0,
+          "wilson95": [
+            0.4385,
+            1.0
+          ]
+        }
+      },
+      "gold_session_any_recall": 0.6,
+      "gold_session_all_recall": 0.4667,
+      "non_abs_gold_session_any_recall": 0.6667,
+      "non_abs_gold_session_all_recall": 0.5,
+      "mean_prompt_tokens": 3770.2,
+      "mean_cached_tokens": 0.0,
+      "mean_completion_tokens": 127.6
+    },
+    "smash_pull": {
+      "n": 15,
+      "correct": 14,
+      "accuracy": 0.9333,
+      "wilson95": [
+        0.7018,
+        0.9881
+      ],
+      "by_category": {
+        "KU": {
+          "category": "knowledge-update",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "TR": {
+          "category": "temporal-reasoning",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "MS": {
+          "category": "multi-session",
+          "k": 1,
+          "n": 2,
+          "acc": 0.5,
+          "wilson95": [
+            0.0945,
+            0.9055
+          ]
+        },
+        "SSU": {
+          "category": "single-session-user",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "SSA": {
+          "category": "single-session-assistant",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "Pref": {
+          "category": "single-session-preference",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "Abs": {
+          "category": "abstention",
+          "k": 3,
+          "n": 3,
+          "acc": 1.0,
+          "wilson95": [
+            0.4385,
+            1.0
+          ]
+        }
+      },
+      "gold_session_any_recall": 0.6,
+      "gold_session_all_recall": 0.4667,
+      "non_abs_gold_session_any_recall": 0.75,
+      "non_abs_gold_session_all_recall": 0.5833,
+      "mean_prompt_tokens": 30327.0,
+      "mean_cached_tokens": 19473.1,
+      "mean_completion_tokens": 762.9,
+      "l1_inline_rate": 0.0,
+      "mean_tool_calls": 2.93
+    },
+    "smash_pull_watchdog": {
+      "n": 15,
+      "correct": 14,
+      "accuracy": 0.9333,
+      "wilson95": [
+        0.7018,
+        0.9881
+      ],
+      "by_category": {
+        "KU": {
+          "category": "knowledge-update",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "TR": {
+          "category": "temporal-reasoning",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "MS": {
+          "category": "multi-session",
+          "k": 1,
+          "n": 2,
+          "acc": 0.5,
+          "wilson95": [
+            0.0945,
+            0.9055
+          ]
+        },
+        "SSU": {
+          "category": "single-session-user",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "SSA": {
+          "category": "single-session-assistant",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "Pref": {
+          "category": "single-session-preference",
+          "k": 2,
+          "n": 2,
+          "acc": 1.0,
+          "wilson95": [
+            0.3424,
+            1.0
+          ]
+        },
+        "Abs": {
+          "category": "abstention",
+          "k": 3,
+          "n": 3,
+          "acc": 1.0,
+          "wilson95": [
+            0.4385,
+            1.0
+          ]
+        }
+      },
+      "gold_session_any_recall": 0.6,
+      "gold_session_all_recall": 0.4667,
+      "non_abs_gold_session_any_recall": 0.75,
+      "non_abs_gold_session_all_recall": 0.5833,
+      "mean_prompt_tokens": 0.0,
+      "mean_cached_tokens": 0.0,
+      "mean_completion_tokens": 0.0,
+      "watchdog": {
+        "silent_count": 12,
+        "silent_rate": 0.8,
+        "triggered_count": 3,
+        "trigger_rate": 0.2,
+        "edited_count": 0,
+        "veto_abstain_count": 0,
+        "revised_delta_count": 0
+      }
+    },
+    "watchdog_false_abstention_regressions": []
+  },
+  "stage2_holdout120_deepseek": {
+    "model": "catsco/deepseek-flash",
+    "overall_120": {
+      "flat_m0_fts5_16k": {
+        "n": 120,
+        "correct": 69,
+        "accuracy": 0.575,
+        "wilson95": [
+          0.4856,
+          0.6598
+        ],
+        "by_category": {
+          "KU": {
+            "category": "knowledge-update",
+            "k": 24,
+            "n": 30,
+            "acc": 0.8,
+            "wilson95": [
+              0.6269,
+              0.9049
+            ]
+          },
+          "TR": {
+            "category": "temporal-reasoning",
+            "k": 13,
+            "n": 30,
+            "acc": 0.4333,
+            "wilson95": [
+              0.2738,
+              0.608
+            ]
+          },
+          "MS": {
+            "category": "multi-session",
+            "k": 5,
+            "n": 22,
+            "acc": 0.2273,
+            "wilson95": [
+              0.1012,
+              0.4344
+            ]
+          },
+          "SSU": {
+            "category": "single-session-user",
+            "k": 5,
+            "n": 7,
+            "acc": 0.7143,
+            "wilson95": [
+              0.3589,
+              0.9178
+            ]
+          },
+          "SSA": {
+            "category": "single-session-assistant",
+            "k": 6,
+            "n": 7,
+            "acc": 0.8571,
+            "wilson95": [
+              0.4869,
+              0.9743
+            ]
+          },
+          "Pref": {
+            "category": "single-session-preference",
+            "k": 0,
+            "n": 6,
+            "acc": 0.0,
+            "wilson95": [
+              0.0,
+              0.3903
+            ]
+          },
+          "Abs": {
+            "category": "abstention",
+            "k": 16,
+            "n": 18,
+            "acc": 0.8889,
+            "wilson95": [
+              0.672,
+              0.969
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.7917,
+        "gold_session_all_recall": 0.525,
+        "non_abs_gold_session_any_recall": 0.8137,
+        "non_abs_gold_session_all_recall": 0.549,
+        "mean_prompt_tokens": 3840.7,
+        "mean_cached_tokens": 27.7,
+        "mean_completion_tokens": 176.8
+      },
+      "smash_pull": {
+        "n": 120,
+        "correct": 101,
+        "accuracy": 0.8417,
+        "wilson95": [
+          0.7659,
+          0.8962
+        ],
+        "by_category": {
+          "KU": {
+            "category": "knowledge-update",
+            "k": 27,
+            "n": 30,
+            "acc": 0.9,
+            "wilson95": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "TR": {
+            "category": "temporal-reasoning",
+            "k": 26,
+            "n": 30,
+            "acc": 0.8667,
+            "wilson95": [
+              0.7032,
+              0.9469
+            ]
+          },
+          "MS": {
+            "category": "multi-session",
+            "k": 17,
+            "n": 22,
+            "acc": 0.7727,
+            "wilson95": [
+              0.5656,
+              0.8988
+            ]
+          },
+          "SSU": {
+            "category": "single-session-user",
+            "k": 6,
+            "n": 7,
+            "acc": 0.8571,
+            "wilson95": [
+              0.4869,
+              0.9743
+            ]
+          },
+          "SSA": {
+            "category": "single-session-assistant",
+            "k": 7,
+            "n": 7,
+            "acc": 1.0,
+            "wilson95": [
+              0.6457,
+              1.0
+            ]
+          },
+          "Pref": {
+            "category": "single-session-preference",
+            "k": 1,
+            "n": 6,
+            "acc": 0.1667,
+            "wilson95": [
+              0.0301,
+              0.5635
+            ]
+          },
+          "Abs": {
+            "category": "abstention",
+            "k": 17,
+            "n": 18,
+            "acc": 0.9444,
+            "wilson95": [
+              0.7424,
+              0.9901
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.6833,
+        "gold_session_all_recall": 0.5333,
+        "non_abs_gold_session_any_recall": 0.7451,
+        "non_abs_gold_session_all_recall": 0.5882,
+        "mean_prompt_tokens": 36150.8,
+        "mean_cached_tokens": 25453.9,
+        "mean_completion_tokens": 907.8,
+        "l1_inline_rate": 0.0,
+        "mean_tool_calls": 3.21
+      },
+      "smash_pull_watchdog": {
+        "n": 120,
+        "correct": 101,
+        "accuracy": 0.8417,
+        "wilson95": [
+          0.7659,
+          0.8962
+        ],
+        "by_category": {
+          "KU": {
+            "category": "knowledge-update",
+            "k": 27,
+            "n": 30,
+            "acc": 0.9,
+            "wilson95": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "TR": {
+            "category": "temporal-reasoning",
+            "k": 26,
+            "n": 30,
+            "acc": 0.8667,
+            "wilson95": [
+              0.7032,
+              0.9469
+            ]
+          },
+          "MS": {
+            "category": "multi-session",
+            "k": 17,
+            "n": 22,
+            "acc": 0.7727,
+            "wilson95": [
+              0.5656,
+              0.8988
+            ]
+          },
+          "SSU": {
+            "category": "single-session-user",
+            "k": 6,
+            "n": 7,
+            "acc": 0.8571,
+            "wilson95": [
+              0.4869,
+              0.9743
+            ]
+          },
+          "SSA": {
+            "category": "single-session-assistant",
+            "k": 7,
+            "n": 7,
+            "acc": 1.0,
+            "wilson95": [
+              0.6457,
+              1.0
+            ]
+          },
+          "Pref": {
+            "category": "single-session-preference",
+            "k": 1,
+            "n": 6,
+            "acc": 0.1667,
+            "wilson95": [
+              0.0301,
+              0.5635
+            ]
+          },
+          "Abs": {
+            "category": "abstention",
+            "k": 17,
+            "n": 18,
+            "acc": 0.9444,
+            "wilson95": [
+              0.7424,
+              0.9901
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.6833,
+        "gold_session_all_recall": 0.5333,
+        "non_abs_gold_session_any_recall": 0.7451,
+        "non_abs_gold_session_all_recall": 0.5882,
+        "mean_prompt_tokens": 0.0,
+        "mean_cached_tokens": 0.0,
+        "mean_completion_tokens": 0.0,
+        "watchdog": {
+          "silent_count": 81,
+          "silent_rate": 0.675,
+          "triggered_count": 39,
+          "trigger_rate": 0.325,
+          "edited_count": 0,
+          "veto_abstain_count": 0,
+          "revised_delta_count": 0
+        }
+      }
+    },
+    "heldout_subset_100": {
+      "flat_m0_fts5_16k": {
+        "n": 100,
+        "correct": 58,
+        "accuracy": 0.58,
+        "wilson95": [
+          0.4821,
+          0.672
+        ],
+        "by_category": {
+          "KU": {
+            "category": "knowledge-update",
+            "k": 24,
+            "n": 30,
+            "acc": 0.8,
+            "wilson95": [
+              0.6269,
+              0.9049
+            ]
+          },
+          "TR": {
+            "category": "temporal-reasoning",
+            "k": 13,
+            "n": 30,
+            "acc": 0.4333,
+            "wilson95": [
+              0.2738,
+              0.608
+            ]
+          },
+          "MS": {
+            "category": "multi-session",
+            "k": 5,
+            "n": 22,
+            "acc": 0.2273,
+            "wilson95": [
+              0.1012,
+              0.4344
+            ]
+          },
+          "Abs": {
+            "category": "abstention",
+            "k": 16,
+            "n": 18,
+            "acc": 0.8889,
+            "wilson95": [
+              0.672,
+              0.969
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.83,
+        "gold_session_all_recall": 0.51,
+        "non_abs_gold_session_any_recall": 0.8659,
+        "non_abs_gold_session_all_recall": 0.5366,
+        "mean_prompt_tokens": 3834.3,
+        "mean_cached_tokens": 33.3,
+        "mean_completion_tokens": 185.2
+      },
+      "smash_pull": {
+        "n": 100,
+        "correct": 87,
+        "accuracy": 0.87,
+        "wilson95": [
+          0.7902,
+          0.9224
+        ],
+        "by_category": {
+          "KU": {
+            "category": "knowledge-update",
+            "k": 27,
+            "n": 30,
+            "acc": 0.9,
+            "wilson95": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "TR": {
+            "category": "temporal-reasoning",
+            "k": 26,
+            "n": 30,
+            "acc": 0.8667,
+            "wilson95": [
+              0.7032,
+              0.9469
+            ]
+          },
+          "MS": {
+            "category": "multi-session",
+            "k": 17,
+            "n": 22,
+            "acc": 0.7727,
+            "wilson95": [
+              0.5656,
+              0.8988
+            ]
+          },
+          "Abs": {
+            "category": "abstention",
+            "k": 17,
+            "n": 18,
+            "acc": 0.9444,
+            "wilson95": [
+              0.7424,
+              0.9901
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.66,
+        "gold_session_all_recall": 0.48,
+        "non_abs_gold_session_any_recall": 0.7317,
+        "non_abs_gold_session_all_recall": 0.5366,
+        "mean_prompt_tokens": 38885.5,
+        "mean_cached_tokens": 27820.8,
+        "mean_completion_tokens": 991.7,
+        "l1_inline_rate": 0.0,
+        "mean_tool_calls": 3.41
+      },
+      "smash_pull_watchdog": {
+        "n": 100,
+        "correct": 87,
+        "accuracy": 0.87,
+        "wilson95": [
+          0.7902,
+          0.9224
+        ],
+        "by_category": {
+          "KU": {
+            "category": "knowledge-update",
+            "k": 27,
+            "n": 30,
+            "acc": 0.9,
+            "wilson95": [
+              0.7438,
+              0.9654
+            ]
+          },
+          "TR": {
+            "category": "temporal-reasoning",
+            "k": 26,
+            "n": 30,
+            "acc": 0.8667,
+            "wilson95": [
+              0.7032,
+              0.9469
+            ]
+          },
+          "MS": {
+            "category": "multi-session",
+            "k": 17,
+            "n": 22,
+            "acc": 0.7727,
+            "wilson95": [
+              0.5656,
+              0.8988
+            ]
+          },
+          "Abs": {
+            "category": "abstention",
+            "k": 17,
+            "n": 18,
+            "acc": 0.9444,
+            "wilson95": [
+              0.7424,
+              0.9901
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.66,
+        "gold_session_all_recall": 0.48,
+        "non_abs_gold_session_any_recall": 0.7317,
+        "non_abs_gold_session_all_recall": 0.5366,
+        "mean_prompt_tokens": 0.0,
+        "mean_cached_tokens": 0.0,
+        "mean_completion_tokens": 0.0,
+        "watchdog": {
+          "silent_count": 62,
+          "silent_rate": 0.62,
+          "triggered_count": 38,
+          "trigger_rate": 0.38,
+          "edited_count": 0,
+          "veto_abstain_count": 0,
+          "revised_delta_count": 0
+        }
+      }
+    },
+    "unseen_single_session_20": {
+      "flat_m0_fts5_16k": {
+        "n": 20,
+        "correct": 11,
+        "accuracy": 0.55,
+        "wilson95": [
+          0.3421,
+          0.7418
+        ],
+        "by_category": {
+          "SSU": {
+            "category": "single-session-user",
+            "k": 5,
+            "n": 7,
+            "acc": 0.7143,
+            "wilson95": [
+              0.3589,
+              0.9178
+            ]
+          },
+          "SSA": {
+            "category": "single-session-assistant",
+            "k": 6,
+            "n": 7,
+            "acc": 0.8571,
+            "wilson95": [
+              0.4869,
+              0.9743
+            ]
+          },
+          "Pref": {
+            "category": "single-session-preference",
+            "k": 0,
+            "n": 6,
+            "acc": 0.0,
+            "wilson95": [
+              0.0,
+              0.3903
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.6,
+        "gold_session_all_recall": 0.6,
+        "non_abs_gold_session_any_recall": 0.6,
+        "non_abs_gold_session_all_recall": 0.6,
+        "mean_prompt_tokens": 3872.8,
+        "mean_cached_tokens": 0.0,
+        "mean_completion_tokens": 134.8
+      },
+      "smash_pull": {
+        "n": 20,
+        "correct": 14,
+        "accuracy": 0.7,
+        "wilson95": [
+          0.481,
+          0.8545
+        ],
+        "by_category": {
+          "SSU": {
+            "category": "single-session-user",
+            "k": 6,
+            "n": 7,
+            "acc": 0.8571,
+            "wilson95": [
+              0.4869,
+              0.9743
+            ]
+          },
+          "SSA": {
+            "category": "single-session-assistant",
+            "k": 7,
+            "n": 7,
+            "acc": 1.0,
+            "wilson95": [
+              0.6457,
+              1.0
+            ]
+          },
+          "Pref": {
+            "category": "single-session-preference",
+            "k": 1,
+            "n": 6,
+            "acc": 0.1667,
+            "wilson95": [
+              0.0301,
+              0.5635
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.8,
+        "gold_session_all_recall": 0.8,
+        "non_abs_gold_session_any_recall": 0.8,
+        "non_abs_gold_session_all_recall": 0.8,
+        "mean_prompt_tokens": 22477.7,
+        "mean_cached_tokens": 13619.2,
+        "mean_completion_tokens": 487.9,
+        "l1_inline_rate": 0.0,
+        "mean_tool_calls": 2.2
+      },
+      "smash_pull_watchdog": {
+        "n": 20,
+        "correct": 14,
+        "accuracy": 0.7,
+        "wilson95": [
+          0.481,
+          0.8545
+        ],
+        "by_category": {
+          "SSU": {
+            "category": "single-session-user",
+            "k": 6,
+            "n": 7,
+            "acc": 0.8571,
+            "wilson95": [
+              0.4869,
+              0.9743
+            ]
+          },
+          "SSA": {
+            "category": "single-session-assistant",
+            "k": 7,
+            "n": 7,
+            "acc": 1.0,
+            "wilson95": [
+              0.6457,
+              1.0
+            ]
+          },
+          "Pref": {
+            "category": "single-session-preference",
+            "k": 1,
+            "n": 6,
+            "acc": 0.1667,
+            "wilson95": [
+              0.0301,
+              0.5635
+            ]
+          }
+        },
+        "gold_session_any_recall": 0.8,
+        "gold_session_all_recall": 0.8,
+        "non_abs_gold_session_any_recall": 0.8,
+        "non_abs_gold_session_all_recall": 0.8,
+        "mean_prompt_tokens": 0.0,
+        "mean_cached_tokens": 0.0,
+        "mean_completion_tokens": 0.0,
+        "watchdog": {
+          "silent_count": 19,
+          "silent_rate": 0.95,
+          "triggered_count": 1,
+          "trigger_rate": 0.05,
+          "edited_count": 0,
+          "veto_abstain_count": 0,
+          "revised_delta_count": 0
+        }
+      }
+    },
+    "paired_tests_120": {
+      "smash_pull_vs_flat_120": {
+        "mcnemar": {
+          "n_shared": 120,
+          "first_only": 35,
+          "second_only": 3,
+          "exact_p": 6.677873898297548e-08,
+          "first_acc": 0.8417,
+          "second_acc": 0.575
+        },
+        "bootstrap": {
+          "n": 120,
+          "diff_pp": 26.67,
+          "ci95_pp": [
+            17.5,
+            35.83
+          ],
+          "wins": 35,
+          "losses": 3,
+          "ties": 82
+        }
+      },
+      "smash_pull_watchdog_vs_flat_120": {
+        "mcnemar": {
+          "n_shared": 120,
+          "first_only": 35,
+          "second_only": 3,
+          "exact_p": 6.677873898297548e-08,
+          "first_acc": 0.8417,
+          "second_acc": 0.575
+        },
+        "bootstrap": {
+          "n": 120,
+          "diff_pp": 26.67,
+          "ci95_pp": [
+            17.5,
+            35.83
+          ],
+          "wins": 35,
+          "losses": 3,
+          "ties": 82
+        }
+      },
+      "smash_pull_watchdog_vs_smash_pull_120": {
+        "mcnemar": {
+          "n_shared": 120,
+          "first_only": 0,
+          "second_only": 0,
+          "exact_p": 1.0,
+          "first_acc": 0.8417,
+          "second_acc": 0.8417
+        },
+        "bootstrap": {
+          "n": 120,
+          "diff_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "losses": 0,
+          "ties": 120
+        }
+      }
+    }
+  },
+  "lme_s_vs_lme_m_retention": {
+    "lme_s_e2_ds_100": {
+      "n": 100,
+      "correct": 85,
+      "accuracy": 0.85,
+      "wilson95": [
+        0.7672,
+        0.9069
+      ],
+      "note": "LongMemEval-S (~40 sessions, ~115K tokens) E2 + paid embeddings"
+    },
+    "flat_m0_fts5_16k_ds_vs_lme_s_e2_ds_100": {
+      "lme_m_acc": 0.58,
+      "lme_s_acc": 0.85,
+      "retention_ratio": 0.6824,
+      "delta_pp": -27.0,
+      "mcnemar": {
+        "n_shared": 100,
+        "first_only": 2,
+        "second_only": 29,
+        "exact_p": 4.628673195838928e-07,
+        "first_acc": 0.58,
+        "second_acc": 0.85
+      },
+      "bootstrap": {
+        "n": 100,
+        "diff_pp": -27.0,
+        "ci95_pp": [
+          -36.0,
+          -18.0
+        ],
+        "wins": 2,
+        "losses": 29,
+        "ties": 69
+      }
+    },
+    "smash_pull_ds_vs_lme_s_e2_ds_100": {
+      "lme_m_acc": 0.87,
+      "lme_s_acc": 0.85,
+      "retention_ratio": 1.0235,
+      "delta_pp": 2.0,
+      "mcnemar": {
+        "n_shared": 100,
+        "first_only": 8,
+        "second_only": 6,
+        "exact_p": 0.79052734375,
+        "first_acc": 0.87,
+        "second_acc": 0.85
+      },
+      "bootstrap": {
+        "n": 100,
+        "diff_pp": 2.0,
+        "ci95_pp": [
+          -5.0,
+          9.0
+        ],
+        "wins": 8,
+        "losses": 6,
+        "ties": 86
+      }
+    },
+    "smash_pull_watchdog_ds_vs_lme_s_e2_ds_100": {
+      "lme_m_acc": 0.87,
+      "lme_s_acc": 0.85,
+      "retention_ratio": 1.0235,
+      "delta_pp": 2.0,
+      "mcnemar": {
+        "n_shared": 100,
+        "first_only": 8,
+        "second_only": 6,
+        "exact_p": 0.79052734375,
+        "first_acc": 0.87,
+        "second_acc": 0.85
+      },
+      "bootstrap": {
+        "n": 100,
+        "diff_pp": 2.0,
+        "ci95_pp": [
+          -5.0,
+          9.0
+        ],
+        "wins": 8,
+        "losses": 6,
+        "ties": 86
+      }
+    },
+    "lme_s_e2_ds_120": {
+      "n": 120,
+      "correct": 102,
+      "accuracy": 0.85,
+      "wilson95": [
+        0.7753,
+        0.903
+      ]
+    }
+  },
+  "stage2_glm53_flash": {
+    "model": "zai/glm-5.3-flash",
+    "n": 120,
+    "flat_m0_fts5_16k": {
+      "n": 120,
+      "correct": 69,
+      "accuracy": 0.575,
+      "wilson95": [
+        0.4856,
+        0.6598
+      ],
+      "by_category": {
+        "KU": {
+          "category": "knowledge-update",
+          "k": 24,
+          "n": 30,
+          "acc": 0.8,
+          "wilson95": [
+            0.6269,
+            0.9049
+          ]
+        },
+        "TR": {
+          "category": "temporal-reasoning",
+          "k": 12,
+          "n": 30,
+          "acc": 0.4,
+          "wilson95": [
+            0.2459,
+            0.5768
+          ]
+        },
+        "MS": {
+          "category": "multi-session",
+          "k": 6,
+          "n": 22,
+          "acc": 0.2727,
+          "wilson95": [
+            0.1315,
+            0.4815
+          ]
+        },
+        "SSU": {
+          "category": "single-session-user",
+          "k": 4,
+          "n": 7,
+          "acc": 0.5714,
+          "wilson95": [
+            0.2505,
+            0.8418
+          ]
+        },
+        "SSA": {
+          "category": "single-session-assistant",
+          "k": 6,
+          "n": 7,
+          "acc": 0.8571,
+          "wilson95": [
+            0.4869,
+            0.9743
+          ]
+        },
+        "Pref": {
+          "category": "single-session-preference",
+          "k": 0,
+          "n": 6,
+          "acc": 0.0,
+          "wilson95": [
+            0.0,
+            0.3903
+          ]
+        },
+        "Abs": {
+          "category": "abstention",
+          "k": 17,
+          "n": 18,
+          "acc": 0.9444,
+          "wilson95": [
+            0.7424,
+            0.9901
+          ]
+        }
+      },
+      "gold_session_any_recall": 0.7917,
+      "gold_session_all_recall": 0.525,
+      "non_abs_gold_session_any_recall": 0.8137,
+      "non_abs_gold_session_all_recall": 0.549,
+      "mean_prompt_tokens": 3826.7,
+      "mean_cached_tokens": 5.3,
+      "mean_completion_tokens": 78.6
+    },
+    "smash_pull_watchdog": {
+      "n": 120,
+      "correct": 95,
+      "accuracy": 0.7917,
+      "wilson95": [
+        0.7105,
+        0.8547
+      ],
+      "by_category": {
+        "KU": {
+          "category": "knowledge-update",
+          "k": 29,
+          "n": 30,
+          "acc": 0.9667,
+          "wilson95": [
+            0.8333,
+            0.9941
+          ]
+        },
+        "TR": {
+          "category": "temporal-reasoning",
+          "k": 22,
+          "n": 30,
+          "acc": 0.7333,
+          "wilson95": [
+            0.5555,
+            0.8582
+          ]
+        },
+        "MS": {
+          "category": "multi-session",
+          "k": 13,
+          "n": 22,
+          "acc": 0.5909,
+          "wilson95": [
+            0.3873,
+            0.7674
+          ]
+        },
+        "SSU": {
+          "category": "single-session-user",
+          "k": 5,
+          "n": 7,
+          "acc": 0.7143,
+          "wilson95": [
+            0.3589,
+            0.9178
+          ]
+        },
+        "SSA": {
+          "category": "single-session-assistant",
+          "k": 7,
+          "n": 7,
+          "acc": 1.0,
+          "wilson95": [
+            0.6457,
+            1.0
+          ]
+        },
+        "Pref": {
+          "category": "single-session-preference",
+          "k": 2,
+          "n": 6,
+          "acc": 0.3333,
+          "wilson95": [
+            0.0968,
+            0.7
+          ]
+        },
+        "Abs": {
+          "category": "abstention",
+          "k": 17,
+          "n": 18,
+          "acc": 0.9444,
+          "wilson95": [
+            0.7424,
+            0.9901
+          ]
+        }
+      },
+      "gold_session_any_recall": 0.2583,
+      "gold_session_all_recall": 0.1667,
+      "non_abs_gold_session_any_recall": 0.2843,
+      "non_abs_gold_session_all_recall": 0.1863,
+      "mean_prompt_tokens": 0.0,
+      "mean_cached_tokens": 0.0,
+      "mean_completion_tokens": 0.0,
+      "watchdog": {
+        "silent_count": 80,
+        "silent_rate": 0.6667,
+        "triggered_count": 40,
+        "trigger_rate": 0.3333,
+        "edited_count": 3,
+        "veto_abstain_count": 2,
+        "revised_delta_count": 1
+      }
+    },
+    "paired": {
+      "mcnemar": {
+        "n_shared": 120,
+        "first_only": 27,
+        "second_only": 1,
+        "exact_p": 2.1606683731079102e-07,
+        "first_acc": 0.7917,
+        "second_acc": 0.575
+      },
+      "bootstrap": {
+        "n": 120,
+        "diff_pp": 21.67,
+        "ci95_pp": [
+          14.17,
+          29.17
+        ],
+        "wins": 27,
+        "losses": 1,
+        "ties": 92
+      }
+    }
+  },
+  "spend_ledger": {
+    "settled_usd": 1.118,
+    "committed_usd": 1.118,
+    "code_cap_usd": 3.2,
+    "remaining_usd": 2.082,
+    "states": {
+      "settled": 1865,
+      "failed": 1
+    },
+    "by_model": {
+      "catsco/deepseek-flash": [
+        770,
+        0.4271
+      ],
+      "openai/gpt-4o-2024-08-06": [
+        646,
+        0.3715
+      ],
+      "zai/glm-5.3-flash": [
+        449,
+        0.3194
+      ]
+    },
+    "by_phase_model": {
+      "dev15_flat_m0_fts5_16k_ds|catsco/deepseek-flash": [
+        15,
+        0.0096
+      ],
+      "dev15_smash_pull_ds|catsco/deepseek-flash": [
+        59,
+        0.0322
+      ],
+      "dev15_smash_pull_watchdog_ds|catsco/deepseek-flash": [
+        8,
+        0.0033
+      ],
+      "holdout120_flat_m0_fts5_16k_ds|catsco/deepseek-flash": [
+        121,
+        0.0822
+      ],
+      "holdout120_flat_m0_fts5_16k_glm|zai/glm-5.3-flash": [
+        120,
+        0.0735
+      ],
+      "holdout120_smash_pull_ds|catsco/deepseek-flash": [
+        522,
+        0.2832
+      ],
+      "holdout120_smash_pull_glm|zai/glm-5.3-flash": [
+        288,
+        0.2328
+      ],
+      "holdout120_smash_pull_watchdog_ds|catsco/deepseek-flash": [
+        45,
+        0.0167
+      ],
+      "holdout120_smash_pull_watchdog_glm|zai/glm-5.3-flash": [
+        41,
+        0.0131
+      ],
+      "judge_dev15_flat_m0_fts5_16k_ds|openai/gpt-4o-2024-08-06": [
+        15,
+        0.008
+      ],
+      "judge_dev15_smash_pull_ds|openai/gpt-4o-2024-08-06": [
+        15,
+        0.0095
+      ],
+      "judge_dev15_smash_pull_watchdog_ds|openai/gpt-4o-2024-08-06": [
+        16,
+        0.0102
+      ],
+      "judge_holdout120_flat_m0_fts5_16k_ds|openai/gpt-4o-2024-08-06": [
+        120,
+        0.0603
+      ],
+      "judge_holdout120_flat_m0_fts5_16k_glm|openai/gpt-4o-2024-08-06": [
+        120,
+        0.0667
+      ],
+      "judge_holdout120_smash_pull_ds|openai/gpt-4o-2024-08-06": [
+        120,
+        0.0707
+      ],
+      "judge_holdout120_smash_pull_watchdog_ds|openai/gpt-4o-2024-08-06": [
+        120,
+        0.0708
+      ],
+      "judge_holdout120_smash_pull_watchdog_glm|openai/gpt-4o-2024-08-06": [
+        120,
+        0.0752
+      ]
+    }
+  }
+}

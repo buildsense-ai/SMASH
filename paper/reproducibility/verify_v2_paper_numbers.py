@@ -263,7 +263,7 @@ def main() -> int:
     )
     v.check(
         "beam_100k:in_en_and_zh_tex",
-        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "70/70"]),
+        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "74/74"]),
     )
 
     beam_scale = load_json("experiments/beam-scale/reports/paper_scale_summary.json")
@@ -727,6 +727,105 @@ def main() -> int:
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["r12_clbench_leakfree_smoke.json", "clbench", "13.300", "3.05", "21.3", "32.9", "1.90"]
+        ),
+    )
+
+    # 15. Unified Zero-Embedding $0-Write SMASH QA Suites (LongMemEval-S/M, LoCoMo-Plus, LoCoMo)
+    lme_u = load_json("experiments/longmemeval-unified/reports/lme_s_unified_summary.json")
+    lme_u_f500 = lme_u["populations"]["full500"]
+    lme_u_u246 = lme_u["populations"]["unseen246"]
+    lme_u_glm = lme_u["glm_cross_family"]["ho100"]
+    v.check(
+        "lme_s_unified:full500_zero_emb_and_abstention_rescue",
+        lme_u["go_main_sha256_verified"] is True
+        and lme_u["guardrails"]["seen254"]["pass"] is True
+        and lme_u["guardrails"]["seen254"]["watchdog_regressions_vs_pull_answerable"] == 0
+        and lme_u["guardrails"]["full500"]["abstention_wd"] == "29/30"
+        and lme_u["guardrails"]["full500"]["ssa_wd"] == "55/56"
+        and v.close(lme_u_f500["flat_m0_fts5_16k"]["accuracy"], 0.682, 1e-4)
+        and v.close(lme_u_f500["smash_pull"]["accuracy"], 0.922, 1e-4)
+        and v.close(lme_u_f500["smash_pull_watchdog"]["accuracy"], 0.932, 1e-4)
+        and v.close(lme_u_f500["smash_pull_watchdog"]["watchdog_stats"]["silence_rate"], 0.814, 1e-4)
+        and v.close(lme_u_u246["smash_pull"]["accuracy"], 0.9187, 1e-4)
+        and v.close(lme_u_u246["smash_pull_watchdog"]["accuracy"], 0.9146, 1e-4)
+        and v.close(lme_u["paired_mcnemar"]["full500"]["smash_pull_watchdog_vs_e2_dense_ds_844"]["delta_acc"], 0.088, 1e-4)
+        and v.close(lme_u_glm["flat_m0_fts5_16k_glm"]["accuracy"], 0.65, 1e-4)
+        and v.close(lme_u_glm["smash_pull_watchdog_glm"]["accuracy"], 0.89, 1e-4)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["lme_s_unified_summary.json", "93.20", "92.20", "91.87", "91.46", "29/30", "55/56", "89.00"]
+        ),
+    )
+
+    lme_m = load_json("experiments/longmemeval-m/reports/lme_m_unified_summary.json")
+    lme_m_ds = lme_m["stage2_holdout120_deepseek"]["overall_120"]
+    lme_m_glm = lme_m["stage2_glm53_flash"]
+    lme_m_ret = lme_m["lme_s_vs_lme_m_retention"]
+    v.check(
+        "lme_m_unified:holdout120_and_10x_retention",
+        lme_m["zero_embeddings"] is True
+        and lme_m["write_time_llm_usd"] == 0.0
+        and lme_m["go_main_intact"] is True
+        and lme_m["stage1_dev15"]["pass"] is True
+        and v.close(lme_m["corpus_geometry"]["all_135"]["sessions"]["median"], 476.0, 1e-2)
+        and v.close(lme_m_ds["flat_m0_fts5_16k"]["accuracy"], 0.575, 1e-4)
+        and v.close(lme_m_ds["smash_pull"]["accuracy"], 0.8417, 1e-4)
+        and v.close(lme_m_ds["smash_pull_watchdog"]["accuracy"], 0.8417, 1e-4)
+        and lme_m_ds["smash_pull"]["l1_inline_rate"] == 0.0
+        and v.close(lme_m_glm["flat_m0_fts5_16k"]["accuracy"], 0.575, 1e-4)
+        and v.close(lme_m_glm["smash_pull_watchdog"]["accuracy"], 0.7917, 1e-4)
+        and v.close(lme_m_ret["flat_m0_fts5_16k_ds_vs_lme_s_e2_ds_100"]["retention_ratio"], 0.6824, 1e-4)
+        and v.close(lme_m_ret["smash_pull_watchdog_ds_vs_lme_s_e2_ds_100"]["lme_m_acc"], 0.87, 1e-4)
+        and v.close(lme_m_ret["smash_pull_watchdog_ds_vs_lme_s_e2_ds_100"]["retention_ratio"], 1.0235, 1e-4)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["lme_m_unified_summary.json", "84.17", "57.50", "79.17", "102.35", "68.24", "476.0"]
+        ),
+    )
+
+    lp_u = load_json("experiments/locomo-plus-unified/reports/locomo_plus_unified_summary.json")
+    lp_ds401 = lp_u["deepseek_flash"]["all401"]
+    lp_glm80 = lp_u["glm_5_3_flash"]["heldout80"]
+    v.check(
+        "locomo_plus_unified:full401_zero_override",
+        lp_u["zero_embeddings"] is True
+        and lp_u["dev40_override"] is None
+        and lp_u["freeze"]["dev40_gate_pass"] is True
+        and lp_u["freeze"]["dev40_results"]["smash_pull_watchdog"]["correct"] == 33
+        and lp_u["catslog_graph_main_go_sha256_ok"] is True
+        and v.close(lp_ds401["flat_m0_fts5_8k"]["accuracy"], 0.1771, 1e-4)
+        and v.close(lp_ds401["smash_pull"]["accuracy"], 0.7855, 1e-4)
+        and v.close(lp_ds401["smash_pull_watchdog"]["accuracy"], 0.7805, 1e-4)
+        and lp_ds401["smash_pull"]["reply_words"]["over_60"] == 0
+        and lp_ds401["smash_pull_watchdog"]["reply_words"]["over_60"] == 0
+        and v.close(lp_ds401["paired_comparisons"]["watchdog_vs_12lane_hyde_plus_v2"]["bootstrap_95ci"]["diff_pp"], 24.19, 1e-2)
+        and v.close(lp_glm80["flat_m0_fts5_8k"]["accuracy"], 0.20, 1e-4)
+        and v.close(lp_glm80["smash_pull_watchdog"]["accuracy"], 0.725, 1e-4)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["locomo_plus_unified_summary.json", "78.55", "78.05", "17.71", "33/40", "24.19", "72.50"]
+        ),
+    )
+
+    loc_u = load_json("experiments/locomo-unified/reports/locomo_unified_summary.json")
+    loc_p = loc_u["arms"]["smash_pull"]["all10"]
+    loc_w = loc_u["arms"]["smash_pull_watchdog"]["all10"]
+    v.check(
+        "locomo_unified:all10_1986_cat5_watchdog",
+        loc_u["zero_embeddings"] is True
+        and loc_u["write_time_llm_usd"] == 0.0
+        and loc_u["catslog_graph_main_go_intact"] is True
+        and loc_p["cat1_4"]["n"] == 1540
+        and loc_p["cat5_abstention"]["n"] == 446
+        and v.close(loc_p["cat1_4"]["accuracy"], 0.8792, 1e-4)
+        and v.close(loc_p["cat5_abstention"]["accuracy"], 0.8812, 1e-4)
+        and v.close(loc_w["cat1_4"]["accuracy"], 0.8773, 1e-4)
+        and v.close(loc_w["cat5_abstention"]["accuracy"], 0.9058, 1e-4)
+        and v.close(loc_u["watchdog_stats"]["silence_rate_cat1_4"], 0.9909, 1e-4)
+        and loc_u["watchdog_stats"]["all_cards_verbatim_and_le_400B"] is True
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["locomo_unified_summary.json", "87.92", "87.73", "88.12", "90.58", "99.09", "1,986"]
         ),
     )
 
