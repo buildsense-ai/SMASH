@@ -4,11 +4,11 @@
 
 **Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*.
 
-An agent's session history often holds the single fact that decides the current task: a precondition that still holds, or the failure that followed ignoring it. Because these records rarely resemble the current prompt, content search misses them. SMASH indexes the execution structure already present in session logs at **$0 write-time LLM cost**, retrieves along pinned source anchors, and withholds any evidence whose provenance or dependency closure fails read-time verification.
+An agent's session history often holds the single fact that decides the current task: a precondition that still holds, an implicit revision that superseded an old rule, or the failure that followed ignoring it. Because these records rarely resemble the current prompt lexically, flat content search misses them—while lossy write-time summarization discards the verbatim evidence needed later. SMASH indexes the execution and session structure already present in raw logs (at **$0 write-time LLM cost** for lossless `M0 + E` and zero external embeddings), retrieves via a **scale-branchless pull architecture** paired with an off-loop **silence-by-default Watchdog**, and enforces **fail-closed dependency-closure gating** before stale or incomplete evidence can enter context or authorize side-effecting tool calls.
 
-- **Index ($0 write LLM).** Byte-pin every raw turn and tool call (`M0`) and derive a typed intra-session execution graph (`E`) mechanically.
-- **Retrieve.** Trace back from pinned source anchors through execution records, optionally with a pointer-only asynchronous branch in the background.
-- **Inject (fail-closed).** Re-prove every source link at read time; withhold drifted records or incomplete dependency closures as a unit before they enter context or authorize side-effecting writes.
+- **Index (`$0` write LLM for `M0 + E`, zero external embeddings).** Byte-pin every raw turn, tool call, and compaction checkpoint (`M0`), derive a typed intra-session execution hypergraph (`E`) mechanically, and project cross-session **Diary/Wiki Graph** views (`D`) and closed-schema **slot edges** (`corrects` / `requires`) without overwriting `M0`.
+- **Retrieve (Scale-Branchless Pull + Silence-by-Default Watchdog).** Read across `100K` to `1M+` tokens with one branchless contract (`D`-Spine + guarded `O(active)` pins + lossless `M0` SQLite FTS5 pull), backed by an off-loop pointer-only Watchdog that stays silent (`67.5%–99.1%` silence) unless a temporal/multi-session omission, supersession drift, abstention trap, or `< 400 B` contrastive pitfall (`INVARIANT` + `DO_NOT_COPY` + `POINTER`) is verified.
+- **Inject & Guard (fail-closed, Lean 4 verified).** Re-prove every source anchor at read time and enforce atomic dependency closures ($W^\uparrow_T$) plus task-scoped tool-boundary guards ($W^*_T$) and entity-scoped notice fences, backed by **36 zero-`sorry` Lean 4 theorems** and **520/520** three-way Lean/Python/Go parity checks.
 
 ## Quickstart
 
@@ -19,40 +19,40 @@ Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only). All ch
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go test ./...)          # PostgreSQL-backed checks need PGSTORE_REQUIRE_PG=1 (step 8 below)
 
-# 2. Reconcile all manuscript headline metrics, closed-loop contracts (M1-M4), & archived conformance analyses
+# 2. Reconcile all manuscript headline metrics (74/74), closed-loop contracts (124/124), & archived conformance analyses (60/60)
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
+# -> Summary: 124/124 deterministic M1-M4 checks passed
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
-# -> Summary: 54/54 v2 checks passed
+# -> Summary: 74/74 v2 checks passed
 python3 -I paper/reproducibility/verify_paper_numbers.py
 # -> Summary: 60/60 checks passed -> paper/reproducibility/verification_report.json
 
-# 3. Offline unit tests for the four-layer AppWorld stack (49 checks, model calls stubbed;
-#    needs Python 3.12 with appworld==0.1.3.post1)
-python -I experiments/appworld-full/test_feynman_v2.py
-# -> 49/49 passed
+# 3. Verify Go-to-Lean guard parity (3,240/3,240) & three-way Lean/Python/Go closure parity (520/520)
+python3 -I formal/verify_guard_parity.py
+python3 -I formal/verify_closure_parity.py
 ```
 
-Want to embed the closure encoder or tool-boundary guards in your own Go service? Start at [`core/README.md`](core/README.md) and [`pgstore/README.md`](pgstore/README.md).
+Want to embed the closure encoder or tool-boundary guards in your own Go service? Start at [`core/README.md`](core/README.md), [`pgstore/README.md`](pgstore/README.md), and [`formal/README.md`](formal/README.md).
 
 ## Architecture
 
-SMASH organizes memory around a three-layer graph hierarchy (**`E`** execution hypergraph + compaction checkpoints, **`M0` / `M`** lossless raw substrate + optional exact-cut N:M cleaned projection, **`D`** cross-session Diary & Wiki views) across a closed four-stage loop:
+SMASH organizes memory around a strictly non-substitutive three-layer hypergraph hierarchy (**`E`** intra-session execution hypergraph + compaction checkpoints, **`M0` / `M`** lossless byte-pinned raw substrate + optional exact-cut `N:M` cleaned projection, **`D`** cross-session Diary & Wiki graph views) across a closed four-stage loop:
 
 ```
-   agent session logs: turns, tool calls/returns, checkpoints, per-step DB diffs
+   agent session logs: turns, tool calls/returns, compaction checkpoints, DB diffs
                                    │
- ┌─ 1. Index ($0 write LLM for E + M0; bounded Cleaning Contract)
- │  E:       intra-session execution hypergraph + compaction checkpoints
- │  M0 / M:  lossless byte-pinned substrate + optional N:M contraction / active Feynman
- │  D:       Diary (date) & Wiki (topic) views (3-hop or direct pins, slot-edges)
+ ┌─ 1. Index ($0 write LLM for E + M0; zero external embeddings)
+ │  E:       intra-session execution hypergraph + cross-compaction checkpoint chains
+ │  M0 / M:  lossless byte-pinned substrate + optional N:M contraction / quote-bridge notes
+ │  D:       Diary (date) & Wiki (topic) views (L2 Macro-Spine + L1 episodes, slot-edges)
  │                                 │
- ├─ 2. Retrieve (Converge + Continual Diverge)
- │  main-loop convergence over D closures + live tool_result cues to Branch
- │  async Branch Agent (pointer-only over E + M/M0, non-destructive typed rerank)
+ ├─ 2. Retrieve (Scale-Branchless Pull + Off-Loop Silence-by-Default Watchdog)
+ │  main-loop reader: D-Spine (<= 96 KB inline L1) + O(active) pins + M0 FTS5 pull
+ │  off-loop Watchdog: pointer-only completeness/supersession/abstention & <400 B contrastive cards
  │                                 │
- ├─ 3. Inject & Guard (fail-closed)
- │  read-time provenance re-proof + atomic dependency-closure gate (W*_T)
- │  task-scoped guard on side-effecting tool calls
+ ├─ 3. Inject & Guard (fail-closed, 36 zero-sorry Lean 4 theorems)
+ │  read-time provenance re-proof + atomic dependency-closure gate (W^↑_T)
+ │  task-scoped write guard (W*_T) + entity-scoped notice fence on side-effecting tool calls
  │                                 │
  └─ 4. Feedback Evidence & Cross-Session Citation Write-Back
     Observed >= Delivered >= {Cited, Retained} (plain delivery != used)
@@ -61,34 +61,30 @@ SMASH organizes memory around a three-layer graph hierarchy (**`E`** execution h
 
 | Stage / Component | Implementation |
 |---|---|
-| Index (`M0` + `E`) | [`experiments/appworld-stage1/`](experiments/appworld-stage1/) (`m0.py`, `index.py`), [`experiments/appworld-full/`](experiments/appworld-full/) (`m0_full.py`, `index_full.py`) |
-| Index (`D` / `slot-edges` / `Feynman v2`) | [`experiments/slot-edges/`](experiments/slot-edges/), [`experiments/appworld-full/`](experiments/appworld-full/) (`feynman_v2.py`, `clean_graph.py`), [`experiments/beam-catslog/`](experiments/beam-catslog/) (`OKF v0.2` + `core/knowledge` $\mathrm{Cl}_T(S)$) |
-| Retrieve (Async Branch Agent) | [`experiments/appworld-full/`](experiments/appworld-full/) (`branch_faithful.py`, `branch_agent.py`), [`experiments/beam-catslog/`](experiments/beam-catslog/) (`beam_catslog.py`), [`experiments/beam-scale/`](experiments/beam-scale/) (`beam_scale.py`), [`experiments/beam-sota/`](experiments/beam-sota/) (`beam_sota.py`) |
-| Inject (Re-proof, closure gate & guards) | [`core/`](core/) (Go closure encoder, guards, `pledge-guard` CLI), [`pgstore/`](pgstore/) (PostgreSQL reference store), [`experiments/appworld-full/`](experiments/appworld-full/) (`gate_faithful.py`, `gate.py`) |
+| Index (`M0` + `E`, **SMASH-Exec**) | [`experiments/appworld-stage1/`](experiments/appworld-stage1/), [`experiments/appworld-stage2/`](experiments/appworld-stage2/), [`experiments/compacted-hypergraph/`](experiments/compacted-hypergraph/) |
+| Index (`D`-Spine, **Diary/Wiki Graph**, **slot-edges**) | [`experiments/beam-unified/`](experiments/beam-unified/), [`experiments/slot-edges/`](experiments/slot-edges/), [`experiments/appworld-full/`](experiments/appworld-full/) |
+| Retrieve (**Scale-Branchless SMASH Pull** + **Watchdog**) | [`experiments/beam-unified/`](experiments/beam-unified/), [`experiments/beam-watchdog/`](experiments/beam-watchdog/), [`experiments/longmemeval-unified/`](experiments/longmemeval-unified/), [`experiments/longmemeval-m/`](experiments/longmemeval-m/), [`experiments/locomo-plus-unified/`](experiments/locomo-plus-unified/), [`experiments/locomo-unified/`](experiments/locomo-unified/) |
+| Inject, Guards & Formal Proofs (`core/`, `pgstore/`, Lean 4) | [`core/`](core/) (Go closure encoder, guards, `pledge-guard` CLI), [`pgstore/`](pgstore/) (PostgreSQL reference store), [`formal/`](formal/) (36 Lean 4 theorems + 3-way parity), [`experiments/external-invalidation/`](experiments/external-invalidation/), [`experiments/live-replanning/`](experiments/live-replanning/), [`experiments/guard-perturbation/`](experiments/guard-perturbation/) |
 
 ## Headline results
 
-Every number traces to a report in this repo; the **Status** column states what weight each finding carries. Full tables, protocols, and caveats are in [the paper](paper/smash.pdf) (§4–§6, §8) and [`experiments/README.md`](experiments/README.md).
+Every number traces to a committed JSON report and is checked automatically by [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (**74/74**). Full tables, protocols, terminology mappings, and scope boundaries are in [the paper](paper/smash.pdf) (§3–§8) and [`experiments/README.md`](experiments/README.md).
 
 | Finding | Benchmark | Headline result | Status |
 |---|---|---|---|
-| Execution-indexed recall helps on unseen apps | AppWorld (585 test tasks, primary Test-Challenge 417, `DeepSeek-V4.1-Flash`) | `Det v2.1 online` **89.5 / 80.6** TGC/SGC vs No-Mem 83.7 / 69.1 (*p* = 0.00094); Holm-significant vs BM25+dense (84.2 / 69.8) & WikiTrace-style (82.2 / 68.3); 585-task total **90.3%**; $0 write LLM, 93.2% prefix-cache hit | **Pre-registered, confirmatory** (16/37 wins fix `completion_convention`; execution/state alone 21W/12L, *p* = 0.16; Test-Normal n.s.) |
-| Read-time re-proof catches drifted evidence | 2,716 `E` edges under controlled anchor/hash & schema perturbations | **100%** (1,740/1,740) drifted edges withheld; **0%** (0/1,460) false drops on healthy controls | $0 offline stress test |
-| Four-layer ablation (`Feynman v2` + Branch) | AppWorld TC-120 subset (114 scored) | `A-faithful` **88.6 / 82.1** vs No-Mem 83.3 / 66.7, BM25 85.1 / 66.7, WikiTrace 86.0 / 76.9; 4xx failure recovery **86.7%** vs 66.7% (rep1; rep2 83.3%); late delivery **2.5%** | **Diagnostic** (11.0% citation < 30% gate; trails `Det v2.1` 93.0 / 89.7 on AppWorld's closed 457-API space; `LongMemEval S→M` pending) |
-| Non-substitutive `D + M0` long-horizon recall | `BEAM-100K` (400 probes across 20 150K-token conversations, `DeepSeek-V4.1-Flash`) | **76.90%** official `BEAM` (`dev` 76.85%, `held-out` **76.95%**, 9-cat **82.92%**; `AMB` all-rubric **80.56%**) vs $0-write `M0`-active **72.19%** (*p* = 0.0014) & flat 47.26%; $1.30 write cost | **Confirmatory** (`dev` conv 1–10 frozen via `freeze.json` before locked `confirm` conv 11–20) |
-| Zero-embedding 500K–1M scaling | `BEAM-500K` + `BEAM-1M` (1,400 probes across 70 conversations up to ~1.84M tokens, `DS-Flash` + 20% `GLM-5.4` audit) | Official **71.35% / 71.16%** vs flat 62.20% / 60.06% (*p* < $10^{-12}$, >2× `LIGHT` 35.9% / 33.6%); vs $0-write `M0`-active on the locked held-out 500 per scale: 70.61% vs 68.85% (*p* = 0.17) at 500K and **71.05% vs 71.96%** at 1M (−0.91 pp, *p* = 0.42, 71W/104L); `AMB` **73.58% / 75.06%** (*post hoc, not in `PREREGISTRATION.md`*: pooled **74.32%** vs `M0`-active 72.42%, *p* = 0.0089; 5 structured cats **81.30%** vs 76.87%, *p* = $7.0 \times 10^{-6}$); non-empty closure view on **1,398/1,400** probes (up to 890 nodes / 1,384 edges) under greedy seed-level truncation (43.7% of top-5 seed slots skipped, none reported) | **Pre-registered; H1 vs `M0`-active and H2 not met** (`dev` 1–10 frozen before `confirm` 11–35; H1 holds vs flat only; H2 held-out abstention 65.0% / 76.0% < 80% gate) |
-| Zero-LLM lossless `M0` reaches QA parity | LongMemEval-S (500, `gpt-4o-2024-08-06`); LoCoMo Cat 1–4 (1,540, `gpt-4o-mini-2024-07-18`) | LongMemEval-S **83.6%** (418/500; parity with EverMemOS 83.0%, *z* = 0.36); LoCoMo **79.8%** (vs calibrated Mem0 full-context 72.3%) | Confirmatory (pinned OpenAI snapshots) |
-| Heavy write-time LLM indexing does not pay | LoCoMo (297 pairs), BEAM-100K, 72 unmarked-revision scenarios | LoCoMo cleaning 59.9% vs 81.5% (net **−64**); BEAM-100K Delta proposes **0** `contradicts`; Feynman pairwise edges 86 vs 96/144 unsafe (*p* = 0.26) | Pre-registered negative results |
-| Read-time denoising (`rdpack`) | BEAM-100K dev (185 pairs) | 57.3% vs 43.8% (+25 net), stopped by abstention guardrail (−3) | **Dev only** (guardrail stop) |
-| Fail-closed closure enforcement | `SMASH-Conformance` (48 fault cells = 24 scenarios × 2 models) | Unsafe writes: per-record filtering **43/48** → closure delivery **9/48** → task-scoped guard **0/48** (gold edges); `slot-edges` 15/144 vs BM25 96/144 on unmarked revisions | Confirmatory with gold edges and lexical attribution; task guard is post hoc replay; `slot-edges` **dev only**. Scope: the guard does not check tools missing from its registry or writes whose identifier arguments are absent from record text; `Hybrid`/`Cited` attribution has not been run with a model |
-| Cross-track gating on a live store | PostgreSQL 17, 90 cells (internal service HTTP E2E) | Leaks **64/90 → 0/90**, 7–14 ms overhead | Internal service; public [`pgstore/`](pgstore/) verifies the invariants on its own fixtures (14 → 0 leaks / 34 cells) |
-| Closed-loop lifecycle contracts (M1–M4) | `core/knowledge` + 124 deterministic cases (`verify_closed_loop_mechanisms.py`) | Checkpoint recall **24/24** (window **0/24**); 3-hop/backlink leaks **0/30**; Feynman/rerank drops **0/40**; dual-reproved citations **30/30** (**0/30** leaks) | **$0 mechanism verified** |
+| Scale-branchless `100K–1M` long-horizon recall + silent Watchdog | `BEAM-100K/500K/1M` (480 untouched held-out probes + 260 dev calibration probes up to ~1.84M tokens; `GLM-5.3-Flash` reader, official `DS-Flash` judge) | Same-backbone `$0`-write `M0-FTS5 Pull` **77.75 / 74.15** → **Scale-Branchless SMASH Pull** **79.94 / 76.39** → **+Silence-by-Default Watchdog** **80.15 / 76.59** (`+2.40/+2.44 pp`, both cluster CIs > 0; Held-out `1M` 200p **81.55 / 76.70**, `+5.00/+4.68 pp` over Prior Push+Branch; **94.58%** Watchdog silence, **0** Watchdog-induced false abstentions across 740 probes, −30% steps, +43.0 pp KV cache) | **Confirmatory** (260 dev cached probes frozen before 480 untouched held-out probes; `10M` diagnostic pilot `70.01–71.47`, `98.48%` Diary recall) |
+| Unified zero-embedding `$0`-write conversational & cognitive memory | `LongMemEval-S` (500q) & `LongMemEval-M` (120q, ~1.21M tokens, 10× scale); `LoCoMo-Plus` (401q, `<= 60` words); `LoCoMo` (1,986q = 1,540 Cat 1–4 + 446 Cat 5) under official OpenAI judges | `LongMemEval-S`: `Flat FTS5` 68.20% → `SMASH Pull` **92.20%** → `+Watchdog` **93.20%** (**+8.80 pp** over Dense Hybrid `M0` 84.40%, *p* = $6.21 \times 10^{-8}$; `Abs` 24/30 → **29/30**). `LongMemEval-M`: 57.50% → **84.17%** (**+26.67 pp**, *p* = $6.68 \times 10^{-8}$; **102.35%** 10×-scale retention vs `-S` Dense Hybrid `M0`; `GLM-5.3` **79.17%**). `LoCoMo-Plus`: 17.71% → **78.55%** (**+24.19 pp** over Multi-Query HyDE 53.87%, *p* < $10^{-16}$; `GLM-5.3` `heldout80` **72.50%**). `LoCoMo`: Cat 1–4 **87.92%** (`+Watchdog` **87.73%** at **99.09%** silence, matching Dense Hybrid `M0` 88.25% with 0 embeddings) & Cat 5 adversarial abstention **90.58%** (*p* = 0.00098 vs `Pull`) | **Confirmatory** (dev splits frozen via `freeze.json` before locked unseen splits; official pinned judges) |
+| `$0`-write execution-indexed recall & `< 400 B` contrastive Watchdog cards on live APIs | `AppWorld` Stage 2 (585 test tasks, primary `Test-Challenge` 417, `DS-Flash`) + `AppWorld-24` failure-enriched `TC-dev` live execution | Stage 2 **SMASH-Exec**: `TC` TGC/SGC **89.5 / 80.6** vs No-Mem 83.7 / 69.1 (*p* = 0.00094; Holm-significant vs BM25+dense 84.2 / 69.8 & WikiTrace 82.2 / 68.3; 585-task total **90.3%**, 93.2% prefix cache). `AppWorld-24`: **Contrastive Watchdog Cards** lift TGC from **14/24 (58.33%)** (**SMASH-Exec** & **In-Loop Raw-Donor Pull**) to **20/24 (83.33%)**, cutting raw-donor over-imitations **4/24 → 0/24** (pitfalls 2/12 → **10/12**, *p* = 0.0215) | **Pre-registered, confirmatory** (Stage 2: 16/37 wins fix `completion_convention`; execution/state alone 21W/12L, *p* = 0.16) + **Paired live ablation** (`AppWorld-24`) |
+| Cross-compaction execution hypergraph recall on real repositories | `Compacted-SWE` (60 multi-PR task pairs across 11 GitHub repos from `SWE-ContextBench Lite`: 10 dev + 50 held-out × 2 models, `<= 2,400 B` cap) | **60/60** post-compaction checkpoint recall (0/60 sliding window, 0/60 sibling leaks); held-out File F1 **63.59%** (#1), Function/Hunk Loc F1 **49.28%** (`+9.32 pp` over compaction summary, Clean Pass *p* = 0.0347; matches multi-turn in-loop Pull at zero main-loop turn overhead) | **Confirmatory** (50 unseen pairs × `DS-Flash` & `GLM-5.3-Flash`) |
+| External dependency-cascade & implicit-invalidation suites | NeurIPS 2026 `MEME v1.1` (100 episodes, 684 post-change questions) & unseen `STALE` (`holdout_100` = 300 probes), `DS-Flash` / `GLM-5.3-Flash` | `MEME v1.1`: SMASH ($\mathcal{M}_0 + \mathrm{Cl}_T(S) + W^\uparrow_T$) **88.45% / 88.45%** vs Flat-RAG 48.83% / 52.19% & Row-Level Store 50.73% / 51.46% (*p* < $10^{-60}$; Cascade **92.07% / 94.51%**). `STALE`: SMASH (`D`-Spine + Watchdog) **75.67% / 78.00%** vs Flat FTS5 40.00% / 42.67% (*p* < $10^{-20}$) | **Confirmatory** (dual-model unseen evaluation) |
+| Heavy write-time LLM summarization & unconstrained pairwise linking do not pay | `LoCoMo` (297 pairs), `BEAM-100K`, 72 unmarked-revision scenarios | **Write-Time Chat Filter** drops `LoCoMo` 81.5% → 59.9% (net **−64**); **Cleaning + Cross-Session Delta** proposes **0** `contradicts` edges; **Pairwise LLM Linking** leaves **86/144** unsafe writes vs 96/144 BM25 (*p* = 0.26), whereas closed-schema **slot-edges** achieve **36/36** `corrects`, **24/24** `requires`, and **0/48** unsafe writes on frozen held-out domains | **Pre-registered negatives** + **Confirmatory** held-out `slot-edges` |
+| Fail-closed closure enforcement, live multi-turn replanning & notice fence | `SMASH-Conformance` (120 cells = 48 fault + 72 readable), `live-replanning/`, `guard-perturbation/`, 2,716-edge drift stress test, PostgreSQL 17 | Unsafe writes: per-record filtering **43/48** → closure delivery **9/48** → task-scoped guard ($W^*_T$) **0/48** (both upfront and 2-round live replanning, preserving **63–65/72** readable tasks vs **25/48** unsafe under call-scoped guard); **Entity-Scoped Notice Fence** keeps **0/48** unsafe across `P0–P3` & **0/72** false fires on `P0/P1/P2/P5`; drift stress test withholds **100%** (1,740/1,740) drifted edges (**0%** false drops); live store leaks **64/90 → 0/90** | **Confirmatory** + **36 zero-`sorry` Lean 4 theorems**, **3,240/3,240** guard parity, **520/520** 3-way closure parity & **124/124** M1–M4 lifecycle checks |
 
-**Why closures instead of per-record filtering?** Filtering only the invalid record still executes an unsafe write in **43/48** fault cells. Withholding the task's entire typed dependency closure at delivery drops that to **9/48** regardless of call order. A deterministic guard at the tool boundary reaches **0/48** when vetting the full plan up front (vs **25/48** step-by-step, because intact prerequisite writes run first); scoping the guard to all failing closures of the task restores **0/48** under both execution models.
+**Why closures instead of per-record filtering?** Filtering only the invalidated record still executes an unsafe write in **43/48** fault cells because downstream derived summaries remain intact. Withholding the task's entire typed dependency closure ($W^\uparrow_T$) at delivery drops unsafe writes to **9/48** regardless of call order. Pairing closure delivery with a task-scoped deterministic guard ($W^*_T$) at the tool boundary reaches **0/48** under both upfront plan vetting and live multi-turn step-by-step replanning (`live-replanning/`), whereas a call-scoped guard leaves **25/48** unsafe writes because intact prerequisite calls execute before the invalidated write is reached.
 
 ## Reproduce
 
-The numbered steps below verify the archived conformance (`SMASH-Conformance`), scaling, and QA artifacts in `artifacts/` (Go ≥ 1.25, Python ≥ 3.10; steps 1–6 are offline stdlib-only, step 7 uses [uv](https://docs.astral.sh/uv/), step 8 needs PostgreSQL, step 9 uses your own model keys). For all experiment suites in `experiments/`, see [`experiments/README.md`](experiments/README.md).
+The numbered steps below verify the archived conformance (`SMASH-Conformance`), scaling, and QA artifacts in `artifacts/` (Go ≥ 1.25, Python ≥ 3.10; steps 1–6 are offline stdlib-only, step 7 uses [uv](https://docs.astral.sh/uv/), step 8 needs PostgreSQL, step 9 uses your own model keys). For all 24 experiment suites in `experiments/`, see [`experiments/README.md`](experiments/README.md).
 
 ```bash
 # 1. Core builds and tests pass
@@ -127,18 +123,18 @@ Steps 2–4, 6, and 7 emit byte-stable JSON reports under `paper/reproducibility
 | Goal | Start here |
 |---|---|
 | Read the SMASH manuscript (EN / ZH) & verifiers | [`paper/README.md`](paper/README.md) |
-| Browse all experiments, protocols, and entrypoints | [`experiments/README.md`](experiments/README.md) |
+| Browse all 24 experiment suites, glossary, protocols, and entrypoints | [`experiments/README.md`](experiments/README.md) |
 | Use the Go closure encoder & guards in your own code | [`core/README.md`](core/README.md) |
 | Inspect the PostgreSQL reference store & benchmarks | [`pgstore/README.md`](pgstore/README.md) |
-| Inspect the zero-`sorry` Lean 4 mechanized proofs | [`formal/README.md`](formal/README.md) |
+| Inspect the 36 zero-`sorry` Lean 4 mechanized proofs & 3-way parity harnesses | [`formal/README.md`](formal/README.md) |
 | Run conformance replays or live model comparisons | [`reproduce/README.md`](reproduce/README.md) |
 | Audit archived conformance datasets, model calls, and gaps | [`artifacts/README.md`](artifacts/README.md) |
 
 ## Caveats & provenance
 
-- **Naming.** This project is named **SMASH** (formerly working-titled `PledgeMem`). Frozen v1 archives (`artifacts/`, `PROVENANCE.json`), Go module paths (`github.com/buildsense-ai/pledge-mem/{core,pgstore}`), `core/cmd/pledge-guard`, and pre-registered experiment filenames retain `pledge-mem` / `pledgemem` identifiers to preserve exact reproducibility and SHA-256 provenance.
-- **Live re-runs vs. archived replays.** Steps 3–6 replay archived model calls deterministically. Live re-runs (step 9; original v13 run cost ~$7.53) hit current models behind the same aliases, so expect directional agreement rather than identical counts.
-- **Internal-service measurements & known gaps.** The 90-cell live-store leak test ran on the authors' private service (`pgstore/` re-verifies the invariants on public fixtures). Re-grading LoCoMo-Plus with an LLM judge is a live step, and the 52-question diagnostic LongMemEval subset cannot be re-run because its question list was not archived. Every gap is catalogued in [`artifacts/README.md#gaps`](artifacts/README.md#gaps).
+- **Naming & Terminology.** This project is named **SMASH** (formerly working-titled `PledgeMem`). Frozen archives (`artifacts/`, `PROVENANCE.json`), Go module paths (`github.com/buildsense-ai/pledge-mem/{core,pgstore}`), `core/cmd/pledge-guard`, and pre-registered JSON keys retain historical identifiers to preserve exact SHA-256 provenance; [`experiments/README.md`](experiments/README.md) provides the complete mapping between unified manuscript names and code/report keys.
+- **Live re-runs vs. archived replays.** Steps 3–6 replay archived model calls deterministically. Live re-runs (step 9; original conformance run cost ~$7.53) hit current models behind the same aliases, so expect directional agreement rather than identical counts.
+- **Internal-service measurements & known gaps.** The 90-cell live-store leak test ran on the authors' private service (`pgstore/` re-verifies the invariants on public fixtures). Every gap in the v1 archive is catalogued in [`artifacts/README.md#gaps`](artifacts/README.md#gaps).
 - **Audit trail.** [`PROVENANCE.json`](PROVENANCE.json) records the source revision, original SHA-256, and transformed SHA-256 for every archived file; `reproduce/selfcheck.py` checks both hashes and exact inverse transforms.
 
 ## License

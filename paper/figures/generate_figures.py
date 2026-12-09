@@ -326,7 +326,7 @@ def make_fig2_architecture():
     box(1.7, 30.4, 28.6, 6.2,
         r"Cleaned Memory Graph  $\mathcal{M}$  (opt.)",
         "Exact-cut N:M contraction; assert./cond./omit.\n"
-        "Active Feynman (question_index) + typed judg.",
+        "Active quote-bridge (question_index) + typed judg.",
         fc="#FBF6EE", ec=COLORS["ochre"], ls="--", title_color="#8C5311", title_size=5.55, sub_size=4.42)
 
     box(1.7, 21.4, 28.6, 6.0,
@@ -457,7 +457,7 @@ def make_fig3_index_tradeoff():
 
     # --- Panel a: Write-time compression hurts vs Read-time rdpack recovers ---
     benchmarks = [
-        "LoCoMo (n=297, 8 kB)\nWrite cleaning (C1, QA)",
+        "LoCoMo (n=297, 8 kB)\nWrite-time chat filter (QA)",
         "LoCoMo-Plus (n=80)\nIndex cards (8 kB cue rec.)",
         "BEAM-100K dev (n=185)\nRead-time rdpack (QA)",
     ]
@@ -553,7 +553,7 @@ def make_fig3_index_tradeoff():
         arrowprops=dict(arrowstyle="-", color=COLORS["slate_mid"], lw=0.6)
     )
     ax2.annotate(
-        "Feynman v1 pairwise ($15.64)\n86/144 (59.7%), 0.07 prec.\n(pre-reg., p = 0.26)",
+        "Pairwise LLM linking ($15.64)\n86/144 (59.7%), 0.07 prec.\n(pre-reg., p = 0.26)",
         xy=(15.64, 59.7), xytext=(12.5, 39.5),
         fontsize=5.9, fontweight="bold", color=COLORS["red"], ha="right", va="center",
         arrowprops=dict(arrowstyle="-|>,head_length=0.35,head_width=0.2",
@@ -595,7 +595,7 @@ def make_fig4_appworld():
         "No-Mem\n($0)",
         "BM25+dense\n($0.02)",
         "WikiTrace\n($0.58)",
-        "Det v2.1\n(SMASH, $0)",
+        "SMASH-Exec\n($0 write)",
     ]
     tgc = [83.7, 84.2, 82.2, 89.5]
     sgc = [69.1, 69.8, 68.3, 80.6]
@@ -647,15 +647,15 @@ def make_fig4_appworld():
                ncol=2, fontsize=5.9, handlelength=1.0, handletextpad=0.35, columnspacing=0.9)
     panel_label(ax1, "a", x=-0.18, y=1.12)
 
-    # --- Panel b: TC-114 Four-layer Feynman v2 + faithful Branch ablation (Dumbbell) ---
+    # --- Panel b: TC-114 Four-layer Episode-Rule + Pointer-Only Branch ablation (Dumbbell) ---
     abl_arms = [
-        "Det v2.1 (s2, 417-str.)*",
-        "A-faithful (Branch excl.)",
-        "fv2 llmclean (no Branch)",
-        "B-hybrid (Det + Branch)",
-        "WikiTrace (s2)",
-        "BM25+dense (s2)",
-        "No-Mem (s2)",
+        "SMASH-Exec (417-stream)*",
+        "Pointer-Only Branch",
+        "Episode-Rule Clean (no Br.)",
+        "SMASH-Exec + Pointer Br.",
+        "WikiTrace",
+        "BM25+dense",
+        "No-Mem",
     ]
     abl_tgc = [93.0, 88.6, 87.7, 86.8, 86.0, 85.1, 83.3]
     abl_sgc = [89.7, 82.1, 71.8, 74.4, 76.9, 66.7, 66.7]
@@ -856,8 +856,8 @@ def make_fig6_beam_external():
         gridspec_kw={"width_ratios": [1.02, 1.15], "wspace": 0.36}
     )
 
-    # --- Panel a: Virgin BEAM 100K / 500K / 1M Monotonic Same-Backbone Scaling ---
-    scales = ["100K\n(200p)", "500K H500\n(80p)", "1M HO10\n(200p)", "Pooled\n(480p)"]
+    # --- Panel a: Held-out BEAM 100K / 500K / 1M Monotonic Same-Backbone Scaling ---
+    scales = ["100K\n(200p)", "Held-out 500K\n(80p)", "Held-out 1M\n(200p)", "Pooled\n(480p)"]
     x1 = np.arange(len(scales))
     push_ds  = [80.43, 72.78, 76.55, 77.54]
     m0_glm   = [79.22, 73.83, 77.85, 77.75]
@@ -869,7 +869,7 @@ def make_fig6_beam_external():
 
     w1 = 0.20
     ax1.bar(x1 - 1.5 * w1, push_ds,  width=w1, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
-            label="Push/catslog (DS)", zorder=3)
+            label="Prior Push+Branch (DS)", zorder=3)
     ax1.bar(x1 - 0.5 * w1, m0_glm,   width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
             label=r"$\mathcal{M}_0$-FTS5 Pull (GLM)", zorder=3)
     ax1.bar(x1 + 0.5 * w1, pull_glm, width=w1, color=COLORS["blue"], edgecolor="white", lw=0.5,
@@ -888,7 +888,7 @@ def make_fig6_beam_external():
     ax1.set_xticklabels(scales, fontsize=6.15)
     ax1.set_ylim(66, 87.2)
     ax1.set_ylabel("Per-Item score (%)")
-    ax1.set_title("Virgin BEAM scaling (same-model lift *)", fontsize=7.3, fontweight="bold", pad=22)
+    ax1.set_title("Held-out BEAM scaling (same-model lift *)", fontsize=7.3, fontweight="bold", pad=22)
     despine(ax1)
     ax1.legend(loc="lower center", bbox_to_anchor=(0.48, 0.99), ncol=2,
                fontsize=5.35, handlelength=0.95, handletextpad=0.3, columnspacing=0.65)

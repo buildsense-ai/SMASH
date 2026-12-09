@@ -126,10 +126,17 @@ def check_manifest() -> dict:
 
 
 def build_bridge(tmp: pathlib.Path, rev: str) -> pathlib.Path:
-    """Lay out core/knowledge under the source module path so the archived bridge compiles unchanged."""
+    """Lay out archived core/knowledge files under the source module path so the archived bridge compiles unchanged."""
     src = tmp / rev
     kn = src / 'internal' / 'knowledge'
-    shutil.copytree(ROOT / 'core' / 'knowledge', kn)
+    kn.mkdir(parents=True, exist_ok=True)
+    m = json.loads((ROOT / 'PROVENANCE.json').read_text())
+    for f in m['files']:
+        if f['path'].startswith('core/knowledge/'):
+            rel = pathlib.Path(f['path']).relative_to('core/knowledge')
+            dst = kn / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / f['path'], dst)
     for g in kn.rglob('*.go'):
         g.write_bytes(invert('core_import_path', g.read_bytes()))
     if rev == 'd8613e7':
