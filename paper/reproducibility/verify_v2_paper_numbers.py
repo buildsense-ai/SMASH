@@ -444,6 +444,35 @@ def main() -> int:
         and "SearchFTS" in zh_tex,
     )
 
+    v.check(
+        "beam_unified_pull:package_and_en_zh_numbers",
+        (ROOT / "experiments/beam-unified/unified_core.py").exists()
+        and (ROOT / "experiments/beam-unified/unified_pull.py").exists()
+        and (ROOT / "experiments/beam-unified/test_unified.py").exists()
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in [
+                "experiments/beam-unified/",
+                "80.49",
+                "77.65",
+                "75.80",
+                "73.70",
+                "77.70",
+                "75.00",
+                "77.44",
+                "74.46",
+                "81.05",
+                "76.20",
+                "79.94",
+                "76.39",
+                "98.48",
+                "85.97",
+                "70.01--71.47",
+                "19.99",
+            ]
+        ),
+    )
+
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")
     if v.failed:
         for f in v.failed:
