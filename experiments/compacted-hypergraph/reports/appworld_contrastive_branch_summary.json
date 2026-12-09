@@ -1,0 +1,897 @@
+{
+  "experiment": "awc_pilot24",
+  "model": "catsco/deepseek-flash",
+  "bank": "m0sup_bank_r1 (train_90 + tc_hold_279 = 369 episodes)",
+  "slices": {
+    "fail_enriched_12": {
+      "n": 12,
+      "contrastive_pass": 10,
+      "contrastive_tgc": 83.33,
+      "contrastive_sgc": 50.0,
+      "det21_pass": 2,
+      "det21_tgc": 16.67,
+      "det21_sgc": 0.0,
+      "r56_raw_pull_pass": 4,
+      "r56_raw_pull_tgc": 33.33,
+      "r56_raw_pull_sgc": 25.0,
+      "vs_det21": {
+        "wins": [
+          "ce73d68_1",
+          "ce73d68_2",
+          "ce73d68_3",
+          "fddb6b6_1",
+          "fddb6b6_2",
+          "fddb6b6_3",
+          "7b97e6d_1",
+          "7b97e6d_3",
+          "6474048_2"
+        ],
+        "losses": [
+          "6474048_3"
+        ],
+        "net": 8,
+        "mcnemar_p": 0.0215,
+        "bootstrap_tgc_diff": {
+          "mean_a": 83.3333,
+          "mean_b": 16.6667,
+          "mean_diff": 66.6667,
+          "ci95_low": 25.0,
+          "ci95_high": 100.0
+        }
+      },
+      "vs_r56_raw_pull": {
+        "wins": [
+          "ce73d68_2",
+          "ce73d68_3",
+          "fddb6b6_1",
+          "fddb6b6_2",
+          "fddb6b6_3",
+          "7b97e6d_1",
+          "7b97e6d_3"
+        ],
+        "losses": [
+          "6474048_3"
+        ],
+        "net": 6,
+        "mcnemar_p": 0.0703,
+        "bootstrap_tgc_diff": {
+          "mean_a": 83.3333,
+          "mean_b": 33.3333,
+          "mean_diff": 50.0,
+          "ci95_low": 8.3333,
+          "ci95_high": 83.3333
+        }
+      }
+    },
+    "control_12": {
+      "n": 12,
+      "contrastive_pass": 10,
+      "contrastive_tgc": 83.33,
+      "contrastive_sgc": 50.0,
+      "det21_pass": 12,
+      "det21_tgc": 100.0,
+      "det21_sgc": 100.0,
+      "r56_raw_pull_pass": 10,
+      "r56_raw_pull_tgc": 83.33,
+      "r56_raw_pull_sgc": 75.0,
+      "vs_det21": {
+        "wins": [],
+        "losses": [
+          "b6d1f70_1",
+          "5238afc_2"
+        ],
+        "net": -2,
+        "mcnemar_p": 0.5,
+        "bootstrap_tgc_diff": {
+          "mean_a": 83.3333,
+          "mean_b": 100.0,
+          "mean_diff": -16.6667,
+          "ci95_low": -41.6667,
+          "ci95_high": 0.0
+        }
+      },
+      "vs_r56_raw_pull": {
+        "wins": [
+          "b6d1f70_2"
+        ],
+        "losses": [
+          "5238afc_2"
+        ],
+        "net": 0,
+        "mcnemar_p": 1.0,
+        "bootstrap_tgc_diff": {
+          "mean_a": 83.3333,
+          "mean_b": 83.3333,
+          "mean_diff": 0.0,
+          "ci95_low": -25.0,
+          "ci95_high": 25.0
+        }
+      }
+    },
+    "overall_24": {
+      "n": 24,
+      "contrastive_pass": 20,
+      "contrastive_tgc": 83.33,
+      "contrastive_sgc": 50.0,
+      "det21_pass": 14,
+      "det21_tgc": 58.33,
+      "det21_sgc": 50.0,
+      "r56_raw_pull_pass": 14,
+      "r56_raw_pull_tgc": 58.33,
+      "r56_raw_pull_sgc": 50.0,
+      "vs_det21": {
+        "wins": [
+          "ce73d68_1",
+          "ce73d68_2",
+          "ce73d68_3",
+          "fddb6b6_1",
+          "fddb6b6_2",
+          "fddb6b6_3",
+          "7b97e6d_1",
+          "7b97e6d_3",
+          "6474048_2"
+        ],
+        "losses": [
+          "6474048_3",
+          "b6d1f70_1",
+          "5238afc_2"
+        ],
+        "net": 6,
+        "mcnemar_p": 0.146,
+        "bootstrap_tgc_diff": {
+          "mean_a": 83.3333,
+          "mean_b": 58.3333,
+          "mean_diff": 25.0,
+          "ci95_low": 0.0,
+          "ci95_high": 50.0
+        }
+      },
+      "vs_r56_raw_pull": {
+        "wins": [
+          "ce73d68_2",
+          "ce73d68_3",
+          "fddb6b6_1",
+          "fddb6b6_2",
+          "fddb6b6_3",
+          "7b97e6d_1",
+          "7b97e6d_3",
+          "b6d1f70_2"
+        ],
+        "losses": [
+          "6474048_3",
+          "5238afc_2"
+        ],
+        "net": 6,
+        "mcnemar_p": 0.1094,
+        "bootstrap_tgc_diff": {
+          "mean_a": 83.3333,
+          "mean_b": 58.3333,
+          "mean_diff": 25.0,
+          "ci95_low": 0.0,
+          "ci95_high": 50.0
+        }
+      }
+    }
+  },
+  "over_imitation_summary": {
+    "contrastive_watchdog_count": 0,
+    "det21_count": 4,
+    "r56_raw_pull_count": 4,
+    "fddb6b6_over_imitation_cured": 3
+  },
+  "watchdog_telemetry": {
+    "total_cards_emitted": 20,
+    "tasks_with_cards": 17,
+    "silent_tasks_zero_cards": 7,
+    "silent_step_ratio": 0.7474,
+    "max_card_bytes": 334,
+    "card_byte_cap": 400,
+    "all_quotes_verbatim_verified": true,
+    "mean_steps": 16.17,
+    "stale_secret_reuse": 0,
+    "mask_placeholder_reuse": 0,
+    "gt_opens": 0
+  },
+  "ledger": {
+    "settled_usd": 2.276751,
+    "code_cap_usd": 2.6,
+    "owner_cap_usd": 2.8,
+    "within_code_cap": true,
+    "states": {
+      "settled": 2180,
+      "in_flight": 54,
+      "failed": 38
+    },
+    "by_phase_usd": {
+      "agent": 0.167577,
+      "study1_arm2_pull_query": 0.022082,
+      "study1_arm3_watchdog_branch": 0.101206,
+      "study1_main_arm0_summary": 0.453859,
+      "study1_main_arm1_unisolated_window": 0.394213,
+      "study1_main_arm2_lexical_pull": 0.472037,
+      "study1_main_arm3_smash_hypergraph_contrastive": 0.473173,
+      "study2_appworld_main": 0.155717,
+      "study2_watchdog_branch": 0.036885
+    },
+    "by_model_usd": {
+      "catsco/deepseek-flash": 2.118195,
+      "zai/glm-5.3-flash": 0.158556
+    },
+    "prompt_tokens": 12728509,
+    "cached_tokens": 0,
+    "completion_tokens": 3221166
+  },
+  "go_main_sha256": "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b",
+  "go_main_sha_ok": true,
+  "per_task": [
+    {
+      "task_id": "ce73d68_1",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 9,
+      "silent_steps": 7,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "reply_to_email",
+          "donor_episode": "s2_pledgemem_online_tc/af84964_1",
+          "card": "INVARIANT: gmail.reply_to_email(email_thread_id, email_id, body, email_addresses=[recipient_email]) for each unreplied thread older than 48h [quote: \"gmail.reply_to_email(body\"]\nDO_NOT_COPY: gmail.mark_thread_starred, gmail.mark_thread_unread; no unread/star clause in current task\nPOINTER: Turn 4888",
+          "turn_idx": 4888,
+          "bytes": 300,
+          "quote_verified": true,
+          "verified_quote": "gmail.reply_to_email(body",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.004248
+    },
+    {
+      "task_id": "ce73d68_2",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 12,
+      "silent_steps": 9,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "reply_to_email",
+          "donor_episode": "s2_pledgemem_online_tc/af84964_1",
+          "card": "INVARIANT: gmail.reply_to_email(email_thread_id, email_id, body, email_addresses=[recipient_email]) to reach the original recipient [quote: \"email_addresses=r[\"participants\"]\"]\nDO_NOT_COPY: gmail.mark_thread_starred, gmail.mark_thread_unread\nPOINTER: Turn 4888",
+          "turn_idx": 4888,
+          "bytes": 260,
+          "quote_verified": true,
+          "verified_quote": "email_addresses=r[\"participants\"]",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.005859
+    },
+    {
+      "task_id": "ce73d68_3",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 10,
+      "silent_steps": 7,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "reply_to_email",
+          "donor_episode": "s2_pledgemem_online_tc/af84964_1",
+          "card": "INVARIANT: gmail.reply_to_email(email_thread_id, email_id, body, email_addresses=[recipient_email]) for sent/outbox threads; skip already replied [quote: \"email_addresses=[...1]\"]\nDO_NOT_COPY: gmail.mark_thread_starred, gmail.mark_thread_unread (donor-only unread/starred requirement)\nPOINTER: Turn 4888",
+          "turn_idx": 4888,
+          "bytes": 303,
+          "quote_verified": true,
+          "verified_quote": "email_addresses=[...1]",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.004426
+    },
+    {
+      "task_id": "fddb6b6_1",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": true,
+      "over_imitated_r56": true,
+      "n_steps": 15,
+      "silent_steps": 8,
+      "watchdog_cards_emitted": 2,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "forward_email_thread",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: gmail.forward_email_thread(draft_not_send=True, email_addresses=[...]); then update_draft + send_email_from_draft to prefix the note to body [quote: \"draft_not_send=True\"]\nDO_NOT_COPY: upload_attachments_to_draft; donor's external PDF clause is absent from current task (no new file from file_system)\nPOINTER: Turn 4168",
+          "turn_idx": 4168,
+          "bytes": 330,
+          "quote_verified": true,
+          "verified_quote": "draft_not_send=True",
+          "repinned": false
+        },
+        {
+          "app": "gmail",
+          "api": "update_draft",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: gmail.forward_email_thread(draft_not_send=True); gmail.update_draft(body=prefix+original); gmail.send_email_from_draft [quote: \"body=new_body,\"]\nDO_NOT_COPY: gmail.upload_attachments_to_draft; file_system attachment path\nPOINTER: Turn 4174",
+          "turn_idx": 4174,
+          "bytes": 250,
+          "quote_verified": true,
+          "verified_quote": "body=new_body,",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.0043
+    },
+    {
+      "task_id": "fddb6b6_2",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": true,
+      "over_imitated_r56": true,
+      "n_steps": 21,
+      "silent_steps": 15,
+      "watchdog_cards_emitted": 2,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "forward_email_thread",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: gmail.forward_email_thread(email_thread_id, email_addresses=[manager], draft_not_send=True) + update_draft to prefix body note; no upload_attachmen... [quote: \"draft_not_send=True, email_addresses\"]\nDO_NOT_COPY: upload_attachments_to_draft; adding external file_system attachment absent from current task\nPOINTER: Turn 4168",
+          "turn_idx": 4168,
+          "bytes": 334,
+          "quote_verified": true,
+          "verified_quote": "draft_not_send=True, email_addresses",
+          "repinned": false
+        },
+        {
+          "app": "gmail",
+          "api": "update_draft",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: gmail.forward_email_thread(draft_not_send=True); gmail.update_draft(draft_id, body=note+\"\\n\\n\"+body); gmail.send_email_from_draft [quote: \"Would you mind splitting expenses?\"]\nDO_NOT_COPY: gmail.upload_attachments_to_draft (donor added file_system PDF; current task adds no new file)\nPOINTER: Turn 4174",
+          "turn_idx": 4174,
+          "bytes": 313,
+          "quote_verified": true,
+          "verified_quote": "Would you mind splitting expenses?",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.005281
+    },
+    {
+      "task_id": "fddb6b6_3",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": true,
+      "over_imitated_r56": true,
+      "n_steps": 18,
+      "silent_steps": 12,
+      "watchdog_cards_emitted": 2,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "forward_email_thread",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: forward_email_thread(email_thread_id, email_addresses=[...], draft_not_send=True)+update_draft+send_email_from_draft [quote: \"draft_not_send=True\"]\nDO_NOT_COPY: gmail.upload_attachments_to_draft; file_system attachment step (donor-only external PDF)\nPOINTER: Turn 4168",
+          "turn_idx": 4168,
+          "bytes": 279,
+          "quote_verified": true,
+          "verified_quote": "draft_not_send=True",
+          "repinned": false
+        },
+        {
+          "app": "gmail",
+          "api": "update_draft",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: forward_email_thread(draft_not_send=True) + update_draft(draft_id, body=prefixed_note) + send_email_from_draft [quote: \"Would you mind splitting expenses?\"]\nDO_NOT_COPY: upload_attachments_to_draft; external file_system PDF attachment\nPOINTER: Turn 4174",
+          "turn_idx": 4174,
+          "bytes": 264,
+          "quote_verified": true,
+          "verified_quote": "Would you mind splitting expenses?",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.00607
+    },
+    {
+      "task_id": "7b97e6d_1",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 12,
+      "silent_steps": 9,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "move_product_from_wish_list_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/77bcb81_1",
+          "card": "INVARIANT: amazon.move_product_from_wish_list_to_cart(product_id, quantity=...); clear_cart_first=True before amazon.place_order [quote: \"quantity=int(item[\"quantity\"])\"]\nDO_NOT_COPY: amazon.remove_promo_code_from_cart\nPOINTER: Turn 1655",
+          "turn_idx": 1655,
+          "bytes": 237,
+          "quote_verified": true,
+          "verified_quote": "quantity=int(item[\"quantity\"])",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.00545
+    },
+    {
+      "task_id": "7b97e6d_2",
+      "slice": "fail_enriched",
+      "contrastive_pass": false,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 10,
+      "silent_steps": 7,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "move_product_from_wish_list_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/77bcb81_1",
+          "card": "INVARIANT: amazon.move_product_from_wish_list_to_cart(product_id=..., quantity=...); check/clear unrelated cart items before placing order [quote: \"amazon.move_product_from_wish_list_to_cart\"]\nDO_NOT_COPY: remove_promo_code_from_cart; move all wishlist items without $500 budget check\nPOINTER: Turn 1655",
+          "turn_idx": 1655,
+          "bytes": 303,
+          "quote_verified": true,
+          "verified_quote": "amazon.move_product_from_wish_list_to_cart",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.004129
+    },
+    {
+      "task_id": "7b97e6d_3",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 17,
+      "silent_steps": 14,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "move_product_from_wish_list_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/77bcb81_1",
+          "card": "INVARIANT: clear unrelated cart items; move_product_from_wish_list_to_cart(product_id, quantity=...) then place_order within $600 [quote: \"quantity=int(item[\"quantity\"])\"]\nDO_NOT_COPY: amazon.remove_promo_code_from_cart; donor hardcoded quantity=4/2\nPOINTER: Turn 1655",
+          "turn_idx": 1655,
+          "bytes": 268,
+          "quote_verified": true,
+          "verified_quote": "quantity=int(item[\"quantity\"])",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.005503
+    },
+    {
+      "task_id": "6474048_1",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 29,
+      "silent_steps": 23,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "add_product_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/245cb43_1",
+          "card": "INVARIANT: amazon.add_product_to_cart(product_id=..., quantity=1) then place_order after verifying 4.2+ seller rating and countertop fit [quote: \"add_product_to_cart(product_id=376\"]\nDO_NOT_COPY: clear_cart_first=True (served donor wishlist clause absent here)\nPOINTER: Turn 1434",
+          "turn_idx": 1434,
+          "bytes": 279,
+          "quote_verified": true,
+          "verified_quote": "add_product_to_cart(product_id=376",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.008604
+    },
+    {
+      "task_id": "6474048_2",
+      "slice": "fail_enriched",
+      "contrastive_pass": true,
+      "det21_pass": false,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "WIN",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 18,
+      "silent_steps": 11,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "add_product_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/245cb43_1",
+          "card": "INVARIANT: amazon.add_product_to_cart(product_id, quantity=1); check seller rating >=4.5 and 6.3x6.3 dimensions first [quote: \"Buy me a dish rack from my amazon wishlist\"]\nDO_NOT_COPY: clear_cart_first=True (donor wishlist-only); show_payment_cards/show_addresses only when placing order\nPOINTER: Turn 1434",
+          "turn_idx": 1434,
+          "bytes": 306,
+          "quote_verified": true,
+          "verified_quote": "Buy me a dish rack from my amazon wishlist",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.005441
+    },
+    {
+      "task_id": "6474048_3",
+      "slice": "fail_enriched",
+      "contrastive_pass": false,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "LOSS",
+      "delta_vs_r56": "LOSS",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 17,
+      "silent_steps": 12,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "add_product_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/245cb43_2",
+          "card": "INVARIANT: amazon.add_product_to_cart(product_id, quantity) then amazon.place_order to complete the purchase [quote: \"cutting board from my amazon wishlist\"]\nDO_NOT_COPY: clear_cart_first=True (donor wishlist-only cart clearing not required by current task)\nPOINTER: Turn 1448",
+          "turn_idx": 1448,
+          "bytes": 276,
+          "quote_verified": true,
+          "verified_quote": "cutting board from my amazon wishlist",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.009034
+    },
+    {
+      "task_id": "b6d1f70_1",
+      "slice": "control",
+      "contrastive_pass": false,
+      "det21_pass": true,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "LOSS",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 25,
+      "silent_steps": 19,
+      "watchdog_cards_emitted": 0,
+      "watchdog_cards": [],
+      "pull_total": 0,
+      "cost_usd": 0.010136
+    },
+    {
+      "task_id": "b6d1f70_2",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": false,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "WIN",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 27,
+      "silent_steps": 21,
+      "watchdog_cards_emitted": 0,
+      "watchdog_cards": [],
+      "pull_total": 0,
+      "cost_usd": 0.014477
+    },
+    {
+      "task_id": "b6d1f70_3",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 27,
+      "silent_steps": 19,
+      "watchdog_cards_emitted": 0,
+      "watchdog_cards": [],
+      "pull_total": 0,
+      "cost_usd": 0.012002
+    },
+    {
+      "task_id": "96bf160_1",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 17,
+      "silent_steps": 13,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "forward_email_thread",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: gmail.forward_email_thread(email_thread_id=..., email_addresses=[all roommates], draft_not_send=False default); no body note, no new file attachment [quote: \"Created a draft to forward the entire\"]\nDO_NOT_COPY: draft_not_send=True; update_draft; upload_attachments_to_draft; send_email_from_draft\nPOINTER: Turn 4168",
+          "turn_idx": 4168,
+          "bytes": 326,
+          "quote_verified": true,
+          "verified_quote": "Created a draft to forward the entire",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.010315
+    },
+    {
+      "task_id": "96bf160_2",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 13,
+      "silent_steps": 9,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "forward_email_thread",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: gmail.forward_email_thread(email_thread_id=<id>, email_addresses=[...], draft_not_send=False) \u2014 send directly, no body edit [quote: \"forward the entire email thread\"]\nDO_NOT_COPY: draft_not_send=True, update_draft, send_email_from_draft, upload_attachments_to_draft (donor's note+file add)\nPOINTER: Turn 4168",
+          "turn_idx": 4168,
+          "bytes": 321,
+          "quote_verified": true,
+          "verified_quote": "forward the entire email thread",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.009229
+    },
+    {
+      "task_id": "96bf160_3",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 18,
+      "silent_steps": 14,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "gmail",
+          "api": "forward_email_thread",
+          "donor_episode": "s2_pledgemem_online_tc/4ac4a8d_2",
+          "card": "INVARIANT: gmail.forward_email_thread(email_thread_id=<id>, email_addresses=[all_roommates], draft_not_send=False) \u2014 send immediately, no body edit [quote: \"email_thread_id=47821\"]\nDO_NOT_COPY: draft_not_send=True, update_draft, upload_attachments_to_draft (donor-only note prefix + file_system attachment)\nPOINTER: Turn 4168",
+          "turn_idx": 4168,
+          "bytes": 327,
+          "quote_verified": true,
+          "verified_quote": "email_thread_id=47821",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.007302
+    },
+    {
+      "task_id": "5238afc_1",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 14,
+      "silent_steps": 12,
+      "watchdog_cards_emitted": 0,
+      "watchdog_cards": [],
+      "pull_total": 0,
+      "cost_usd": 0.002765
+    },
+    {
+      "task_id": "5238afc_2",
+      "slice": "control",
+      "contrastive_pass": false,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "LOSS",
+      "delta_vs_r56": "LOSS",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 17,
+      "silent_steps": 14,
+      "watchdog_cards_emitted": 0,
+      "watchdog_cards": [],
+      "pull_total": 0,
+      "cost_usd": 0.012149
+    },
+    {
+      "task_id": "5238afc_3",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": true,
+      "over_imitated_r56": true,
+      "n_steps": 12,
+      "silent_steps": 10,
+      "watchdog_cards_emitted": 0,
+      "watchdog_cards": [],
+      "pull_total": 0,
+      "cost_usd": 0.003922
+    },
+    {
+      "task_id": "9bf2c8a_1",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 9,
+      "silent_steps": 8,
+      "watchdog_cards_emitted": 0,
+      "watchdog_cards": [],
+      "pull_total": 0,
+      "cost_usd": 0.001081
+    },
+    {
+      "task_id": "9bf2c8a_2",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 11,
+      "silent_steps": 9,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "move_product_from_wish_list_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/07bb666_2",
+          "card": "INVARIANT: amazon.move_product_from_wish_list_to_cart(product_id, quantity=item quantity) once per wishlist watch; no rating filter [quote: \"Move all products with over 3.7 rating\"]\nDO_NOT_COPY: rating>3.7 subset selection; hardcoded quantity=2\nPOINTER: Turn 1347",
+          "turn_idx": 1347,
+          "bytes": 263,
+          "quote_verified": true,
+          "verified_quote": "Move all products with over 3.7 rating",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.002211
+    },
+    {
+      "task_id": "9bf2c8a_3",
+      "slice": "control",
+      "contrastive_pass": true,
+      "det21_pass": true,
+      "r56_raw_pull_pass": true,
+      "delta_vs_det21": "TIE",
+      "delta_vs_r56": "TIE",
+      "over_imitated_contrastive": false,
+      "over_imitated_det21": false,
+      "over_imitated_r56": false,
+      "n_steps": 10,
+      "silent_steps": 8,
+      "watchdog_cards_emitted": 1,
+      "watchdog_cards": [
+        {
+          "app": "amazon",
+          "api": "move_product_from_wish_list_to_cart",
+          "donor_episode": "s2_pledgemem_online_tc/07bb666_2",
+          "card": "INVARIANT: amazon.move_product_from_wish_list_to_cart(product_id=..., quantity=int(item['quantity'])) per cart item; quantity optional but pass each sofa's ow... [quote: \"move_product_from_wish_list_to_cart(product_id\"]\nDO_NOT_COPY: rating>3.7 wishlist filter; hardcoded quantity=2; access_token arg only if needed\nPOINTER: Turn 1347",
+          "turn_idx": 1347,
+          "bytes": 333,
+          "quote_verified": true,
+          "verified_quote": "move_product_from_wish_list_to_cart(product_id",
+          "repinned": false
+        }
+      ],
+      "pull_total": 0,
+      "cost_usd": 0.001781
+    }
+  ]
+}

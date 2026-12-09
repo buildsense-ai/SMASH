@@ -263,7 +263,7 @@ def main() -> int:
     )
     v.check(
         "beam_100k:in_en_and_zh_tex",
-        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "54/54"]),
+        all(tok in en_tex and tok in zh_tex for tok in ["76.90", "76.95", "80.56", "72.19", "47.26", "82.92", "1.30", "0.0014", "63/63"]),
     )
 
     beam_scale = load_json("experiments/beam-scale/reports/paper_scale_summary.json")
@@ -470,6 +470,132 @@ def main() -> int:
                 "70.01--71.47",
                 "19.99",
             ]
+        ),
+    )
+
+    # 10. Three-way executable closure & W_up <= W_star gate parity (Lean 4 vs Python vs Go)
+    v.check(
+        "formal_closure_parity:520_three_way",
+        (ROOT / "formal/LeanClosureCli.lean").exists()
+        and (ROOT / "formal/verify_closure_parity.py").exists()
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["formal/verify_closure_parity.py", "520/520", "153", "lean-closure-cli"]
+        ),
+    )
+
+    # 11. Section 5.1: Compacted-SWE (60 real GitHub PR hypergraphs, 100 unseen held-out evals) & AppWorld-24 Contrastive Watchdog
+    chg = load_json("experiments/compacted-hypergraph/reports/compacted_hypergraph_summary.json")
+    chg_ho = chg["heldout_50_pooled_both_models_100"]
+    v.check(
+        "compacted_swe:real_pr_hypergraph_and_heldout_100",
+        chg["dataset_summary"]["total_pairs"] == 60
+        and chg["dataset_summary"]["heldout_pairs"] == 50
+        and chg["dataset_summary"]["zero_leakage_pass"] is True
+        and chg["hypergraph_structural_verification"]["cross_compaction_checkpoint_recall"] == "60/60"
+        and chg["hypergraph_structural_verification"]["post_compaction_window_direct_recall"] == "0/60"
+        and chg["hypergraph_structural_verification"]["parallel_sibling_false_inclusions"] == "0/60"
+        and chg_ho["complete_pair_model_units"] == 100
+        and v.close(chg_ho["arms"]["arm3_smash_hypergraph_contrastive"]["file_f1_pct"], 63.59, 0.01)
+        and v.close(chg_ho["arms"]["arm3_smash_hypergraph_contrastive"]["combined_loc_f1_pct"], 49.28, 0.01)
+        and v.close(chg_ho["arms"]["arm0_summary"]["combined_loc_f1_pct"], 39.96, 0.01)
+        and v.close(chg_ho["paired_comparisons"]["arm3_vs_arm0_summary"]["strict_clean_pass_mcnemar_p"], 0.0347, 1e-4)
+        and chg_ho["arms"]["arm3_smash_hypergraph_contrastive"]["card_telemetry"]["all_quotes_verified"] is True
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["Compacted-SWE", "60/60", "63.59", "49.28", "39.96", "0.0347"]
+        ),
+    )
+
+    awc = load_json("experiments/compacted-hypergraph/reports/appworld_contrastive_branch_summary.json")
+    v.check(
+        "appworld_contrastive_24:over_imitation_cured",
+        awc["go_main_sha_ok"] is True
+        and awc["slices"]["overall_24"]["contrastive_pass"] == 20
+        and awc["slices"]["overall_24"]["det21_pass"] == 14
+        and awc["slices"]["overall_24"]["r56_raw_pull_pass"] == 14
+        and awc["slices"]["fail_enriched_12"]["contrastive_pass"] == 10
+        and awc["slices"]["fail_enriched_12"]["det21_pass"] == 2
+        and awc["slices"]["fail_enriched_12"]["r56_raw_pull_pass"] == 4
+        and v.close(awc["slices"]["fail_enriched_12"]["vs_det21"]["mcnemar_p"], 0.0215, 1e-4)
+        and awc["over_imitation_summary"]["contrastive_watchdog_count"] == 0
+        and awc["over_imitation_summary"]["r56_raw_pull_count"] == 4
+        and awc["watchdog_telemetry"]["all_quotes_verbatim_verified"] is True
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["20/24", "83.33", "10/12", "0.0215", "0/24"]
+        ),
+    )
+
+    # 12. Section 5.2: BEAM Same-Backbone M0-FTS5 Pull & Silence-by-Default Watchdog (480 virgin probes)
+    bw = load_json("experiments/beam-watchdog/reports/beam_watchdog_summary.json")
+    bw_p = bw["virgin_480_pooled"]["arms"]
+    bw_1m = bw["virgin_by_scale"]["1m"]["arms"]
+    v.check(
+        "beam_watchdog:same_backbone_virgin_480",
+        bw["signatures"]["go_main_ok"] is True
+        and bw["dev_gate"]["hard_dev_gate_pass"] is True
+        and bw["dev_gate"]["watchdog_induced_false_abstention_rate_pct"] == 0.0
+        and v.close(bw_p["m0_fts5_pull_glm"]["per_item"], 77.75, 0.01)
+        and v.close(bw_p["m0_fts5_pull_glm"]["official"], 74.15, 0.01)
+        and v.close(bw_p["smash_pull_glm"]["per_item"], 79.94, 0.01)
+        and v.close(bw_p["smash_pull_glm"]["official"], 76.39, 0.01)
+        and v.close(bw_p["smash_pull_plus_watchdog_glm"]["per_item"], 80.15, 0.01)
+        and v.close(bw_p["smash_pull_plus_watchdog_glm"]["official"], 76.59, 0.01)
+        and bw_p["smash_pull_plus_watchdog_glm"]["false_abstention_count"] == bw_p["smash_pull_glm"]["false_abstention_count"]
+        and v.close(bw["virgin_480_pooled"]["watchdog_trigger_stats"]["silent_pct"], 94.58, 0.01)
+        and v.close(bw_1m["m0_fts5_pull_glm"]["per_item"], 77.85, 0.01)
+        and v.close(bw_1m["smash_pull_plus_watchdog_glm"]["per_item"], 81.55, 0.01)
+        and v.close(bw_1m["smash_pull_plus_watchdog_glm"]["official"], 76.70, 0.01)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["experiments/beam-watchdog/", "77.75", "74.15", "80.15", "76.59", "81.55", "76.70", "94.58"]
+        ),
+    )
+
+    # 13. Section 6.2: External Third-Party Cascade & Implicit-Invalidation Suites (MEME v1.1 & STALE)
+    meme = load_json("experiments/external-invalidation/reports/meme_v11_summary.json")
+    meme_ds = meme["models"]["catsco/deepseek-flash"]["arms"]
+    meme_glm = meme["models"]["zai/glm-5.3-flash"]["arms"]
+    v.check(
+        "external_meme_v11:684_dual_model",
+        meme["n_episodes"] == 100
+        and meme["n_after_questions"] == 684
+        and meme["trivial_pass_filter_enabled"] is True
+        and meme["zero_leakage_verified"] is True
+        and meme["go_main_sha256_ok"] is True
+        and v.close(meme_ds["substitutive_flat_rag"]["overall_filtered_acc"], 0.4883, 1e-4)
+        and v.close(meme_ds["row_level_store"]["overall_filtered_acc"], 0.5073, 1e-4)
+        and v.close(meme_ds["smash_d_closure"]["overall_filtered_acc"], 0.8845, 1e-4)
+        and v.close(meme_ds["smash_d_closure"]["by_category"]["Cas"]["filtered_acc"], 0.9207, 1e-4)
+        and v.close(meme_ds["smash_d_closure"]["by_category"]["Abs"]["filtered_acc"], 0.9417, 1e-4)
+        and v.close(meme_glm["substitutive_flat_rag"]["overall_filtered_acc"], 0.5219, 1e-4)
+        and v.close(meme_glm["row_level_store"]["overall_filtered_acc"], 0.5146, 1e-4)
+        and v.close(meme_glm["smash_d_closure"]["overall_filtered_acc"], 0.8845, 1e-4)
+        and v.close(meme_glm["smash_d_closure"]["by_category"]["Cas"]["filtered_acc"], 0.9451, 1e-4)
+        and v.close(meme_glm["smash_d_closure"]["by_category"]["Abs"]["filtered_acc"], 0.9167, 1e-4)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["MEME v1.1", "88.45", "48.83", "50.73", "92.07", "94.51", "94.17", "91.67"]
+        ),
+    )
+
+    stale = load_json("experiments/external-invalidation/reports/stale_summary.json")
+    st_ds = stale["models"]["catsco/deepseek-flash"]["arms"]
+    st_glm = stale["models"]["zai/glm-5.3-flash"]["arms"]
+    v.check(
+        "external_stale:300_unseen_dual_model",
+        stale["n_instances"] == 100
+        and stale["n_probes"] == 300
+        and stale["zero_leakage_verified"] is True
+        and stale["go_main_sha256_ok"] is True
+        and v.close(st_ds["flat_m0_fts5_rag"]["overall_acc"], 0.40, 1e-4)
+        and v.close(st_ds["smash_d_spine_watchdog"]["overall_acc"], 0.7567, 1e-4)
+        and v.close(st_glm["flat_m0_fts5_rag"]["overall_acc"], 0.4267, 1e-4)
+        and v.close(st_glm["smash_d_spine_watchdog"]["overall_acc"], 0.78, 1e-4)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["experiments/external-invalidation/", "75.67", "78.00", "40.00", "42.67", "fig6_beam_external.pdf"]
         ),
     )
 

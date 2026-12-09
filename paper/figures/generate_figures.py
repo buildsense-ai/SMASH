@@ -8,6 +8,7 @@ Outputs (in paper/figures/):
   - fig3_index_tradeoff.pdf / .png
   - fig4_appworld.pdf / .png
   - fig5_enforcement_scaling.pdf / .png
+  - fig6_beam_external.pdf / .png
 
 All numbers are taken verbatim from paper/smash.tex and paper/smash_zh.tex.
 """
@@ -239,7 +240,7 @@ def make_fig1_overview():
 
     box(55.0, 2.4, 22.8, 9.2,
         "All-or-nothing withhold",
-        r"Whole $\mathrm{Cl}_T(S) \subseteq W^*_T$" + "\n+ Branch gate blocks siblings",
+        r"Gate: $W^{\uparrow}_T$  |  Act: $W^*_T$" + "\n+ Cross-track blocks siblings",
         fc=COLORS["red_light"], ec=COLORS["red"], lw=0.85, title_color="#9E2A20")
 
     box(81.2, 2.4, 21.0, 9.2,
@@ -311,8 +312,8 @@ def make_fig2_architecture():
                     zorder=6)
 
     # Three stage swimlanes above the closed-loop write-back & metabolism band
-    lane(0.6,  10.2, 30.8, 39.0, "1. Index", "$0 native + opt. LLM", "#F6FAF9", COLORS["teal"])
-    lane(34.4, 10.2, 32.8, 39.0, "2. Retrieve", "Converge + Diverge", "#F5F7FB", COLORS["blue"])
+    lane(0.6,  10.2, 30.8, 39.0, "1. Index", "$0 native + non-sub.", "#F6FAF9", COLORS["teal"])
+    lane(34.4, 10.2, 32.8, 39.0, "2. Retrieve", "Pull + Watchdog", "#F5F7FB", COLORS["blue"])
     lane(70.2, 10.2, 33.2, 39.0, "3. Inject & Guard", "Fail-closed", "#FDF7F6", COLORS["red"])
 
     # --- Stage 1: Index & Continual Learning (E -> M0 -> M -> D) ---
@@ -347,20 +348,20 @@ def make_fig2_architecture():
     arrow(16.0, 36.9, 16.0, 39.1, color=COLORS["ochre"], lw=0.80,
           label="3-hop / direct pin", lx=23.6, ly=38.0, lsize=4.45)
 
-    # --- Stage 2: Retrieve (Main Agent vs Async Branch + Multi-Turn Loop) ---
+    # --- Stage 2: Retrieve (Scale-Branchless Pull + Silence-by-Default Watchdog Branch) ---
     p_main = FancyBboxPatch(
         (35.6, 34.4), 30.4, 10.8,
         boxstyle="round,pad=0.20,rounding_size=0.85",
         facecolor="white", edgecolor=COLORS["charcoal"], linewidth=0.85, zorder=3
     )
     ax.add_patch(p_main)
-    ax.text(50.8, 42.9, "Main Agent  (Converge, in-loop)", ha="center", va="center",
-            fontsize=5.75, fontweight="bold", color=COLORS["charcoal"], zorder=4)
+    ax.text(50.8, 42.9, "Main Agent: Scale-Branchless Pull (in-loop)", ha="center", va="center",
+            fontsize=5.15, fontweight="bold", color=COLORS["charcoal"], zorder=4)
     ax.text(50.8, 38.2,
-            r"Queries $\mathcal{D}$ closures (Diary/Wiki) or direct $\mathcal{E}/\mathcal{M}_0$" + "\n"
-            "Streams new tool_results as cues to Branch\n"
+            r"Step-0 map: $\mathcal{D}$-Spine + $O(\mathrm{active})$ Pins (or direct $\mathcal{E}$)" + "\n"
+            r"Pulls turn-atomic $\mathcal{M}_0$ (ReadReceipt, FTS5, $\mathrm{Cl}_T(S)$)" + "\n"
             "Consumes verified context & judges applicability",
-            ha="center", va="center", fontsize=4.55, color=COLORS["muted"], linespacing=1.24, zorder=4)
+            ha="center", va="center", fontsize=4.28, color=COLORS["muted"], linespacing=1.24, zorder=4)
 
     p_branch = FancyBboxPatch(
         (35.6, 12.0), 30.4, 15.0,
@@ -368,18 +369,18 @@ def make_fig2_architecture():
         facecolor=COLORS["blue_light"], edgecolor=COLORS["blue"], linewidth=0.85, zorder=3
     )
     ax.add_patch(p_branch)
-    ax.text(50.8, 24.6, "Async Recall Branch (Diverge, off-loop)", ha="center", va="center",
-            fontsize=5.65, fontweight="bold", color=COLORS["blue"], zorder=4)
+    ax.text(50.8, 24.6, "Watchdog Branch: Silence-by-Default (off-loop)", ha="center", va="center",
+            fontsize=5.00, fontweight="bold", color=COLORS["blue"], zorder=4)
     ax.text(50.8, 17.5,
-            "Seeds: pinned anchors + live tool_result cues\n"
+            "Triggers: write-prep/4xx, unverified premise, unread batch\n"
             + r"1) $\mathcal{E}$ & checkpoint backtrack (sibling-isolated)" + "\n"
-            + r"2) $\mathcal{M}/\mathcal{M}_0$ subgraph expand   3) Content search" + "\n"
-            "Typed rerank (orders only, 0 drops; <2.5% late)",
-            ha="center", va="center", fontsize=4.48, color=COLORS["muted"], linespacing=1.25, zorder=4)
+            + r"2) $\mathcal{M}/\mathcal{M}_0$ scratchpad audit   3) Premise/cascade check" + "\n"
+            "<400 B contrastive card / pointer (92–95% silent)",
+            ha="center", va="center", fontsize=4.15, color=COLORS["muted"], linespacing=1.25, zorder=4)
 
-    # Anchor + live tool_result cue handoff from Main to Branch
+    # Anchor + live trigger cue handoff from Main to Branch
     arrow(50.8, 34.1, 50.8, 27.3, color=COLORS["blue"], lw=0.88, ls="--",
-          label="pinned anchors + live cues", lx=50.8, ly=30.7, lsize=4.55)
+          label="pins + trigger cues", lx=50.8, ly=30.7, lsize=4.55)
 
     # Links from Stage 1 -> Stage 2
     arrow(30.6, 42.4, 35.3, 41.2, color=COLORS["ochre"], lw=0.82)
@@ -395,13 +396,13 @@ def make_fig2_architecture():
 
     box(71.7, 29.8, 30.2, 6.6,
         r"2. Fail-Closed Closure  $\mathrm{Cl}_T(S)$",
-        r"All-or-nothing BFS; failing union $\to W^*_T$",
+        r"All-or-nothing BFS; $W^{\uparrow}_T \subseteq W^*_T$",
         fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.65, sub_size=4.5)
 
     box(71.7, 21.0, 30.2, 6.6,
-        r"3. Cross-Track Gate  ($\notin W^*_T$)",
-        "Blocks siblings of withheld closures & stale turns",
-        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.65, sub_size=4.5)
+        r"3. Cross-Track & Agg. Gate  ($\notin W^{\uparrow}_T$)",
+        "Blocks faulted-closure siblings & count leakage",
+        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.55, sub_size=4.5)
 
     box(71.7, 11.8, 30.2, 7.0,
         "4. Pack & Task-Scoped Tool Guard",
@@ -846,6 +847,101 @@ def make_fig5_enforcement_scaling():
     save_fig(fig, "fig5_enforcement_scaling")
 
 
+# ---------------------------------------------------------------------------
+# Figure 6: Virgin BEAM 100K-1M Scaling & Third-Party MEME v1.1 / STALE
+# ---------------------------------------------------------------------------
+def make_fig6_beam_external():
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(6.75, 2.72),
+        gridspec_kw={"width_ratios": [1.02, 1.15], "wspace": 0.36}
+    )
+
+    # --- Panel a: Virgin BEAM 100K / 500K / 1M Monotonic Same-Backbone Scaling ---
+    scales = ["100K\n(200p)", "500K H500\n(80p)", "1M HO10\n(200p)", "Pooled\n(480p)"]
+    x1 = np.arange(len(scales))
+    push_ds  = [80.43, 72.78, 76.55, 77.54]
+    m0_glm   = [79.22, 73.83, 77.85, 77.75]
+    pull_glm = [80.49, 75.80, 81.05, 79.94]
+    wd_glm   = [80.49, 75.80, 81.55, 80.15]
+
+    ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax1.set_axisbelow(True)
+
+    w1 = 0.20
+    ax1.bar(x1 - 1.5 * w1, push_ds,  width=w1, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
+            label="Push/catslog (DS)", zorder=3)
+    ax1.bar(x1 - 0.5 * w1, m0_glm,   width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
+            label=r"$\mathcal{M}_0$-FTS5 Pull (GLM)", zorder=3)
+    ax1.bar(x1 + 0.5 * w1, pull_glm, width=w1, color=COLORS["blue"], edgecolor="white", lw=0.5,
+            label="SMASH Pull (GLM)", zorder=3)
+    b_wd = ax1.bar(x1 + 1.5 * w1, wd_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,
+                   label="Pull + Watchdog (GLM)", zorder=3)
+
+    lift_labels = ["+1.3*", "+2.0*", "+3.7*", "+2.4*"]
+    for xi, rect, val, dl in zip(x1, b_wd, wd_glm, lift_labels):
+        ax1.text(rect.get_x() + rect.get_width() / 2, val + 0.45, f"{val + 1e-6:.1f}",
+                 ha="center", va="bottom", fontsize=5.55, fontweight="bold", color=COLORS["teal"])
+        ax1.text(xi + 0.5 * w1, val + 2.35, dl,
+                 ha="center", va="bottom", fontsize=5.35, fontweight="bold", color=COLORS["blue"])
+
+    ax1.set_xticks(x1)
+    ax1.set_xticklabels(scales, fontsize=6.15)
+    ax1.set_ylim(66, 87.2)
+    ax1.set_ylabel("Per-Item score (%)")
+    ax1.set_title("Virgin BEAM scaling (same-model lift *)", fontsize=7.3, fontweight="bold", pad=22)
+    despine(ax1)
+    ax1.legend(loc="lower center", bbox_to_anchor=(0.48, 0.99), ncol=2,
+               fontsize=5.35, handlelength=0.95, handletextpad=0.3, columnspacing=0.65)
+    panel_label(ax1, "a", x=-0.20, y=1.14)
+
+    # --- Panel b: Third-Party MEME v1.1 (NeurIPS'26, 684q) & STALE (300p) ---
+    groups = [
+        "MEME\nAll (DS)",
+        "MEME\nAll (GLM)",
+        "MEME\nCas (DS)",
+        "MEME\nAbs (DS)",
+        "STALE\n(DS)",
+        "STALE\n(GLM)",
+    ]
+    x2 = np.arange(len(groups))
+    flat_vals = [48.83, 52.19, 23.78, 2.50,  40.00, 42.67]
+    row_vals  = [50.73, 51.46, 1.83,  0.00,  np.nan, np.nan]
+    sm_vals   = [88.45, 88.45, 92.07, 94.17, 75.67, 78.00]
+
+    ax2.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax2.set_axisbelow(True)
+
+    for i in range(len(groups)):
+        if not np.isnan(row_vals[i]):
+            w2 = 0.25
+            ax2.bar(x2[i] - w2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
+                    label="Flat / Sub.-RAG" if i == 0 else "", zorder=3)
+            ax2.bar(x2[i],      row_vals[i],  width=w2, color=COLORS["ochre"], edgecolor="white", lw=0.5,
+                    label=r"Row-Level (no $\mathrm{Cl}_T$)" if i == 0 else "", zorder=3)
+            ax2.bar(x2[i] + w2, sm_vals[i],   width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5,
+                    label=r"SMASH ($\mathrm{Cl}_T$ + $W^{\uparrow}_T$ / WD)" if i == 0 else "", zorder=3)
+            ax2.text(x2[i] + w2, sm_vals[i] + 1.2, f"{sm_vals[i]:.1f}",
+                     ha="center", va="bottom", fontsize=5.55, fontweight="bold", color=COLORS["teal"])
+        else:
+            w2 = 0.30
+            ax2.bar(x2[i] - w2 / 2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5, zorder=3)
+            ax2.bar(x2[i] + w2 / 2, sm_vals[i],   width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5, zorder=3)
+            ax2.text(x2[i] + w2 / 2, sm_vals[i] + 1.2, f"{sm_vals[i]:.1f}",
+                     ha="center", va="bottom", fontsize=5.55, fontweight="bold", color=COLORS["teal"])
+
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels(groups, fontsize=5.75)
+    ax2.set_ylim(0, 108)
+    ax2.set_ylabel("Accuracy (%)")
+    ax2.set_title("External MEME v1.1 (NeurIPS'26) & STALE", fontsize=7.3, fontweight="bold", pad=22)
+    despine(ax2)
+    ax2.legend(loc="lower center", bbox_to_anchor=(0.48, 0.99), ncol=2,
+               fontsize=5.35, handlelength=0.95, handletextpad=0.3, columnspacing=0.65)
+    panel_label(ax2, "b", x=-0.18, y=1.14)
+
+    save_fig(fig, "fig6_beam_external")
+
+
 if __name__ == "__main__":
     setup_nature_style()
     make_fig1_overview()
@@ -853,4 +949,5 @@ if __name__ == "__main__":
     make_fig3_index_tradeoff()
     make_fig4_appworld()
     make_fig5_enforcement_scaling()
+    make_fig6_beam_external()
     print("All figures generated successfully.")

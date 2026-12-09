@@ -4,7 +4,7 @@
 
 基于 **Lean 4（`v4.36.0`）** 对 **SMASH** 核心离散理论（会话超图可见性、必披露闭包最小不动点、深度 16 溯源重证、有界去重 BFS 全有或全无交付与反向完备充要条件、跨轨门控 $W^*_T$、任务级工具边界守卫顺序无关性）及四项架构演进优化进行零外部依赖的机器检验形式化证明（对应 [`paper/smash_zh.tex`](../paper/smash_zh.tex) 第 2–3 节与 [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。
 
-全部 6 个模块共 **36 条定理**仅依赖 Lean 4 标准库（无需下载 `mathlib`），**零 `sorry`**、**零自定义 `axiom`**；同时提供 [`lean-guard`](LeanGuardCli.lean) CLI 可执行程序，在 `AgentAction-Bench v13` 全部 **3,240/3,240** 个真实归档评测上与 Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) 实现逐项 0 偏差对拍。
+全部 6 个模块共 **36 条定理**仅依赖 Lean 4 标准库（无需下载 `mathlib`），**零 `sorry`**、**零自定义 `axiom`**；同时提供 [`lean-guard`](LeanGuardCli.lean) 与 [`lean-closure-cli`](LeanClosureCli.lean) CLI 可执行程序，分别在 `AgentAction-Bench v13` 全部 **3,240/3,240** 个真实归档评测上与 Go [`core/cmd/pledge-guard`](../core/cmd/pledge-guard) 实现逐项 0 偏差对拍，以及在 **520/520** 个图实例（含 153 个严格 $W^\uparrow_T \subsetneq W^*_T$ 见证）上与 Python [`closure_bfs_py`](../experiments/beam-unified/unified_core.py) 和 Go [`core/guard`](../core/guard/guard.go) 实现三方集合精确闭包与门控 0 偏差对拍（[`verify_closure_parity.py`](verify_closure_parity.py)）。
 
 36 条定理中 **30 条为一般性定律**，**6 条为构造性见证**——在固定测试实例上（经 `decide` 或显式存在量词）证明的反例或分离结论：`searchPostLimit_can_false_empty`, `rowLevel_leaks_while_closureAware_blocks`, `rowLevelCount_leaks_faulted_closure_siblings`, `dependency_guard_order_dependent`, `polarized_eliminates_bridge_contagion`, `entryManifest_eliminates_same_day_false_drop`。这些见证说明某种失效模式确实存在，或某一设计在具体存储上可避免它，并非全称量化的不变式。
 
@@ -18,6 +18,7 @@ mise install                            # 首次安装 Lean 4.36.0 工具链
 mise exec -- lake build                 # 编译全部 6 个证明模块与 `lean-guard` CLI
 mise exec -- lake test                  # 核验全部 36 条定理签名、#print axioms 公理审计与内置测试
 python3 -I verify_guard_parity.py       # 跑通 3,240/3,240 归档用例 Lean `lean-guard` vs Go `pledge-guard` 差分对拍
+python3 -I verify_closure_parity.py     # 跑通 520/520 图实例 Lean vs Python vs Go 三方闭包与 W_up <= W_star 对拍
 ```
 
 ## 论文命题 — Go/SQL 实现 — Lean 4 定理映射
@@ -55,5 +56,5 @@ python3 -I verify_guard_parity.py       # 跑通 3,240/3,240 归档用例 Lean `
 
 ## 适用边界说明
 
-1. **函数式规范验证 + 3,240 用例差分对拍**：Lean 模块证明的是 Go/SQL 参考实现的纯函数式规范模型，但**并非完全同构**：`Closure.lean` 不含 `supersedes` 边类型，而 `pgstore` 的 `stage` 会像 `corrects` 一样沿出入两个方向跟随 `supersedes`；Lean 中 `supersedes` 仅出现在前沿商集（`Optimizations.lean`）内。Lean 门控谓词 `inWithheldStar`（自身闭包失效，`W_up`）与守卫的 `withheldSet`（所有失效闭包之并，`W_union`）是不同集合，目前尚无桥接定理。Lean 与代码之间唯一的机械化联系是下述守卫对拍（仅词法归因）；闭包、门控、检索与计数的 SQL↔Lean 对应仅为人工审计（[`THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。此外， [`verify_guard_parity.py`](verify_guard_parity.py) 在全部 3,240 个归档评测上交叉验证编译后的 `lean-guard` 与 Go `pledge-guard` 行为 100% 一致；PostgreSQL `REPEATABLE READ` 隔离与 SHA-256 抗碰撞性作为显式环境前提建模。
+1. **函数式规范验证 + 3,240 用例守卫对拍 + 520 用例三方闭包/门控对拍**：Lean 模块证明的是 Go/SQL/Python 参考实现的纯函数式规范模型。[`verify_guard_parity.py`](verify_guard_parity.py) 在全部 3,240 个归档评测上交叉验证编译后的 `lean-guard` 与 Go `pledge-guard` 行为 100% 一致；[`verify_closure_parity.py`](verify_closure_parity.py) 在 520 个含环、菱形、多修订及故障图实例（含 153 个严格 $W^\uparrow_T \subsetneq W^*_T$ 见证）上交叉验证编译后的 [`LeanClosureCli.lean`](LeanClosureCli.lean)（`lean-closure-cli`）、Python `beam-unified` `Runtime.closure_bfs_py` 与 Go `core/guard` 行为 100% 一致（0 偏差）；检索与计数的 SQL↔Lean 对应审计见 [`THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)。PostgreSQL `REPEATABLE READ` 隔离与 SHA-256 抗碰撞性作为显式环境前提建模。
 2. **经验结论归属实验复现**：`AppWorld`、`LongMemEval`、`LoCoMo` 的准确率提升及 LLM 自动建边 $F_1$ 属于统计实证结论，由 [`reproduce/`](../reproduce/) 与 [`experiments/`](../experiments/) 验证。
