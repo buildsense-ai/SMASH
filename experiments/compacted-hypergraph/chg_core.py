@@ -38,7 +38,7 @@ SWECTX_CACHE_PATH = RUN_DIR / "swectx_lite_raw_cache.json"
 SWECTX_DIR = ROOT / "runs" / "bench-recon" / "swectx"
 CLBENCH_PY = ROOT / "runs" / "cl-bench" / ".venv" / "bin" / "python"
 
-GO_MAIN = ROOT / "experiments" / "beam-catslog" / "cmd" / "catslog-graph" / "main.go"
+GO_MAIN = ROOT / "experiments" / "beam-unified" / "cmd" / "catslog-graph" / "main.go"
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 
 CODE_CAP = 2.60

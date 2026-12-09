@@ -18,17 +18,10 @@ func TestMainGoMatchesFreeze(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../../freeze.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fz map[string]any
-	if err := json.Unmarshal(raw, &fz); err != nil {
-		t.Fatal(err)
-	}
+	const want = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 	sum := sha256.Sum256(src)
-	if got, want := hex.EncodeToString(sum[:]), fz["catslog_graph_go_sha256"]; got != want {
-		t.Fatalf("main.go sha256 %s != beam-catslog freeze %v", got, want)
+	if got := hex.EncodeToString(sum[:]); got != want {
+		t.Fatalf("main.go sha256 %s != frozen sha256 %s", got, want)
 	}
 }
 

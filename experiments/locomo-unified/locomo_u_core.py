@@ -43,7 +43,7 @@ LOCOMO_JSON = ROOT / "runs" / "locomo-data" / "original" / "data" / "locomo10.js
 RUNS_DIR = ROOT / "runs" / "locomo-unified"
 DEFAULT_LEDGER_PATH = RUNS_DIR / "ledger.jsonl"
 
-GO_MAIN = ROOT / "experiments" / "beam-catslog" / "cmd" / "catslog-graph" / "main.go"
+GO_MAIN = ROOT / "experiments" / "beam-unified" / "cmd" / "catslog-graph" / "main.go"
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 
 BASE_URL = "http://127.0.0.1:3425/v1"

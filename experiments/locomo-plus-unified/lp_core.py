@@ -46,7 +46,7 @@ DATA_PLUS = ROOT / "runs" / "locomo-data" / "plus" / "data" / "locomo_plus.json"
 BUILD_CONV_DIR = ROOT / "runs" / "locomo-data" / "plus" / "data"
 PROMPT_PY = ROOT / "runs" / "locomo-data" / "plus" / "evaluation_framework" / "task_eval" / "prompt.py"
 
-SPLIT_JSON = ROOT / "experiments" / "tier1-sota" / "plus_sota_split.json"
+SPLIT_JSON = HERE / "plus_sota_split.json"
 HELDOUT_JSON = ROOT / "artifacts" / "pledgemem-bench" / "results" / "locomo-plus" / "branch-only-80-thinking" / "heldout-ids.json"
 
 STEP7_GRADES_PATH = ROOT / "runs" / "official-parity" / "grades_locomo_plus_401_gpt4o.jsonl"
@@ -54,7 +54,7 @@ PLUS_V2_TEST281_GRADES_PATH = ROOT / "runs" / "plus-v2" / "grades_concrete_test2
 PLUS_V2_DEV40_GRADES_PATH = ROOT / "runs" / "plus-v2" / "grades_concrete_dev40.jsonl"
 PLUS_V2_HELDOUT80_GRADES_PATH = ROOT / "runs" / "plus-v2" / "grades_concrete_heldout80.jsonl"
 
-GO_MAIN = ROOT / "experiments" / "beam-catslog" / "cmd" / "catslog-graph" / "main.go"
+GO_MAIN = ROOT / "experiments" / "beam-unified" / "cmd" / "catslog-graph" / "main.go"
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 
 RUN_DIR = ROOT / "runs" / "locomo-plus-unified"

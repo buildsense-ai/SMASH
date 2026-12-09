@@ -33,7 +33,7 @@ LEDGER_PATH = RUNS_DIR / "ledger_ext.jsonl"
 CACHE_DIR = RUNS_DIR / "cache"
 REPORTS_DIR = HERE / "reports"
 
-GO_MAIN = ROOT / "experiments" / "beam-catslog" / "cmd" / "catslog-graph" / "main.go"
+GO_MAIN = ROOT / "experiments" / "beam-unified" / "cmd" / "catslog-graph" / "main.go"
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 
 CODE_CAP = 3.40

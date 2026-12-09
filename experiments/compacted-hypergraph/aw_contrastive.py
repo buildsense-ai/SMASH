@@ -31,7 +31,7 @@ from typing import Any
 
 import chg_core as core
 
-AW_U_DIR = core.ROOT / "experiments" / "appworld-unified"
+AW_U_DIR = core.HERE
 S1_DIR = core.ROOT / "experiments" / "appworld-stage1"
 S2_DIR = core.ROOT / "experiments" / "appworld-stage2"
 BEAM_U_DIR = core.ROOT / "experiments" / "beam-unified"

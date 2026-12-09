@@ -24,7 +24,7 @@ ROOT = HERE.parents[1]
 
 S1_DIR = ROOT / "experiments" / "appworld-stage1"
 S2_DIR = ROOT / "experiments" / "appworld-stage2"
-M0SUP_DIR = ROOT / "experiments" / "appworld-m0sup"
+M0SUP_DIR = HERE
 BEAM_U_DIR = ROOT / "experiments" / "beam-unified"
 
 DATA_SRC = ROOT / "runs" / "bench-recon" / "appworld-check" / "data"
@@ -42,7 +42,7 @@ HARD_CAP = 0.75
 CODE_STOP = 0.65
 RESERVE = 0.02
 
-GO_MAIN = ROOT / "experiments" / "beam-catslog" / "cmd" / "catslog-graph" / "main.go"
+GO_MAIN = ROOT / "experiments" / "beam-unified" / "cmd" / "catslog-graph" / "main.go"
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 
 # Exact 24 stratified TC-dev pilot tasks (Carbon R55b §4.2 / R56 brief)

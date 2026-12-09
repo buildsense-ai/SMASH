@@ -38,7 +38,7 @@ RUN_S = RUN_DIR / "scale"
 RES_DIR = RUN_DIR / "results"
 REPORT_DIR = HERE / "reports"
 
-GO_MAIN = ROOT / "experiments" / "beam-catslog" / "cmd" / "catslog-graph" / "main.go"
+GO_MAIN = ROOT / "experiments" / "beam-unified" / "cmd" / "catslog-graph" / "main.go"
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 
 CODE_CAP = 4.20
@@ -759,10 +759,8 @@ def _ensure_backends() -> tuple[object, object]:
             return _BACKENDS["bc"], _BACKENDS["bsc"]
         for d in (RUN_C, RUN_S, RES_DIR):
             d.mkdir(parents=True, exist_ok=True)
-        bc = _load_mod("wd_bc", ROOT / "experiments" / "beam-catslog" / "beam_catslog.py")
-        bsc = _load_mod("wd_bsc", ROOT / "experiments" / "beam-scale" / "beam_scale.py")
-        bc.RUN, bsc.RUN, bsc.bc.RUN = RUN_C, RUN_S, RUN_C
-        bc.WORKERS = bsc.WORKERS = bsc.bc.WORKERS = WORKERS
+        bio = _load_mod("wd_beam_judge_io", HERE / "beam_judge_io.py")
+        bc, bsc = bio.build_backends(RUN_C, RUN_S, WORKERS)
         fes = list({id(f): f for f in (bc.fe, bsc.fe, bsc.bc.fe)}.values())
         for fe in fes:
             _patch_fe(fe)

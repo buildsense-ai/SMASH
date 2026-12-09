@@ -259,14 +259,14 @@ def make_fig1_overview():
 # Figure 2: SMASH Three-Stage Architecture Overview (Nature Schematic)
 # ---------------------------------------------------------------------------
 def make_fig2_architecture():
-    fig, ax = plt.subplots(figsize=(6.75, 3.35))
+    fig, ax = plt.subplots(figsize=(6.75, 2.85))
     ax.set_xlim(0, 104)
-    ax.set_ylim(0, 50)
+    ax.set_ylim(8.8, 50)
     ax.axis("off")
 
     def box(x, y, w, h, title, subtitle="", fc="white", ec=COLORS["charcoal"],
             lw=0.75, title_color=COLORS["charcoal"], sub_color=COLORS["muted"],
-            title_size=6.1, sub_size=5.15, ls="-", rounding=0.9):
+            title_size=6.0, sub_size=5.0, ls="-", rounding=0.9):
         p = FancyBboxPatch(
             (x, y), w, h,
             boxstyle=f"round,pad=0.22,rounding_size={rounding}",
@@ -290,12 +290,12 @@ def make_fig2_architecture():
         )
         ax.add_patch(p)
         ax.text(x + 1.2, y + h - 2.0, header, ha="left", va="center",
-                fontsize=7.2, fontweight="bold", color=COLORS["charcoal"], zorder=2)
+                fontsize=7.0, fontweight="bold", color=COLORS["charcoal"], zorder=2)
         ax.text(x + w - 1.2, y + h - 2.0, tag, ha="right", va="center",
-                fontsize=5.6, fontweight="bold", color=tag_color, zorder=2)
+                fontsize=5.5, fontweight="bold", color=tag_color, zorder=2)
 
     def arrow(x1, y1, x2, y2, color=COLORS["charcoal"], lw=0.85, ls="-", rad=0.0,
-              label="", lx=None, ly=None, lcolor=None, lsize=5.0):
+              label="", lx=None, ly=None, lcolor=None, lsize=4.9):
         arr = FancyArrowPatch(
             (x1, y1), (x2, y2),
             connectionstyle=f"arc3,rad={rad}",
@@ -311,137 +311,94 @@ def make_fig2_architecture():
                     bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.92),
                     zorder=6)
 
-    # Three stage swimlanes above the closed-loop write-back & metabolism band
-    lane(0.6,  10.2, 30.8, 39.0, "1. Index", "$0 native + non-sub.", "#F6FAF9", COLORS["teal"])
-    lane(34.4, 10.2, 32.8, 39.0, "2. Retrieve", "Pull + Watchdog", "#F5F7FB", COLORS["blue"])
-    lane(70.2, 10.2, 33.2, 39.0, "3. Inject & Guard", "Fail-closed", "#FDF7F6", COLORS["red"])
+    lane(0.6,  9.6, 30.8, 39.6, r"1. Construct  $\mathcal{H}=(\mathcal{M}_0,\mathcal{E},\mathcal{D})$", "Non-substitutive", "#F6FAF9", COLORS["teal"])
+    lane(34.4, 9.6, 32.8, 39.6, "2. Traverse", "Pull + Watchdog", "#F5F7FB", COLORS["blue"])
+    lane(70.2, 9.6, 33.2, 39.6, "3. Enforce", "Fail-closed (Lean 4)", "#FDF7F6", COLORS["red"])
 
-    # --- Stage 1: Index & Continual Learning (E -> M0 -> M -> D) ---
-    box(1.7, 39.4, 28.6, 6.0,
-        r"Diary / Wiki Graph  $\mathcal{D}$",
-        "Date Diary & topic Wiki; inbound backlinks\n"
-        + r"3-hop / direct pins; $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", title_size=5.65, sub_size=4.45)
+    # --- Stage 1: Session Hypergraph H = (M0, E, D) ---
+    box(1.7, 36.2, 28.6, 8.6,
+        r"Cross-Session Hypergraph  $\mathcal{D}$",
+        "Date Diary & Topic Wiki Spine (L2 / L1)\n"
+        + r"Closed-schema slot-edges: $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", title_size=5.65, sub_size=4.55)
 
-    box(1.7, 30.4, 28.6, 6.2,
-        r"Cleaned Memory Graph  $\mathcal{M}$  (opt.)",
-        "Exact-cut N:M contraction; assert./cond./omit.\n"
-        "Active quote-bridge (question_index) + typed judg.",
-        fc="#FBF6EE", ec=COLORS["ochre"], ls="--", title_color="#8C5311", title_size=5.55, sub_size=4.42)
-
-    box(1.7, 21.4, 28.6, 6.0,
+    box(1.7, 23.6, 28.6, 8.4,
         r"Lossless Substrate  $\mathcal{M}_0$",
-        "Canonical turns, byte offsets & SHA-256\nIdempotent redaction ($0 write LLM)",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"], title_size=5.65, sub_size=4.5)
+        "Immutable turns, byte spans & SHA-256\nZero write-time LLM, zero embeddings",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"], title_size=5.65, sub_size=4.55)
 
-    box(1.7, 11.4, 28.6, 7.0,
-        r"Session Hypergraph $\mathcal{E}$ + Checkpoints",
+    box(1.7, 11.0, 28.6, 8.6,
+        r"Execution Hypergraph  $\mathcal{E}$",
         r"$h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$, sibling isolation" + "\n"
-        "Checkpoint: summary + last_message_ref",
-        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"], title_size=5.45, sub_size=4.45)
+        "Compaction checkpoints (last_message_ref)",
+        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"], title_size=5.55, sub_size=4.5)
 
-    # Strictly one-way upward derivation arrows
-    arrow(16.0, 18.7, 16.0, 21.1, color=COLORS["teal"], lw=0.80,
-          label="mechanical ($0)", lx=23.4, ly=19.9, lsize=4.45)
-    arrow(16.0, 27.7, 16.0, 30.1, color=COLORS["ochre"], lw=0.80, ls="--",
-          label="N:M contraction", lx=23.5, ly=28.9, lsize=4.45)
-    arrow(16.0, 36.9, 16.0, 39.1, color=COLORS["ochre"], lw=0.80,
-          label="3-hop / direct pin", lx=23.6, ly=38.0, lsize=4.45)
+    arrow(16.0, 19.9, 16.0, 23.3, color=COLORS["teal"], lw=0.82,
+          label="mechanical ($0)", lx=23.4, ly=21.6, lsize=4.5)
+    arrow(16.0, 32.3, 16.0, 35.9, color=COLORS["ochre"], lw=0.82,
+          label="byte-pinned anchors", lx=23.6, ly=34.1, lsize=4.5)
 
-    # --- Stage 2: Retrieve (Scale-Branchless Pull + Silence-by-Default Watchdog Branch) ---
+    # --- Stage 2: Traverse (In-loop Pull + Off-loop Watchdog) ---
     p_main = FancyBboxPatch(
-        (35.6, 34.4), 30.4, 10.8,
+        (35.6, 33.4), 30.4, 11.6,
         boxstyle="round,pad=0.20,rounding_size=0.85",
         facecolor="white", edgecolor=COLORS["charcoal"], linewidth=0.85, zorder=3
     )
     ax.add_patch(p_main)
-    ax.text(50.8, 42.9, "Main Agent: Scale-Branchless Pull (in-loop)", ha="center", va="center",
-            fontsize=5.15, fontweight="bold", color=COLORS["charcoal"], zorder=4)
-    ax.text(50.8, 38.2,
+    ax.text(50.8, 42.6, "In-Loop: Scale-Branchless Hypergraph Pull", ha="center", va="center",
+            fontsize=5.2, fontweight="bold", color=COLORS["charcoal"], zorder=4)
+    ax.text(50.8, 37.3,
             r"Step-0 map: $\mathcal{D}$-Spine + $O(\mathrm{active})$ Pins (or direct $\mathcal{E}$)" + "\n"
-            r"Pulls turn-atomic $\mathcal{M}_0$ (ReadReceipt, FTS5, $\mathrm{Cl}_T(S)$)" + "\n"
-            "Consumes verified context & judges applicability",
-            ha="center", va="center", fontsize=4.28, color=COLORS["muted"], linespacing=1.24, zorder=4)
+            r"Pulls turn-atomic $\mathcal{M}_0$ (SQLite FTS5, ReadReceipt, $\mathrm{Cl}_T(S)$)" + "\n"
+            "Zero scale conditionals from 100K to 1.8M+ tokens",
+            ha="center", va="center", fontsize=4.35, color=COLORS["muted"], linespacing=1.25, zorder=4)
 
     p_branch = FancyBboxPatch(
-        (35.6, 12.0), 30.4, 15.0,
+        (35.6, 11.2), 30.4, 15.8,
         boxstyle="round,pad=0.20,rounding_size=0.85",
         facecolor=COLORS["blue_light"], edgecolor=COLORS["blue"], linewidth=0.85, zorder=3
     )
     ax.add_patch(p_branch)
-    ax.text(50.8, 24.6, "Watchdog Branch: Silence-by-Default (off-loop)", ha="center", va="center",
-            fontsize=5.00, fontweight="bold", color=COLORS["blue"], zorder=4)
-    ax.text(50.8, 17.5,
-            "Triggers: write-prep/4xx, unverified premise, unread batch\n"
-            + r"1) $\mathcal{E}$ & checkpoint backtrack (sibling-isolated)" + "\n"
-            + r"2) $\mathcal{M}/\mathcal{M}_0$ scratchpad audit   3) Premise/cascade check" + "\n"
-            "<400 B contrastive card / pointer (92–95% silent)",
-            ha="center", va="center", fontsize=4.15, color=COLORS["muted"], linespacing=1.25, zorder=4)
+    ax.text(50.8, 24.5, "Off-Loop: Silence-by-Default Watchdog", ha="center", va="center",
+            fontsize=5.15, fontweight="bold", color=COLORS["blue"], zorder=4)
+    ax.text(50.8, 17.2,
+            "Silent on 68–99% of steps; fires only on verified gaps:\n"
+            + r"1) $\mathcal{E}$ checkpoint & sibling-isolated backtracking" + "\n"
+            + "2) Unverified conversational premise / unread update\n"
+            + "3) <400 B Contrastive Card (INVARIANT + DO_NOT_COPY)",
+            ha="center", va="center", fontsize=4.22, color=COLORS["muted"], linespacing=1.26, zorder=4)
 
-    # Anchor + live trigger cue handoff from Main to Branch
-    arrow(50.8, 34.1, 50.8, 27.3, color=COLORS["blue"], lw=0.88, ls="--",
-          label="pins + trigger cues", lx=50.8, ly=30.7, lsize=4.55)
+    arrow(50.8, 33.1, 50.8, 27.3, color=COLORS["blue"], lw=0.88, ls="--",
+          label="anchors + cues", lx=50.8, ly=30.2, lsize=4.55)
 
-    # Links from Stage 1 -> Stage 2
-    arrow(30.6, 42.4, 35.3, 41.2, color=COLORS["ochre"], lw=0.82)
-    arrow(30.6, 33.5, 35.3, 22.8, color=COLORS["ochre"], lw=0.78, ls="--", rad=-0.06)
-    arrow(30.6, 24.4, 35.3, 19.6, color=COLORS["teal"], lw=0.82, rad=-0.05)
-    arrow(30.6, 14.9, 35.3, 15.8, color=COLORS["blue"], lw=0.82, rad=0.05)
+    arrow(30.6, 40.5, 35.3, 40.5, color=COLORS["ochre"], lw=0.82)
+    arrow(30.6, 27.8, 35.3, 36.2, color=COLORS["teal"], lw=0.82, rad=0.06)
+    arrow(30.6, 26.8, 35.3, 20.5, color=COLORS["teal"], lw=0.82, rad=-0.06)
+    arrow(30.6, 15.3, 35.3, 15.3, color=COLORS["blue"], lw=0.82)
 
-    # --- Stage 3: Inject, Guard & Metabolism ---
-    box(71.7, 38.6, 30.2, 6.6,
-        r"1. Read-Time Reproof  ($\mathrm{Visible}_T$)",
-        "3-hop / direct pins, scope, SHA-256 & ancestors",
-        fc="white", ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.65, sub_size=4.5)
+    # --- Stage 3: Enforce ---
+    box(71.7, 36.4, 30.2, 8.4,
+        r"1. Read-Time Anchor Reproof  ($\mathrm{Visible}_T$)",
+        "Verifies scope, byte span, SHA-256 & ancestors\nWithholds 100% of drifted hyperedges",
+        fc="white", ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.55, sub_size=4.5)
 
-    box(71.7, 29.8, 30.2, 6.6,
-        r"2. Fail-Closed Closure  $\mathrm{Cl}_T(S)$",
-        r"All-or-nothing BFS; $W^{\uparrow}_T \subseteq W^*_T$",
-        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.65, sub_size=4.5)
-
-    box(71.7, 21.0, 30.2, 6.6,
-        r"3. Cross-Track & Agg. Gate  ($\notin W^{\uparrow}_T$)",
-        "Blocks faulted-closure siblings & count leakage",
+    box(71.7, 23.8, 30.2, 8.4,
+        r"2. Atomic Dependency Closure  $\mathrm{Cl}_T(S)$",
+        r"All-or-nothing BFS; blocks faulted siblings ($\notin W^{\uparrow}_T$)" + "\n"
+        "Closure-aware cross-track & count non-leakage",
         fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.55, sub_size=4.5)
 
-    box(71.7, 11.8, 30.2, 7.0,
-        "4. Pack & Task-Scoped Tool Guard",
-        "applicability/2, rdpack; block writes hitting " + r"$W^*_T$" + "\n"
-        "Emits Observed / Delivered / Cited / Retained",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.85, title_color=COLORS["teal"], title_size=5.65, sub_size=4.48)
+    box(71.7, 11.2, 30.2, 8.4,
+        r"3. Task-Scoped Write Guard  ($W^*_T$)",
+        "Order-independent upfront & live multi-turn replan\nEntity-scoped notice fence (36 Lean 4 theorems)",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.85, title_color=COLORS["teal"], title_size=5.55, sub_size=4.5)
 
-    # Vertical flow inside Stage 3
-    arrow(86.9, 38.3, 86.9, 36.7, color=COLORS["red"], lw=0.75)
-    arrow(86.9, 29.5, 86.9, 27.9, color=COLORS["red"], lw=0.75)
-    arrow(86.9, 20.7, 86.9, 19.1, color=COLORS["teal"], lw=0.75)
+    arrow(86.9, 36.1, 86.9, 32.5, color=COLORS["red"], lw=0.78)
+    arrow(86.9, 23.5, 86.9, 19.9, color=COLORS["teal"], lw=0.78)
 
-    # Stage 2 -> Stage 3 connections
-    arrow(66.1, 41.8, 71.6, 41.8, color=COLORS["charcoal"], lw=0.88)
-    arrow(66.1, 23.8, 71.6, 23.8, color=COLORS["blue"], lw=0.88, ls="--",
-          label="ptr.", lx=68.8, ly=25.6, lsize=4.55)
-
-    # --- Bottom Closed-Loop Feedback & Cross-Session Citation Write-Back Band ---
-    p_bar = FancyBboxPatch(
-        (0.6, 0.8), 102.8, 7.4,
-        boxstyle="round,pad=0.16,rounding_size=0.9",
-        facecolor="#F2F4F7", edgecolor=COLORS["charcoal"], linewidth=0.65, zorder=2
-    )
-    ax.add_patch(p_bar)
-    ax.text(52.0, 6.3,
-            "4. Feedback Evidence & Cross-Session Citation Write-Back  (over Shared Provenance Interface)",
-            ha="center", va="center", fontsize=5.85, fontweight="bold", color=COLORS["charcoal"], zorder=3)
-    ax.text(52.0, 3.8,
-            r"$\mathrm{Observed}\supseteq\mathrm{Delivered}\supseteq\{\mathrm{Cited},\mathrm{Retained}\}$"
-            + " (plain delivery " + r"$\neq$" + " used)  |  Dual-reproved session_graph_citations",
-            ha="center", va="center", fontsize=5.15, color=COLORS["charcoal"], zorder=3)
-    ax.text(52.0, 1.8,
-            r"Vector cost accounting:  $\mathbf{C}_{\mathrm{total}} = (\mathbf{C}_{\mathrm{index}}\;[\$0\text{ native}],\;\mathbf{C}_{\mathrm{retrieve}}\;[\text{off-loop}],\;\mathbf{C}_{\mathrm{inject}}\;[\text{bounded bytes \& verified}])$",
-            ha="center", va="center", fontsize=5.0, style="italic", color=COLORS["muted"], zorder=3)
-
-    # Return loop arrows: Stage 3 -> Bottom Band -> Stage 1 (citations + new session logs)
-    arrow(86.9, 11.5, 86.9, 8.5, color=COLORS["teal"], lw=0.85)
-    arrow(16.0, 8.5, 16.0, 11.1, color=COLORS["teal"], lw=0.85,
-          label="citations + new logs", lx=24.8, ly=9.4, lsize=4.5)
+    arrow(66.1, 40.5, 71.4, 40.5, color=COLORS["charcoal"], lw=0.88)
+    arrow(66.1, 19.5, 71.4, 26.8, color=COLORS["blue"], lw=0.88, ls="--",
+          label="ptr.", lx=68.8, ly=24.5, lsize=4.55)
 
     save_fig(fig, "fig2_architecture")
 
@@ -455,21 +412,21 @@ def make_fig3_index_tradeoff():
         gridspec_kw={"width_ratios": [1.16, 1.0], "wspace": 0.36}
     )
 
-    # --- Panel a: Write-time compression hurts vs Read-time rdpack recovers ---
+    # --- Panel a: Substitutive write-time compression vs. non-substitutive hypergraph pull ---
     benchmarks = [
-        "LoCoMo (n=297, 8 kB)\nWrite-time chat filter (QA)",
-        "LoCoMo-Plus (n=80)\nIndex cards (8 kB cue rec.)",
-        "BEAM-100K dev (n=185)\nRead-time rdpack (QA)",
+        "LoCoMo (n=297, 8 kB)\nWrite-time chat filter",
+        "LongMemEval-S (n=500)\nSMASH Pull + Watchdog",
+        "LoCoMo-Plus (n=401)\nSMASH Pull (0-embed)",
     ]
     y = np.arange(len(benchmarks))[::-1]
-    base_vals = [81.5, 91.25, 43.8]
-    new_vals  = [59.9, 70.6,  57.3]
+    base_vals = [81.5, 68.2, 17.7]
+    new_vals  = [59.9, 93.2, 78.6]
     deltas    = [
-        r"$-21.6$ pp ($p<10^{-4}$, \$0.46)",
-        r"$-20.6$ pp (55–58/80, \$0.19)",
-        r"$+13.5$ pp ($p=4.7\times10^{-4}$, \$0 write)",
+        r"$-21.6$ pp ($p<10^{-4}$, lossy filter)",
+        r"$+25.0$ pp ($p<10^{-30}$, \$0 write)",
+        r"$+60.8$ pp ($p<10^{-30}$, \$0 write)",
     ]
-    bar_cols  = [COLORS["red"], COLORS["red"], COLORS["teal"]]
+    bar_cols  = [COLORS["red"], COLORS["teal"], COLORS["teal"]]
 
     ax1.grid(axis="x", color=COLORS["grid"], linewidth=0.55, zorder=0)
     ax1.set_axisbelow(True)
@@ -500,24 +457,21 @@ def make_fig3_index_tradeoff():
         ax1.text((bv + nv) / 2, yi + 0.22, dl, va="bottom", ha="center",
                  fontsize=5.75, color=col, fontweight="bold")
 
-    # Range band on LoCoMo-Plus (55/80=68.75% to 58/80=72.5%)
-    ax1.plot([68.75, 72.5], [y[1], y[1]], color=COLORS["red"], lw=3.0, alpha=0.32, zorder=4)
-
     ax1.set_yticks(y)
     ax1.set_yticklabels(benchmarks, fontsize=6.4)
-    ax1.set_xlim(28, 105)
+    ax1.set_xlim(5, 106)
     ax1.set_ylim(-0.55, 2.75)
-    ax1.set_xlabel("QA accuracy / 8 kB cue-in-window recall (%)")
-    ax1.set_title("Write-time compression vs. read-time packing", fontsize=7.4, fontweight="bold", pad=18)
+    ax1.set_xlabel("QA accuracy (%)")
+    ax1.set_title("Substitutive write filter vs. hypergraph pull", fontsize=7.4, fontweight="bold", pad=18)
     despine(ax1)
 
     legend_elems = [
         Line2D([0], [0], marker="o", color="none", markerfacecolor="white",
-               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.05, markersize=4.5, label="Raw baseline"),
+               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.05, markersize=4.5, label=r"Flat $\mathcal{M}_0$"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["red"],
-               markersize=4.8, label="Write-time LLM"),
+               markersize=4.8, label="Lossy write filter"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["teal"],
-               markersize=4.8, label="Read-time rdpack"),
+               markersize=4.8, label="SMASH Pull"),
     ]
     ax1.legend(handles=legend_elems, loc="lower center", bbox_to_anchor=(0.48, 1.00),
                ncol=3, handletextpad=0.25, columnspacing=0.75, fontsize=5.9)
@@ -647,34 +601,31 @@ def make_fig4_appworld():
                ncol=2, fontsize=5.9, handlelength=1.0, handletextpad=0.35, columnspacing=0.9)
     panel_label(ax1, "a", x=-0.18, y=1.12)
 
-    # --- Panel b: TC-114 Four-layer Episode-Rule + Pointer-Only Branch ablation (Dumbbell) ---
+    # --- Panel b: Compacted-SWE (N=100) & AppWorld-24 Contrastive Watchdog ---
     abl_arms = [
-        "SMASH-Exec (417-stream)*",
-        "Pointer-Only Branch",
-        "Episode-Rule Clean (no Br.)",
-        "SMASH-Exec + Pointer Br.",
-        "WikiTrace",
-        "BM25+dense",
-        "No-Mem",
+        "Compacted-SWE: SMASH E + WD",
+        "Compacted-SWE: Unisol. Window",
+        "Compacted-SWE: Compaction Sum.",
+        "AppWorld-24: Contrastive WD",
+        "AppWorld-24: Raw-Donor Pull",
+        "AppWorld-24: SMASH-Exec ($0)",
     ]
-    abl_tgc = [93.0, 88.6, 87.7, 86.8, 86.0, 85.1, 83.3]
-    abl_sgc = [89.7, 82.1, 71.8, 74.4, 76.9, 66.7, 66.7]
-    notes   = [
-        "$0 write | 4xx: 90.0%",
-        "4xx: 86.7% | late 2.5%",
-        "4xx: 80.0% | 482n",
-        "4xx: 86.7% | late 1.1%",
-        "4xx: 86.7%",
-        "4xx: 76.7%",
-        "4xx: 66.7% (r2: 83.3%)",
+    abl_high = [63.59, 57.89, 53.06, 83.33, 58.33, 58.33]
+    abl_low  = [49.28, 43.10, 39.96, 83.33, 33.33, 16.67]
+    notes    = [
+        "60/60 ckpt | Clean 58%",
+        "no Sig. 2 (8% sib leak)",
+        "0/60 ckpt window",
+        "0/24 over-imit. (p=.022)",
+        "4/24 over-imitations",
+        "Fail-12: 2/12",
     ]
     row_cols = [
         COLORS["teal"],
-        COLORS["blue"],
         COLORS["blue_mid"],
-        COLORS["blue"],
-        COLORS["ochre"],
         COLORS["slate"],
+        COLORS["teal"],
+        COLORS["ochre"],
         COLORS["slate"],
     ]
 
@@ -682,41 +633,40 @@ def make_fig4_appworld():
     ax2.grid(axis="x", color=COLORS["grid"], linewidth=0.55, zorder=0)
     ax2.set_axisbelow(True)
 
-    ax2.axhspan(y2[1] - 0.42, y2[1] + 0.42, color=COLORS["blue_light"], alpha=0.85, zorder=1)
     ax2.axhspan(y2[0] - 0.42, y2[0] + 0.42, color=COLORS["teal_light"], alpha=0.75, zorder=1)
+    ax2.axhspan(y2[3] - 0.42, y2[3] + 0.42, color=COLORS["teal_light"], alpha=0.75, zorder=1)
 
-    for yi, tv, sv, col, nt in zip(y2, abl_tgc, abl_sgc, row_cols, notes):
-        ax2.plot([sv, tv], [yi, yi], color=col, lw=1.6, alpha=0.75, zorder=3)
-        ax2.scatter([sv], [yi], s=30, marker="D", facecolor="white", edgecolor=col, lw=1.1, zorder=4)
-        ax2.scatter([tv], [yi], s=36, marker="o", facecolor=col, edgecolor="white", lw=0.6, zorder=5)
-        ax2.text(tv + 1.9, yi, f"{tv:.1f}", va="center", ha="left", fontsize=5.85,
-                 fontweight="bold" if col in (COLORS["teal"], COLORS["blue"]) else "normal",
-                 color=col if col in (COLORS["teal"], COLORS["blue"]) else COLORS["charcoal"])
-        ax2.text(sv - 1.8, yi, f"{sv:.1f}", va="center", ha="right", fontsize=5.65,
-                 color=COLORS["muted"])
-        if nt:
-            is_branch = ("late" in nt)
-            ax2.text(103.5, yi, nt, va="center", ha="left", fontsize=5.15,
-                     color=COLORS["blue"] if is_branch else COLORS["muted"],
-                     fontweight="bold" if is_branch else "normal")
+    for yi, hv, lv, col, nt in zip(y2, abl_high, abl_low, row_cols, notes):
+        ax2.plot([lv, hv], [yi, yi], color=col, lw=1.6, alpha=0.75, zorder=3)
+        ax2.scatter([lv], [yi], s=30, marker="D", facecolor="white", edgecolor=col, lw=1.1, zorder=4)
+        ax2.scatter([hv], [yi], s=36, marker="o", facecolor=col, edgecolor="white", lw=0.6, zorder=5)
+        ax2.text(hv + 1.8, yi, f"{hv:.1f}", va="center", ha="left", fontsize=5.8,
+                 fontweight="bold" if col == COLORS["teal"] else "normal",
+                 color=col if col == COLORS["teal"] else COLORS["charcoal"])
+        if abs(hv - lv) > 1.5:
+            ax2.text(lv - 1.6, yi, f"{lv:.1f}", va="center", ha="right", fontsize=5.6,
+                     color=COLORS["muted"])
+        ax2.text(93.5, yi, nt, va="center", ha="left", fontsize=5.0,
+                 color=COLORS["teal"] if col == COLORS["teal"] else COLORS["muted"],
+                 fontweight="bold" if col == COLORS["teal"] else "normal")
 
     ax2.set_yticks(y2)
-    ax2.set_yticklabels(abl_arms, fontsize=6.15)
-    ax2.set_xlim(58, 139)
-    ax2.set_xticks([65, 75, 85, 95])
-    ax2.set_xlabel("Completion rate (%)")
-    ax2.set_title("TC-114 four-layer ablation & 4xx recovery", fontsize=7.4, fontweight="bold", pad=18)
+    ax2.set_yticklabels(abl_arms, fontsize=5.95)
+    ax2.set_xlim(10, 134)
+    ax2.set_xticks([20, 40, 60, 80])
+    ax2.set_xlabel("Score (%) [Diamond: Loc F1 / Fail-12 | Circle: File F1 / All-24]", fontsize=6.4)
+    ax2.set_title("Compacted-SWE & AppWorld-24 Watchdog", fontsize=7.4, fontweight="bold", pad=18)
     despine(ax2)
 
     leg_b = [
         Line2D([0], [0], marker="D", color="none", markerfacecolor="white",
-               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.0, markersize=4.3, label="SGC (scenario)"),
+               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.0, markersize=4.3, label="Loc F1 / Fail-12"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["charcoal"],
-               markersize=4.6, label="TGC (task)"),
+               markersize=4.6, label="File F1 / All-24"),
     ]
     ax2.legend(handles=leg_b, loc="lower center", bbox_to_anchor=(0.38, 1.00),
-               ncol=2, handletextpad=0.25, columnspacing=0.9, fontsize=5.9)
-    panel_label(ax2, "b", x=-0.39, y=1.12)
+               ncol=2, handletextpad=0.25, columnspacing=0.9, fontsize=5.8)
+    panel_label(ax2, "b", x=-0.42, y=1.12)
 
     save_fig(fig, "fig4_appworld")
 
@@ -859,7 +809,6 @@ def make_fig6_beam_external():
     # --- Panel a: Held-out BEAM 100K / 500K / 1M Monotonic Same-Backbone Scaling ---
     scales = ["100K\n(200p)", "Held-out 500K\n(80p)", "Held-out 1M\n(200p)", "Pooled\n(480p)"]
     x1 = np.arange(len(scales))
-    push_ds  = [80.43, 72.78, 76.55, 77.54]
     m0_glm   = [79.22, 73.83, 77.85, 77.75]
     pull_glm = [80.49, 75.80, 81.05, 79.94]
     wd_glm   = [80.49, 75.80, 81.55, 80.15]
@@ -867,21 +816,19 @@ def make_fig6_beam_external():
     ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
     ax1.set_axisbelow(True)
 
-    w1 = 0.20
-    ax1.bar(x1 - 1.5 * w1, push_ds,  width=w1, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
-            label="Prior Push+Branch (DS)", zorder=3)
-    ax1.bar(x1 - 0.5 * w1, m0_glm,   width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
-            label=r"$\mathcal{M}_0$-FTS5 Pull (GLM)", zorder=3)
-    ax1.bar(x1 + 0.5 * w1, pull_glm, width=w1, color=COLORS["blue"], edgecolor="white", lw=0.5,
-            label="SMASH Pull (GLM)", zorder=3)
-    b_wd = ax1.bar(x1 + 1.5 * w1, wd_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,
-                   label="Pull + Watchdog (GLM)", zorder=3)
+    w1 = 0.25
+    ax1.bar(x1 - w1, m0_glm,   width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
+            label=r"$\mathcal{M}_0$-FTS5 Pull ($0)", zorder=3)
+    ax1.bar(x1,      pull_glm, width=w1, color=COLORS["blue"], edgecolor="white", lw=0.5,
+            label="SMASH Pull", zorder=3)
+    b_wd = ax1.bar(x1 + w1, wd_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,
+                   label="Pull + Watchdog", zorder=3)
 
     lift_labels = ["+1.3*", "+2.0*", "+3.7*", "+2.4*"]
     for xi, rect, val, dl in zip(x1, b_wd, wd_glm, lift_labels):
         ax1.text(rect.get_x() + rect.get_width() / 2, val + 0.45, f"{val + 1e-6:.1f}",
                  ha="center", va="bottom", fontsize=5.55, fontweight="bold", color=COLORS["teal"])
-        ax1.text(xi + 0.5 * w1, val + 2.35, dl,
+        ax1.text(xi, val + 2.35, dl,
                  ha="center", va="bottom", fontsize=5.35, fontweight="bold", color=COLORS["blue"])
 
     ax1.set_xticks(x1)

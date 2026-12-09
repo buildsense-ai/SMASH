@@ -39,11 +39,11 @@ RUN_DIR = ROOT / "runs" / "longmemeval-m"
 REPORT_DIR = EXP_DIR / "reports"
 CALLS_DIR = RUN_DIR / "calls"
 
-GO_MAIN = ROOT / "experiments" / "beam-catslog" / "cmd" / "catslog-graph" / "main.go"
+GO_MAIN = ROOT / "experiments" / "beam-unified" / "cmd" / "catslog-graph" / "main.go"
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 
 S_DATA_PATH = ROOT / "runs" / "longmemeval-data" / "longmemeval_s_cleaned.json"
-PREREG_PATH = ROOT / "experiments" / "official-parity" / "preregistration.json"
+PREREG_PATH = ROOT / "experiments" / "longmemeval-unified" / "lme_split_prereg.json"
 HELDOUT_PATH = ROOT / "artifacts" / "p1-live-eval" / "longmemeval" / "heldout_subset.json"
 
 LME_M_URL = "https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_m_cleaned.json"
