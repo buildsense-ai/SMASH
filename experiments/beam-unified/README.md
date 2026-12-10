@@ -14,11 +14,16 @@ Self-contained, zero-embedding, zero-branch implementation of the **SMASH Pull**
 | **Timeline Scan** (`scan_timeline`) | Unified Hybrid Verbatim+Diary: `q_t = max(1, 100 // nbat)` user M0 turns + `q_d = 44 // nbat` deduplicated `[User]` Diary digests (`0` when `nbat > 44`), auto-fitted `<= 32,000 B` | Lifts `500K/1M` EO recall & keeps `100`-batch `10M` crisp inside `<= 32 KB` |
 | **Completeness & Reasoning** | Always-on `scan_d_all` (`CompletenessReceipt`), deterministic `date_diff`, **`No-Step-0-Final`** (disallows `action="final"` at `step == 0`), softened `Rule A`, `Rule C` full milestone chain (`v1 -> v2 -> ... -> latest`), EO collaborator/phase-folding | Uniform single system prompt (`SYSTEM_UNIFIED`) across all horizons |
 
-## Files
+## Files & Reports
 
 - `unified_core.py`: Self-contained stdlib primitives (`build_m0_store`, `extract_probes`, `gold_turns_for_convs`, `format_final_response`, UTF-8 helpers, and `dry=True` default `Ledger`).
 - `unified_pull.py`: The complete zero-branch `Runtime`, `render_active_pins`, `SYSTEM_UNIFIED`, `make_validator`, and `answer` loop.
-- `test_unified.py`: Comprehensive `$0` offline unit & cross-scale verification suite across synthetic fixtures and all locally cached `100K`, `500K`, `1M`, and `10M` diaries.
+- `run_dgraph_ablation.py` & [`reports/dgraph_ablation_summary.json`](reports/dgraph_ablation_summary.json): Held-out 60-probe $2 \times 2$ $\mathcal{D}$ component ablation (latest-state entries vs. `L2/L1` index) and $T_{\text{fold}} \in \{32, 48, 96, 192\}\text{ kB}$ folding sensitivity sweep (§4.3).
+- `run_det_vs_llm_spine.py` & [`reports/beam_det_vs_llm_spine_summary.json`](reports/beam_det_vs_llm_spine_summary.json): Head-to-head comparison of `$0.00`-write deterministic $\mathcal{D}_{\text{det}}$ (**85.13 / 81.40**, `100%` abstention, `72.1%` KV cache) vs. `$0.20`/conv $\mathcal{D}_{\text{llm}}$ (**81.47**, `−26%` reader steps) on the 60 stratified `BEAM 100K/500K/1M` probes (§4.3).
+- `run_det_480_full.py` & [`reports/beam_det_480_summary.json`](reports/beam_det_480_summary.json): Full 480-probe held-out `BEAM 100K / 500K / 1M` `$0`-write deterministic $\mathcal{D}_{\text{det}}$ + asynchronous recall branch evaluation (**80.53 / 76.58** pooled vs. `77.75 / 74.15` `M0-FTS5` and `79.94 / 76.39` [Loop] / `80.15 / 76.59` [+Branch] `$0.20`/conv $\mathcal{D}_{\text{llm}}$; **81.66 / 76.97** on `1M`, `+3.81 / +3.71 pp`, cluster 95% CI `[+1.05, +7.22] pp`; `81.6%` KV cache; `98.75%` branch silence; `0` induced false abstentions) plus the deconfounded `100K -> 10M` scaling curve (§4.3).
+- `cmd/catslog-graph/`: Standalone Go dependency-closure CLI engine (`go test ./...`).
+- [`reports/beam_unified_summary.json`](reports/beam_unified_summary.json) & [`reports/per_item_grades.json`](reports/per_item_grades.json): Committed multi-scale summary and sanitized per-item grades across `100K`, `500K` (80p + 260p `R50`/`R53` replicate audit), `1M`, and `10M` pilot splits.
+- `test_unified.py`: Comprehensive `$0` offline unit & cross-scale verification suite.
 
 ## Running `$0` Verification
 

@@ -556,6 +556,40 @@ def main() -> int:
         and all(tok in en_tex and tok in zh_tex for tok in ["beam_det_vs_llm_spine_summary.json", "85.13", "81.40", "72.1"]),
     )
 
+    det_480 = load_json("experiments/beam-unified/reports/beam_det_480_summary.json")
+    d480_p = det_480["virgin_480_pooled"]
+    d480_s = det_480["virgin_by_scale"]
+    v.check(
+        "beam_det_480:full480_zero_write_primary",
+        det_480["zero_embeddings"] is True
+        and det_480["zero_scale_branches"] is True
+        and det_480["write_time_llm_usd"] == 0.0
+        and det_480["go_main_sha256_ok"] is True
+        and v.close(det_480["slice60_repro_parity_verified"]["per_item"], 85.13, 0.01)
+        and v.close(det_480["slice60_repro_parity_verified"]["official"], 81.40, 0.01)
+        and v.close(d480_s["100k"]["arms"]["smash_det_plus_branch_glm"]["per_item"], 81.42, 0.01)
+        and v.close(d480_s["100k"]["arms"]["smash_det_plus_branch_glm"]["official"], 77.61, 0.01)
+        and v.close(d480_s["500k"]["arms"]["smash_det_plus_branch_glm"]["per_item"], 75.46, 0.01)
+        and v.close(d480_s["500k"]["arms"]["smash_det_plus_branch_glm"]["official"], 73.02, 0.01)
+        and v.close(d480_s["1m"]["arms"]["smash_det_plus_branch_glm"]["per_item"], 81.66, 0.01)
+        and v.close(d480_s["1m"]["arms"]["smash_det_plus_branch_glm"]["official"], 76.97, 0.01)
+        and v.close(d480_p["arms"]["smash_det_plus_branch_glm"]["per_item"], 80.53, 0.01)
+        and v.close(d480_p["arms"]["smash_det_plus_branch_glm"]["official"], 76.58, 0.01)
+        and v.close(d480_p["branch_trigger_stats"]["silent_pct"], 98.75, 0.01)
+        and d480_p["branch_trigger_stats"]["branch_induced_false_abstention_count"] == 0
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in [
+                "beam_det_480_summary.json",
+                "81.42/77.61",
+                "75.46/73.02",
+                "81.66/76.97",
+                "80.53/76.58",
+                "98.75",
+            ]
+        ),
+    )
+
     b10_fts = load_json("experiments/beam-10m/reports/beam_10m_m0_fts5_summary.json")
     v.check(
         "beam_10m_m0_fts5:full200_and_ho160_baseline",

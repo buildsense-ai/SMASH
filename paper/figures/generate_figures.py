@@ -806,12 +806,12 @@ def make_fig6_beam_external():
         gridspec_kw={"width_ratios": [1.02, 1.15], "wspace": 0.36}
     )
 
-    # --- Panel a: Held-out BEAM 100K / 500K / 1M Monotonic Same-Backbone Scaling ---
-    scales = ["100K\n(200p)", "500K\n(80p)", "1M\n(200p)", "Pooled\n(480p)"]
+    # --- Panel a: Held-out BEAM 100K -> 10M Unified $0-Write D_det Scaling ---
+    scales = ["100K\n(200p)", "500K\n(80p)", "1M\n(200p)", "Pooled\n(480p)", "10M\n(ho-160)"]
     x1 = np.arange(len(scales))
-    m0_glm   = [79.22, 73.83, 77.85, 77.75]
-    pull_glm = [80.49, 75.80, 81.05, 79.94]
-    wd_glm   = [80.49, 75.80, 81.55, 80.15]
+    m0_glm   = [79.22, 73.83, 77.85, 77.75, 67.79]
+    pull_glm = [81.42, 75.46, 81.66, 80.53, 67.51]
+    wd_glm   = [81.42, 75.46, 81.66, 80.53, 67.98]
 
     ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
     ax1.set_axisbelow(True)
@@ -820,22 +820,22 @@ def make_fig6_beam_external():
     ax1.bar(x1 - w1, m0_glm,   width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
             label=r"$\mathcal{M}_0$-FTS5 (\$0)", zorder=3)
     ax1.bar(x1,      pull_glm, width=w1, color=COLORS["blue"], edgecolor="white", lw=0.5,
-            label="SMASH (main loop)", zorder=3)
+            label=r"SMASH $\mathcal{D}_{\mathrm{det}}$ (\$0)", zorder=3)
     b_wd = ax1.bar(x1 + w1, wd_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,
                    label="SMASH + Branch", zorder=3)
 
-    lift_labels = ["+1.3", "+2.0", "+3.7*", "+2.4*"]
+    lift_labels = ["+2.2", "+1.6", "+3.8*", "+2.8", "+0.2"]
     for xi, rect, val, dl in zip(x1, b_wd, wd_glm, lift_labels):
         ax1.text(rect.get_x() + rect.get_width() / 2, val + 0.45, f"{val + 1e-6:.1f}",
-                 ha="center", va="bottom", fontsize=5.55, fontweight="bold", color=COLORS["teal"])
-        ax1.text(xi, val + 2.35, dl,
-                 ha="center", va="bottom", fontsize=5.35, fontweight="bold", color=COLORS["blue"])
+                 ha="center", va="bottom", fontsize=5.25, fontweight="bold", color=COLORS["teal"])
+        ax1.text(xi, val + 2.45, dl,
+                 ha="center", va="bottom", fontsize=5.25, fontweight="bold", color=COLORS["blue"])
 
     ax1.set_xticks(x1)
-    ax1.set_xticklabels(scales, fontsize=6.15)
-    ax1.set_ylim(66, 87.2)
+    ax1.set_xticklabels(scales, fontsize=5.75)
+    ax1.set_ylim(62, 87.8)
     ax1.set_ylabel("Per-Item score (%)")
-    ax1.set_title("Held-out BEAM scaling (* 95% CI > 0)", fontsize=7.3, fontweight="bold", pad=22)
+    ax1.set_title(r"Held-out BEAM \$0 $\mathcal{D}_{\mathrm{det}}$ (* cluster CI > 0)", fontsize=7.15, fontweight="bold", pad=22)
     despine(ax1)
     ax1.legend(loc="lower center", bbox_to_anchor=(0.48, 0.99), ncol=2,
                fontsize=5.35, handlelength=0.95, handletextpad=0.3, columnspacing=0.65)
@@ -862,7 +862,7 @@ def make_fig6_beam_external():
         if not np.isnan(row_vals[i]):
             w2 = 0.25
             ax2.bar(x2[i] - w2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
-                    label="Flat / Sub.-RAG" if i == 0 else "", zorder=3)
+                    label="Flat Summary RAG" if i == 0 else "", zorder=3)
             ax2.bar(x2[i],      row_vals[i],  width=w2, color=COLORS["ochre"], edgecolor="white", lw=0.5,
                     label=r"Row-Level (no $\mathrm{Cl}_T$)" if i == 0 else "", zorder=3)
             ax2.bar(x2[i] + w2, sm_vals[i],   width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5,

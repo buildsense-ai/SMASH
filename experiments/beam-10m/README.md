@@ -22,21 +22,25 @@ Instead, `experiments/beam-10m/` constructs $\mathcal{H} = (\mathcal{M}_0, \math
 
 ### 1. `dev_40` (`conv_1..2`, Head-to-Head vs 20-Wave LLM-Diary Pilot)
 
-| System | Write LLM ($) | Per-Item Mean | Official Macro-10 | ABS | IF | PF | TR | EO (item / tau) | False Abstentions |
+| System | Write LLM (USD) | Per-Item Mean | Official Macro-10 | ABS | IF | PF | TR | EO (item / tau) | False Abstentions |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | R52b 20-wave LLM Diary | — | 70.01 | 64.83 | 50.00 | 100.00 | 100.00 | 75.00 | 85.97 / 34.09 | 1 (`c2_tr_1`) |
-| R51 20-wave LLM Diary | $6.82 | 71.47 | 67.94 | 50.00 | 100.00 | 81.25 | 75.00 | 64.66 / 29.39 | 1 (`c2_tr_1`) |
-| `smash_det_pull` ($0 write) | **$0.00** | 71.13 | 67.84 | 75.00 | 100.00 | 100.00 | 87.50 | 64.26 / 31.33 | 1 (`c1_ku_0`) |
-| `smash_det_pull_plus_watchdog` | **$0.00** | **73.63** | **70.34** | **100.00** | **100.00** | **100.00** | **87.50** | 64.26 / 31.33 | **0 (0.0%)** |
+| R51 20-wave LLM Diary | `$6.82` | 71.47 | 67.94 | 50.00 | 100.00 | 81.25 | 75.00 | 64.66 / 29.39 | 1 (`c2_tr_1`) |
+| `smash_det_pull` (`$0` write) | **`$0.00`** | 71.13 | 67.84 | 75.00 | 100.00 | 100.00 | 87.50 | 64.26 / 31.33 | 1 (`c1_ku_0`) |
+| `smash_det_pull_plus_watchdog` | **`$0.00`** | **73.63** | **70.34** | **100.00** | **100.00** | **100.00** | **87.50** | 64.26 / 31.33 | **0 (0.0%)** |
 
 ### 2. Frozen `heldout_160` (`conv_3..10`, Virgin) & `full_200` (`conv_1..10`, ~100M Tokens)
 
 | Split & Arm | Probes | Per-Item Mean | Official Macro-10 | 9-Cat ex-EO | ABS | CR | EO (item / tau) | IE | IF | KU | MSR | PF | SUM | TR |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `heldout_160` `M0-FTS5` (multi-step, no $\mathcal{D}_{\text{det}}$) | 160 | 67.79 | 64.64 | — | — | — | — | — | — | — | — | — | — | — |
 | `heldout_160` Pull | 160 | 67.51 | 64.01 | 68.15 | 62.50 | 62.50 | 61.81 / 26.78 | 82.81 | 93.75 | 87.50 | 28.12 | 73.96 | 59.67 | 62.50 |
 | `heldout_160` Pull + Watchdog | 160 | **67.98** | **64.48** | **68.67** | **68.75** | 62.50 | 61.81 / 26.78 | 81.25 | 93.75 | 87.50 | 28.12 | 73.96 | 59.67 | 62.50 |
+| `full_200` `M0-FTS5` (multi-step, no $\mathcal{D}_{\text{det}}$) | 200 | 68.41 | 65.47 | — | 65.00 | — | — | — | — | **95.00** | **34.92** | 68.33 | — | — |
 | `full_200` Pull | 200 | 68.24 | 64.78 | 68.90 | 65.00 | 62.50 | 62.30 / 27.69 | 76.25 | 95.00 | 82.50 | 32.50 | 79.17 | 59.65 | 67.50 |
-| `full_200` Pull + Watchdog | 200 | **69.11** | **65.65** | **69.87** | **75.00** | 62.50 | 62.30 / 27.69 | 75.00 | 95.00 | 82.50 | 32.50 | 79.17 | 59.65 | 67.50 |
+| `full_200` Pull + Watchdog | 200 | **69.11** | **65.65** | **69.87** | **75.00** | 62.50 | 62.30 / 27.69 | 75.00 | 95.00 | 82.50 | 32.50 | **79.17** | 59.65 | 67.50 |
+
+- **Same-backbone multi-step `M0-FTS5` comparison ([`reports/beam_10m_m0_fts5_summary.json`](./reports/beam_10m_m0_fts5_summary.json))**: At $10^7$ tokens, `$0` $\mathcal{D}_{\text{det}}$ statistically ties multi-step `M0-FTS5` in overall accuracy (`67.98 vs 67.79` on `heldout_160`, cluster 95% CI `[−4.28, +4.24] pp`; `69.11 vs 68.41` on `full_200`) while raising KV prefix-cache hits by **`+24.7 pp`** (`38.7% → 63.5%`) and lifting `PF` (`+10.8 pp`) and `ABS` (`+10.0 pp`).
 
 - **Telemetry (`full_200`)**: `63.48%` KV-cache hit rate (`10,615,744 / 16,723,376` prompt tokens cached), `4.73` mean reader steps (`3.73` tool calls), `0` forced finals, `15,897.2 B` mean `SPINE FRAME` size.
 - **Watchdog (`full_200`)**: `77.5%` silent (`155/200`), `22.5%` triggered (`45/200`), `7/200` edited (`+0.87 pp` Per-Item Mean, `0` Watchdog-induced false abstentions).
