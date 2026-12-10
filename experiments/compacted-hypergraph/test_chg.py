@@ -241,7 +241,10 @@ class TestCompactedSessionHypergraph(unittest.TestCase):
 class TestStudy1CompactedSWE(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.dataset = core.load_compacted_swe_dataset()
+        try:
+            cls.dataset = core.load_compacted_swe_dataset()
+        except (FileNotFoundError, ModuleNotFoundError) as exc:
+            raise unittest.SkipTest(f"local raw SWE-ContextBench cache not present in CI: {exc}")
 
     def test_deterministic_60_pair_split(self) -> None:
         dev = self.dataset["dev"]
@@ -364,7 +367,12 @@ class TestStudy1CompactedSWE(unittest.TestCase):
 class TestStudy2AppWorldContrastiveWatchdog(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.store = awc.load_frozen_bank_store()
+        try:
+            cls.store = awc.load_frozen_bank_store()
+        except FileNotFoundError as exc:
+            raise unittest.SkipTest(f"local AppWorld episode bank not present in CI: {exc}")
+        if not getattr(cls.store, "episodes", None):
+            raise unittest.SkipTest("local AppWorld episode bank not present in CI")
 
     def test_zero_gt_opens_and_zero_bank_secret_leaks(self) -> None:
         self.assertEqual(len(OPENED_FORBIDDEN), 0, f"Forbidden GT/eval opens: {OPENED_FORBIDDEN}")

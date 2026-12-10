@@ -584,7 +584,10 @@ class TestSilenceByDefaultWatchdogBranch(unittest.TestCase):
 
 class TestRunnerOfflineContracts(unittest.TestCase):
     def test_cached_virgin_480_replay_matches_paper_table6_at_zero_spend(self) -> None:
-        data = RW.load_cached_virgin_r50_and_hist()
+        try:
+            data = RW.load_cached_virgin_r50_and_hist()
+        except FileNotFoundError as exc:
+            self.skipTest(f"local runs/ cache not present in CI: {exc}")
         self.assertEqual(len(data["r50_pooled"]), 480)
         self.assertEqual(len(data["hist_pooled"]), 480)
         s_r50 = WC.summarize_rows(data["r50_pooled"])
@@ -594,7 +597,10 @@ class TestRunnerOfflineContracts(unittest.TestCase):
         self.assertTrue(WC.LEDGER.dry)
 
     def test_offline_dev_trigger_audit_is_silence_by_default(self) -> None:
-        audit = RW.audit_dev_trigger_rates()
+        try:
+            audit = RW.audit_dev_trigger_rates()
+        except FileNotFoundError as exc:
+            self.skipTest(f"local runs/ cache not present in CI: {exc}")
         self.assertEqual(audit["total_probes"], 260)
         # Silence-by-default contract: >= 85% SILENT across 260 dev probes
         self.assertGreaterEqual(audit["silent_pct"], 85.0)

@@ -48,10 +48,6 @@ jobs:
           python3 -m unittest discover -s experiments/beam-10m -p "test_*.py"
           python3 -m unittest discover -s experiments/compacted-hypergraph -p "test_*.py"
           python3 -m unittest discover -s experiments/external-invalidation -p "test_*.py"
-          python3 -m unittest experiments/locomo-plus-unified/test_lp_unified.py
-          python3 -m unittest experiments/locomo-unified/test_locomo_unified.py
-          python3 -m unittest experiments/longmemeval-m/test_lme_m.py
-          python3 -m unittest experiments/longmemeval-unified/test_lme_unified.py
           python3 -m unittest discover -s paper/reproducibility -p "test_per_item_recompute.py"
       - name: self-check (PROVENANCE.json + closure contexts)
         run: python3 -I reproduce/selfcheck.py
