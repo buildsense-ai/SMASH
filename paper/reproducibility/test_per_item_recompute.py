@@ -27,7 +27,7 @@ class TestPerItemRecompute(unittest.TestCase):
     def test_full_repo_verification_passes(self) -> None:
         v = V.run_verification(ROOT)
         self.assertEqual(v.failed, [], f"Unexpected failures: {v.failed}")
-        self.assertGreaterEqual(v.passed, 72)
+        self.assertGreaterEqual(v.passed, 80)
 
     def test_exact_mcnemar_p(self) -> None:
         self.assertEqual(V.exact_mcnemar_p(0, 0), 1.0)
@@ -99,6 +99,17 @@ class TestPerItemRecompute(unittest.TestCase):
         self.assertEqual(bs["pilot_10m_40"]["arms"]["smash_10m_r52b"]["cats_per_item"]["EO"], 85.97)
         self.assertEqual(bs["pilot_10m_40"]["overall_per_item_range"], [70.01, 71.47])
         self.assertEqual(bs["pilot_10m_40"]["merge_collision_cap_pp"], 19.99)
+
+        d480 = V.load_json(ROOT / "experiments/beam-unified/reports/beam_det_480_summary.json")
+        self.assertNotIn("per_item_grades", d480)
+        self.assertEqual(d480["virgin_480_pooled"]["arms"]["smash_det_plus_branch_glm"]["per_item"], 80.53)
+        self.assertEqual(d480["virgin_480_pooled"]["arms"]["smash_det_plus_branch_glm"]["official"], 76.58)
+        pig = copy.deepcopy(V.load_json(ROOT / "experiments/beam-unified/reports/per_item_grades.json"))
+        for it in pig["splits"]["det_480_pooled"]["items"][:10]:
+            it["grades"]["smash_det_plus_branch_glm"]["per_item"] = 0.0
+        v_mut = V.Verifier()
+        V.verify_beam_det_480(v_mut, pig, d480)
+        self.assertGreater(len(v_mut.failed), 0)
 
 
 if __name__ == "__main__":

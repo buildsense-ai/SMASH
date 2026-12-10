@@ -471,10 +471,21 @@ def build_per_item_grades(summary: dict) -> dict:
             "cats_official": a["cats_official"],
         }
 
+    # Preserve $0 D_det 480-probe splits emitted by run_det_480_full.py if already present
+    existing_pig_path = ROOT / "experiments/beam-unified/reports/per_item_grades.json"
+    if existing_pig_path.exists():
+        existing_pig = json.loads(existing_pig_path.read_text(encoding="utf-8"))
+        for k, v in existing_pig.get("splits", {}).items():
+            if k.startswith("det_480_") and k not in splits_out:
+                splits_out[k] = v
+
     return {
         "schema_version": "smash.per_item_grades.v1",
         "suite": "beam-unified",
-        "description": "Per-probe BEAM grades (official Kendall-tau / item score) across 100K, 500K, 1M, pooled 480, 13-conv 500K pools, and 10M diagnostic pilot.",
+        "description": (
+            "Per-probe BEAM grades (official Kendall-tau / item score) across 100K, 500K, 1M, "
+            "pooled 480 ($0 D_det primary and $0.20/conv D_llm control), 13-conv 500K pools, and 10M diagnostic pilot."
+        ),
         "primary_metric": "per_item_and_official",
         "summary_report": "experiments/beam-unified/reports/beam_unified_summary.json",
         "splits": splits_out,

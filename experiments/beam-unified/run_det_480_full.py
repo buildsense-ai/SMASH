@@ -679,35 +679,10 @@ def build_full_480_report() -> dict:
         },
         "virgin_by_scale": by_scale_out,
         "deconfounded_100k_to_10m_scaling_curve": unified_scaling_curve,
-        "per_item_grades": [
-            {
-                "id": f"{sc}:{pid}",
-                "scale": sc,
-                "probe_id": pid,
-                "cid": str(det_loop_by_scale[sc][pid]["cid"]),
-                "category": DVL.CAT_ABBR[det_loop_by_scale[sc][pid]["cat"]],
-                "grades": {
-                    "m0_fts5_pull_glm": {
-                        "per_item": round(float(m0_by_scale[sc][pid]["item"]), 6),
-                        "official": round(float(m0_by_scale[sc][pid]["off"]), 6),
-                    },
-                    "smash_det_loop_glm": {
-                        "per_item": round(float(det_loop_by_scale[sc][pid]["item"]), 6),
-                        "official": round(float(det_loop_by_scale[sc][pid]["off"]), 6),
-                    },
-                    "smash_det_plus_branch_glm": {
-                        "per_item": round(float(det_branch_by_scale[sc][pid]["item"]), 6),
-                        "official": round(float(det_branch_by_scale[sc][pid]["off"]), 6),
-                    },
-                    "ref_llm_diary_loop_glm": {
-                        "per_item": round(float(llm_loop_by_scale[sc][pid]["item"]), 6),
-                        "official": round(float(llm_loop_by_scale[sc][pid]["off"]), 6),
-                    },
-                },
-            }
-            for sc in ("100k", "500k", "1m")
-            for pid in all_pids[sc]
-        ],
+        "per_item_grades_ref": {
+            "path": "experiments/beam-unified/reports/per_item_grades.json",
+            "splits": ["det_480_100k", "det_480_500k", "det_480_1m", "det_480_pooled"],
+        },
         "spend_reconciliation": {
             "write_time_index_llm_usd": 0.0,
             "new_420_plus_branch_settled_usd": total_new_settled,
@@ -718,6 +693,74 @@ def build_full_480_report() -> dict:
 
     SUMMARY_480_OUT.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY_480_OUT.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+    per_item_out = ROOT / "experiments/beam-unified/reports/per_item_grades.json"
+    pig_doc = (
+        json.loads(per_item_out.read_text(encoding="utf-8"))
+        if per_item_out.exists()
+        else {
+            "schema_version": "smash.per_item_grades.v1",
+            "suite": "beam-unified",
+            "primary_metric": "per_item_and_official",
+            "summary_report": "experiments/beam-unified/reports/beam_unified_summary.json",
+            "splits": {},
+        }
+    )
+    arm_keys = ["m0_fts5_pull_glm", "smash_det_loop_glm", "smash_det_plus_branch_glm", "ref_llm_diary_loop_glm"]
+
+    def _clean_arm(a: dict) -> dict:
+        return {
+            "per_item": a["per_item"],
+            "official": a["official"],
+            "cats_per_item": a["cats_per_item"],
+            "cats_official": a["cats_official"],
+        }
+
+    def _grade_entry(sc: str, pid: str) -> dict:
+        return {
+            "m0_fts5_pull_glm": {
+                "per_item": round(float(m0_by_scale[sc][pid]["item"]), 6),
+                "official": round(float(m0_by_scale[sc][pid]["off"]), 6),
+            },
+            "smash_det_loop_glm": {
+                "per_item": round(float(det_loop_by_scale[sc][pid]["item"]), 6),
+                "official": round(float(det_loop_by_scale[sc][pid]["off"]), 6),
+            },
+            "smash_det_plus_branch_glm": {
+                "per_item": round(float(det_branch_by_scale[sc][pid]["item"]), 6),
+                "official": round(float(det_branch_by_scale[sc][pid]["off"]), 6),
+            },
+            "ref_llm_diary_loop_glm": {
+                "per_item": round(float(llm_loop_by_scale[sc][pid]["item"]), 6),
+                "official": round(float(llm_loop_by_scale[sc][pid]["off"]), 6),
+            },
+        }
+
+    pooled_items: list[dict] = []
+    for sc in ("100k", "500k", "1m"):
+        sc_items = []
+        for pid in all_pids[sc]:
+            cid_s = str(det_loop_by_scale[sc][pid]["cid"])
+            cat_s = DVL.CAT_ABBR[det_loop_by_scale[sc][pid]["cat"]]
+            g = _grade_entry(sc, pid)
+            sc_items.append({"id": pid, "category": cat_s, "cid": cid_s, "grades": g})
+            pooled_items.append({"id": f"{sc}:{pid}", "scale": sc, "category": cat_s, "cid": f"{sc}:c{cid_s}", "grades": g})
+        pig_doc["splits"][f"det_480_{sc}"] = {
+            "n_items": len(sc_items),
+            "arms": {ak: _clean_arm(by_scale_out[sc]["arms"][ak]) for ak in arm_keys},
+            "items": sc_items,
+        }
+    pig_doc["splits"]["det_480_pooled"] = {
+        "n_items": len(pooled_items),
+        "arms": {ak: _clean_arm(summary["virgin_480_pooled"]["arms"][ak]) for ak in arm_keys},
+        "items": pooled_items,
+    }
+    pig_doc["description"] = (
+        "Per-probe BEAM grades (official Kendall-tau / item score) across 100K, 500K, 1M, "
+        "pooled 480 ($0 D_det primary and $0.20/conv D_llm control), 13-conv 500K pools, and 10M diagnostic pilot."
+    )
+    per_item_out.write_text(json.dumps(pig_doc, separators=(",", ":")) + "\n", encoding="utf-8")
+
     print(f"[report] Wrote {SUMMARY_480_OUT.relative_to(ROOT)} ({SUMMARY_480_OUT.stat().st_size:,} B)", flush=True)
     print(
         f"  Pooled 480 ($0 D_det): M0-FTS5={sm0_pool['per_item']:.2f}/{sm0_pool['official']:.2f} | "

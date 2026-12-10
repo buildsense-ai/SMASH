@@ -15,6 +15,7 @@ import fcntl
 import hashlib
 import json
 import math
+import os
 import random
 import re
 import sqlite3
@@ -39,8 +40,8 @@ GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 CODE_CAP = 3.40
 OWNER_CAP = 3.50
 
-GATEWAY_URL = "http://127.0.0.1:3425/v1/chat/completions"
-GATEWAY_TOKEN = "magpie"
+GATEWAY_URL = os.environ.get("SMASH_GATEWAY_URL", "http://127.0.0.1:3425/v1/chat/completions")
+GATEWAY_TOKEN = os.environ.get("SMASH_GATEWAY_TOKEN", "magpie")
 
 MODEL_DEEPSEEK = "catsco/deepseek-flash"
 MODEL_GLM = "zai/glm-5.3-flash"

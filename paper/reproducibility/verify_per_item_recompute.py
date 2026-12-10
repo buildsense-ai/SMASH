@@ -183,6 +183,95 @@ def verify_beam_unified(v: Verifier, doc: dict, summary: dict) -> None:
     v.check("beam-unified:10m_pilot_40", p10m_ok)
 
 
+def verify_beam_det_480(v: Verifier, doc: dict, det_480: dict) -> None:
+    """Recompute all $0-write D_det 480-probe metrics, category means, and paired wins/losses/ties."""
+    splits = doc["splits"]
+    arm_keys = ("m0_fts5_pull_glm", "smash_det_loop_glm", "smash_det_plus_branch_glm", "ref_llm_diary_loop_glm")
+
+    def _check_split(items: list[dict], arms_rep: dict, n_exp: int) -> bool:
+        if len(items) != n_exp:
+            return False
+        for arm in arm_keys:
+            pi = 100.0 * sum(float(it["grades"][arm]["per_item"]) for it in items) / n_exp
+            of = 100.0 * sum(float(it["grades"][arm]["official"]) for it in items) / n_exp
+            if not (v.close(pi, arms_rep[arm]["per_item"], 0.02) and v.close(of, arms_rep[arm]["official"], 0.02)):
+                return False
+            for cat, cat_val in arms_rep[arm]["cats_per_item"].items():
+                sub = [it for it in items if it["category"] == cat]
+                if not sub:
+                    return False
+                cpi = 100.0 * sum(float(it["grades"][arm]["per_item"]) for it in sub) / len(sub)
+                cof = 100.0 * sum(float(it["grades"][arm]["official"]) for it in sub) / len(sub)
+                if not (v.close(cpi, cat_val, 0.02) and v.close(cof, arms_rep[arm]["cats_official"][cat], 0.02)):
+                    return False
+        return True
+
+    for sc, n_exp in [("100k", 200), ("500k", 80), ("1m", 200)]:
+        sp_ok = (
+            f"det_480_{sc}" in splits
+            and _check_split(splits[f"det_480_{sc}"]["items"], det_480["virgin_by_scale"][sc]["arms"], n_exp)
+        )
+        v.check(f"beam-unified:det_480_{sc}", sp_ok)
+
+    p_items = splits.get("det_480_pooled", {}).get("items", [])
+    p_rep = det_480["virgin_480_pooled"]
+    pc_fts = p_rep["paired_comparisons"]["det_plus_branch_vs_m0_fts5"]
+    pc_llm = p_rep["paired_comparisons"]["det_loop_vs_llm_diary_loop"]
+    n_p = len(p_items) or 1
+    d_pi_fts = 100.0 * sum(
+        float(it["grades"]["smash_det_plus_branch_glm"]["per_item"]) - float(it["grades"]["m0_fts5_pull_glm"]["per_item"])
+        for it in p_items
+    ) / n_p
+    d_of_fts = 100.0 * sum(
+        float(it["grades"]["smash_det_plus_branch_glm"]["official"]) - float(it["grades"]["m0_fts5_pull_glm"]["official"])
+        for it in p_items
+    ) / n_p
+    d_pi_llm = 100.0 * sum(
+        float(it["grades"]["smash_det_loop_glm"]["per_item"]) - float(it["grades"]["ref_llm_diary_loop_glm"]["per_item"])
+        for it in p_items
+    ) / n_p
+    d_of_llm = 100.0 * sum(
+        float(it["grades"]["smash_det_loop_glm"]["official"]) - float(it["grades"]["ref_llm_diary_loop_glm"]["official"])
+        for it in p_items
+    ) / n_p
+    cat_deltas_ok = all(
+        v.close(
+            100.0
+            * sum(
+                float(it["grades"]["smash_det_plus_branch_glm"]["per_item"]) - float(it["grades"]["m0_fts5_pull_glm"]["per_item"])
+                for it in p_items
+                if it["category"] == cat
+            )
+            / len([it for it in p_items if it["category"] == cat]),
+            dval,
+            0.02,
+        )
+        for cat, dval in pc_fts["cat_delta_per_item_pp"].items()
+    )
+    trig = p_rep["branch_trigger_stats"]
+    tot_silent = sum(det_480["virgin_by_scale"][sc]["branch_trigger_stats"]["silent"] for sc in ("100k", "500k", "1m"))
+    tot_fa = sum(
+        det_480["virgin_by_scale"][sc]["branch_trigger_stats"]["branch_induced_false_abstention_count"]
+        for sc in ("100k", "500k", "1m")
+    )
+    pooled_ok = (
+        det_480.get("write_time_llm_usd") == 0.0
+        and det_480.get("zero_embeddings") is True
+        and "per_item_grades" not in det_480
+        and _check_split(p_items, p_rep["arms"], 480)
+        and v.close(d_pi_fts, pc_fts["delta_per_item_pp"], 0.02)
+        and v.close(d_of_fts, pc_fts["delta_official_pp"], 0.02)
+        and v.close(d_pi_llm, pc_llm["delta_per_item_pp"], 0.02)
+        and v.close(d_of_llm, pc_llm["delta_official_pp"], 0.02)
+        and cat_deltas_ok
+        and tot_silent == trig["silent"]
+        and v.close(100.0 * tot_silent / 480.0, trig["silent_pct"], 0.01)
+        and tot_fa == 0
+        and trig["branch_induced_false_abstention_count"] == 0
+    )
+    v.check("beam-unified:det_480_pooled_and_paired", pooled_ok)
+
+
 def verify_beam_watchdog(v: Verifier, doc: dict, bw: dict) -> None:
     splits = doc["splits"]
     # Dev 260
@@ -804,10 +893,15 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
     v.check("discovery:at_least_17_suites", len(per_item_paths) >= 17, f"found {len(per_item_paths)}")
 
     beam_sum_path = root / "experiments/beam-unified/reports/beam_unified_summary.json"
-    v.check("discovery:beam_unified_summary_exists", beam_sum_path.exists())
+    beam_det_480_path = root / "experiments/beam-unified/reports/beam_det_480_summary.json"
+    v.check("discovery:beam_unified_summary_exists", beam_sum_path.exists() and beam_det_480_path.exists())
 
-    # Sanitization across all per_item_grades.json and beam_unified_summary.json
-    san_targets = list(per_item_paths) + ([beam_sum_path] if beam_sum_path.exists() else [])
+    # Sanitization across all per_item_grades.json, beam_unified_summary.json, and beam_det_480_summary.json
+    san_targets = (
+        list(per_item_paths)
+        + ([beam_sum_path] if beam_sum_path.exists() else [])
+        + ([beam_det_480_path] if beam_det_480_path.exists() else [])
+    )
     san_violations: list[str] = []
     for p in san_targets:
         hits = check_sanitization(p.read_text(encoding="utf-8"))
@@ -825,6 +919,8 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
     # Suite-specific recomputations against committed summary JSONs
     if "beam-unified" in docs and beam_sum_path.exists():
         verify_beam_unified(v, docs["beam-unified"], load_json(beam_sum_path))
+        if beam_det_480_path.exists():
+            verify_beam_det_480(v, docs["beam-unified"], load_json(beam_det_480_path))
     if "beam-watchdog" in docs:
         verify_beam_watchdog(v, docs["beam-watchdog"], load_json(root / "experiments/beam-watchdog/reports/beam_watchdog_summary.json"))
     if "longmemeval-unified" in docs:

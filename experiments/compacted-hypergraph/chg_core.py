@@ -44,8 +44,8 @@ GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
 CODE_CAP = 2.60
 OWNER_CAP = 2.80
 
-GATEWAY_URL = "http://127.0.0.1:3425/v1/chat/completions"
-GATEWAY_AUTH = "Bearer magpie"
+GATEWAY_URL = os.environ.get("SMASH_GATEWAY_URL", "http://127.0.0.1:3425/v1/chat/completions")
+GATEWAY_AUTH = os.environ.get("SMASH_GATEWAY_AUTH", "Bearer magpie")
 
 ALLOWED_MODELS = ("catsco/deepseek-flash", "zai/glm-5.3-flash")
 MODEL_PRICES: dict[str, dict[str, float]] = {

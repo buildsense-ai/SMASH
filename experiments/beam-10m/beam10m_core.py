@@ -14,9 +14,11 @@ import collections
 import datetime as dt
 import fcntl
 import hashlib
+import importlib
 import importlib.util
 import json
 import math
+import os
 import random
 import re
 import statistics
@@ -27,6 +29,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+_UC = importlib.import_module("experiments.beam-unified.unified_core")
 
 RUN_DIR = ROOT / "runs" / "beam-10m-det"
 CALLS_DIR = RUN_DIR / "calls"
@@ -45,8 +51,8 @@ CODE_CAP = 5.00
 OWNER_CAP = 5.50
 WORKERS = 6
 
-MAGPIE_URL = "http://127.0.0.1:3425/v1/chat/completions"
-MAGPIE_AUTH = "Bearer magpie"
+MAGPIE_URL = os.environ.get("SMASH_GATEWAY_URL", "http://127.0.0.1:3425/v1/chat/completions")
+MAGPIE_AUTH = os.environ.get("SMASH_GATEWAY_AUTH", "Bearer magpie")
 
 GLM = "zai/glm-5.3-flash"
 DS = "catsco/deepseek-flash"
@@ -55,90 +61,26 @@ PRICE = {
     DS: {"input": 0.15, "output": 0.60, "cache_read": 0.003},
 }
 
-ABSTAIN_PHRASE = "Based on the provided chat, there is no information related to"
-VALID_MODES = frozenset({"direct", "chronological_update", "contradiction", "abstain", "ordered_list"})
+ABSTAIN_PHRASE = _UC.ABSTAIN_PHRASE
+VALID_MODES = _UC.VALID_MODES
+CATS = _UC.CATS
+AB = _UC.AB
+FACT5 = _UC.FACT5
+MONTHS = _UC.MONTHS
+SYNTH_MARKER_RE = _UC.SYNTH_MARKER_RE
+LEAD_BULLET_RE = _UC.LEAD_BULLET_RE
+HEADING_DASH_RE = _UC.HEADING_DASH_RE
+ORDERED_COUNT_RE = _UC.ORDERED_COUNT_RE
+ORDERED_COUNT_WORDS = _UC.ORDERED_COUNT_WORDS
 
-CATS = (
-    "abstention",
-    "contradiction_resolution",
-    "event_ordering",
-    "information_extraction",
-    "instruction_following",
-    "knowledge_update",
-    "multi_session_reasoning",
-    "preference_following",
-    "summarization",
-    "temporal_reasoning",
-)
-AB = {
-    "abstention": "ABS",
-    "contradiction_resolution": "CR",
-    "event_ordering": "EO",
-    "information_extraction": "IE",
-    "instruction_following": "IF",
-    "knowledge_update": "KU",
-    "multi_session_reasoning": "MSR",
-    "preference_following": "PF",
-    "summarization": "SUM",
-    "temporal_reasoning": "TR",
-}
-FACT5 = (
-    "information_extraction",
-    "knowledge_update",
-    "multi_session_reasoning",
-    "temporal_reasoning",
-    "contradiction_resolution",
-)
-
-MONTHS = {
-    "january": 1,
-    "february": 2,
-    "march": 3,
-    "april": 4,
-    "may": 5,
-    "june": 6,
-    "july": 7,
-    "august": 8,
-    "september": 9,
-    "october": 10,
-    "november": 11,
-    "december": 12,
-}
-
-SYNTH_MARKER_RE = re.compile(r"\s*->->\s*\d+\s*,\s*\d+\s*$")
-LEAD_BULLET_RE = re.compile(r"^\s*(?:[-*•]+|\d+[.)])\s+")
-HEADING_DASH_RE = re.compile(r"^[A-Za-z0-9 /().,'+&-]{2,38}\s+[—–-]\s+(?=[A-Za-z])")
-ORDERED_COUNT_RE = re.compile(
-    r"\b(?:only\s+and\s+only|only|exact(?:ly)?|mention|list|provide|give)\s+"
-    r"(?:only\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\s+"
-    r"(?:items?|events?|stages?|steps?|points?|milestones?|lines?|phases?)\b",
-    re.I,
-)
-ORDERED_COUNT_WORDS = {
-    "one": 1,
-    "two": 2,
-    "three": 3,
-    "four": 4,
-    "five": 5,
-    "six": 6,
-    "seven": 7,
-    "eight": 8,
-    "nine": 9,
-    "ten": 10,
-    "eleven": 11,
-    "twelve": 12,
-    "fifteen": 15,
-    "twenty": 20,
-}
-
-
-def sha256_hex(data: str | bytes) -> str:
-    raw = data if isinstance(data, bytes) else data.encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
-
-
-def nb(text: str) -> int:
-    return len(text.encode("utf-8"))
+sha256_hex = _UC.sha256_hex
+nb = _UC.nb
+chunk_utf8 = _UC.chunk_utf8
+parse_json_loose = _UC.parse_json_loose
+parse_beam_date = _UC.parse_beam_date
+render_agent_knowledge_source_text = _UC.render_agent_knowledge_source_text
+extract_requested_item_count = _UC.extract_requested_item_count
+format_final_response = _UC.format_final_response
 
 
 def clip_utf8(text: str, max_bytes: int) -> str:
@@ -156,108 +98,6 @@ def clip_utf8(text: str, max_bytes: int) -> str:
     while cut > 0 and (raw[cut] & 0xC0) == 0x80:
         cut -= 1
     return raw[:cut].decode("utf-8", errors="ignore") + "..."
-
-
-def chunk_utf8(text: str, size: int = 24_000) -> list[str]:
-    raw = text.encode("utf-8")
-    out: list[str] = []
-    i = 0
-    while i < len(raw):
-        j = min(i + size, len(raw))
-        while j < len(raw) and (raw[j] & 0xC0) == 0x80:
-            j -= 1
-        if j <= i:
-            j = min(i + size, len(raw))
-        out.append(raw[i:j].decode("utf-8"))
-        i = j
-    return out
-
-
-def parse_json_loose(content: str):
-    s = (content or "").strip()
-    if s.startswith("```"):
-        s = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", s)
-        s = re.sub(r"\s*```$", "", s).strip()
-    try:
-        return json.loads(s)
-    except json.JSONDecodeError:
-        pass
-    dec = json.JSONDecoder()
-    for i, ch in enumerate(s):
-        if ch in "{[":
-            try:
-                obj, _ = dec.raw_decode(s[i:])
-                return obj
-            except json.JSONDecodeError:
-                continue
-    raise ValueError("no valid JSON object found in content")
-
-
-def parse_beam_date(raw_ta: str | None, fallback_batch: int) -> str:
-    if raw_ta:
-        s = raw_ta.strip().replace(",", " ").replace("-", " ").replace("/", " ")
-        parts = [p for p in s.split() if p]
-        if len(parts) >= 3:
-            m_name = parts[0].lower()
-            if m_name in MONTHS:
-                try:
-                    day = int(re.sub(r"\D", "", parts[1]))
-                    year = int(re.sub(r"\D", "", parts[2]))
-                    return f"{year:04d}-{MONTHS[m_name]:02d}-{day:02d}"
-                except Exception:  # noqa: BLE001
-                    pass
-        try:
-            return dt.date.fromisoformat(raw_ta.strip()[:10]).isoformat()
-        except Exception:  # noqa: BLE001
-            pass
-    return (dt.date(2024, 1, 1) + dt.timedelta(days=fallback_batch - 1)).isoformat()
-
-
-def render_agent_knowledge_source_text(user_text: str, assistant_text: str) -> str:
-    parts = []
-    if user_text:
-        parts.append("user: " + user_text)
-    if assistant_text:
-        parts.append("assistant: " + assistant_text)
-    return "\n".join(parts)
-
-
-def extract_requested_item_count(question: str) -> int | None:
-    m = ORDERED_COUNT_RE.search(str(question or ""))
-    if not m:
-        return None
-    tok = m.group(1).lower()
-    return int(tok) if tok.isdigit() else ORDERED_COUNT_WORDS.get(tok)
-
-
-def format_final_response(response: str, mode: str, question: str) -> str:
-    txt = (response or "").strip()
-    n_req = extract_requested_item_count(question)
-    q_low = str(question or "").lower()
-    is_order_q = mode == "ordered_list" or (
-        n_req is not None and ("in order" in q_low or "order in which" in q_low)
-    )
-    if not is_order_q:
-        return txt
-    raw_lines = [ln.strip() for ln in txt.splitlines() if ln.strip()]
-    item_lines: list[str] = []
-    for ln in raw_lines:
-        low = ln.lower()
-        if ln.endswith(":") and any(
-            low.startswith(p)
-            for p in ("here ", "in chronological", "below ", "the order", "following ", "based on")
-        ):
-            continue
-        cleaned = LEAD_BULLET_RE.sub("", ln).strip().replace("**", "")
-        cleaned = HEADING_DASH_RE.sub("", cleaned).strip()
-        if cleaned:
-            cleaned = cleaned[0].upper() + cleaned[1:] if len(cleaned) > 1 else cleaned.upper()
-            item_lines.append(cleaned)
-    if not item_lines:
-        item_lines = [ln.replace("**", "").strip() for ln in raw_lines if ln.strip()]
-    if n_req is not None and len(item_lines) > n_req:
-        item_lines = item_lines[:n_req]
-    return "\n".join(item_lines)
 
 
 def is_abstain(ans: str | None, mode: str | None = None) -> bool:
@@ -349,58 +189,9 @@ def build_m0_store(conv: dict) -> dict:
     }
 
 
-def _flat_ids(x):
-    if isinstance(x, dict):
-        for v in x.values():
-            yield from _flat_ids(v)
-    elif isinstance(x, (list, tuple)):
-        for v in x:
-            yield from _flat_ids(v)
-    elif isinstance(x, int) or (isinstance(x, str) and x.strip().isdigit()):
-        yield int(x)
-
-
-def extract_probes(convs: list[dict]) -> list[dict]:
-    probes: list[dict] = []
-    for c in convs:
-        cid = str(c["conversation_id"])
-        raw_pq = c.get("probing_questions") or {}
-        pqs = ast.literal_eval(raw_pq) if isinstance(raw_pq, str) else raw_pq
-        for cat in CATS:
-            for q_idx, qobj in enumerate(pqs.get(cat, [])):
-                probes.append(
-                    {
-                        "probe_id": f"c{cid}_{cat}_{q_idx}",
-                        "conv_id": cid,
-                        "category": cat,
-                        "q_idx": q_idx,
-                        "question": qobj["question"],
-                        "rubric": list(qobj.get("rubric") or []),
-                        "ideal_answer": (
-                            qobj.get("ideal_answer")
-                            or qobj.get("ideal_response")
-                            or qobj.get("ideal_summary")
-                            or ""
-                        ),
-                    }
-                )
-    return probes
-
-
-def gold_turns_for_convs(convs: list[dict], m0_by_cid: dict[str, dict]) -> dict[str, list[int]]:
-    out: dict[str, list[int]] = {}
-    for c in convs:
-        cid = str(c["conversation_id"])
-        turns = m0_by_cid[cid]["turns"]
-        by_mid = {mid: t["turn_idx"] for t in turns for mid in t["msg_ids"]}
-        raw_pq = c.get("probing_questions") or {}
-        pqs = ast.literal_eval(raw_pq) if isinstance(raw_pq, str) else raw_pq
-        for cat in CATS:
-            for i, qo in enumerate(pqs.get(cat, [])):
-                out[f"c{cid}_{cat}_{i}"] = sorted(
-                    {by_mid[m] for m in _flat_ids(qo.get("source_chat_ids")) if m in by_mid}
-                )
-    return out
+_flat_ids = _UC._flat_ids
+extract_probes = _UC.extract_probes
+gold_turns_for_convs = _UC.gold_turns_for_convs
 
 
 _BEAM_10M_CACHE: dict[str, dict] | None = None
@@ -777,27 +568,10 @@ def score_probes_10m(probes: list[dict], answers: dict[str, str], judge_model: s
 
 
 # --------------------------------------------------------------------------- Metrics & Paired Bootstrap
-def cat_means(rows: dict[str, dict], key: str) -> dict[str, float]:
-    by: dict[str, list[float]] = collections.defaultdict(list)
-    for r in rows.values():
-        by[r["cat"]].append(float(r[key]))
-    return {c: 100.0 * sum(by[c]) / len(by[c]) for c in CATS if by[c]}
-
-
-def macro10(rows: dict[str, dict], key: str) -> float:
-    cm = cat_means(rows, key)
-    return sum(cm.values()) / len(cm) if cm else 0.0
-
-
-def per_item_mean(rows: dict[str, dict], key: str = "item") -> float:
-    vals = [float(r[key]) for r in rows.values()]
-    return 100.0 * sum(vals) / len(vals) if vals else 0.0
-
-
-def nine_cat_ex_eo(rows: dict[str, dict], key: str = "off") -> float:
-    cm = cat_means(rows, key)
-    vals = [v for c, v in cm.items() if c != "event_ordering"]
-    return sum(vals) / len(vals) if vals else 0.0
+cat_means = _UC.cat_means
+macro10 = _UC.macro10
+per_item_mean = _UC.per_item_mean
+nine_cat_ex_eo = _UC.nine_cat_ex_eo
 
 
 def summarize_rows(rows: dict[str, dict]) -> dict:

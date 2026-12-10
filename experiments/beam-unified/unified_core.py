@@ -40,6 +40,26 @@ CATS = (
     "summarization",
     "temporal_reasoning",
 )
+CAT_ABBR = {
+    "abstention": "ABS",
+    "contradiction_resolution": "CR",
+    "event_ordering": "EO",
+    "information_extraction": "IE",
+    "instruction_following": "IF",
+    "knowledge_update": "KU",
+    "multi_session_reasoning": "MSR",
+    "preference_following": "PF",
+    "summarization": "SUM",
+    "temporal_reasoning": "TR",
+}
+AB = CAT_ABBR
+FACT5 = (
+    "information_extraction",
+    "knowledge_update",
+    "multi_session_reasoning",
+    "temporal_reasoning",
+    "contradiction_resolution",
+)
 
 MONTHS = {
     "january": 1,
@@ -223,6 +243,33 @@ def format_final_response(response: str, mode: str, question: str) -> str:
     if n_req is not None and len(item_lines) > n_req:
         item_lines = item_lines[:n_req]
     return "\n".join(item_lines)
+
+
+def is_abstain(ans: str | None, mode: str | None = None) -> bool:
+    return mode == "abstain" or str(ans or "").strip().startswith(ABSTAIN_PHRASE)
+
+
+def cat_means(rows: dict[str, dict], key: str) -> dict[str, float]:
+    by: dict[str, list[float]] = collections.defaultdict(list)
+    for r in rows.values():
+        by[r["cat"]].append(float(r[key]))
+    return {c: 100.0 * sum(by[c]) / len(by[c]) for c in CATS if by[c]}
+
+
+def macro10(rows: dict[str, dict], key: str) -> float:
+    cm = cat_means(rows, key)
+    return sum(cm.values()) / len(cm) if cm else 0.0
+
+
+def per_item_mean(rows: dict[str, dict], key: str = "item") -> float:
+    vals = [float(r[key]) for r in rows.values()]
+    return 100.0 * sum(vals) / len(vals) if vals else 0.0
+
+
+def nine_cat_ex_eo(rows: dict[str, dict], key: str = "off") -> float:
+    cm = cat_means(rows, key)
+    vals = [v for c, v in cm.items() if c != "event_ordering"]
+    return sum(vals) / len(vals) if vals else 0.0
 
 
 def build_m0_store(conv: dict) -> dict:
