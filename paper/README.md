@@ -2,12 +2,12 @@
 
 [中文](README.zh-CN.md)
 
-**SMASH: Structured Memory from Agent Session Hypergraphs** — *Lossless Provenance, Multi-Way Execution Structure, and Fail-Closed Closures*
+**SMASH: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
 
 | file | content |
 |---|---|
 | [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English (18 pages incl. bibliography & Appendix A) |
-| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (15 pages incl. bibliography & Appendix A) |
+| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (16 pages incl. bibliography & Appendix A) |
 | [`references.bib`](references.bib) | Bibliography |
 | [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig6_beam_external`) and [`generate_figures.py`](figures/generate_figures.py) |
 | [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | Zero-API verifier checking all **43/43** session-hypergraph manuscript tables, p-values, Lean 4 invariants, and EN/ZH citation parity |

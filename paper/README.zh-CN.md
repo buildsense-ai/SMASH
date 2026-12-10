@@ -2,12 +2,12 @@
 
 [English](README.md)
 
-**SMASH: Structured Memory from Agent Session Hypergraphs** —— *基于智能体会话超图的无损溯源、多路执行结构与失效关闭闭包*
+**SMASH: Structured Memory from Agent Session Hypergraphs** —— *Agent Memory from the Structure of Prior Sessions*（基于智能体会话超图的结构化记忆）
 
 | 文件 | 内容 |
 |---|---|
 | [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（18 页，含参考文献与附录 A） |
-| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（15 页，含参考文献与附录 A） |
+| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（16 页，含参考文献与附录 A） |
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig6_beam_external`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
 | [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验会话超图主稿全部 **43/43** 项核心表格、p 值、Lean 4 不变量与中英文引用对称性 |

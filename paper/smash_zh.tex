@@ -54,7 +54,7 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
 
-\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large 基于智能体会话超图的无损溯源、多路执行结构与失效关闭闭包}}
+\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
 \author{林益\thanks{共同第一作者。}\quad 李冠烨\footnotemark[1]\quad 朱汉元\quad 方快\thanks{通讯作者。}}
 \date{}
 
@@ -65,10 +65,11 @@
 % 摘要
 % ============================================================================
 \begin{abstract}
-长程智能体之所以在复杂任务中失误，往往是因为决定当前行动的历史证据与当前提示在字面上并不相似，而是通过执行前置条件、上下文压缩边界或跨会话隐式修订相连。扁平分块检索难以捕获这类结构关联，而写时有损摘要又会在未来查询未知前覆写并丢弃原文细节。
-本文提出 \sysname（\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs），将多会话智能体历史统一建模为锚定在不可变字节原文底座（$\Mgraph_0$，\$0 写时 LLM）之上的非替代\textbf{会话超图} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$：（1）会话内\emph{执行超图}（$\Egraph$，\$0 写时 LLM），以有向多路超边 $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ 原生刻画并行工具调用、状态转移与跨压缩 checkpoint 祖先链；（2）跨会话\emph{结构超图}（$\Dgraph$），在不覆写 $\Mgraph_0$ 的前提下组织时间/主题骨架与闭词表修订及依赖超边（\texttt{corrects}、\texttt{requires}、\texttt{supplements}）。
-围绕 $\Hgraph$，\sysname\ 在检索侧协同\textbf{循环内无尺度分支拉取（Scale-Branchless Pull）}（零外部向量模型、零尺度条件分支）与主循环外\textbf{默认静默哨兵（Silence-by-Default Watchdog）}（在 67.5--99.1\% 步骤/查询保持静默，仅在核实缺口时投递 $<$400\,B 带逐字引文锚点的对比不变量卡片或前提核查）；在注入与行动边界强制执行经 \textbf{36 条零 \texttt{sorry} Lean~4 定理}机械化证明（及 \textbf{520/520} 项 Lean/Python/Go 三方对拍）的\textbf{失效关闭依赖闭包门控}（$\Cl_T(S), W^{\uparrow}_T \subseteq W^*_T$）。
-在执行超图（$\Egraph$）评测中，\sysname\ 将 585 题 \texttt{AppWorld} \texttt{Test-Challenge} 提升至 \textbf{89.5/80.6} TGC/SGC（$p{=}0.00094$，\$0 写成本），在 \texttt{AppWorld-24} 高难陷阱上由 2/12 跃升至 \textbf{10/12}（$p{=}0.0215$，0/24 过度模仿），并在 \texttt{Compacted-SWE} 上实现 \textbf{60/60} 跨压缩目标召回（定位 F1 较压缩摘要 $+9.32$\,pp）。在跨会话超图（$\Dgraph + \Mgraph_0$，零外部向量）评测中，\sysname\ 在未触碰留出 \texttt{BEAM-100K/500K/1M}（最高 1.84M token）上单调扩展至 \textbf{80.15/76.59}（\texttt{1M} \textbf{81.55/76.70}，0 哨兵假弃权），并在官方 OpenAI 裁判下于 \texttt{LongMemEval-S} 达 \textbf{93.20\%}、1.21M token \texttt{LongMemEval-M} 达 \textbf{84.17\%}（十倍扩展保持率 \textbf{102.35\%}）、\texttt{LoCoMo-Plus} 达 \textbf{78.55\%}、\texttt{LoCoMo} 达 \textbf{87.92\%/90.58\%}（Cat~1--4 / Cat~5）。最后，超图闭包强制将不安全写操作从 \textbf{43/48} 降至 \textbf{0/48}（含多轮在线重规划），并在 NeurIPS~2026 \texttt{MEME v1.1} 达 \textbf{88.45\%}（平铺 48.83\%、行级库 50.73\%）、在 \texttt{STALE} 达 \textbf{75.67\%/78.00\%}。
+持续与人和环境交互的智能体可以从自身的经历中寻找当下判断与行动的依据。一段经历与当前任务的联系，可能只在于它记录了一个仍然适用的条件，或揭示了忽略该条件的后果。本文研究如何在不牺牲原文细节与来源安全的前提下，发现这些难以直接关联的经历，并将其中的证据组装进当前上下文。
+我们提出 \sysname（\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs），将会话历史统一建模为锚定在不可变字节原文底座（$\Mgraph_0$，\$0 写时 LLM）之上的非替代\textbf{会话超图} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$：对会话日志中已经形成的多路执行关系与压缩边界建立会话内执行超图索引（$\Egraph$，\$0 写时 LLM），并在跨会话层保留带逐字引文锚点的导航骨架与闭词表依赖/修订超边（$\Dgraph$），使搜索能从已检索记忆的固定来源出发回查相关的执行与依赖记录。
+循环内的\textbf{无尺度分支拉取（Scale-Branchless Pull）}（零外部向量模型、零尺度条件分支）按需拉取轮次原子化的 $\Mgraph_0$ 原文；默认静默的主循环外\textbf{异步哨兵分支（Watchdog）}（在 67.5--99.1\% 查询/步骤保持静默）从固定来源锚点出发沿 $\Egraph$ 与 $\Dgraph$ 寻找补充证据或投递 $<$400\,B 对比不变量卡片，经来源重证后交回主智能体，同时由经 \textbf{36 条零 \texttt{sorry} Lean~4 定理}机械化证明（及 \textbf{520/520} 三方对拍）的\textbf{失效关闭依赖闭包}（$\Cl_T(S), W^{\uparrow}_T \subseteq W^*_T$）整组扣留失效链路。
+我们的核心假设（\textbf{H1}）是：执行关系与跨会话依赖结构可以补充基于内容的检索，帮助智能体在不取代原文真值的前提下，发现仅凭当前描述难以关联、却可能影响当前判断的历史证据。
+在执行超图（$\Egraph$）评测中，\sysname\ 将 585 题 \texttt{AppWorld} \texttt{Test-Challenge} 提升至 \textbf{89.5/80.6} TGC/SGC（$p{=}0.00094$，\$0 写成本），在 \texttt{AppWorld-24} 高难陷阱上由 2/12 跃升至 \textbf{10/12}（$p{=}0.0215$，0/24 过度模仿），并在 \texttt{Compacted-SWE} 实现 \textbf{60/60} 跨压缩前置条件召回（定位 F1 较压缩摘要 $+9.32$\,pp）。在跨会话超图（$\Dgraph + \Mgraph_0$，零外部向量）评测中，\sysname\ 在未触碰留出 \texttt{BEAM-100K/500K/1M}（最高 1.84M token）单调扩展至 \textbf{80.15/76.59}（\texttt{1M} \textbf{81.55/76.70}，0 哨兵假弃权），在 \texttt{LongMemEval-S} 达 \textbf{93.20\%}、1.21M token \texttt{LongMemEval-M} 达 \textbf{84.17\%}（十倍扩展保持率 \textbf{102.35\%}）、\texttt{LoCoMo-Plus} 达 \textbf{78.55\%}、\texttt{LoCoMo} 达 \textbf{87.92\%/90.58\%}（Cat~1--4 / Cat~5）；同时，失效关闭闭包将不安全写操作从 \textbf{43/48} 降至 \textbf{0/48}，并在 NeurIPS~2026 \texttt{MEME v1.1} 与 \texttt{STALE} 分别达 \textbf{88.45\%} 与 \textbf{75.67\%/78.00\%}。
 \end{abstract}
 
 % ============================================================================
@@ -77,23 +78,26 @@
 \section{引言}
 \label{sec:intro}
 
-跨越长轮次、多工具调用与多会话持续运行的智能体，必须在有限上下文窗口内组装完整且仍然有效的历史证据。现有扁平向量/词法检索 \citep{packer2023memgpt,xiao2026zeromem,bao2026rawrag} 与写时有损摘要记忆 \citep{park2023generative,zhao2024expel,chhikara2025mem0,xu2025amem} 之所以频繁失效，根源在于结构失配：\textbf{智能体的工作历史既不是彼此独立的文本块集合，也不是简单的两两实体三元组链，而是一张多尺度有向超图。}
+智能的一项基本能力，是让过去的经验指导当下的判断与行动。智能体在与人和环境的持续交互中积累经验。要让这些经验发挥作用，智能体需要在当下情境中联想到适用的过往经历，并据此判断下一步怎么做。
 
-真实智能体轨迹的三项结构性质直接击穿了扁平检索与两两摘要图：
+对以大语言模型为核心的智能体，这个问题有一个具体的工程形式：搜索工作历史，把能够支持当前判断的信息组装进上下文。例如，判断一种旧做法能否沿用，可能既要查明它曾在什么条件下奏效，也要弄清条件不满足时发生过什么。这两类记录可能来自表面上并不相似的任务，却能为同一个决定提供互补的依据。
+
+已有工作从不同角度研究如何保留和复用经验。Generative Agents \citep{park2023generative} 从记忆流中检索与当前情境有关的观察，并通过反思形成可以指导行为的高层认识。ExpeL \citep{zhao2024expel} 从过去的尝试中提炼经验，也保留成功轨迹，在遇到相似任务时将其作为示例。随着经历不断积累，新的观察还可能改变旧记忆的含义；A-MEM \citep{xu2025amem} 在写入时将新笔记与已有笔记建立联系，并据此更新旧笔记。
+
+找到相似的旧任务是利用经验的一种途径。要找到只在某个条件上与当前判断有关的记录，还可以利用记录之间的关系，或根据查到的内容调整搜索。HippoRAG~2 \citep{gutierrez2025hipporag2} 在文档检索中利用文本构建关联图，通过图上的相关性传播为段落排序。GAM \citep{yan2025gam} 让检索智能体在查询时规划对原始会话的搜索，整合所得信息，再决定是否继续查找。结构和搜索策略可以结合；Hindsight \citep{latimer2025hindsight} 已将图检索作为多路召回中的一个通道。
+
+智能体自己的工作历史还保留着执行时形成的联系。比如，一条日记可能只记下某项旧做法曾经奏效；若日记指向一份原始输出，就可以沿会话的执行超图回查产生该输出的模型调用，查看当时可见的输入，其中可能有一份说明前置条件的工具返回。那份返回即使与眼下的描述不相似，也可能提示智能体先核对这个条件，再决定是否沿用旧做法。本文由此提出核心假设（\textbf{H1}）：日志中记录的会话内执行关系，可以为基于内容的搜索提供补充线索，让已找到的记忆成为继续查找历史证据的入口。
+
+同一个“旧做法能否沿用”的判断还面临反向风险：若找回的前置条件已被后续记录修正，或其底层来源自记录以来发生漂移或被撤销，仅剔除单条失效记录 \citep{doyle1979tms,rasmussen2025zep,revoked2026authoritative} 仍会把残缺的派生依据送入上下文，甚至放行失去前提支撑的副作用操作。正是那枚支持回查执行记录的固定来源锚点，使系统能够在交付与行动边界重证来源，将任何成员失效的依赖闭包整组扣留。
+
+我们在 \sysname\ 中将这一底座统一形式化为\textbf{非替代会话超图} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$：在不覆写无损字节原文日志（$\Mgraph_0$）的前提下，从会话日志构建会话内执行超图索引（$\Egraph$），并在跨会话提炼记忆（Diary/Wiki 骨架与闭词表依赖超边 $\Dgraph$）与原始记录之间保留固定来源链接。主智能体在 ReAct 循环 \citep{yao2023react} 中随任务进展检索结构视图并按需拉取原文。默认静默的异步召回分支（Watchdog）从固定来源锚点出发，结合提炼结构与执行记录探索补充证据，核对引文、来源与依赖闭包后交回主智能体。主智能体将这些证据与当前情境一并考虑，判断哪些条件仍然成立、下一步应当怎么做。
+
+\paragraph{主要贡献。}
+\sysname\ 的全部机制即是会话超图 $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ 上的三项原语操作（表~\ref{tab:claims_status}）：
 \begin{enumerate}
-    \item \textbf{多路执行条件与上下文压缩断层：} 每次 ReAct 模型调用 $m$ \citep{yao2023react} 同时以可见产物集合 $\mathsf{Vis}(m)$ 为条件，并频繁并发多条并行工具调用 $\mathsf{Out}(m)$（在 $514 + 1{,}469$ 份真实编码会话日志中占工具步的 11.5--15.9\%；\S\ref{sec:eval_index}）。当长会话触发上下文压缩（占编码会话的 21.0\%）后，后续步骤仅能看到有损摘要，真正的前置条件工具返回被隔离在压缩边界之前，滑动时间窗口彻底断链。
-    \item \textbf{写时与读时的信息不对称：} 在写时用 LLM 摘要或无约束两两建边 \citep{edge2024graphrag,gutierrez2025hipporag2,evermemos2026} 覆写原始轮次，迫使索引器在未知未来查询时提前猜测重点。一旦后续问题依赖隐含认知线索（\texttt{LoCoMo-Plus} \citep{locomoplus2026}）或跨会话状态演进（\texttt{BEAM} \citep{tavakoli2026beam}、\texttt{LongMemEval} \citep{wu2025longmemeval}），被抹除的逐字细节便不可逆转。
-    \item \textbf{依赖链上的级联失效：} 业务规则与用户状态通过前置依赖（\texttt{requires}）与修订覆盖（\texttt{corrects}）非单调演化 \citep{doyle1979tms,rasmussen2025zep,revoked2026authoritative}。当底层事实过期或来源漂移时，逐条过滤仅剔除直接失效节点而放行下游派生记录，导致智能体执行不安全写调用（\texttt{SMASH-Conformance}）或输出过期级联结论（\texttt{MEME} \citep{jung2026meme}、\texttt{STALE} \citep{chao2026stale}）。
-\end{enumerate}
-
-本文提出 \sysname，将智能体记忆完全收敛到单一核心抽象——\textbf{非替代会话超图（Non-Substitutive Session Hypergraph）} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$。
-\sysname\ 绝不以摘要覆写历史，而是以 \$0 写时 LLM 成本与零外部向量依赖保留不可变字节锚原文底座 $\Mgraph_0$，并在共享字节锚接口之上单向派生两层非替代超图结构：会话内\emph{执行超图} $\Egraph$（\$0 写时 LLM，记录多路执行超边 $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ 与压缩 checkpoint）与跨会话\emph{结构超图} $\Dgraph$（组织时间/主题骨架与闭词表依赖/修订超边 $L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$）。
-
-\sysname\ 的全部机制即是 $\Hgraph$ 上的三项原语操作（表~\ref{tab:claims_status}）：
-\begin{enumerate}
-    \item \textbf{超图构造（Construct，\S\ref{sec:arch_index}、\S\ref{sec:eval_index}）：} 从日志机械派生 $\Mgraph_0$ 与 $\Egraph$（\$0 LLM），跨会话仅构建向下锚定 $\Mgraph_0$ 的 $\Dgraph$-Spine 骨架与封闭模式槽位边（\texttt{slot-edges}），以确定性时序连接取代高噪两两 LLM 建边。
-    \item \textbf{超图遍历：无尺度分支拉取与默认静默哨兵（Traverse，\S\ref{sec:arch_retrieve}、\S\ref{sec:eval_exec}--\S\ref{sec:eval_scale}）：} 循环内以一套零外部向量、零尺度分支的 \emph{Scale-Branchless Pull} 沿 $\Dgraph$-Spine、$O(\text{active})$ 置顶与 SQLite FTS5 按需拉取轮次原子化 $\Mgraph_0$ 原文，贯穿 $10^5$--$10^6+$ token；主循环外配仅指针\emph{默认静默哨兵}（67.5--99.1\% 保持静默），沿 $\Egraph$ 压缩祖先链与 $\Dgraph$ 锚点回溯，仅在核实遗漏、弃答陷阱或写操作风险时投递证据或 $<$400\,B 对比哨兵卡片（\texttt{INVARIANT} + \texttt{DO\_NOT\_COPY} + \texttt{POINTER}），消除原码过度模仿。
-    \item \textbf{超图依赖闭包强制（Enforce，\S\ref{sec:arch_inject}、\S\ref{sec:eval_inject}）：} 读时与工具边界核验锚点可见性（$\mathsf{Visible}_T$），强制全有或全无必披露闭包 $\Cl_T(S)$，分离跨轨披露/聚合扣留集（$W^{\uparrow}_T$）与无顺序依赖的任务级写守卫集（$W^*_T \supseteq W^{\uparrow}_T$），由 \textbf{36 条零 \texttt{sorry} Lean~4 定理}与 \textbf{520/520} 三方对拍机械化背书。
+    \item \textbf{非替代超图构造（Construct，\S\ref{sec:arch_index}、\S\ref{sec:eval_index}）：} 从日志机械派生 $\Mgraph_0$ 与 $\Egraph$（多路执行超边 $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ 与压缩 checkpoint，\$0 LLM），跨会话仅构建向下锚定 $\Mgraph_0$ 的 $\Dgraph$-Spine 骨架与封闭模式槽位边（\texttt{slot-edges}），以确定性时序连接取代高噪两两 LLM 建边。
+    \item \textbf{无尺度分支超图拉取与默认静默哨兵（Traverse，\S\ref{sec:arch_retrieve}、\S\ref{sec:eval_exec}--\S\ref{sec:eval_scale}）：} 循环内以一套零外部向量、零尺度分支的 \emph{Scale-Branchless Pull} 沿 $\Dgraph$-Spine、$O(\text{active})$ 置顶与 SQLite FTS5 按需拉取轮次原子化 $\Mgraph_0$ 原文，贯穿 $10^5$--$10^6+$ token \citep{tavakoli2026beam,wu2025longmemeval,locomoplus2026,maharana2024locomo}；主循环外配仅指针\emph{默认静默哨兵}（67.5--99.1\% 保持静默），沿 $\Egraph$ 压缩祖先链与 $\Dgraph$ 锚点回溯，仅在核实遗漏、弃答陷阱或写操作风险时投递证据或 $<$400\,B 对比哨兵卡片（\texttt{INVARIANT} + \texttt{DO\_NOT\_COPY} + \texttt{POINTER}），消除原码过度模仿。
+    \item \textbf{失效关闭超图依赖闭包（Enforce，\S\ref{sec:arch_inject}、\S\ref{sec:eval_inject}）：} 读时与工具边界核验锚点可见性（$\mathsf{Visible}_T$），强制全有或全无必披露闭包 $\Cl_T(S)$，分离跨轨披露/聚合扣留集（$W^{\uparrow}_T$）与无顺序依赖的任务级写守卫集（$W^*_T \supseteq W^{\uparrow}_T$），由 \textbf{36 条零 \texttt{sorry} Lean~4 定理}与 \textbf{520/520} 三方对拍机械化背书。
 \end{enumerate}
 
 \begin{table*}[tbp]

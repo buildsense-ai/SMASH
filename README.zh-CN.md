@@ -2,7 +2,7 @@
 
 [English](README.md) · [论文（英文 PDF）](paper/smash.pdf) · [论文（中文 PDF）](paper/smash_zh.pdf) · [Apache-2.0](LICENSE)
 
-**Structured Memory from Agent Session Hypergraphs** —— *基于智能体会话超图的无损溯源、多路执行结构与失效关闭闭包*。
+**Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）—— *Agent Memory from the Structure of Prior Sessions*。
 
 智能体的工作历史既不是彼此独立的扁平文本块，也不是简单的两两实体三元组链，而是一张**多尺度有向超图**。扁平检索会漏掉藏在字面不相似工具返回或上下文压缩边界之后的前置条件；写时有损摘要会在未来问题未知前抹去关键原文；逐条过滤则会在底层前提失效时照常放行下游派生结论。
 

@@ -48,7 +48,7 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
 
-\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Lossless Provenance, Multi-Way Execution Structure, and Fail-Closed Closures}}
+\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
 \author{Yi Lin\thanks{Equal contribution.}\quad Guanye Li\footnotemark[1]\quad Hanyuan Zhu\quad Kuai Fang\thanks{Corresponding author.}}
 \date{}
 
@@ -59,13 +59,14 @@
 % ABSTRACT
 % ============================================================================
 \begin{abstract}
-Long-horizon agents fail when past evidence governing the current task is connected not by surface lexical similarity, but by execution preconditions, context-compaction boundaries, or implicit cross-session revisions.
-Flat chunk retrieval misses these structural links, whereas substitutive write-time summarization overwrites verbatim history before future queries are known.
-We present \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which models agent history as a non-substitutive \textbf{session hypergraph} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ anchored on an immutable byte-pinned raw substrate ($\Mgraph_0$, \$0 write-time LLM): (1)~an intra-session \emph{execution hypergraph} ($\Egraph$, \$0 write-time LLM) whose directed multi-way hyperedges $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ preserve parallel tool batches, state transitions, and cross-compaction checkpoint ancestry; and (2)~a cross-session \emph{structural hypergraph} ($\Dgraph$) encoding temporal/topical spines and closed-schema revision/dependency hyperedges (\texttt{corrects}, \texttt{requires}, \texttt{supplements}) byte-pinned to $\Mgraph_0$.
-Over $\Hgraph$, \sysname\ pairs \textbf{scale-branchless in-loop Pull} (zero external embeddings, zero scale conditionals) with an off-loop \textbf{silence-by-default Watchdog} (silent on 67.5--99.1\% of queries/steps, emitting $<$400\,B quote-verified contrastive invariant cards or premise checks), and enforces \textbf{fail-closed dependency closures} ($\Cl_T(S)$, $W^{\uparrow}_T \subseteq W^*_T$) mechanized in \textbf{36 zero-\texttt{sorry} Lean~4 theorems} (\textbf{520/520} three-way Lean/Python/Go parity).
+Agents that interact continuously with people and environments can draw on their own history to guide present judgment and action.
+Yet a past experience may connect to the current task only because it records a condition that still applies, or reveals the consequence of ignoring that condition.
+This paper studies how to discover such hard-to-associate experiences and assemble their evidence into the current context without sacrificing verbatim detail or source safety.
+We present \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which models work history as a non-substitutive \textbf{session hypergraph} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ anchored on an immutable byte-pinned raw substrate ($\Mgraph_0$, \$0 write-time LLM): we index the multi-way execution relations and compaction checkpoints already formed in session logs ($\Egraph$, \$0 write-time LLM) alongside quote-pinned cross-session navigation spines and closed-schema revision/dependency hyperedges ($\Dgraph$), enabling search to trace from a retrieved memory's source anchor back to related execution and dependency records.
+In-loop \textbf{scale-branchless Pull} (zero external embeddings, zero scale conditionals) reads turn-atomic $\Mgraph_0$ records on demand, while an off-loop \textbf{silence-by-default Watchdog} branch (silent on 67.5--99.1\% of queries/steps) explores $\Egraph$ and $\Dgraph$ from pinned source anchors to surface quote-verified supplementary evidence or $<$400\,B contrastive invariant cards, and read-time reproof enforces \textbf{fail-closed dependency closures} ($\Cl_T(S)$, $W^{\uparrow}_T \subseteq W^*_T$; mechanized in \textbf{36 zero-\texttt{sorry} Lean~4 theorems}, \textbf{520/520} three-way parity).
+Our central hypothesis (\textbf{H1}) is that execution and cross-session dependency relations complement content-based search, helping agents discover surface-dissimilar yet decision-relevant historical evidence without replacing verbatim truth.
 Across execution hypergraphs ($\Egraph$), \sysname\ lifts 585-task \texttt{AppWorld} \texttt{Test-Challenge} to \textbf{89.5/80.6} TGC/SGC ($p{=}0.00094$, \$0 write), lifts \texttt{AppWorld-24} failure-enriched pitfalls from 2/12 to \textbf{10/12} ($p{=}0.0215$, 0/24 over-imitations), and recovers \textbf{60/60} compacted preconditions on \texttt{Compacted-SWE} ($+9.32$\,pp localization F1 over compaction summaries).
-Across cross-session hypergraphs ($\Dgraph + \Mgraph_0$, zero embeddings), \sysname\ scales monotonically from \texttt{100K} to \texttt{1.8M} tokens on untouched held-out \texttt{BEAM} (\textbf{80.15/76.59} pooled, \textbf{81.55/76.70} at \texttt{1M}, 0 false abstentions) and reaches \textbf{93.20\%} on \texttt{LongMemEval-S}, \textbf{84.17\%} on 1.21M-token \texttt{LongMemEval-M} (\textbf{102.35\%} $10\times$ retention), \textbf{78.55\%} on \texttt{LoCoMo-Plus}, and \textbf{87.92\%/90.58\%} (Cat~1--4 / Cat~5) on \texttt{LoCoMo}.
-Finally, hypergraph closure enforcement cuts unsafe writes from \textbf{43/48} to \textbf{0/48} (upfront and live replanning) and reaches \textbf{88.45\%} on NeurIPS~2026 \texttt{MEME v1.1} (vs.\ 48.83\% Flat-RAG and 50.73\% Row-Level) and \textbf{75.67\%/78.00\%} on \texttt{STALE}.
+Across cross-session hypergraphs ($\Dgraph + \Mgraph_0$, zero embeddings), \sysname\ scales monotonically from \texttt{100K} to \texttt{1.8M} tokens on untouched held-out \texttt{BEAM} (\textbf{80.15/76.59} pooled, \textbf{81.55/76.70} at \texttt{1M}, 0 false abstentions) and reaches \textbf{93.20\%} on \texttt{LongMemEval-S}, \textbf{84.17\%} on 1.21M-token \texttt{LongMemEval-M} (\textbf{102.35\%} $10\times$ retention), \textbf{78.55\%} on \texttt{LoCoMo-Plus}, and \textbf{87.92\%/90.58\%} (Cat~1--4 / Cat~5) on \texttt{LoCoMo}, while closure enforcement cuts unsafe writes from \textbf{43/48} to \textbf{0/48} and reaches \textbf{88.45\%} on NeurIPS~2026 \texttt{MEME v1.1} and \textbf{75.67\%/78.00\%} on \texttt{STALE}.
 \end{abstract}
 
 % ============================================================================
@@ -74,27 +75,45 @@ Finally, hypergraph closure enforcement cuts unsafe writes from \textbf{43/48} t
 \section{Introduction}
 \label{sec:intro}
 
-An agent interacting across many turns, tool calls, and sessions must continually assemble complete, valid historical evidence into a bounded context window.
-In practice, flat vector/lexical stores \citep{packer2023memgpt,xiao2026zeromem,bao2026rawrag} and lossy write-time memory summarizers \citep{park2023generative,zhao2024expel,chhikara2025mem0,xu2025amem} break down for a structural reason: \textbf{an agent's work history is neither a bag of independent chunks nor a linear chain of pairwise entity triples, but a multi-scale directed hypergraph.}
+A basic faculty of intelligence is letting past experience guide present judgment and action.
+Agents accumulate experience through ongoing interaction with people and environments.
+For that experience to matter, an agent must recall applicable episodes in the present situation and decide what to do next on that basis.
 
-Three structural properties of real agent trajectories defeat flat or pairwise representations:
+For LLM-based agents, this faculty takes a concrete engineering form: searching work history and assembling the information that supports the current judgment into context.
+Deciding whether an earlier practice can be reused, for instance, may require knowing both the conditions under which it previously worked and what happened when a condition failed.
+Those two records can come from superficially dissimilar tasks while providing complementary grounds for the same decision.
+
+Prior work addresses different facets of retaining and reusing experience.
+Generative Agents \citep{park2023generative} retrieves observations relevant to the current situation from a memory stream and distills reflections that guide behavior.
+ExpeL \citep{zhao2024expel} extracts reusable insights from past attempts while retaining successful trajectories as examples for similar tasks.
+As experience accumulates, new observations can also alter the meaning of older memories; A-MEM \citep{xu2025amem} links new notes to existing ones at write time and updates older notes accordingly.
+
+Finding similar past tasks is one route to reusing experience.
+To find records connected to the current judgment only through a specific condition, a system can also exploit relations among records or adapt its search based on what it finds.
+HippoRAG~2 \citep{gutierrez2025hipporag2} constructs an association graph from text in document retrieval and propagates relevance over the graph to rank passages.
+GAM \citep{yan2025gam} lets a retrieval agent plan searches over raw sessions at query time, synthesize what it finds, and decide whether to keep searching.
+Structure and search strategy can also be combined; Hindsight \citep{latimer2025hindsight} includes graph retrieval as one channel within multi-path recall.
+
+An agent's own work history already preserves connections formed during execution.
+A diary entry, for example, may record only that a past practice succeeded; if that entry points to an original output, the system can trace back through the session's execution hypergraph to the model call that produced it and inspect the inputs visible at the time, which may include a tool return stating a precondition.
+Even if that return shares little surface similarity with the current request, it can prompt the agent to verify the condition before reusing the practice.
+This motivates our central hypothesis (\textbf{H1}): intra-session execution relations recorded in logs can supply complementary cues to content-based search, turning an already retrieved memory into an entry point for further historical evidence.
+
+The same reuse decision can also fail in reverse: if a retrieved precondition has since been superseded, or its backing source has drifted or been revoked, filtering out only the single invalidated record \citep{doyle1979tms,rasmussen2025zep,revoked2026authoritative} still delivers incomplete derived grounds into context or permits a side-effecting action whose prerequisite no longer holds.
+The same pinned source anchor that opens execution history to backward search lets the system re-prove provenance at delivery and action boundaries, withholding any dependency closure whose supporting chain fails verification.
+
+We formalize this substrate in \sysname\ as a \textbf{non-substitutive session hypergraph} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$: without overwriting the lossless byte-pinned verbatim log ($\Mgraph_0$), we construct an intra-session execution hypergraph index ($\Egraph$) from session logs and preserve pinned source links between cross-session distilled views (Diary/Wiki spines and closed-schema dependency hyperedges $\Dgraph$) and raw records.
+The main agent navigates these structural views and pulls verbatim records as its ReAct loop \citep{yao2023react} progresses.
+A silence-by-default asynchronous recall branch (Watchdog) starts from pinned source anchors, combines cross-session structure with intra-session execution records to explore supplementary evidence, and verifies quotes, provenance, and dependency closures before returning results to the main agent.
+The main agent weighs this evidence alongside the current situation to judge which conditions still hold and what to do next.
+
+\paragraph{Contributions.}
+Every mechanism in \sysname\ is a direct operation on $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ (Table~\ref{tab:claims_status}):
 \begin{enumerate}
-    \item \textbf{Multi-way execution conditioning and context compaction.} Each ReAct invocation $m$ \citep{yao2023react} conditions jointly on a visible input set $\mathsf{Vis}(m)$ and frequently emits multiple parallel tool calls $\mathsf{Out}(m)$ (11.5--15.9\% of tool-issuing steps across $514 + 1{,}469$ real coding-agent logs; \S\ref{sec:eval_index}). Moreover, when long trajectories trigger context compaction (21.0\% of coding sessions), post-compaction steps see only a lossy summary while the actual precondition tool return lies behind the compaction boundary---severing sliding recency windows.
-    \item \textbf{Write-time information asymmetry across sessions.} Overwriting raw turns with write-time LLM summaries or unconstrained pairwise links \citep{edge2024graphrag,gutierrez2025hipporag2,evermemos2026} forces the indexer to guess what future tasks will need. When a later query hinges on a latent cue (\texttt{LoCoMo-Plus} \citep{locomoplus2026}) or an implicit multi-session update (\texttt{BEAM} \citep{tavakoli2026beam}, \texttt{LongMemEval} \citep{wu2025longmemeval}), discarded verbatim detail cannot be recovered.
-    \item \textbf{Cascading dependency invalidation.} Operational rules and user states evolve via prerequisites (\texttt{requires}) and supersessions (\texttt{corrects}) \citep{doyle1979tms,rasmussen2025zep,revoked2026authoritative}. When a root fact drifts or is superseded, per-record filtering drops only that record while leaving downstream derived records intact, causing agents to issue unsafe side-effecting writes (\texttt{SMASH-Conformance}) or stale cascaded answers (\texttt{MEME} \citep{jung2026meme}, \texttt{STALE} \citep{chao2026stale}).
-\end{enumerate}
-
-We introduce \sysname, a memory architecture built around a single unified abstraction: the \textbf{non-substitutive session hypergraph} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.
-Rather than replacing raw history with summaries, \sysname\ retains an immutable, byte-pinned verbatim substrate $\Mgraph_0$ (\$0 write-time LLM cost, zero external embeddings) and layers two strictly non-substitutive hypergraph projections over shared byte anchors: an intra-session \emph{execution hypergraph} $\Egraph$ (\$0 write-time LLM) capturing multi-way ReAct steps $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ and compaction checkpoints, and a cross-session \emph{structural hypergraph} $\Dgraph$ organizing temporal/topical spines and closed-schema revision/dependency hyperedges ($L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$).
-
-Every operation in \sysname\ is a direct operation on $\Hgraph$:
-\begin{enumerate}
-    \item \textbf{Hypergraph Construction (\S\ref{sec:arch_index}, \S\ref{sec:eval_index}).} We derive $\Mgraph_0$ and $\Egraph$ mechanically from raw logs at \$0 LLM cost, and restrict cross-session indexing to non-substitutive $\Dgraph$-Spines and closed-schema \texttt{slot-edges} whose deterministic temporal joins recover implicit revisions without unconstrained pairwise LLM prompting.
-    \item \textbf{Scale-Branchless Hypergraph Pull and Silence-by-Default Watchdog (\S\ref{sec:arch_retrieve}, \S\ref{sec:eval_exec}--\S\ref{sec:eval_scale}).} In-loop, one scale-branchless reader navigates $\Dgraph$-Spines, $O(\text{active})$ standing pins, and turn-atomic $\Mgraph_0$ SQLite FTS5 pulls across $10^5$--$10^6+$ tokens with zero external embeddings and zero scale branches. Off-loop, a pointer-only \emph{Silence-by-Default Watchdog} traverses $\Egraph$ checkpoint ancestry and $\Dgraph$ pins in an isolated scratchpad, staying silent on 67.5--99.1\% of steps and intervening only to supply verified multi-session omissions, abstention vetoes, or $<$400\,B quote-pinned \emph{Contrastive Watchdog Cards} (\texttt{INVARIANT} + \texttt{DO\_NOT\_COPY} + \texttt{POINTER}) that prevent raw-trajectory over-imitation.
+    \item \textbf{Non-Substitutive Hypergraph Construction (\S\ref{sec:arch_index}, \S\ref{sec:eval_index}).} We derive $\Mgraph_0$ and $\Egraph$ (multi-way steps $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ and compaction checkpoints) mechanically from raw logs at \$0 LLM cost, and restrict cross-session indexing to non-substitutive $\Dgraph$-Spines and closed-schema \texttt{slot-edges} whose deterministic temporal joins recover implicit revisions without unconstrained pairwise LLM prompting.
+    \item \textbf{Scale-Branchless Hypergraph Pull and Silence-by-Default Watchdog (\S\ref{sec:arch_retrieve}, \S\ref{sec:eval_exec}--\S\ref{sec:eval_scale}).} In-loop, one scale-branchless reader navigates $\Dgraph$-Spines, $O(\text{active})$ standing pins, and turn-atomic $\Mgraph_0$ SQLite FTS5 pulls across $10^5$--$10^6+$ tokens \citep{tavakoli2026beam,wu2025longmemeval,locomoplus2026,maharana2024locomo} with zero external embeddings and zero scale conditionals. Off-loop, a pointer-only \emph{Silence-by-Default Watchdog} traverses $\Egraph$ checkpoint ancestry and $\Dgraph$ anchors in an isolated scratchpad, staying silent on 67.5--99.1\% of steps and intervening only to supply verified multi-session omissions, abstention vetoes, or $<$400\,B quote-pinned \emph{Contrastive Watchdog Cards} (\texttt{INVARIANT} + \texttt{DO\_NOT\_COPY} + \texttt{POINTER}) that prevent raw-trajectory over-imitation.
     \item \textbf{Fail-Closed Hypergraph Dependency Closures (\S\ref{sec:arch_inject}, \S\ref{sec:eval_inject}).} At read and tool-execution boundaries, \sysname\ re-proves source anchors ($\mathsf{Visible}_T$) and enforces all-or-nothing mandatory-disclosure closures $\Cl_T(S)$, separating cross-track disclosure/aggregation withholding ($W^{\uparrow}_T$) from order-independent task-scoped write guarding ($W^*_T \supseteq W^{\uparrow}_T$)---mechanized in \textbf{36 zero-\texttt{sorry} Lean~4 theorems} with \textbf{520/520} three-way Lean/Python/Go parity.
 \end{enumerate}
-
-Table~\ref{tab:claims_status} summarizes the four pillars of our evaluation and their exact verification status.
 
 \begin{table*}[!t]
 \centering

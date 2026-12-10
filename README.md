@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md) · [Paper (PDF)](paper/smash.pdf) · [论文 (PDF)](paper/smash_zh.pdf) · [Apache-2.0](LICENSE)
 
-**Structured Memory from Agent Session Hypergraphs** — *Lossless Provenance, Multi-Way Execution Structure, and Fail-Closed Closures*.
+**Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*.
 
 An agent's work history is neither a flat bag of text chunks nor a linear chain of pairwise entity triples—it is a **multi-scale directed hypergraph**. Flat search misses preconditions hidden behind surface-dissimilar tool calls or context-compaction boundaries, lossy write-time summarization destroys verbatim details before queries are known, and per-record filtering leaves downstream derived records intact when a prerequisite fails.
 

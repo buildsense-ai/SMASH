@@ -66,7 +66,13 @@ def main() -> int:
     v.check("hygiene:no_pending_macro_zh", "\\pending" not in zh_tex and "待补实验" not in zh_tex)
     v.check("hygiene:authors_en", all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang"]))
     v.check("hygiene:authors_zh", all(a in zh_tex for a in ["林益", "李冠烨", "朱汉元", "方快"]))
-    v.check("hygiene:hypergraph_model_en_zh", "\\Hgraph" in en_tex and "\\Hgraph" in zh_tex)
+    v.check(
+        "hygiene:hypergraph_model_en_zh",
+        "\\Hgraph" in en_tex
+        and "\\Hgraph" in zh_tex
+        and "Agent Memory from the Structure of Prior Sessions" in en_tex
+        and "Agent Memory from the Structure of Prior Sessions" in zh_tex,
+    )
     c_en, c_zh = cited_keys(en_tex), cited_keys(zh_tex)
     v.check("hygiene:citations_in_bib", (c_en | c_zh).issubset(bib_keys), str((c_en | c_zh) - bib_keys))
     v.check("hygiene:en_zh_citation_parity", c_en == c_zh, f"diff={c_en ^ c_zh}")
