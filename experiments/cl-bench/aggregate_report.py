@@ -523,22 +523,23 @@ def build_reports(upstream_dir: Path, ledger_path: Path) -> tuple[dict, dict]:
 
 
 def main() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--upstream-dir",
-        default="/Users/pi-dal/Developer/SMASH/runs/cl-bench-hypergraph/upstream",
+        default=str(repo_root / "runs/cl-bench-hypergraph/upstream"),
     )
     ap.add_argument(
         "--ledger",
-        default="/Users/pi-dal/Developer/SMASH/runs/cl-bench-hypergraph/ledger.jsonl",
+        default=str(repo_root / "runs/cl-bench-hypergraph/ledger.jsonl"),
     )
     ap.add_argument(
         "--out-summary",
-        default="/Users/pi-dal/Developer/SMASH/experiments/cl-bench/reports/cl_bench_summary.json",
+        default=str(repo_root / "experiments/cl-bench/reports/cl_bench_summary.json"),
     )
     ap.add_argument(
         "--out-per-item",
-        default="/Users/pi-dal/Developer/SMASH/experiments/cl-bench/reports/per_item_grades.json",
+        default=str(repo_root / "experiments/cl-bench/reports/per_item_grades.json"),
     )
     args = ap.parse_args()
 

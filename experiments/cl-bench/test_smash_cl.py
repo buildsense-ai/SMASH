@@ -43,10 +43,11 @@ class TestZeroDomainLeakage(unittest.TestCase):
     )
 
     def test_no_domain_strings_in_engine_and_system(self):
-        targets = [
-            EXP_DIR / "smash_cl.py",
-            Path("/Users/pi-dal/Developer/SMASH/runs/cl-bench-hypergraph/upstream/src/systems/smash_cl/system.py"),
-        ]
+        repo_root = EXP_DIR.parents[1]
+        upstream_sys = repo_root / "runs/cl-bench-hypergraph/upstream/src/systems/smash_cl/system.py"
+        targets = [EXP_DIR / "smash_cl.py"]
+        if upstream_sys.exists():
+            targets.append(upstream_sys)
         for path in targets:
             txt = path.read_text(encoding="utf-8").lower()
             for term in self.FORBIDDEN:

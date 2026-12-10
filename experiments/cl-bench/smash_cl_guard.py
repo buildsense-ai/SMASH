@@ -29,10 +29,11 @@ _ROUTING_PREFIXES = ("openai/",)
 
 MAX_INFLIGHT = int(os.environ.get("SMASH_CL_MAX_INFLIGHT", "8"))
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNS_ROOT = Path(
     os.environ.get(
         "SMASH_CL_RUNS_ROOT",
-        "/Users/pi-dal/Developer/SMASH/runs/cl-bench-hypergraph",
+        str(_REPO_ROOT / "runs/cl-bench-hypergraph"),
     )
 )
 LEDGER_PATH = RUNS_ROOT / "ledger.jsonl"

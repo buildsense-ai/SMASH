@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Go guards in core/guard against the archived harness guards, on every archived plan.
+r"""The Go guards in core/guard against the archived harness guards, on every archived plan.
 
     python3 -I reproduce/guard_parity.py      # needs Go >= 1.25; no model call, no network
 

@@ -15,10 +15,11 @@ import time
 from pathlib import Path
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = EXPERIMENT_DIR.parents[1]
 RUNS_ROOT = Path(
     os.environ.get(
         "SMASH_CL_RUNS_ROOT",
-        "/Users/pi-dal/Developer/SMASH/runs/cl-bench-hypergraph",
+        str(REPO_ROOT / "runs/cl-bench-hypergraph"),
     )
 )
 UPSTREAM_DIR = RUNS_ROOT / "upstream"
