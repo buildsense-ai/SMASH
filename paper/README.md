@@ -10,7 +10,7 @@
 | [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (18 pages incl. bibliography & Appendix A) |
 | [`references.bib`](references.bib) | Bibliography |
 | [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig6_beam_external`) and [`generate_figures.py`](figures/generate_figures.py) |
-| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | Zero-API verifier checking all **52/52** session-hypergraph manuscript tables, p-values, Lean 4 invariants, and EN/ZH citation parity |
+| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | Zero-API verifier checking all **55/55** session-hypergraph manuscript tables, p-values, Lean 4 invariants, and EN/ZH citation parity |
 | [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | Zero-API item-level recomputation verifier checking sanitized `reports/per_item_grades.json` across all **17/17** experiment suites |
 | [`reproducibility/verify_closed_loop_mechanisms.py`](reproducibility/verify_closed_loop_mechanisms.py) | Zero-API deterministic verification of **124/124** hypergraph & provenance invariants (`closed_loop_verification_report.json`) |
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | Zero-API verifier checking **60/60** archived conformance (`SMASH-Conformance`) and edge-discovery analyses (`verification_report.json`) |

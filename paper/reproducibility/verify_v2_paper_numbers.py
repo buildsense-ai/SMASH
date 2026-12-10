@@ -76,6 +76,11 @@ def main() -> int:
     v.check("hygiene:authors_en", all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang"]))
     v.check("hygiene:authors_zh", all(a in zh_tex for a in ["林益", "李冠烨", "朱汉元", "方快"]))
     v.check(
+        "hygiene:double_blind_anonymous_true_en_zh",
+        re.search(r"^\s*\\anonymoustrue\b", en_tex, re.M) is not None
+        and re.search(r"^\s*\\anonymoustrue\b", zh_tex, re.M) is not None,
+    )
+    v.check(
         "hygiene:hypergraph_model_en_zh",
         "\\Hgraph" in en_tex
         and "\\Hgraph" in zh_tex
@@ -534,6 +539,34 @@ def main() -> int:
         and v.close(da_arms["3_spine_only_96k"]["per_item"], 80.77, 0.02)
         and v.close(da_arms["4_full_dgraph_96k"]["per_item"], 81.47, 0.02)
         and all(tok in en_tex and tok in zh_tex for tok in ["dgraph_ablation_summary.json", "77.81", "83.10", "80.77", "81.47", "2.68"]),
+    )
+
+    det_vs_llm = load_json("experiments/beam-unified/reports/beam_det_vs_llm_spine_summary.json")
+    dvl_arms = det_vs_llm["pooled_60"]["arms"]
+    v.check(
+        "beam_det_vs_llm_spine:heldout60_zero_write_crossover",
+        det_vs_llm["zero_embeddings"] is True
+        and det_vs_llm["zero_scale_branches"] is True
+        and det_vs_llm["det_write_time_llm_usd"] == 0.0
+        and det_vs_llm["go_main_sha256_ok"] is True
+        and v.close(dvl_arms["1_no_d_m0_fts5"]["per_item"], 77.81, 0.02)
+        and v.close(dvl_arms["2_det_dgraph_96k"]["per_item"], 85.13, 0.02)
+        and v.close(dvl_arms["2_det_dgraph_96k"]["official"], 81.40, 0.02)
+        and v.close(dvl_arms["3_llm_full_dgraph_96k"]["per_item"], 81.47, 0.02)
+        and all(tok in en_tex and tok in zh_tex for tok in ["beam_det_vs_llm_spine_summary.json", "85.13", "81.40", "72.1"]),
+    )
+
+    b10_fts = load_json("experiments/beam-10m/reports/beam_10m_m0_fts5_summary.json")
+    v.check(
+        "beam_10m_m0_fts5:full200_and_ho160_baseline",
+        b10_fts["write_time_llm_cost_usd"] == 0.0
+        and b10_fts["external_embeddings"] == 0
+        and v.close(b10_fts["dev_40"]["arms"]["m0_fts5_pull"]["per_item_mean"], 70.89, 0.02)
+        and v.close(b10_fts["heldout_160"]["arms"]["m0_fts5_pull"]["per_item_mean"], 67.79, 0.02)
+        and v.close(b10_fts["heldout_160"]["arms"]["m0_fts5_pull"]["official_per_item_mean"], 64.64, 0.02)
+        and v.close(b10_fts["full_200"]["arms"]["m0_fts5_pull"]["per_item_mean"], 68.41, 0.02)
+        and v.close(b10_fts["full_200"]["arms"]["m0_fts5_pull"]["official_per_item_mean"], 65.47, 0.02)
+        and all(tok in en_tex and tok in zh_tex for tok in ["beam_10m_m0_fts5_summary.json", "68.41/65.47", "67.79", "70.89"]),
     )
 
     lme_md = load_json("experiments/longmemeval-m/reports/lme_m_dense_hybrid_summary.json")
