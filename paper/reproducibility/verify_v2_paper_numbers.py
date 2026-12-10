@@ -76,9 +76,9 @@ def main() -> int:
     v.check("hygiene:authors_en", all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang"]))
     v.check("hygiene:authors_zh", all(a in zh_tex for a in ["林益", "李冠烨", "朱汉元", "方快"]))
     v.check(
-        "hygiene:double_blind_anonymous_true_en_zh",
-        re.search(r"^\s*\\anonymoustrue\b", en_tex, re.M) is not None
-        and re.search(r"^\s*\\anonymoustrue\b", zh_tex, re.M) is not None,
+        "hygiene:arxiv_public_anonymous_false_en_zh",
+        re.search(r"^\s*\\anonymousfalse\b", en_tex, re.M) is not None
+        and re.search(r"^\s*\\anonymousfalse\b", zh_tex, re.M) is not None,
     )
     v.check(
         "hygiene:hypergraph_model_en_zh",
