@@ -1,0 +1,178 @@
+{
+  "frozen_at_utc": "2026-12-10T03:26:45Z",
+  "dev_cids": [
+    "1",
+    "2"
+  ],
+  "heldout_cids": [
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+  ],
+  "models": {
+    "reader_and_watchdog": "zai/glm-5.3-flash",
+    "reader_effort": "max",
+    "official_beam_judge": "catsco/deepseek-flash",
+    "gateway": "magpie-local"
+  },
+  "signatures": {
+    "spine_version": "smash-beam10m-det-v2",
+    "pull_sig": "0cb19c43db",
+    "system_pull_sha256": "94eca6529388cade7659e9352b76ba4b1e3d258f4aef89047e47f422e9044639",
+    "watchdog_sig": "8c70344b48",
+    "watchdog_version": "smash-beam10m-watchdog-v1"
+  },
+  "locked_params": {
+    "subblocks_per_batch": 5,
+    "n_epochs_target": 20,
+    "spine_frame_max_bytes": 28000,
+    "page_turns_bytes": 24000,
+    "scan_budget_bytes": 32000,
+    "browse_budget_bytes": 24000,
+    "list_sess_budget_bytes": 28000,
+    "search_m0_top": 16,
+    "frame_k": 6,
+    "max_tool_rounds": 7,
+    "delta_card_max_bytes": 396,
+    "enable_premise": true,
+    "enable_abstain_rescue": true,
+    "enable_omission": true
+  },
+  "dev_40_gate": {
+    "pull_summary": {
+      "n": 40,
+      "per_item_mean": 71.13,
+      "macro10_per_item": 71.13,
+      "official_per_item_mean": 67.84,
+      "official_macro10": 67.84,
+      "nine_cat_ex_eo": 71.9,
+      "fact5": 62.5,
+      "eo_per_item": 64.26,
+      "eo_tau": 31.33,
+      "cats_per_item": {
+        "ABS": 75.0,
+        "CR": 62.5,
+        "EO": 64.26,
+        "IE": 50.0,
+        "IF": 100.0,
+        "KU": 62.5,
+        "MSR": 50.0,
+        "PF": 100.0,
+        "SUM": 59.58,
+        "TR": 87.5
+      },
+      "cats_official": {
+        "ABS": 75.0,
+        "CR": 62.5,
+        "EO": 31.33,
+        "IE": 50.0,
+        "IF": 100.0,
+        "KU": 62.5,
+        "MSR": 50.0,
+        "PF": 100.0,
+        "SUM": 59.58,
+        "TR": 87.5
+      },
+      "false_abstentions": [
+        "c1_knowledge_update_0"
+      ],
+      "false_abstention_count": 1,
+      "false_abstention_rate_pct": 2.78
+    },
+    "watchdog_summary": {
+      "n": 40,
+      "per_item_mean": 73.63,
+      "macro10_per_item": 73.63,
+      "official_per_item_mean": 70.34,
+      "official_macro10": 70.34,
+      "nine_cat_ex_eo": 74.68,
+      "fact5": 62.5,
+      "eo_per_item": 64.26,
+      "eo_tau": 31.33,
+      "cats_per_item": {
+        "ABS": 100.0,
+        "CR": 62.5,
+        "EO": 64.26,
+        "IE": 50.0,
+        "IF": 100.0,
+        "KU": 62.5,
+        "MSR": 50.0,
+        "PF": 100.0,
+        "SUM": 59.58,
+        "TR": 87.5
+      },
+      "cats_official": {
+        "ABS": 100.0,
+        "CR": 62.5,
+        "EO": 31.33,
+        "IE": 50.0,
+        "IF": 100.0,
+        "KU": 62.5,
+        "MSR": 50.0,
+        "PF": 100.0,
+        "SUM": 59.58,
+        "TR": 87.5
+      },
+      "false_abstentions": [],
+      "false_abstention_count": 0,
+      "false_abstention_rate_pct": 0.0
+    },
+    "pull_telemetry": {
+      "n_probes": 40,
+      "kv_cache_hit_pct": 64.38,
+      "prompt_tokens": 3928476,
+      "cached_tokens": 2529280,
+      "completion_tokens": 325141,
+      "reasoning_tokens": 293375,
+      "reader_usd": 0.4483,
+      "steps_mean": 5.03,
+      "tool_calls_mean": 4.03,
+      "forced_finals": 0,
+      "mean_spine_bytes": 16567.5,
+      "mean_step0_bytes": 20113.7,
+      "tools": {
+        "search_m0": 29,
+        "read_turns": 93,
+        "list_matching_sessions": 24,
+        "scan_timeline": 9,
+        "browse_spine": 1,
+        "date_diff": 5
+      },
+      "modes": {
+        "abstain": 4,
+        "direct": 27,
+        "ordered_list": 4,
+        "chronological_update": 3,
+        "contradiction": 2
+      }
+    },
+    "watchdog_trigger_stats": {
+      "n": 40,
+      "silent": 34,
+      "triggered": 6,
+      "silent_pct": 85.0,
+      "triggered_pct": 15.0,
+      "by_trigger": {
+        "SILENT": 34,
+        "OMISSION": 4,
+        "ABSTAIN_RESCUE": 1,
+        "PREMISE": 1
+      },
+      "by_action": {
+        "SILENT": 34,
+        "SILENT_KEEP": 2,
+        "RESCUED_ABSTAIN": 1,
+        "VETO_ABSTAIN": 1,
+        "REVISED_DELTA": 2
+      },
+      "edited": 4
+    },
+    "watchdog_induced_false_abstentions": [],
+    "watchdog_induced_false_abstention_count": 0
+  }
+}

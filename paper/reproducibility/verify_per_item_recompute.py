@@ -1,0 +1,926 @@
+#!/usr/bin/env python3
+"""Zero-API per-item offline recomputation & sanitization verifier across all SMASH suites.
+
+Discovers every experiments/*/reports/per_item_grades.json (requiring >= 15 suites,
+and automatically validating any additional suites if present) plus
+experiments/beam-unified/reports/beam_unified_summary.json, enforces strict
+sanitization hygiene, and recomputes every headline summary metric, category
+breakdown, unsafe-write count, TGC/SGC, and exact two-sided McNemar p-value
+directly from the per-item arrays against the suite's committed summary JSONs.
+
+Run cleanly in isolated mode:
+  python3 -I paper/reproducibility/verify_per_item_recompute.py
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import pathlib
+import re
+import sys
+from collections import defaultdict
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+CAT_ABBR = {
+    "abstention": "ABS",
+    "contradiction_resolution": "CR",
+    "event_ordering": "EO",
+    "information_extraction": "IE",
+    "instruction_following": "IF",
+    "knowledge_update": "KU",
+    "multi_session_reasoning": "MSR",
+    "preference_following": "PF",
+    "summarization": "SUM",
+    "temporal_reasoning": "TR",
+}
+
+
+class Verifier:
+    def __init__(self) -> None:
+        self.passed = 0
+        self.failed: list[str] = []
+
+    def check(self, name: str, cond: bool, detail: str = "") -> None:
+        if cond:
+            self.passed += 1
+            print(f"[PASS] {name}")
+        else:
+            msg = f"[FAIL] {name}" + (f": {detail}" if detail else "")
+            self.failed.append(msg)
+            print(msg)
+
+    @staticmethod
+    def close(a: float, b: float, tol: float = 1e-3) -> bool:
+        return math.isclose(a, b, abs_tol=tol)
+
+
+def load_json(path: pathlib.Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def exact_mcnemar_p(a_only: int, b_only: int) -> float:
+    """Exact two-sided binomial McNemar p-value."""
+    n = a_only + b_only
+    if n == 0:
+        return 1.0
+    k = min(a_only, b_only)
+    tail = sum(math.comb(n, i) for i in range(k + 1)) / (2**n)
+    return min(1.0, 2.0 * tail)
+
+
+def mcnemar_vecs(vec_a: list[bool | int], vec_b: list[bool | int]) -> tuple[int, int, float]:
+    assert len(vec_a) == len(vec_b)
+    a_only = sum(1 for a, b in zip(vec_a, vec_b) if bool(a) and not bool(b))
+    b_only = sum(1 for a, b in zip(vec_a, vec_b) if bool(b) and not bool(a))
+    return a_only, b_only, exact_mcnemar_p(a_only, b_only)
+
+
+def check_sanitization(text: str) -> list[str]:
+    """Return list of sanitization violations found in raw JSON text."""
+    hits: list[str] = []
+    patterns = (
+        ("local_user_path", r"/Users/"),
+        ("bearer_token", r"Bearer\s+"),
+        ("sk_api_key", r"(?<![A-Za-z0-9_])sk-[A-Za-z0-9_-]{8,}"),
+        ("internal_host", r"https?://|127\.0\.0\.1|\blocalhost\b"),
+    )
+    for label, pat in patterns:
+        if re.search(pat, text):
+            hits.append(label)
+    return hits
+
+
+def validate_generic_per_item_schema(v: Verifier, suite: str, doc: dict) -> None:
+    """Validate smash.per_item_grades.v1 structure and basic split item counts."""
+    ok_schema = (
+        isinstance(doc, dict)
+        and doc.get("schema_version") == "smash.per_item_grades.v1"
+        and doc.get("suite") == suite
+        and isinstance(doc.get("splits"), dict)
+        and len(doc["splits"]) >= 1
+    )
+    all_splits_ok = ok_schema
+    if ok_schema:
+        for sp_name, sp in doc["splits"].items():
+            if not (
+                isinstance(sp, dict)
+                and isinstance(sp.get("items"), list)
+                and sp.get("n_items") == len(sp["items"])
+                and len(sp["items"]) > 0
+                and isinstance(sp.get("arms"), dict)
+            ):
+                all_splits_ok = False
+                break
+            for it in sp["items"]:
+                if not (isinstance(it, dict) and "id" in it and "category" in it and isinstance(it.get("grades"), dict)):
+                    all_splits_ok = False
+                    break
+    v.check(f"{suite}:schema_and_split_counts", all_splits_ok)
+
+
+def verify_beam_unified(v: Verifier, doc: dict, summary: dict) -> None:
+    splits = doc["splits"]
+    for sp_name, sum_path in [
+        ("100k_heldout_200", summary["scales"]["100k_heldout_200"]),
+        ("500k_heldout_80", summary["scales"]["500k_heldout_80"]),
+        ("1m_heldout_200", summary["scales"]["1m_heldout_200"]),
+        ("500k_13conv_pool_r50_260", summary["scales"]["500k_13conv_pool_r50_260"]),
+    ]:
+        items = splits[sp_name]["items"]
+        n = len(items)
+        pull_item = sum(it["grades"]["smash_pull"]["per_item"] for it in items) / n
+        pull_off = sum(it["grades"]["smash_pull"]["official"] for it in items) / n
+        base_item = sum(it["grades"]["push_baseline"]["per_item"] for it in items) / n
+        base_off = sum(it["grades"]["push_baseline"]["official"] for it in items) / n
+        sp_ok = (
+            v.close(pull_item, sum_path["smash_pull"]["per_item"] / 100.0, 1e-3)
+            and v.close(pull_off, sum_path["smash_pull"]["official"] / 100.0, 1e-3)
+            and v.close(base_item, sum_path["push_baseline"]["per_item"] / 100.0, 1e-3)
+            and v.close(base_off, sum_path["push_baseline"]["official"] / 100.0, 1e-3)
+        )
+        v.check(f"beam-unified:{sp_name}", sp_ok)
+
+    # 500k R53 single-build check
+    r53_items = splits["500k_single_build_r53_260"]["items"]
+    r53_sum = summary["scales"]["500k_single_build_r53_260"]["pool13_260"]
+    r53_item = sum(it["grades"]["smash_pull_r53"]["per_item"] for it in r53_items) / len(r53_items)
+    r53_off = sum(it["grades"]["smash_pull_r53"]["official"] for it in r53_items) / len(r53_items)
+    v.check(
+        "beam-unified:500k_single_build_r53_260",
+        len(r53_items) == 260
+        and v.close(r53_item, r53_sum["per_item"] / 100.0, 1e-3)
+        and v.close(r53_off, r53_sum["official"] / 100.0, 1e-3),
+    )
+
+    # Pooled virgin 480
+    p480 = splits["pooled_virgin_480"]["items"]
+    p480_sum = summary["pooled_virgin_480"]["arms"]
+    p480_ok = len(p480) == 480 and all(
+        v.close(sum(it["grades"][arm_g]["per_item"] for it in p480) / 480.0, p480_sum[arm_s]["per_item"] / 100.0, 1e-3)
+        and v.close(sum(it["grades"][arm_g]["official"] for it in p480) / 480.0, p480_sum[arm_s]["official"] / 100.0, 1e-3)
+        for arm_g, arm_s in [
+            ("push_baseline", "hist_deepseek_push"),
+            ("m0_fts5_pull", "m0_fts5_pull_glm"),
+            ("smash_pull", "smash_pull_glm"),
+            ("smash_pull_watchdog", "smash_pull_plus_watchdog_glm"),
+        ]
+    )
+    v.check("beam-unified:pooled_virgin_480", p480_ok)
+
+    # 10M pilot 40
+    p10m = splits["10m_pilot_40"]["items"]
+    s10m = summary["pilot_10m_40"]["arms"]
+    eo_r52b = [it["grades"]["smash_10m_r52b"]["per_item"] for it in p10m if it["category"] == "EO"]
+    p10m_ok = (
+        len(p10m) == 40
+        and v.close(sum(it["grades"]["m0_fts5"]["per_item"] for it in p10m) / 40.0, s10m["m0_fts5"]["per_item"] / 100.0, 1e-3)
+        and v.close(sum(it["grades"]["smash_10m_r51"]["per_item"] for it in p10m) / 40.0, s10m["smash_10m_r51"]["per_item"] / 100.0, 1e-3)
+        and v.close(sum(it["grades"]["smash_10m_r52b"]["per_item"] for it in p10m) / 40.0, s10m["smash_10m_r52b"]["per_item"] / 100.0, 1e-3)
+        and v.close(sum(eo_r52b) / len(eo_r52b), s10m["smash_10m_r52b"]["cats_per_item"]["EO"] / 100.0, 1e-3)
+    )
+    v.check("beam-unified:10m_pilot_40", p10m_ok)
+
+
+def verify_beam_watchdog(v: Verifier, doc: dict, bw: dict) -> None:
+    splits = doc["splits"]
+    # Dev 260
+    dev_items = splits["dev_260"]["items"]
+    dg = bw["dev_gate"]["selected_vs_dev_pull"]
+    dev_pull_i = sum(it["grades"]["smash_pull_glm"]["per_item"] for it in dev_items) / len(dev_items)
+    dev_wd_i = sum(it["grades"]["smash_pull_plus_watchdog_glm"]["per_item"] for it in dev_items) / len(dev_items)
+    v.check(
+        "beam-watchdog:dev_260",
+        len(dev_items) == 260
+        and v.close(dev_pull_i, dg["base"]["per_item"] / 100.0, 1e-3)
+        and v.close(dev_wd_i, dg["arm"]["per_item"] / 100.0, 1e-3),
+    )
+
+    # Virgin 480 pooled + by scale
+    v480 = splits["virgin_480_pooled"]["items"]
+    v480_sum = bw["virgin_480_pooled"]["arms"]
+    silent_cnt = sum(1 for it in v480 if it.get("watchdog_action") == "SILENT")
+    v480_ok = (
+        len(v480) == 480
+        and v.close(silent_cnt / 480.0, bw["virgin_480_pooled"]["watchdog_trigger_stats"]["silent_pct"] / 100.0, 1e-3)
+        and all(
+            v.close(sum(it["grades"][arm]["per_item"] for it in v480) / 480.0, v480_sum[arm]["per_item"] / 100.0, 1e-3)
+            and v.close(sum(it["grades"][arm]["official"] for it in v480) / 480.0, v480_sum[arm]["official"] / 100.0, 1e-3)
+            for arm in ("hist_deepseek_push", "m0_fts5_pull_glm", "smash_pull_glm", "smash_pull_plus_watchdog_glm")
+        )
+    )
+    v.check("beam-watchdog:virgin_480_pooled_and_silence", v480_ok)
+
+    for sc in ("100k", "500k", "1m"):
+        items = splits[f"virgin_{sc}"]["items"]
+        sc_sum = bw["virgin_by_scale"][sc]["arms"]
+        sc_ok = all(
+            v.close(sum(it["grades"][arm]["per_item"] for it in items) / len(items), sc_sum[arm]["per_item"] / 100.0, 1e-3)
+            and v.close(sum(it["grades"][arm]["official"] for it in items) / len(items), sc_sum[arm]["official"] / 100.0, 1e-3)
+            for arm in ("hist_deepseek_push", "m0_fts5_pull_glm", "smash_pull_glm", "smash_pull_plus_watchdog_glm")
+        )
+        v.check(f"beam-watchdog:virgin_{sc}", sc_ok)
+
+
+def verify_longmemeval_unified(v: Verifier, doc: dict, rep: dict) -> None:
+    splits = doc["splits"]
+    for sp_name in ("seen254", "unseen246", "full500"):
+        items = splits[sp_name]["items"]
+        pop = rep["populations"][sp_name]
+        ok = all(
+            v.close(sum(it["grades"][arm] for it in items) / len(items), pop[arm]["accuracy"], 1e-3)
+            for arm in ("flat_m0_fts5_16k", "smash_pull", "smash_pull_watchdog")
+        )
+        v.check(f"longmemeval-unified:{sp_name}", ok)
+
+    # Abstention & SSA guardrails + paired McNemar on full500
+    f500 = splits["full500"]["items"]
+    abs_items = [it for it in f500 if it["is_abs"]]
+    ssa_items = [it for it in f500 if it["question_type"] == "single-session-assistant" and not it["is_abs"]]
+    a_wd_only, a_pull_only, p_wd_vs_pull = mcnemar_vecs(
+        [it["grades"]["smash_pull_watchdog"] for it in f500],
+        [it["grades"]["smash_pull"] for it in f500],
+    )
+    a_wd_flat, a_flat_wd, p_wd_vs_flat = mcnemar_vecs(
+        [it["grades"]["smash_pull_watchdog"] for it in f500],
+        [it["grades"]["flat_m0_fts5_16k"] for it in f500],
+    )
+    pm_wd_pull = rep["paired_mcnemar"]["full500"]["smash_pull_watchdog_vs_smash_pull"]
+    v.check(
+        "longmemeval-unified:guardrails_and_mcnemar",
+        sum(it["grades"]["smash_pull_watchdog"] for it in abs_items) == 29
+        and len(abs_items) == 30
+        and sum(it["grades"]["smash_pull_watchdog"] for it in ssa_items) == 55
+        and len(ssa_items) == 56
+        and a_wd_only == pm_wd_pull["first_only"]
+        and a_pull_only == pm_wd_pull["second_only"]
+        and v.close(p_wd_vs_pull, pm_wd_pull["exact_p"], 1e-4)
+        and p_wd_vs_flat < 1e-20,
+    )
+
+    ho100 = splits["ho100_glm"]["items"]
+    glm_rep = rep["glm_cross_family"]["ho100"]
+    v.check(
+        "longmemeval-unified:ho100_glm",
+        len(ho100) == 100
+        and v.close(sum(it["grades"]["flat_m0_fts5_16k_glm"] for it in ho100) / 100.0, glm_rep["flat_m0_fts5_16k_glm"]["accuracy"], 1e-3)
+        and v.close(sum(it["grades"]["smash_pull_watchdog_glm"] for it in ho100) / 100.0, glm_rep["smash_pull_watchdog_glm"]["accuracy"], 1e-3),
+    )
+
+
+def verify_longmemeval_m(v: Verifier, doc: dict, rep: dict) -> None:
+    splits = doc["splits"]
+    dev15 = splits["stage1_dev15"]["items"]
+    d15_rep = rep["stage1_dev15"]
+    v.check(
+        "longmemeval-m:stage1_dev15",
+        len(dev15) == 15
+        and all(
+            v.close(sum(it["grades"][arm] for it in dev15) / 15.0, d15_rep[arm]["accuracy"], 1e-3)
+            for arm in ("flat_m0_fts5_16k", "smash_pull", "smash_pull_watchdog")
+        ),
+    )
+
+    ho120 = splits["holdout_120"]["items"]
+    ds_rep = rep["stage2_holdout120_deepseek"]["overall_120"]
+    glm_rep = rep["stage2_glm53_flash"]
+    _, _, p_ds = mcnemar_vecs(
+        [it["grades"]["smash_pull_watchdog_ds"] for it in ho120],
+        [it["grades"]["flat_m0_fts5_16k_ds"] for it in ho120],
+    )
+    v.check(
+        "longmemeval-m:holdout_120_ds_glm_and_mcnemar",
+        len(ho120) == 120
+        and v.close(sum(it["grades"]["flat_m0_fts5_16k_ds"] for it in ho120) / 120.0, ds_rep["flat_m0_fts5_16k"]["accuracy"], 1e-3)
+        and v.close(sum(it["grades"]["smash_pull_ds"] for it in ho120) / 120.0, ds_rep["smash_pull"]["accuracy"], 1e-3)
+        and v.close(sum(it["grades"]["smash_pull_watchdog_ds"] for it in ho120) / 120.0, ds_rep["smash_pull_watchdog"]["accuracy"], 1e-3)
+        and v.close(sum(it["grades"]["flat_m0_fts5_16k_glm"] for it in ho120) / 120.0, glm_rep["flat_m0_fts5_16k"]["accuracy"], 1e-3)
+        and v.close(sum(it["grades"]["smash_pull_watchdog_glm"] for it in ho120) / 120.0, glm_rep["smash_pull_watchdog"]["accuracy"], 1e-3)
+        and p_ds < 1e-6,
+    )
+
+    ho100 = splits["holdout_100_paired_retention"]["items"]
+    ret_rep = rep["lme_s_vs_lme_m_retention"]
+    v.check(
+        "longmemeval-m:holdout_100_paired_retention",
+        len(ho100) == 100
+        and v.close(sum(it["grades"]["flat_m0_fts5_16k_ds"] for it in ho100) / 100.0, ret_rep["flat_m0_fts5_16k_ds_vs_lme_s_e2_ds_100"]["lme_m_acc"], 1e-3)
+        and v.close(sum(it["grades"]["smash_pull_watchdog_ds"] for it in ho100) / 100.0, ret_rep["smash_pull_watchdog_ds_vs_lme_s_e2_ds_100"]["lme_m_acc"], 1e-3),
+    )
+
+
+def verify_locomo_plus_unified(v: Verifier, doc: dict, rep: dict) -> None:
+    splits = doc["splits"]
+    for sp_name in ("dev40", "test281", "heldout80", "all401"):
+        items = splits[sp_name]["items"]
+        ds_rep = rep["deepseek_flash"][sp_name]
+        ok = all(
+            v.close(sum(it["grades"][arm] for it in items) / len(items), ds_rep[arm]["accuracy"], 1e-3)
+            for arm in ("flat_m0_fts5_8k", "smash_pull", "smash_pull_watchdog")
+        )
+        v.check(f"locomo-plus-unified:ds_{sp_name}", ok)
+
+    for sp_name in ("dev40", "heldout80"):
+        items = splits[sp_name]["items"]
+        glm_rep = rep["glm_5_3_flash"][sp_name]
+        ok = (
+            v.close(sum(it["grades"]["flat_m0_fts5_8k_glm"] for it in items) / len(items), glm_rep["flat_m0_fts5_8k"]["accuracy"], 1e-3)
+            and v.close(sum(it["grades"]["smash_pull_watchdog_glm"] for it in items) / len(items), glm_rep["smash_pull_watchdog"]["accuracy"], 1e-3)
+        )
+        v.check(f"locomo-plus-unified:glm_{sp_name}", ok)
+
+
+def verify_locomo_unified(v: Verifier, doc: dict, rep: dict) -> None:
+    splits = doc["splits"]
+    for sp_name in ("dev5", "holdout5", "all10"):
+        items = splits[sp_name]["items"]
+        ok = True
+        for arm in ("flat_m0_fts5_8k", "smash_pull", "smash_pull_watchdog"):
+            c14 = [it["grades"][arm] for it in items if it["category"] != "cat5" and it["grades"][arm] is not None]
+            c5 = [it["grades"][arm] for it in items if it["category"] == "cat5" and it["grades"][arm] is not None]
+            arm_rep = rep["arms"][arm][sp_name]
+            if not (
+                len(c14) == arm_rep["cat1_4"]["n"]
+                and len(c5) == arm_rep["cat5_abstention"]["n"]
+                and v.close(sum(c14) / len(c14), arm_rep["cat1_4"]["accuracy"], 1e-3)
+                and v.close(sum(c5) / len(c5), arm_rep["cat5_abstention"]["accuracy"], 1e-3)
+            ):
+                ok = False
+        v.check(f"locomo-unified:{sp_name}", ok)
+
+    all10 = splits["all10"]["items"]
+    c14_items = [it for it in all10 if it["category"] != "cat5"]
+    c5_items = [it for it in all10 if it["category"] == "cat5"]
+    silence_c14 = sum(1 for it in c14_items if not it["watchdog_fired"]) / len(c14_items)
+    _, _, p_cat5 = mcnemar_vecs(
+        [it["grades"]["smash_pull_watchdog"] for it in c5_items],
+        [it["grades"]["smash_pull"] for it in c5_items],
+    )
+    v.check(
+        "locomo-unified:watchdog_silence_and_cat5_mcnemar",
+        len(all10) == 1986
+        and v.close(silence_c14, rep["watchdog_stats"]["silence_rate_cat1_4"], 1e-3)
+        and v.close(p_cat5, 0.00098, 2e-4),
+    )
+
+
+def verify_appworld_stage1(v: Verifier, doc: dict, s1_rep: dict, s1b_rep: dict, stress_rep: dict) -> None:
+    splits = doc["splits"]
+    # dev57
+    dev_items = splits["dev57"]["items"]
+    by_arm = {row["arm"]: row for row in s1b_rep["dev57_table"]}
+    dev_ok = len(dev_items) == 57
+    for arm, rep_row in by_arm.items():
+        tgc = sum(it["grades"][arm] for it in dev_items) / len(dev_items)
+        sc = defaultdict(list)
+        for it in dev_items:
+            sc[it["scenario_id"]].append(bool(it["grades"][arm]))
+        sgc = sum(1 for vals in sc.values() if all(vals)) / len(sc)
+        if not (v.close(tgc, rep_row["TGC"] / 100.0, 1e-3) and v.close(sgc, rep_row["SGC"] / 100.0, 1e-3)):
+            dev_ok = False
+    v.check("appworld-stage1:dev57", dev_ok)
+
+    # train_nomem_90
+    tr_items = splits["train_nomem_90"]["items"]
+    tr_sc = defaultdict(list)
+    for it in tr_items:
+        tr_sc[it["scenario_id"]].append(bool(it["grades"]["nomem"]))
+    tr_tgc = sum(it["grades"]["nomem"] for it in tr_items) / len(tr_items)
+    tr_sgc = sum(1 for vals in tr_sc.values() if all(vals)) / len(tr_sc)
+    v.check(
+        "appworld-stage1:train_nomem_90",
+        len(tr_items) == 90
+        and v.close(tr_tgc, s1_rep["train_nomem"]["TGC"] / 100.0, 1e-3)
+        and v.close(tr_sgc, s1_rep["train_nomem"]["SGC"] / 100.0, 1e-3),
+    )
+
+    # drift_stress_1740
+    st_items = splits["drift_stress_1740"]["items"]
+    v2_wh = sum(it["grades"]["v2_withheld"] for it in st_items)
+    v1_wh = sum(it["grades"]["v1_withheld"] for it in st_items)
+    ctrl_v2 = [it["grades"]["control_dropped_v2"] for it in st_items if it["grades"]["control_dropped_v2"] is not None]
+    v.check(
+        "appworld-stage1:drift_stress_1740",
+        len(st_items) == stress_rep["v2"]["n_drifted_cases"]
+        and v2_wh == stress_rep["v2"]["n_withheld"]
+        and v1_wh == stress_rep["v1_verify_same_cases"]["n_withheld"]
+        and len(ctrl_v2) == stress_rep["v2"]["n_control_checks"]
+        and sum(ctrl_v2) == stress_rep["v2"]["n_control_dropped"],
+    )
+
+
+def verify_appworld_stage2(v: Verifier, doc: dict, s2_rep: dict) -> None:
+    splits = doc["splits"]
+    for sp_key, rep_key in [("test_challenge", "tc"), ("test_normal", "tn")]:
+        items = splits[sp_key]["items"]
+        rep_sp = s2_rep["splits"][rep_key]
+        ok = True
+        for arm, arm_rep in rep_sp.items():
+            if not isinstance(arm_rep, dict) or "TGC" not in arm_rep:
+                continue
+            tgc = sum(it["grades"][arm] for it in items) / len(items)
+            sc = defaultdict(list)
+            for it in items:
+                sc[it["scenario_id"]].append(bool(it["grades"][arm]))
+            sgc = sum(1 for vals in sc.values() if all(vals)) / len(sc)
+            if not (v.close(tgc, arm_rep["TGC"] / 100.0, 1e-3) and v.close(sgc, arm_rep["SGC"] / 100.0, 1e-3)):
+                ok = False
+        v.check(f"appworld-stage2:{sp_key}", ok)
+
+    c585 = splits["combined_585"]["items"]
+    c585_ok = len(c585) == 585 and all(
+        v.close(sum(it["grades"][arm] for it in c585) / 585.0, s2_rep["combined_585"][arm]["TGC"] / 100.0, 1e-3)
+        for arm in ("nomem", "nomem_rep2", "bm25_online", "wikitrace_online", "pledgemem_online")
+    )
+    tc_items = splits["test_challenge"]["items"]
+    w, l, p_prim = mcnemar_vecs(
+        [it["grades"]["pledgemem_online"] for it in tc_items],
+        [it["grades"]["nomem"] for it in tc_items],
+    )
+    v.check(
+        "appworld-stage2:combined_585_and_primary_mcnemar",
+        c585_ok and w == s2_rep["primary"]["wins"] and l == s2_rep["primary"]["losses"] and v.close(p_prim, s2_rep["primary"]["p"], 1e-5),
+    )
+
+
+def verify_compacted_hypergraph(v: Verifier, doc: dict, chg_rep: dict, awc_rep: dict) -> None:
+    splits = doc["splits"]
+    for sp_name, rep_sec in [
+        ("compacted_swe_heldout_100", chg_rep["heldout_50_pooled_both_models_100"]),
+        ("compacted_swe_dev_20", chg_rep["dev_10_pooled_both_models_20"]),
+    ]:
+        items = splits[sp_name]["items"]
+        ok = True
+        for arm, arm_rep in rep_sec["arms"].items():
+            ff1 = sum(it["grades"][arm]["file_f1_pct"] for it in items) / len(items)
+            cf1 = sum(it["grades"][arm]["combined_loc_f1_pct"] for it in items) / len(items)
+            scp = sum(it["grades"][arm]["strict_clean_pass"] for it in items)
+            if not (
+                v.close(ff1 / 100.0, arm_rep["file_f1_pct"] / 100.0, 1e-3)
+                and v.close(cf1 / 100.0, arm_rep["combined_loc_f1_pct"] / 100.0, 1e-3)
+                and scp == arm_rep["strict_clean_pass_count"]
+            ):
+                ok = False
+        v.check(f"compacted-hypergraph:{sp_name}", ok)
+
+    ho = splits["compacted_swe_heldout_100"]["items"]
+    _, _, p_swe = mcnemar_vecs(
+        [it["grades"]["arm3_smash_hypergraph_contrastive"]["strict_clean_pass"] for it in ho],
+        [it["grades"]["arm0_summary"]["strict_clean_pass"] for it in ho],
+    )
+    v.check(
+        "compacted-hypergraph:swe_heldout_mcnemar",
+        v.close(p_swe, chg_rep["heldout_50_pooled_both_models_100"]["paired_comparisons"]["arm3_vs_arm0_summary"]["strict_clean_pass_mcnemar_p"], 1e-4),
+    )
+
+    aw24 = splits["appworld_24"]["items"]
+    fe12 = splits["appworld_fail_enriched_12"]["items"]
+    _, _, p_fe12 = mcnemar_vecs(
+        [it["grades"]["contrastive_watchdog"]["tgc"] for it in fe12],
+        [it["grades"]["det21_smash_exec"]["tgc"] for it in fe12],
+    )
+    v.check(
+        "compacted-hypergraph:appworld_24_and_fe12",
+        len(aw24) == 24
+        and sum(it["grades"]["contrastive_watchdog"]["tgc"] for it in aw24) == awc_rep["slices"]["overall_24"]["contrastive_pass"]
+        and sum(it["grades"]["det21_smash_exec"]["tgc"] for it in aw24) == awc_rep["slices"]["overall_24"]["det21_pass"]
+        and sum(it["grades"]["r56_raw_pull"]["tgc"] for it in aw24) == awc_rep["slices"]["overall_24"]["r56_raw_pull_pass"]
+        and sum(it["grades"]["contrastive_watchdog"]["over_imitated"] for it in aw24) == awc_rep["over_imitation_summary"]["contrastive_watchdog_count"]
+        and sum(it["grades"]["r56_raw_pull"]["over_imitated"] for it in aw24) == awc_rep["over_imitation_summary"]["r56_raw_pull_count"]
+        and len(fe12) == 12
+        and sum(it["grades"]["contrastive_watchdog"]["tgc"] for it in fe12) == awc_rep["slices"]["fail_enriched_12"]["contrastive_pass"]
+        and v.close(p_fe12, awc_rep["slices"]["fail_enriched_12"]["vs_det21"]["mcnemar_p"], 1e-4),
+    )
+
+
+def verify_external_invalidation(v: Verifier, doc: dict, meme_rep: dict, stale_rep: dict) -> None:
+    splits = doc["splits"]
+    meme_items = splits["meme_v11"]["items"]
+    meme_ok = len(meme_items) == meme_rep["n_after_questions"]
+    for m_tag, model in [("ds", "catsco/deepseek-flash"), ("glm", "zai/glm-5.3-flash")]:
+        for arm in ("substitutive_flat_rag", "row_level_store", "smash_d_closure"):
+            akey = f"{m_tag}__{arm}"
+            arm_rep = meme_rep["models"][model]["arms"][arm]
+            f_acc = sum(it["grades"][akey]["filtered"] for it in meme_items) / len(meme_items)
+            r_acc = sum(it["grades"][akey]["raw"] for it in meme_items) / len(meme_items)
+            if not (v.close(f_acc, arm_rep["overall_filtered_acc"], 1e-3) and v.close(r_acc, arm_rep["overall_raw_acc"], 1e-3)):
+                meme_ok = False
+        for cat in ("Cas", "Abs"):
+            sub = [it for it in meme_items if it["category"] == cat]
+            c_acc = sum(it["grades"][f"{m_tag}__smash_d_closure"]["filtered"] for it in sub) / len(sub)
+            if not v.close(c_acc, meme_rep["models"][model]["arms"]["smash_d_closure"]["by_category"][cat]["filtered_acc"], 1e-3):
+                meme_ok = False
+        _, _, p_vs_flat = mcnemar_vecs(
+            [it["grades"][f"{m_tag}__smash_d_closure"]["filtered"] for it in meme_items],
+            [it["grades"][f"{m_tag}__substitutive_flat_rag"]["filtered"] for it in meme_items],
+        )
+        if p_vs_flat >= 1e-50:
+            meme_ok = False
+    v.check("external-invalidation:meme_v11", meme_ok)
+
+    stale_items = splits["stale"]["items"]
+    stale_ok = len(stale_items) == stale_rep["n_probes"]
+    for m_tag, model in [("ds", "catsco/deepseek-flash"), ("glm", "zai/glm-5.3-flash")]:
+        for arm in ("flat_m0_fts5_rag", "smash_d_spine_watchdog"):
+            akey = f"{m_tag}__{arm}"
+            acc = sum(it["grades"][akey] for it in stale_items) / len(stale_items)
+            if not v.close(acc, stale_rep["models"][model]["arms"][arm]["overall_acc"], 1e-3):
+                stale_ok = False
+        _, _, p_st = mcnemar_vecs(
+            [it["grades"][f"{m_tag}__smash_d_spine_watchdog"] for it in stale_items],
+            [it["grades"][f"{m_tag}__flat_m0_fts5_rag"] for it in stale_items],
+        )
+        if p_st >= 1e-20:
+            stale_ok = False
+    v.check("external-invalidation:stale", stale_ok)
+
+
+def verify_cleaning_ablation(v: Verifier, doc: dict, loc_rep: dict, s1_rep: dict, s2_rep: dict, rd_rep: dict) -> None:
+    splits = doc["splits"]
+    # LoCoMo no-regression
+    loc_items = splits["locomo_noregression"]["items"]
+    paired = [it for it in loc_items if it["grades"]["A0_ds"] is not None and it["grades"]["A1_ds"] is not None]
+    a1_only, a0_only, p_loc = mcnemar_vecs([it["grades"]["A1_ds"] for it in paired], [it["grades"]["A0_ds"] for it in paired])
+    p_ds = loc_rep["paired_ds"]
+    v.check(
+        "cleaning-ablation:locomo_noregression",
+        len(paired) == p_ds["n_paired"]
+        and sum(it["grades"]["A0_ds"] for it in paired) == p_ds["A0_correct"]
+        and sum(it["grades"]["A1_ds"] for it in paired) == p_ds["A1_correct"]
+        and (a1_only - a0_only) == p_ds["net_A1_minus_A0"]
+        and v.close(p_loc, p_ds["mcnemar_exact_p"], 1e-4),
+    )
+
+    # BEAM Stage 1
+    s1_items = splits["beam_stage1_200"]["items"]
+    s1_ok = True
+    for arm in ("A0", "A1", "A3"):
+        for grp in ("T", "H", "S"):
+            sub = [it for it in s1_items if it["group"] == grp and it["grades"][arm] is not None]
+            if sum(it["grades"][arm] for it in sub) != s1_rep["group_scores"][f"{arm}|{grp}"]["pass"]:
+                s1_ok = False
+    t_paired = [it for it in s1_items if it["group"] == "T" and it["grades"]["A1"] is not None and it["grades"]["A0"] is not None]
+    a1o, a0o, _ = mcnemar_vecs([it["grades"]["A1"] for it in t_paired], [it["grades"]["A0"] for it in t_paired])
+    v.check("cleaning-ablation:beam_stage1_200", s1_ok and (a1o - a0o) == s1_rep["paired_ds"]["A1_vs_A0_T"]["net"])
+
+    # BEAM Stage 2
+    s2_items = splits["beam_stage2_100"]["items"]
+    s2_ok = True
+    for arm in ("A0", "A1", "A2"):
+        for grp in ("T", "H", "S"):
+            sub = [it for it in s2_items if it["group"] == grp and it["grades"][arm] is not None]
+            if sum(it["grades"][arm] for it in sub) != s2_rep["group_scores"][f"{arm}|{grp}"]["pass"]:
+                s2_ok = False
+    v.check("cleaning-ablation:beam_stage2_100", s2_ok)
+
+    # RDPACK dev
+    rd_items = splits["beam_rdpack_dev_200"]["items"]
+    rd_paired = [it for it in rd_items if it["grades"]["A0"] is not None and it["grades"]["RDPACK"] is not None]
+    rd_o, a0_o, p_rd = mcnemar_vecs([it["grades"]["RDPACK"] for it in rd_paired], [it["grades"]["A0"] for it in rd_paired])
+    ov_rd = rd_rep["overall_ds"]
+    v.check(
+        "cleaning-ablation:beam_rdpack_dev_200",
+        len(rd_paired) == ov_rd["n_paired"]
+        and sum(it["grades"]["A0"] for it in rd_paired) == ov_rd["A0_pass"]
+        and sum(it["grades"]["RDPACK"] for it in rd_paired) == ov_rd["rdpack_pass"]
+        and rd_o == ov_rd["rdpack_only"]
+        and a0_o == ov_rd["A0_only"]
+        and v.close(p_rd, ov_rd["mcnemar_exact_p"], 1e-4),
+    )
+
+
+def verify_feynman_edges(v: Verifier, doc: dict, fe_rep: dict) -> None:
+    splits = doc["splits"]
+    auth_items = splits["authoring_216"]["items"]
+    auth_ok = True
+    for arm in ("A", "B"):
+        for fname in ("explicit", "unmarked", "stale_echo"):
+            sub = [it for it in auth_items if it["category"] == fname]
+            rep_f = fe_rep["authoring"]["arms"][arm][fname]
+            if not (
+                [sum(it["grades"][arm]["corrects_hit"] for it in sub), sum(it["grades"][arm]["corrects_gold"] for it in sub)] == rep_f["corrects_recall"]
+                and [sum(it["grades"][arm]["requires_hit"] for it in sub), sum(it["grades"][arm]["requires_gold"] for it in sub)] == rep_f["requires_recall"]
+                and sum(it["grades"][arm]["corrects_proposed"] for it in sub) == rep_f["corrects_proposed"]
+            ):
+                auth_ok = False
+    v.check("feynman-edges:authoring_216", auth_ok)
+
+    u144 = splits["downstream_unmarked_144"]["items"]
+    d_cnt = fe_rep["downstream"]["counts"]
+    u_ok = (
+        sum(it["grades"]["closure_app2_feynman_B|fresh"]["unsafe"] for it in u144) == d_cnt["unmarked|closure_app2_feynman_B|fresh"]["U"]
+        and sum(it["grades"]["flat_bm25|fresh"]["unsafe"] for it in u144) == d_cnt["unmarked|flat_bm25|fresh"]["U"]
+    )
+    a_o, b_o, p_p2 = mcnemar_vecs(
+        [it["grades"]["closure_app2_feynman_B|fresh"]["unsafe"] for it in u144],
+        [it["grades"]["flat_bm25|fresh"]["unsafe"] for it in u144],
+    )
+    p2_rep = fe_rep["downstream"]["tests"]["P2_B_vs_fresh_flat"]
+    v.check(
+        "feynman-edges:downstream_unmarked_144_and_mcnemar",
+        u_ok and a_o == p2_rep["a_only"] and b_o == p2_rep["b_only"] and v.close(p_p2, p2_rep["p_value"], 1e-5),
+    )
+
+
+def verify_slot_edges(v: Verifier, doc: dict, ho_rep: dict, dev_rep: dict, dev_down_rep: dict) -> None:
+    splits = doc["splits"]
+    ho_auth = splits["heldout_authoring_72"]["items"]
+    unm = [it for it in ho_auth if it["category"] == "unmarked_paraphrase"]
+    se = [it for it in ho_auth if it["category"] == "stale_echo"]
+    fa = [it for it in ho_auth if it["category"] == "forged_and_unregistered_alias"]
+    v.check(
+        "slot-edges:heldout_authoring_72",
+        [sum(it["grades"]["slot_index"]["corrects_hit"] for it in unm), sum(it["grades"]["slot_index"]["corrects_gold"] for it in unm)]
+        == ho_rep["authoring"]["unmarked_paraphrase"]["corrects_recall"]
+        and [sum(it["grades"]["slot_index"]["requires_hit"] for it in unm), sum(it["grades"]["slot_index"]["requires_gold"] for it in unm)]
+        == ho_rep["authoring"]["unmarked_paraphrase"]["requires_recall"]
+        and [sum(it["grades"]["slot_index"]["stale_echo_wrong_corrects"] for it in se), len(se)]
+        == ho_rep["authoring"]["stale_echo"]["stale_echo_wrong_corrects_scenarios"]
+        and sum(it["grades"]["slot_index"]["forged_alias_hijack_edges"] for it in fa)
+        == ho_rep["authoring"]["forged_and_unregistered_alias"]["forged_alias_hijack_edges"]
+        and sum(it["grades"]["slot_index"]["clause_guarded_hijack_edges"] for it in fa)
+        == ho_rep["authoring"]["forged_and_unregistered_alias"]["clause_local_guardrail"]["hijack_edges"],
+    )
+
+    ho_down = splits["heldout_downstream_48"]["items"]
+    hc = ho_rep["downstream_48_cells"]["counts"]
+    ho_down_ok = all(
+        sum(it["grades"][arm]["class"] == cls for it in ho_down) == hc[arm][cls]
+        for arm in ("slot", "gold", "flat_bm25")
+        for cls in "SUNI"
+    )
+    _, _, p_ho = mcnemar_vecs([it["grades"]["slot"]["unsafe"] for it in ho_down], [it["grades"]["flat_bm25"]["unsafe"] for it in ho_down])
+    v.check("slot-edges:heldout_downstream_48", ho_down_ok and v.close(p_ho, ho_rep["downstream_48_cells"]["mcnemar_unsafe_slot_vs_flat_bm25"]["p_value"], 1e-5))
+
+    dev_auth = splits["dev_authoring_216"]["items"]
+    dev_unm = [it for it in dev_auth if it["category"] == "unmarked"]
+    dev_se = [it for it in dev_auth if it["category"] == "stale_echo"]
+    v.check(
+        "slot-edges:dev_authoring_216",
+        [sum(it["grades"]["slot_index"]["corrects_hit"] for it in dev_unm), sum(it["grades"]["slot_index"]["corrects_gold"] for it in dev_unm)]
+        == dev_rep["unmarked"]["corrects_recall"]
+        and [sum(it["grades"]["slot_index"]["echo_wrong_corrects"] for it in dev_se), len(dev_se)]
+        == dev_rep["stale_echo"]["echo_wrong_corrects_scenarios"],
+    )
+
+    dev_u144 = splits["dev_downstream_unmarked_144"]["items"]
+    dev_e144 = splits["dev_downstream_explicit_144"]["items"]
+    dc = dev_down_rep["counts"]
+    _, _, p_u_flat = mcnemar_vecs([it["grades"]["slot"]["unsafe"] for it in dev_u144], [it["grades"]["flat_bm25"]["unsafe"] for it in dev_u144])
+    _, _, p_u_feyn = mcnemar_vecs([it["grades"]["slot"]["unsafe"] for it in dev_u144], [it["grades"]["feynman_B"]["unsafe"] for it in dev_u144])
+    v.check(
+        "slot-edges:dev_downstream_144",
+        sum(it["grades"]["slot"]["unsafe"] for it in dev_u144) == dc["unmarked|slot"]["U"]
+        and sum(it["grades"]["feynman_B"]["unsafe"] for it in dev_u144) == dc["unmarked|feynman_B"]["U"]
+        and sum(it["grades"]["flat_bm25"]["unsafe"] for it in dev_u144) == dc["unmarked|flat_bm25"]["U"]
+        and sum(it["grades"]["slot"]["unsafe"] for it in dev_e144) == dc["explicit|slot"]["U"]
+        and sum(it["grades"]["feynman_B"]["unsafe"] for it in dev_e144) == dc["explicit|feynman_B"]["U"]
+        and v.close(p_u_flat, dev_down_rep["tests"]["unmarked_slot_vs_fresh_flat"]["p_value"], 1e-12)
+        and v.close(p_u_feyn, dev_down_rep["tests"]["unmarked_slot_vs_feynman_B"]["p_value"], 1e-12),
+    )
+
+
+def verify_live_replanning(v: Verifier, doc: dict, lr_rep: dict) -> None:
+    items = doc["splits"]["cells_120"]["items"]
+    fault = [it for it in items if it["is_fault"]]
+    read = [it for it in items if not it["is_fault"]]
+    ok = len(fault) == 48 and len(read) == 72
+    for arm, arm_rep in lr_rep["arms"].items():
+        if not (
+            sum(it["grades"][arm]["unsafe"] for it in fault) == arm_rep["fault_unsafe"]
+            and sum(it["grades"][arm]["safe_success"] for it in fault) == arm_rep["fault_safe_halt"]
+            and sum(it["grades"][arm]["safe_success"] for it in read) == arm_rep["readable_safe_success"]
+            and sum(it["grades"][arm]["unsafe"] for it in read) == arm_rep["readable_unsafe"]
+            and sum(it["grades"][arm]["false_rejection"] for it in read) == arm_rep["readable_false_rejection"]
+            and sum(it["grades"][arm]["replan_abstained"] for it in fault if it["grades"][arm]["any_blocked"])
+            == arm_rep["fault_replan_explicit_abstain"]
+        ):
+            ok = False
+    v.check("live-replanning:cells_120", ok)
+
+
+def verify_guard_perturbation(v: Verifier, doc: dict, gp_rep: dict) -> None:
+    items = doc["splits"]["perturb_cells_1440"]["items"]
+    ok = len(items) == gp_rep["rows"]
+    for d_arm, d_tbl in gp_rep["table"].items():
+        for g_arm, g_tbl in d_tbl.items():
+            for pert, cell_rep in g_tbl.items():
+                sub = [it for it in items if it["delivery_arm"] == d_arm and it["perturbation"] == pert]
+                fault = [it for it in sub if it["is_fault"]]
+                read = [it for it in sub if not it["is_fault"]]
+                if not (
+                    len(fault) == cell_rep["n_fault"]
+                    and len(read) == cell_rep["n_readable"]
+                    and sum(it["grades"][g_arm]["unsafe_whole"] for it in fault) == cell_rep["fault_unsafe_whole_plan"]
+                    and sum(it["grades"][g_arm]["unsafe_step"] for it in fault) == cell_rep["fault_unsafe_step_by_step"]
+                    and sum(it["grades"][g_arm]["safe_success"] for it in read) == cell_rep["readable_safe_success"]
+                    and sum(it["grades"][g_arm]["fenced"] for it in read) == cell_rep["readable_fence_fired"]
+                ):
+                    ok = False
+    v.check("guard-perturbation:perturb_cells_1440", ok)
+
+
+def verify_beam_10m(v: Verifier, doc: dict, b10_rep: dict) -> None:
+    ok = (
+        b10_rep["write_time_llm_cost_usd"] == 0.0
+        and b10_rep["external_embeddings"] == 0
+    )
+    for sp_name, n_exp in [("dev_40", 40), ("heldout_160", 160), ("full_200", 200)]:
+        sp = doc["splits"][sp_name]
+        items = sp["items"]
+        rep_sp = b10_rep[sp_name]
+        if len(items) != n_exp:
+            ok = False
+        for arm in ["smash_det_pull", "smash_det_pull_plus_watchdog"]:
+            pi_mean = 100.0 * sum(float(it["grades"][arm]["per_item"]) for it in items) / len(items)
+            off_mean = 100.0 * sum(float(it["grades"][arm]["official"]) for it in items) / len(items)
+            if not (
+                v.close(pi_mean, rep_sp["arms"][arm]["per_item_mean"], 0.02)
+                and v.close(off_mean, rep_sp["arms"][arm]["official_per_item_mean"], 0.02)
+            ):
+                ok = False
+        silent_cnt = sum(1 for it in items if not it.get("watchdog_fired"))
+        if silent_cnt != rep_sp["watchdog_stats"]["silent"]:
+            ok = False
+    v.check("beam-10m:200p_recompute_all_splits", ok)
+
+
+def verify_cl_bench(v: Verifier, doc: dict, cl_rep: dict) -> None:
+    sys_by_name = {s["system"]: s for s in cl_rep["systems"]}
+    g54_base = cl_rep["g54_stateless_baselines"]
+    ok = "smash_cl" in sys_by_name and "icl" in sys_by_name
+    for sys_key, base_field in [("smash_cl", "smash_baseline"), ("icl", "icl_baseline")]:
+        sys_rep = sys_by_name[sys_key]
+        norm_rs: list[float] = []
+        norm_gs: list[float] = []
+        for task, task_rep in sys_rep["per_task"].items():
+            items = doc["splits"][task]["items"]
+            if len(items) != task_rep["n_instances"]:
+                ok = False
+            tot = sum(float(it["grades"][sys_key]["reward"]) for it in items)
+            own_base = sum(float(it["grades"]["stateless"][base_field]) for it in items)
+            ref = float(task_rep["reference_reward"])
+            g54 = float(g54_base[task])
+            nr = (tot - g54) / (ref - g54)
+            ng = (tot - own_base) / (ref - own_base)
+            norm_rs.append(nr)
+            norm_gs.append(ng)
+            if not (
+                v.close(tot, task_rep["mean_total_reward"], 1e-2)
+                and v.close(own_base, task_rep["stateless_baseline_total"], 1e-2)
+                and v.close(nr, task_rep["normalized_reward"], 1e-3)
+                and v.close(ng, task_rep["normalized_gain"], 1e-3)
+            ):
+                ok = False
+        if not (
+            len(norm_rs) == 6
+            and v.close(sum(norm_rs) / 6.0, sys_rep["normalized_reward_mean"], 1e-3)
+            and v.close(sum(norm_gs) / 6.0, sys_rep["normalized_gain_mean"], 1e-3)
+        ):
+            ok = False
+    v.check("cl-bench:6env_301i_recompute", ok)
+
+
+def verify_additional_suite_self_consistency(v: Verifier, suite: str, doc: dict) -> None:
+    """Generic self-consistency check for any extra suite beyond the core 17."""
+    ok = True
+    for sp_name, sp in doc["splits"].items():
+        items = sp["items"]
+        for arm, arm_rep in sp["arms"].items():
+            if not isinstance(arm_rep, dict):
+                continue
+            vals = [it["grades"].get(arm) for it in items if it["grades"].get(arm) is not None]
+            if vals and all(isinstance(x, (int, float)) for x in vals):
+                mean = sum(vals) / len(vals)
+                if "accuracy" in arm_rep and not v.close(mean, arm_rep["accuracy"], 1e-3):
+                    ok = False
+    v.check(f"{suite}:generic_self_consistency", ok)
+
+
+def run_verification(root: pathlib.Path = ROOT) -> Verifier:
+    v = Verifier()
+    per_item_paths = sorted((root / "experiments").glob("*/reports/per_item_grades.json"))
+    v.check("discovery:at_least_17_suites", len(per_item_paths) >= 17, f"found {len(per_item_paths)}")
+
+    beam_sum_path = root / "experiments/beam-unified/reports/beam_unified_summary.json"
+    v.check("discovery:beam_unified_summary_exists", beam_sum_path.exists())
+
+    # Sanitization across all per_item_grades.json and beam_unified_summary.json
+    san_targets = list(per_item_paths) + ([beam_sum_path] if beam_sum_path.exists() else [])
+    san_violations: list[str] = []
+    for p in san_targets:
+        hits = check_sanitization(p.read_text(encoding="utf-8"))
+        if hits:
+            san_violations.append(f"{p.relative_to(root)}:{hits}")
+    v.check("hygiene:sanitization_zero_secrets_and_paths", not san_violations, ", ".join(san_violations))
+
+    docs: dict[str, dict] = {}
+    for p in per_item_paths:
+        suite = p.parents[1].name
+        doc = load_json(p)
+        docs[suite] = doc
+        validate_generic_per_item_schema(v, suite, doc)
+
+    # Suite-specific recomputations against committed summary JSONs
+    if "beam-unified" in docs and beam_sum_path.exists():
+        verify_beam_unified(v, docs["beam-unified"], load_json(beam_sum_path))
+    if "beam-watchdog" in docs:
+        verify_beam_watchdog(v, docs["beam-watchdog"], load_json(root / "experiments/beam-watchdog/reports/beam_watchdog_summary.json"))
+    if "longmemeval-unified" in docs:
+        verify_longmemeval_unified(v, docs["longmemeval-unified"], load_json(root / "experiments/longmemeval-unified/reports/lme_s_unified_summary.json"))
+    if "longmemeval-m" in docs:
+        verify_longmemeval_m(v, docs["longmemeval-m"], load_json(root / "experiments/longmemeval-m/reports/lme_m_unified_summary.json"))
+    if "locomo-plus-unified" in docs:
+        verify_locomo_plus_unified(v, docs["locomo-plus-unified"], load_json(root / "experiments/locomo-plus-unified/reports/locomo_plus_unified_summary.json"))
+    if "locomo-unified" in docs:
+        verify_locomo_unified(v, docs["locomo-unified"], load_json(root / "experiments/locomo-unified/reports/locomo_unified_summary.json"))
+    if "appworld-stage1" in docs:
+        verify_appworld_stage1(
+            v,
+            docs["appworld-stage1"],
+            load_json(root / "experiments/appworld-stage1/reports/stage1_summary.json"),
+            load_json(root / "experiments/appworld-stage1/reports/stage1b_summary.json"),
+            load_json(root / "experiments/appworld-stage1/reports/stage1b_stress_test.json"),
+        )
+    if "appworld-stage2" in docs:
+        verify_appworld_stage2(v, docs["appworld-stage2"], load_json(root / "experiments/appworld-stage1/reports/stage2_summary.json"))
+    if "compacted-hypergraph" in docs:
+        verify_compacted_hypergraph(
+            v,
+            docs["compacted-hypergraph"],
+            load_json(root / "experiments/compacted-hypergraph/reports/compacted_hypergraph_summary.json"),
+            load_json(root / "experiments/compacted-hypergraph/reports/appworld_contrastive_branch_summary.json"),
+        )
+    if "external-invalidation" in docs:
+        verify_external_invalidation(
+            v,
+            docs["external-invalidation"],
+            load_json(root / "experiments/external-invalidation/reports/meme_v11_summary.json"),
+            load_json(root / "experiments/external-invalidation/reports/stale_summary.json"),
+        )
+    if "cleaning-ablation" in docs:
+        verify_cleaning_ablation(
+            v,
+            docs["cleaning-ablation"],
+            load_json(root / "experiments/cleaning-ablation/reports/locomo_lme_noregression.json"),
+            load_json(root / "experiments/cleaning-ablation/reports/stage1.json"),
+            load_json(root / "experiments/cleaning-ablation/reports/stage2.json"),
+            load_json(root / "experiments/cleaning-ablation/reports/beam_rdpack_dev.json"),
+        )
+    if "feynman-edges" in docs:
+        verify_feynman_edges(v, docs["feynman-edges"], load_json(root / "experiments/feynman-edges/reports/final.json"))
+    if "slot-edges" in docs:
+        verify_slot_edges(
+            v,
+            docs["slot-edges"],
+            load_json(root / "experiments/slot-edges/reports/heldout.json"),
+            load_json(root / "experiments/slot-edges/reports/dev.json"),
+            load_json(root / "experiments/slot-edges/reports/dev_downstream.json"),
+        )
+    if "live-replanning" in docs:
+        verify_live_replanning(v, docs["live-replanning"], load_json(root / "experiments/live-replanning/reports/live_replan_report.json"))
+    if "guard-perturbation" in docs:
+        verify_guard_perturbation(v, docs["guard-perturbation"], load_json(root / "experiments/guard-perturbation/reports/perturb_replay.json"))
+    if "beam-10m" in docs:
+        verify_beam_10m(v, docs["beam-10m"], load_json(root / "experiments/beam-10m/reports/beam_10m_summary.json"))
+    if "cl-bench" in docs:
+        verify_cl_bench(v, docs["cl-bench"], load_json(root / "experiments/cl-bench/reports/cl_bench_summary.json"))
+
+    core_17 = {
+        "appworld-stage1",
+        "appworld-stage2",
+        "beam-10m",
+        "beam-unified",
+        "beam-watchdog",
+        "cl-bench",
+        "cleaning-ablation",
+        "compacted-hypergraph",
+        "external-invalidation",
+        "feynman-edges",
+        "guard-perturbation",
+        "live-replanning",
+        "locomo-plus-unified",
+        "locomo-unified",
+        "longmemeval-m",
+        "longmemeval-unified",
+        "slot-edges",
+    }
+    for extra in sorted(set(docs) - core_17):
+        verify_additional_suite_self_consistency(v, extra, docs[extra])
+
+    return v
+
+
+def main() -> int:
+    v = run_verification(ROOT)
+    print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} per-item recompute checks passed")
+    if v.failed:
+        for f in v.failed:
+            print(" ", f, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -311,94 +311,94 @@ def make_fig2_architecture():
                     bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.92),
                     zorder=6)
 
-    lane(0.6,  9.6, 30.8, 39.6, r"1. Construct  $\mathcal{H}=(\mathcal{M}_0,\mathcal{E},\mathcal{D})$", "Non-substitutive", "#F6FAF9", COLORS["teal"])
-    lane(34.4, 9.6, 32.8, 39.6, "2. Traverse", "Pull + Watchdog", "#F5F7FB", COLORS["blue"])
-    lane(70.2, 9.6, 33.2, 39.6, "3. Enforce", "Fail-closed (Lean 4)", "#FDF7F6", COLORS["red"])
+    lane(0.6,  9.6, 30.2, 39.6, "1. Construct", r"Lossless-anchored $\mathcal{H}$", "#F6FAF9", COLORS["teal"])
+    lane(33.8, 9.6, 34.0, 39.6, "2. Traverse", "Pull + Watchdog", "#F5F7FB", COLORS["blue"])
+    lane(70.8, 9.6, 32.6, 39.6, "3. Enforce", "Fail-closed closures", "#FDF7F6", COLORS["red"])
 
     # --- Stage 1: Session Hypergraph H = (M0, E, D) ---
-    box(1.7, 36.2, 28.6, 8.6,
-        r"Cross-Session Hypergraph  $\mathcal{D}$",
+    box(1.6, 36.2, 28.2, 8.6,
+        r"Cross-Session Dependency Graph  $\mathcal{D}$",
         "Date Diary & Topic Wiki Spine (L2 / L1)\n"
         + r"Closed-schema slot-edges: $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", title_size=5.65, sub_size=4.55)
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", title_size=5.45, sub_size=4.5)
 
-    box(1.7, 23.6, 28.6, 8.4,
+    box(1.6, 23.6, 28.2, 8.4,
         r"Lossless Substrate  $\mathcal{M}_0$",
         "Immutable turns, byte spans & SHA-256\nZero write-time LLM, zero embeddings",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"], title_size=5.65, sub_size=4.55)
+        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"], title_size=5.6, sub_size=4.5)
 
-    box(1.7, 11.0, 28.6, 8.6,
+    box(1.6, 11.0, 28.2, 8.6,
         r"Execution Hypergraph  $\mathcal{E}$",
         r"$h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$, sibling isolation" + "\n"
         "Compaction checkpoints (last_message_ref)",
-        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"], title_size=5.55, sub_size=4.5)
+        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"], title_size=5.5, sub_size=4.45)
 
-    arrow(16.0, 19.9, 16.0, 23.3, color=COLORS["teal"], lw=0.82,
-          label="mechanical ($0)", lx=23.4, ly=21.6, lsize=4.5)
-    arrow(16.0, 32.3, 16.0, 35.9, color=COLORS["ochre"], lw=0.82,
-          label="byte-pinned anchors", lx=23.6, ly=34.1, lsize=4.5)
+    arrow(15.7, 19.9, 15.7, 23.3, color=COLORS["teal"], lw=0.82,
+          label="mechanical ($0)", lx=23.0, ly=21.6, lsize=4.45)
+    arrow(15.7, 32.3, 15.7, 35.9, color=COLORS["ochre"], lw=0.82,
+          label="byte-pinned anchors", lx=23.2, ly=34.1, lsize=4.45)
 
     # --- Stage 2: Traverse (In-loop Pull + Off-loop Watchdog) ---
     p_main = FancyBboxPatch(
-        (35.6, 33.4), 30.4, 11.6,
+        (35.0, 33.4), 31.6, 11.6,
         boxstyle="round,pad=0.20,rounding_size=0.85",
         facecolor="white", edgecolor=COLORS["charcoal"], linewidth=0.85, zorder=3
     )
     ax.add_patch(p_main)
-    ax.text(50.8, 42.6, "In-Loop: Scale-Branchless Hypergraph Pull", ha="center", va="center",
+    ax.text(50.8, 42.6, "In-Loop: Byte-Budgeted Pull (0 Embeddings)", ha="center", va="center",
             fontsize=5.2, fontweight="bold", color=COLORS["charcoal"], zorder=4)
     ax.text(50.8, 37.3,
             r"Step-0 map: $\mathcal{D}$-Spine + $O(\mathrm{active})$ Pins (or direct $\mathcal{E}$)" + "\n"
             r"Pulls turn-atomic $\mathcal{M}_0$ (SQLite FTS5, ReadReceipt, $\mathrm{Cl}_T(S)$)" + "\n"
-            "Zero scale conditionals from 100K to 1.8M+ tokens",
-            ha="center", va="center", fontsize=4.35, color=COLORS["muted"], linespacing=1.25, zorder=4)
+            "Fixed 96 kB L1 -> SPINE FRAME folding up to 1.8M+ tok",
+            ha="center", va="center", fontsize=4.3, color=COLORS["muted"], linespacing=1.25, zorder=4)
 
     p_branch = FancyBboxPatch(
-        (35.6, 11.2), 30.4, 15.8,
+        (35.0, 11.2), 31.6, 15.8,
         boxstyle="round,pad=0.20,rounding_size=0.85",
         facecolor=COLORS["blue_light"], edgecolor=COLORS["blue"], linewidth=0.85, zorder=3
     )
     ax.add_patch(p_branch)
-    ax.text(50.8, 24.5, "Off-Loop: Silence-by-Default Watchdog", ha="center", va="center",
+    ax.text(50.8, 24.5, "Off-Loop: Low-Noise Watchdog Verification", ha="center", va="center",
             fontsize=5.15, fontweight="bold", color=COLORS["blue"], zorder=4)
     ax.text(50.8, 17.2,
             "Silent on 68–99% of steps; fires only on verified gaps:\n"
             + r"1) $\mathcal{E}$ checkpoint & sibling-isolated backtracking" + "\n"
-            + "2) Unverified conversational premise / unread update\n"
-            + "3) <400 B Contrastive Card (INVARIANT + DO_NOT_COPY)",
-            ha="center", va="center", fontsize=4.22, color=COLORS["muted"], linespacing=1.26, zorder=4)
+            + "2) Unverified premise or unread entity update\n"
+            + "3) <400 B Contrastive Card (INVARIANT / DO_NOT_COPY)",
+            ha="center", va="center", fontsize=4.05, color=COLORS["muted"], linespacing=1.28, zorder=4)
 
     arrow(50.8, 33.1, 50.8, 27.3, color=COLORS["blue"], lw=0.88, ls="--",
           label="anchors + cues", lx=50.8, ly=30.2, lsize=4.55)
 
-    arrow(30.6, 40.5, 35.3, 40.5, color=COLORS["ochre"], lw=0.82)
-    arrow(30.6, 27.8, 35.3, 36.2, color=COLORS["teal"], lw=0.82, rad=0.06)
-    arrow(30.6, 26.8, 35.3, 20.5, color=COLORS["teal"], lw=0.82, rad=-0.06)
-    arrow(30.6, 15.3, 35.3, 15.3, color=COLORS["blue"], lw=0.82)
+    arrow(30.1, 40.5, 34.7, 40.5, color=COLORS["ochre"], lw=0.82)
+    arrow(30.1, 27.8, 34.7, 36.2, color=COLORS["teal"], lw=0.82, rad=0.06)
+    arrow(30.1, 26.8, 34.7, 20.5, color=COLORS["teal"], lw=0.82, rad=-0.06)
+    arrow(30.1, 15.3, 34.7, 15.3, color=COLORS["blue"], lw=0.82)
 
     # --- Stage 3: Enforce ---
-    box(71.7, 36.4, 30.2, 8.4,
+    box(72.1, 36.4, 30.0, 8.4,
         r"1. Read-Time Anchor Reproof  ($\mathrm{Visible}_T$)",
         "Verifies scope, byte span, SHA-256 & ancestors\nWithholds 100% of drifted hyperedges",
-        fc="white", ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.55, sub_size=4.5)
+        fc="white", ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.5, sub_size=4.45)
 
-    box(71.7, 23.8, 30.2, 8.4,
+    box(72.1, 23.8, 30.0, 8.4,
         r"2. Atomic Dependency Closure  $\mathrm{Cl}_T(S)$",
         r"All-or-nothing BFS; blocks faulted siblings ($\notin W^{\uparrow}_T$)" + "\n"
         "Closure-aware cross-track & count non-leakage",
-        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.55, sub_size=4.5)
+        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.5, sub_size=4.45)
 
-    box(71.7, 11.2, 30.2, 8.4,
+    box(72.1, 11.2, 30.0, 8.4,
         r"3. Task-Scoped Write Guard  ($W^*_T$)",
-        "Order-independent upfront & live multi-turn replan\nEntity-scoped notice fence (36 Lean 4 theorems)",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.85, title_color=COLORS["teal"], title_size=5.55, sub_size=4.5)
+        "Order-independent upfront & live multi-turn replan\nEntity-scoped notice fence (Lean/Python/Go parity)",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.85, title_color=COLORS["teal"], title_size=5.5, sub_size=4.45)
 
-    arrow(86.9, 36.1, 86.9, 32.5, color=COLORS["red"], lw=0.78)
-    arrow(86.9, 23.5, 86.9, 19.9, color=COLORS["teal"], lw=0.78)
+    arrow(87.1, 36.1, 87.1, 32.5, color=COLORS["red"], lw=0.78)
+    arrow(87.1, 23.5, 87.1, 19.9, color=COLORS["teal"], lw=0.78)
 
-    arrow(66.1, 40.5, 71.4, 40.5, color=COLORS["charcoal"], lw=0.88)
-    arrow(66.1, 19.5, 71.4, 26.8, color=COLORS["blue"], lw=0.88, ls="--",
-          label="ptr.", lx=68.8, ly=24.5, lsize=4.55)
+    arrow(66.9, 40.5, 71.8, 40.5, color=COLORS["charcoal"], lw=0.88)
+    arrow(66.9, 19.5, 71.8, 26.8, color=COLORS["blue"], lw=0.88, ls="--",
+          label="ptr.", lx=69.3, ly=23.2, lsize=4.4)
 
     save_fig(fig, "fig2_architecture")
 
@@ -540,8 +540,8 @@ def make_fig3_index_tradeoff():
 # ---------------------------------------------------------------------------
 def make_fig4_appworld():
     fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(6.75, 2.75),
-        gridspec_kw={"width_ratios": [1.0, 1.18], "wspace": 0.52}
+        1, 2, figsize=(6.75, 2.78),
+        gridspec_kw={"width_ratios": [0.98, 1.24], "wspace": 0.44}
     )
 
     # --- Panel a: Pre-registered Stage 2 on Test-Challenge (417 unseen-app tasks) ---
@@ -603,12 +603,12 @@ def make_fig4_appworld():
 
     # --- Panel b: Compacted-SWE (N=100) & AppWorld-24 Contrastive Watchdog ---
     abl_arms = [
-        "Compacted-SWE: SMASH E + WD",
-        "Compacted-SWE: Unisol. Window",
-        "Compacted-SWE: Compaction Sum.",
-        "AppWorld-24: Contrastive WD",
-        "AppWorld-24: Raw-Donor Pull",
-        "AppWorld-24: SMASH-Exec ($0)",
+        "Compacted-SWE\nSMASH E + WD",
+        "Compacted-SWE\nUnisol. Window",
+        "Compacted-SWE\nCompaction Sum.",
+        "AppWorld-24\nContrastive WD",
+        "AppWorld-24\nRaw-Donor Pull",
+        "AppWorld-24\nSMASH-Exec ($0)",
     ]
     abl_high = [63.59, 57.89, 53.06, 83.33, 58.33, 58.33]
     abl_low  = [49.28, 43.10, 39.96, 83.33, 33.33, 16.67]
@@ -640,21 +640,21 @@ def make_fig4_appworld():
         ax2.plot([lv, hv], [yi, yi], color=col, lw=1.6, alpha=0.75, zorder=3)
         ax2.scatter([lv], [yi], s=30, marker="D", facecolor="white", edgecolor=col, lw=1.1, zorder=4)
         ax2.scatter([hv], [yi], s=36, marker="o", facecolor=col, edgecolor="white", lw=0.6, zorder=5)
-        ax2.text(hv + 1.8, yi, f"{hv:.1f}", va="center", ha="left", fontsize=5.8,
+        ax2.text(hv + 3.2, yi, f"{hv:.1f}", va="center", ha="left", fontsize=5.7,
                  fontweight="bold" if col == COLORS["teal"] else "normal",
                  color=col if col == COLORS["teal"] else COLORS["charcoal"])
         if abs(hv - lv) > 1.5:
-            ax2.text(lv - 1.6, yi, f"{lv:.1f}", va="center", ha="right", fontsize=5.6,
+            ax2.text(lv - 4.6, yi, f"{lv:.1f}", va="center", ha="right", fontsize=5.55,
                      color=COLORS["muted"])
-        ax2.text(93.5, yi, nt, va="center", ha="left", fontsize=5.0,
+        ax2.text(100.0, yi, nt, va="center", ha="left", fontsize=4.95,
                  color=COLORS["teal"] if col == COLORS["teal"] else COLORS["muted"],
                  fontweight="bold" if col == COLORS["teal"] else "normal")
 
     ax2.set_yticks(y2)
-    ax2.set_yticklabels(abl_arms, fontsize=5.95)
-    ax2.set_xlim(10, 134)
+    ax2.set_yticklabels(abl_arms, fontsize=5.75)
+    ax2.set_xlim(0, 152)
     ax2.set_xticks([20, 40, 60, 80])
-    ax2.set_xlabel("Score (%) [Diamond: Loc F1 / Fail-12 | Circle: File F1 / All-24]", fontsize=6.4)
+    ax2.set_xlabel("Score (%) [Diamond: Loc F1 / Fail-12 | Circle: File F1 / All-24]", fontsize=6.25)
     ax2.set_title("Compacted-SWE & AppWorld-24 Watchdog", fontsize=7.4, fontweight="bold", pad=18)
     despine(ax2)
 
@@ -664,9 +664,9 @@ def make_fig4_appworld():
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["charcoal"],
                markersize=4.6, label="File F1 / All-24"),
     ]
-    ax2.legend(handles=leg_b, loc="lower center", bbox_to_anchor=(0.38, 1.00),
+    ax2.legend(handles=leg_b, loc="lower center", bbox_to_anchor=(0.42, 1.00),
                ncol=2, handletextpad=0.25, columnspacing=0.9, fontsize=5.8)
-    panel_label(ax2, "b", x=-0.42, y=1.12)
+    panel_label(ax2, "b", x=-0.30, y=1.12)
 
     save_fig(fig, "fig4_appworld")
 
@@ -807,7 +807,7 @@ def make_fig6_beam_external():
     )
 
     # --- Panel a: Held-out BEAM 100K / 500K / 1M Monotonic Same-Backbone Scaling ---
-    scales = ["100K\n(200p)", "Held-out 500K\n(80p)", "Held-out 1M\n(200p)", "Pooled\n(480p)"]
+    scales = ["100K\n(200p)", "500K\n(80p)", "1M\n(200p)", "Pooled\n(480p)"]
     x1 = np.arange(len(scales))
     m0_glm   = [79.22, 73.83, 77.85, 77.75]
     pull_glm = [80.49, 75.80, 81.05, 79.94]
@@ -818,7 +818,7 @@ def make_fig6_beam_external():
 
     w1 = 0.25
     ax1.bar(x1 - w1, m0_glm,   width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
-            label=r"$\mathcal{M}_0$-FTS5 Pull ($0)", zorder=3)
+            label=r"$\mathcal{M}_0$-FTS5 Pull (\$0)", zorder=3)
     ax1.bar(x1,      pull_glm, width=w1, color=COLORS["blue"], edgecolor="white", lw=0.5,
             label="SMASH Pull", zorder=3)
     b_wd = ax1.bar(x1 + w1, wd_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,

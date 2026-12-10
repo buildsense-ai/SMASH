@@ -9,7 +9,7 @@ An agent's work history is neither a flat bag of text chunks nor a linear chain 
 **SMASH** models multi-session agent history as one **non-substitutive session hypergraph** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$ over shared byte-pinned anchors:
 
 1. **Construct ($\mathcal{M}_0, \mathcal{E}, \mathcal{D}$):** Retain every raw turn and tool artifact losslessly in $\mathcal{M}_0$ (`$0` write-time LLM, zero external embeddings), mechanically derive the intra-session **execution hypergraph** $\mathcal{E}$ ($h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ + compaction checkpoints, `$0` write-time LLM), and project non-substitutive cross-session **$\mathcal{D}$-Spines** (`L2`/`L1`) and closed-schema **`slot-edges`** (`corrects`, `requires`, `supplements`) byte-pinned to $\mathcal{M}_0$.
-2. **Traverse (Scale-Branchless Pull + Silence-by-Default Watchdog):** Navigate from `100K` to `1.8M+` tokens with one branchless zero-embedding reader ($\mathcal{D}$-Spine + $O(\text{active})$ pins + SQLite FTS5 & turn-atomic `ReadReceipt` over $\mathcal{M}_0$), paired with an off-loop pointer-only **Watchdog** (`67.5%–99.1%` silent) that backtracks $\mathcal{E}$ checkpoints and emits `< 400 B` **Contrastive Watchdog Cards** (`INVARIANT` + `DO_NOT_COPY` + `POINTER`) or premise rescues.
+2. **Traverse (Scale-Branchless Pull + Silence-by-Default Watchdog):** Navigate from `100K` to `10M+` tokens (~100M corpus tokens across 200 `BEAM-10M` probes) and 6 stateful continual-learning environments (`CL-Bench`) with one branchless zero-embedding reader ($\mathcal{D}$-Spine + $O(\text{active})$ pins + SQLite FTS5 & turn-atomic `ReadReceipt` over $\mathcal{M}_0$), paired with an off-loop pointer-only **Watchdog** (`67.5%–99.1%` silent) that backtracks $\mathcal{E}$ checkpoints and emits `< 400 B` **Contrastive Watchdog Cards** (`INVARIANT` + `DO_NOT_COPY` + `POINTER`) or premise rescues.
 3. **Enforce (Fail-Closed Closures, Lean 4 Verified):** Re-prove byte anchors at read time ($\mathsf{Visible}_T$), enforce all-or-nothing mandatory-disclosure closures $\mathrm{Cl}_T(S)$ across cross-track and count gates ($W^\uparrow_T$), and block unsafe writes via order-independent task-scoped guards ($W^*_T \supseteq W^\uparrow_T$)—mechanized in **36 zero-`sorry` Lean 4 theorems** with **520/520** three-way Lean/Python/Go parity.
 
 ## Quickstart
@@ -21,8 +21,9 @@ Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only). All ch
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go test ./...)
 
-# 2. Verify all manuscript hypergraph metrics (43/43), closed-loop invariants (124/124), & conformance analyses (60/60)
+# 2. Verify all manuscript hypergraph metrics, 17/17 per-item offline recomputations, closed-loop invariants (124/124), & conformance analyses (60/60)
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
+python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
 python3 -I paper/reproducibility/verify_paper_numbers.py
 

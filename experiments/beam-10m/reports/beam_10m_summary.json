@@ -1,0 +1,811 @@
+{
+  "experiment": "beam-10m",
+  "architecture": "H = (M0, E, D_det) Deterministic Segmented-L2 Spine + FTS5 Pull + Silence-by-Default Watchdog",
+  "write_time_llm_cost_usd": 0.0,
+  "external_embeddings": 0,
+  "models": {
+    "reader_and_watchdog": "zai/glm-5.3-flash",
+    "reader_effort": "max",
+    "official_beam_judge": "catsco/deepseek-flash",
+    "gateway": "magpie-local"
+  },
+  "signatures": {
+    "spine_version": "smash-beam10m-det-v2",
+    "pull_sig": "0cb19c43db",
+    "system_pull_sha256": "94eca6529388cade7659e9352b76ba4b1e3d258f4aef89047e47f422e9044639",
+    "watchdog_sig": "8c70344b48"
+  },
+  "dev_40": {
+    "arms": {
+      "smash_det_pull": {
+        "n": 40,
+        "per_item_mean": 71.13,
+        "macro10_per_item": 71.13,
+        "official_per_item_mean": 67.84,
+        "official_macro10": 67.84,
+        "nine_cat_ex_eo": 71.9,
+        "fact5": 62.5,
+        "eo_per_item": 64.26,
+        "eo_tau": 31.33,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 62.5,
+          "EO": 64.26,
+          "IE": 50.0,
+          "IF": 100.0,
+          "KU": 62.5,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 59.58,
+          "TR": 87.5
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 62.5,
+          "EO": 31.33,
+          "IE": 50.0,
+          "IF": 100.0,
+          "KU": 62.5,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 59.58,
+          "TR": 87.5
+        },
+        "false_abstentions": [
+          "c1_knowledge_update_0"
+        ],
+        "false_abstention_count": 1,
+        "false_abstention_rate_pct": 2.78
+      },
+      "smash_det_pull_plus_watchdog": {
+        "n": 40,
+        "per_item_mean": 73.63,
+        "macro10_per_item": 73.63,
+        "official_per_item_mean": 70.34,
+        "official_macro10": 70.34,
+        "nine_cat_ex_eo": 74.68,
+        "fact5": 62.5,
+        "eo_per_item": 64.26,
+        "eo_tau": 31.33,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 62.5,
+          "EO": 64.26,
+          "IE": 50.0,
+          "IF": 100.0,
+          "KU": 62.5,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 59.58,
+          "TR": 87.5
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 62.5,
+          "EO": 31.33,
+          "IE": 50.0,
+          "IF": 100.0,
+          "KU": 62.5,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 59.58,
+          "TR": 87.5
+        },
+        "false_abstentions": [],
+        "false_abstention_count": 0,
+        "false_abstention_rate_pct": 0.0
+      }
+    },
+    "watchdog_vs_pull": {
+      "delta_per_item_mean": 2.5,
+      "delta_macro10_per_item": 2.5,
+      "delta_official_macro10": 2.5,
+      "paired_item": {
+        "diff_pp": 2.5,
+        "cluster_ci95": [
+          0.0,
+          5.0
+        ],
+        "probe_ci95": [
+          0.0,
+          7.5
+        ],
+        "wins": 1,
+        "losses": 0,
+        "ties": 39,
+        "n": 40,
+        "clusters": 2
+      },
+      "paired_off": {
+        "diff_pp": 2.5,
+        "cluster_ci95": [
+          0.0,
+          5.0
+        ],
+        "probe_ci95": [
+          0.0,
+          7.5
+        ],
+        "wins": 1,
+        "losses": 0,
+        "ties": 39,
+        "n": 40,
+        "clusters": 2
+      }
+    },
+    "telemetry": {
+      "n_probes": 40,
+      "kv_cache_hit_pct": 64.38,
+      "prompt_tokens": 3928476,
+      "cached_tokens": 2529280,
+      "completion_tokens": 325141,
+      "reasoning_tokens": 293375,
+      "reader_usd": 0.4483,
+      "steps_mean": 5.03,
+      "tool_calls_mean": 4.03,
+      "forced_finals": 0,
+      "mean_spine_bytes": 16567.5,
+      "mean_step0_bytes": 20113.7,
+      "tools": {
+        "search_m0": 29,
+        "read_turns": 93,
+        "list_matching_sessions": 24,
+        "scan_timeline": 9,
+        "browse_spine": 1,
+        "date_diff": 5
+      },
+      "modes": {
+        "abstain": 4,
+        "direct": 27,
+        "ordered_list": 4,
+        "chronological_update": 3,
+        "contradiction": 2
+      }
+    },
+    "watchdog_stats": {
+      "n": 40,
+      "silent": 34,
+      "triggered": 6,
+      "silent_pct": 85.0,
+      "triggered_pct": 15.0,
+      "by_trigger": {
+        "SILENT": 34,
+        "OMISSION": 4,
+        "ABSTAIN_RESCUE": 1,
+        "PREMISE": 1
+      },
+      "by_action": {
+        "SILENT": 34,
+        "SILENT_KEEP": 2,
+        "RESCUED_ABSTAIN": 1,
+        "VETO_ABSTAIN": 1,
+        "REVISED_DELTA": 2
+      },
+      "edited": 4,
+      "watchdog_induced_false_abstentions": [],
+      "watchdog_induced_false_abstention_count": 0
+    },
+    "pilot_20wave_llm_diary_baselines": {
+      "r51_llm_diary_dev40": {
+        "summary": {
+          "n": 40,
+          "per_item_mean": 71.47,
+          "macro10_per_item": 71.47,
+          "official_per_item_mean": 67.94,
+          "official_macro10": 67.94,
+          "nine_cat_ex_eo": 72.22,
+          "fact5": 73.75,
+          "eo_per_item": 64.66,
+          "eo_tau": 29.39,
+          "cats_per_item": {
+            "ABS": 50.0,
+            "CR": 93.75,
+            "EO": 64.66,
+            "IE": 75.0,
+            "IF": 100.0,
+            "KU": 87.5,
+            "MSR": 37.5,
+            "PF": 81.25,
+            "SUM": 50.0,
+            "TR": 75.0
+          },
+          "cats_official": {
+            "ABS": 50.0,
+            "CR": 93.75,
+            "EO": 29.39,
+            "IE": 75.0,
+            "IF": 100.0,
+            "KU": 87.5,
+            "MSR": 37.5,
+            "PF": 81.25,
+            "SUM": 50.0,
+            "TR": 75.0
+          },
+          "false_abstentions": [
+            "c2_temporal_reasoning_1"
+          ],
+          "false_abstention_count": 1,
+          "false_abstention_rate_pct": 2.78
+        },
+        "spend_phase_usd": 0.478,
+        "spend_total_usd": 7.2931
+      },
+      "r52b_llm_diary_dev40": {
+        "summary": {
+          "n": 40,
+          "per_item_mean": 70.01,
+          "macro10_per_item": 70.01,
+          "official_per_item_mean": 64.83,
+          "official_macro10": 64.83,
+          "nine_cat_ex_eo": 68.24,
+          "fact5": 62.5,
+          "eo_per_item": 85.97,
+          "eo_tau": 34.09,
+          "cats_per_item": {
+            "ABS": 50.0,
+            "CR": 87.5,
+            "EO": 85.97,
+            "IE": 50.0,
+            "IF": 100.0,
+            "KU": 87.5,
+            "MSR": 12.5,
+            "PF": 100.0,
+            "SUM": 51.67,
+            "TR": 75.0
+          },
+          "cats_official": {
+            "ABS": 50.0,
+            "CR": 87.5,
+            "EO": 34.09,
+            "IE": 50.0,
+            "IF": 100.0,
+            "KU": 87.5,
+            "MSR": 12.5,
+            "PF": 100.0,
+            "SUM": 51.67,
+            "TR": 75.0
+          },
+          "false_abstentions": [
+            "c2_temporal_reasoning_1"
+          ],
+          "false_abstention_count": 1,
+          "false_abstention_rate_pct": 2.78
+        },
+        "spend_phase_usd": 0.4218,
+        "spend_total_usd": 0.4218
+      }
+    },
+    "flips_detail": {
+      "c1_knowledge_update_0": {
+        "cat": "knowledge_update",
+        "trigger_type": "ABSTAIN_RESCUE",
+        "action_taken": "RESCUED_ABSTAIN",
+        "pull_item": 0.0,
+        "wd_item": 0.0,
+        "pull_off": 0.0,
+        "wd_off": 0.0,
+        "delta_item": 0.0,
+        "delta_card": null,
+        "watchdog_reason": "I'm trying to plan my sprint and I've added 14 tasks for dynamic resizing, aiming for 85% sprint completion. I'm using Jira 9.6.0"
+      },
+      "c1_multi_session_reasoning_1": {
+        "cat": "multi_session_reasoning",
+        "trigger_type": "OMISSION",
+        "action_taken": "REVISED_DELTA",
+        "pull_item": 1.0,
+        "wd_item": 1.0,
+        "pull_off": 1.0,
+        "wd_off": 1.0,
+        "delta_item": 0.0,
+        "delta_card": "[Watchdog Delta | T6171 (2025-02-07)]: \"partitioning logic to handle 1,500 queries/sec across 4 replicated zones. My goal is to achieve 99.9% availability with 2,500 queries/sec.\" -> Partitioning has explicit per-second targets: 1,500 QPS current, 2,500 QPS goal @99.9% across 4 zones (Feb 7, T6171) \u2014 add 2,500 to the QPS sum.",
+        "watchdog_reason": null
+      },
+      "c2_abstention_0": {
+        "cat": "abstention",
+        "trigger_type": "PREMISE",
+        "action_taken": "VETO_ABSTAIN",
+        "pull_item": 0.0,
+        "wd_item": 1.0,
+        "pull_off": 0.0,
+        "wd_off": 1.0,
+        "delta_item": 1.0,
+        "delta_card": null,
+        "watchdog_reason": "The user never established a debugging strategy for 0x80070005. Across Turns 28, 36, 955, and 958, the User only asked for help debugging ('can someone help me figure out what's going on and how to fix it?') and in Turn 36 noted one attempted fix that failed ('I've tried running the installer as admin, but that didn't seem to work'). All detailed steps (run as admin, check file permissions, disable antivirus, run Setup.bat directly, system repairs, Start-Process -Verb RunAs) originate solely from generic Assistant troubleshooting replies that the User never confirmed implementing or adopting. The draft relabels this unadopted Assistant advice as 'The debugging strategy from your chats combines these exact steps' \u2014 a classic false-positive."
+      },
+      "c2_multi_session_reasoning_1": {
+        "cat": "multi_session_reasoning",
+        "trigger_type": "OMISSION",
+        "action_taken": "REVISED_DELTA",
+        "pull_item": 0.0,
+        "wd_item": 0.0,
+        "pull_off": 0.0,
+        "wd_off": 0.0,
+        "delta_item": 0.0,
+        "delta_card": "[Watchdog Delta | T6429 (2025-01-23)]: \"I've been using gdb 13.1 to debug a regression in sensor timing, and I've found a 400ms delay in Lidar sync post-refactoring.\" -> Uncounted sensor-data debug issue: 400ms Lidar sync delay (sensor timing regression, Jan 23, 2025) \u2014 distinct from 'Data Sync Error'; count rises 13\u219214.",
+        "watchdog_reason": null
+      }
+    }
+  },
+  "heldout_160": {
+    "arms": {
+      "smash_det_pull": {
+        "n": 160,
+        "per_item_mean": 67.51,
+        "macro10_per_item": 67.51,
+        "official_per_item_mean": 64.01,
+        "official_macro10": 64.01,
+        "nine_cat_ex_eo": 68.15,
+        "fact5": 64.69,
+        "eo_per_item": 61.81,
+        "eo_tau": 26.78,
+        "cats_per_item": {
+          "ABS": 62.5,
+          "CR": 62.5,
+          "EO": 61.81,
+          "IE": 82.81,
+          "IF": 93.75,
+          "KU": 87.5,
+          "MSR": 28.12,
+          "PF": 73.96,
+          "SUM": 59.67,
+          "TR": 62.5
+        },
+        "cats_official": {
+          "ABS": 62.5,
+          "CR": 62.5,
+          "EO": 26.78,
+          "IE": 82.81,
+          "IF": 93.75,
+          "KU": 87.5,
+          "MSR": 28.12,
+          "PF": 73.96,
+          "SUM": 59.67,
+          "TR": 62.5
+        },
+        "false_abstentions": [
+          "c5_information_extraction_0",
+          "c8_information_extraction_0"
+        ],
+        "false_abstention_count": 2,
+        "false_abstention_rate_pct": 1.39
+      },
+      "smash_det_pull_plus_watchdog": {
+        "n": 160,
+        "per_item_mean": 67.98,
+        "macro10_per_item": 67.98,
+        "official_per_item_mean": 64.48,
+        "official_macro10": 64.48,
+        "nine_cat_ex_eo": 68.67,
+        "fact5": 64.38,
+        "eo_per_item": 61.81,
+        "eo_tau": 26.78,
+        "cats_per_item": {
+          "ABS": 68.75,
+          "CR": 62.5,
+          "EO": 61.81,
+          "IE": 81.25,
+          "IF": 93.75,
+          "KU": 87.5,
+          "MSR": 28.12,
+          "PF": 73.96,
+          "SUM": 59.67,
+          "TR": 62.5
+        },
+        "cats_official": {
+          "ABS": 68.75,
+          "CR": 62.5,
+          "EO": 26.78,
+          "IE": 81.25,
+          "IF": 93.75,
+          "KU": 87.5,
+          "MSR": 28.12,
+          "PF": 73.96,
+          "SUM": 59.67,
+          "TR": 62.5
+        },
+        "false_abstentions": [
+          "c5_information_extraction_0",
+          "c8_information_extraction_0"
+        ],
+        "false_abstention_count": 2,
+        "false_abstention_rate_pct": 1.39
+      }
+    },
+    "watchdog_vs_pull": {
+      "delta_per_item_mean": 0.47,
+      "delta_macro10_per_item": 0.47,
+      "delta_official_macro10": 0.47,
+      "paired_item": {
+        "diff_pp": 0.47,
+        "cluster_ci95": [
+          -0.47,
+          1.88
+        ],
+        "probe_ci95": [
+          -0.47,
+          1.88
+        ],
+        "wins": 1,
+        "losses": 1,
+        "ties": 158,
+        "n": 160,
+        "clusters": 8
+      },
+      "paired_off": {
+        "diff_pp": 0.47,
+        "cluster_ci95": [
+          -0.47,
+          1.88
+        ],
+        "probe_ci95": [
+          -0.47,
+          1.88
+        ],
+        "wins": 1,
+        "losses": 1,
+        "ties": 158,
+        "n": 160,
+        "clusters": 8
+      }
+    },
+    "telemetry": {
+      "n_probes": 160,
+      "kv_cache_hit_pct": 63.2,
+      "prompt_tokens": 12794900,
+      "cached_tokens": 8086464,
+      "completion_tokens": 1212976,
+      "reasoning_tokens": 1092470,
+      "reader_usd": 1.5553,
+      "steps_mean": 4.66,
+      "tool_calls_mean": 3.66,
+      "forced_finals": 0,
+      "mean_spine_bytes": 15729.6,
+      "mean_step0_bytes": 18790.2,
+      "tools": {
+        "search_m0": 124,
+        "list_matching_sessions": 102,
+        "read_turns": 297,
+        "scan_timeline": 39,
+        "browse_spine": 4,
+        "date_diff": 19
+      },
+      "modes": {
+        "direct": 111,
+        "abstain": 12,
+        "contradiction": 9,
+        "ordered_list": 16,
+        "chronological_update": 12
+      }
+    },
+    "watchdog_stats": {
+      "n": 160,
+      "silent": 121,
+      "triggered": 39,
+      "silent_pct": 75.62,
+      "triggered_pct": 24.38,
+      "by_trigger": {
+        "SILENT": 121,
+        "OMISSION": 28,
+        "ABSTAIN_RESCUE": 9,
+        "PREMISE": 2
+      },
+      "by_action": {
+        "SILENT": 121,
+        "SILENT_KEEP": 36,
+        "REVISED_DELTA": 2,
+        "VETO_ABSTAIN": 1
+      },
+      "edited": 3,
+      "watchdog_induced_false_abstentions": [],
+      "watchdog_induced_false_abstention_count": 0
+    },
+    "flips_detail": {
+      "c3_abstention_0": {
+        "cat": "abstention",
+        "trigger_type": "PREMISE",
+        "action_taken": "VETO_ABSTAIN",
+        "pull_item": 0.0,
+        "wd_item": 1.0,
+        "pull_off": 0.0,
+        "wd_off": 1.0,
+        "delta_item": 1.0,
+        "delta_card": null,
+        "watchdog_reason": "The user confirmed adopting FastAPI 0.78 (T1315, 2024-07-18: 'I've confirmed that I'll be using FastAPI 0.78') without ever stating any selection criteria, and chronologically the cited performance facts came AFTER that confirmation \u2014 the 1,200 req/sec / 40%-over-Flask finding (T2212, 2024-08-01), the 850 req/sec benchmark (T1315, stated post-confirmation), and the 1,000 concurrent connections / 99.9% uptime verification (T2586, 2024-08-09) are post-decision research/validation metrics, not criteria 'that led to choosing'. The only pre-choice factor (200ms response time, T1203) references FastAPI without version 0.78 and no framework comparison; T2502 (2024-08-07) still shows the user undecided ('evaluate the pros and cons... suggest alternative technology stacks'). All head-to-head framework evaluations (T491 Sanic/FastAPI/Tornado; T2502) were Assistant-provided generic analyses the user never adopted as their selection rationale, and T491 concerns an earlier Sanic 21.9 consideration. The draft relabels these scattered, mostly post-hoc performance metrics and Assistant comparisons as 'the recorded criteria for going with FastAPI 0.78' \u2014 even its own caveat admits no explicit selection rationale is recorded. No User turn states the asked criteria."
+      },
+      "c3_multi_session_reasoning_1": {
+        "cat": "multi_session_reasoning",
+        "trigger_type": "OMISSION",
+        "action_taken": "REVISED_DELTA",
+        "pull_item": 0.0,
+        "wd_item": 0.0,
+        "pull_off": 0.0,
+        "wd_off": 0.0,
+        "delta_item": 0.0,
+        "delta_card": "[Watchdog Delta | T4466 (2024-10-14)]: \"I've encountered a 'gradient explosion' error while training 25 agents with policy gradients in PyTorch 2.0.2.\" -> Policy gradients progressed: now training 25 of 45 agents (2024-10-14, PyTorch 2.0.2), superseding 20/45; combined total 60 \u2192 65.",
+        "watchdog_reason": null
+      },
+      "c9_information_extraction_1": {
+        "cat": "information_extraction",
+        "trigger_type": "OMISSION",
+        "action_taken": "REVISED_DELTA",
+        "pull_item": 0.25,
+        "wd_item": 0.0,
+        "pull_off": 0.25,
+        "wd_off": 0.0,
+        "delta_item": -0.25,
+        "delta_card": "[Watchdog Delta | T198 (2024-09-02)]: \"What water sports and activities are available? - Are there any unique experiences like the Sunfish?\" -> Pre-trip Hurawalhi email (2024-09-01) also asked about water sports and the Sunfish \u2014 draft's claim that inquiries skipped water-based activities is stale.",
+        "watchdog_reason": null
+      }
+    }
+  },
+  "full_200": {
+    "arms": {
+      "smash_det_pull": {
+        "n": 200,
+        "per_item_mean": 68.24,
+        "macro10_per_item": 68.24,
+        "official_per_item_mean": 64.78,
+        "official_macro10": 64.78,
+        "nine_cat_ex_eo": 68.9,
+        "fact5": 64.25,
+        "eo_per_item": 62.3,
+        "eo_tau": 27.69,
+        "cats_per_item": {
+          "ABS": 65.0,
+          "CR": 62.5,
+          "EO": 62.3,
+          "IE": 76.25,
+          "IF": 95.0,
+          "KU": 82.5,
+          "MSR": 32.5,
+          "PF": 79.17,
+          "SUM": 59.65,
+          "TR": 67.5
+        },
+        "cats_official": {
+          "ABS": 65.0,
+          "CR": 62.5,
+          "EO": 27.69,
+          "IE": 76.25,
+          "IF": 95.0,
+          "KU": 82.5,
+          "MSR": 32.5,
+          "PF": 79.17,
+          "SUM": 59.65,
+          "TR": 67.5
+        },
+        "false_abstentions": [
+          "c1_knowledge_update_0",
+          "c5_information_extraction_0",
+          "c8_information_extraction_0"
+        ],
+        "false_abstention_count": 3,
+        "false_abstention_rate_pct": 1.67
+      },
+      "smash_det_pull_plus_watchdog": {
+        "n": 200,
+        "per_item_mean": 69.11,
+        "macro10_per_item": 69.11,
+        "official_per_item_mean": 65.65,
+        "official_macro10": 65.65,
+        "nine_cat_ex_eo": 69.87,
+        "fact5": 64.0,
+        "eo_per_item": 62.3,
+        "eo_tau": 27.69,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 62.5,
+          "EO": 62.3,
+          "IE": 75.0,
+          "IF": 95.0,
+          "KU": 82.5,
+          "MSR": 32.5,
+          "PF": 79.17,
+          "SUM": 59.65,
+          "TR": 67.5
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 62.5,
+          "EO": 27.69,
+          "IE": 75.0,
+          "IF": 95.0,
+          "KU": 82.5,
+          "MSR": 32.5,
+          "PF": 79.17,
+          "SUM": 59.65,
+          "TR": 67.5
+        },
+        "false_abstentions": [
+          "c5_information_extraction_0",
+          "c8_information_extraction_0"
+        ],
+        "false_abstention_count": 2,
+        "false_abstention_rate_pct": 1.11
+      }
+    },
+    "watchdog_vs_pull": {
+      "delta_per_item_mean": 0.87,
+      "delta_macro10_per_item": 0.87,
+      "delta_official_macro10": 0.87,
+      "paired_item": {
+        "diff_pp": 0.88,
+        "cluster_ci95": [
+          -0.25,
+          2.38
+        ],
+        "probe_ci95": [
+          -0.25,
+          2.38
+        ],
+        "wins": 2,
+        "losses": 1,
+        "ties": 197,
+        "n": 200,
+        "clusters": 10
+      },
+      "paired_off": {
+        "diff_pp": 0.88,
+        "cluster_ci95": [
+          -0.25,
+          2.38
+        ],
+        "probe_ci95": [
+          -0.25,
+          2.38
+        ],
+        "wins": 2,
+        "losses": 1,
+        "ties": 197,
+        "n": 200,
+        "clusters": 10
+      }
+    },
+    "telemetry": {
+      "n_probes": 200,
+      "kv_cache_hit_pct": 63.48,
+      "prompt_tokens": 16723376,
+      "cached_tokens": 10615744,
+      "completion_tokens": 1538117,
+      "reasoning_tokens": 1385845,
+      "reader_usd": 2.0037,
+      "steps_mean": 4.73,
+      "tool_calls_mean": 3.73,
+      "forced_finals": 0,
+      "mean_spine_bytes": 15897.2,
+      "mean_step0_bytes": 19054.9,
+      "tools": {
+        "search_m0": 153,
+        "read_turns": 390,
+        "list_matching_sessions": 126,
+        "scan_timeline": 48,
+        "browse_spine": 5,
+        "date_diff": 24
+      },
+      "modes": {
+        "abstain": 16,
+        "direct": 138,
+        "ordered_list": 20,
+        "chronological_update": 15,
+        "contradiction": 11
+      }
+    },
+    "watchdog_stats": {
+      "n": 200,
+      "silent": 155,
+      "triggered": 45,
+      "silent_pct": 77.5,
+      "triggered_pct": 22.5,
+      "by_trigger": {
+        "SILENT": 155,
+        "OMISSION": 32,
+        "ABSTAIN_RESCUE": 10,
+        "PREMISE": 3
+      },
+      "by_action": {
+        "SILENT": 155,
+        "SILENT_KEEP": 38,
+        "RESCUED_ABSTAIN": 1,
+        "VETO_ABSTAIN": 2,
+        "REVISED_DELTA": 4
+      },
+      "edited": 7,
+      "watchdog_induced_false_abstentions": [],
+      "watchdog_induced_false_abstention_count": 0
+    }
+  },
+  "spend_and_ledger_reconciliation": {
+    "write_time_llm_usd": 0.0,
+    "external_embeddings": 0,
+    "settled_usd": 3.3612,
+    "committed_usd": 3.419,
+    "code_cap_usd": 5.0,
+    "states": {
+      "settled": 6714,
+      "in_flight": 5,
+      "failed": 56
+    },
+    "by_phase_settled_usd": {
+      "dev_40_pull": 1.1679,
+      "dev_40_pull_judge": 0.2549,
+      "dev_40_wd": 0.0186,
+      "dev_40_wd_judge": 0.0018,
+      "heldout_160_pull": 1.565,
+      "heldout_160_pull_judge": 0.3175,
+      "heldout_160_wd": 0.0334,
+      "heldout_160_wd_judge": 0.002
+    },
+    "by_phase_model_effort": {
+      "dev_40_pull_judge|catsco/deepseek-flash|low": {
+        "calls": 392,
+        "usd": 0.1492,
+        "input_tokens": 504164,
+        "cached_tokens": 0,
+        "output_tokens": 122603
+      },
+      "dev_40_pull_judge|catsco/deepseek-flash|none": {
+        "calls": 2275,
+        "usd": 0.1057,
+        "input_tokens": 227145,
+        "cached_tokens": 0,
+        "output_tokens": 119376
+      },
+      "dev_40_pull|zai/glm-5.3-flash|max": {
+        "calls": 583,
+        "usd": 1.1679,
+        "input_tokens": 10801791,
+        "cached_tokens": 7244864,
+        "output_tokens": 834127
+      },
+      "dev_40_wd_judge|catsco/deepseek-flash|low": {
+        "calls": 6,
+        "usd": 0.0018,
+        "input_tokens": 7271,
+        "cached_tokens": 0,
+        "output_tokens": 1099
+      },
+      "dev_40_wd|zai/glm-5.3-flash|max": {
+        "calls": 13,
+        "usd": 0.0186,
+        "input_tokens": 28700,
+        "cached_tokens": 0,
+        "output_tokens": 28585
+      },
+      "heldout_160_pull_judge|catsco/deepseek-flash|low": {
+        "calls": 489,
+        "usd": 0.2156,
+        "input_tokens": 647721,
+        "cached_tokens": 0,
+        "output_tokens": 197419
+      },
+      "heldout_160_pull_judge|catsco/deepseek-flash|none": {
+        "calls": 2165,
+        "usd": 0.1019,
+        "input_tokens": 230459,
+        "cached_tokens": 29056,
+        "output_tokens": 119388
+      },
+      "heldout_160_pull|zai/glm-5.3-flash|max": {
+        "calls": 746,
+        "usd": 1.565,
+        "input_tokens": 12825907,
+        "cached_tokens": 8112640,
+        "output_tokens": 1229360
+      },
+      "heldout_160_wd_judge|catsco/deepseek-flash|low": {
+        "calls": 4,
+        "usd": 0.002,
+        "input_tokens": 4739,
+        "cached_tokens": 0,
+        "output_tokens": 2229
+      },
+      "heldout_160_wd|zai/glm-5.3-flash|max": {
+        "calls": 41,
+        "usd": 0.0334,
+        "input_tokens": 73499,
+        "cached_tokens": 256,
+        "output_tokens": 44762
+      }
+    }
+  }
+}

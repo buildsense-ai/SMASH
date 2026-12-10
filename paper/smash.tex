@@ -27,6 +27,10 @@
 \setlength{\intextsep}{5.5pt plus 1.5pt minus 1.5pt}
 \setlength{\abovecaptionskip}{3pt}
 \setlength{\belowcaptionskip}{1.5pt}
+\renewcommand{\dbltopfraction}{0.88}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\dblfloatpagefraction}{0.80}
 
 \let\olditemize\itemize
 \def\itemize{\olditemize\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
@@ -46,10 +50,18 @@
 \newcommand{\supp}{\xrightarrow{\mathsf{supp}}}
 \newcommand{\corr}{\xrightarrow{\mathsf{corr}}}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-\newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
+\newif\ifanonymous
+\anonymousfalse % Set \anonymoustrue for double-blind submission
+\ifanonymous
+  \newcommand{\coderepo}{\emph{[anonymized repository URL]}}
+  \newcommand{\authorblock}{Anonymous Authors}
+\else
+  \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
+  \newcommand{\authorblock}{Yi Lin\thanks{Equal contribution.}\quad Guanye Li\footnotemark[1]\quad Hanyuan Zhu\quad Kuai Fang\thanks{Corresponding author.}}
+\fi
 
 \title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}\\[4pt]{\large Agent Memory from the Structure of Prior Sessions}}
-\author{Yi Lin\thanks{Equal contribution.}\quad Guanye Li\footnotemark[1]\quad Hanyuan Zhu\quad Kuai Fang\thanks{Corresponding author.}}
+\author{\authorblock}
 \date{}
 
 \begin{document}
@@ -59,14 +71,14 @@
 % ABSTRACT
 % ============================================================================
 \begin{abstract}
-Agents that interact continuously with people and environments can draw on their own history to guide present judgment and action.
-Yet a past experience may connect to the current task only because it records a condition that still applies, or reveals the consequence of ignoring that condition.
-This paper studies how to discover such hard-to-associate experiences and assemble their evidence into the current context without sacrificing verbatim detail or source safety.
-We present \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which models work history as a non-substitutive \textbf{session hypergraph} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ anchored on an immutable byte-pinned raw substrate ($\Mgraph_0$, \$0 write-time LLM): we index the multi-way execution relations and compaction checkpoints already formed in session logs ($\Egraph$, \$0 write-time LLM) alongside quote-pinned cross-session navigation spines and closed-schema revision/dependency hyperedges ($\Dgraph$), enabling search to trace from a retrieved memory's source anchor back to related execution and dependency records.
-In-loop \textbf{scale-branchless Pull} (zero external embeddings, zero scale conditionals) reads turn-atomic $\Mgraph_0$ records on demand, while an off-loop \textbf{silence-by-default Watchdog} branch (silent on 67.5--99.1\% of queries/steps) explores $\Egraph$ and $\Dgraph$ from pinned source anchors to surface quote-verified supplementary evidence or $<$400\,B contrastive invariant cards, and read-time reproof enforces \textbf{fail-closed dependency closures} ($\Cl_T(S)$, $W^{\uparrow}_T \subseteq W^*_T$; mechanized in \textbf{36 zero-\texttt{sorry} Lean~4 theorems}, \textbf{520/520} three-way parity).
-Our central hypothesis (\textbf{H1}) is that execution and cross-session dependency relations complement content-based search, helping agents discover surface-dissimilar yet decision-relevant historical evidence without replacing verbatim truth.
-Across execution hypergraphs ($\Egraph$), \sysname\ lifts 585-task \texttt{AppWorld} \texttt{Test-Challenge} to \textbf{89.5/80.6} TGC/SGC ($p{=}0.00094$, \$0 write), lifts \texttt{AppWorld-24} failure-enriched pitfalls from 2/12 to \textbf{10/12} ($p{=}0.0215$, 0/24 over-imitations), and recovers \textbf{60/60} compacted preconditions on \texttt{Compacted-SWE} ($+9.32$\,pp localization F1 over compaction summaries).
-Across cross-session hypergraphs ($\Dgraph + \Mgraph_0$, zero embeddings), \sysname\ scales monotonically from \texttt{100K} to \texttt{1.8M} tokens on untouched held-out \texttt{BEAM} (\textbf{80.15/76.59} pooled, \textbf{81.55/76.70} at \texttt{1M}, 0 false abstentions) and reaches \textbf{93.20\%} on \texttt{LongMemEval-S}, \textbf{84.17\%} on 1.21M-token \texttt{LongMemEval-M} (\textbf{102.35\%} $10\times$ retention), \textbf{78.55\%} on \texttt{LoCoMo-Plus}, and \textbf{87.92\%/90.58\%} (Cat~1--4 / Cat~5) on \texttt{LoCoMo}, while closure enforcement cuts unsafe writes from \textbf{43/48} to \textbf{0/48} and reaches \textbf{88.45\%} on NeurIPS~2026 \texttt{MEME v1.1} and \textbf{75.67\%/78.00\%} on \texttt{STALE}.
+Agents that interact continuously with people and environments can draw on their own history to guide present action, yet a past record often matters not because it looks similar to the current query, but because it captures a precondition, an implicit state update, or a revoked dependency.
+We present \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which pairs an append-only, byte-pinned verbatim log ($\Mgraph_0$) with two derived indices that never overwrite raw text: a \$0 intra-session execution hypergraph ($\Egraph$) over multi-way model calls and compaction checkpoints, and a cross-session navigation spine and typed dependency graph ($\Dgraph$) anchored to $\Mgraph_0$ byte spans.
+At query time, an in-loop \textbf{Pull} reader combines $\Dgraph$ spines with lexical search over $\Mgraph_0$ using zero external embeddings, while a high-silence off-loop \textbf{Watchdog} serves as a targeted guardrail for abstention checks and $<$400\,B anti-over-imitation cards.
+At delivery and tool boundaries, byte-anchor reproof withholds invalidated dependency closures as atomic units.
+
+On 417-task \texttt{AppWorld} \texttt{Test-Challenge}, \$0-write \sysname\ lifts TGC/SGC from 83.7/69.1 to \textbf{89.5/80.6} ($p{=}0.00094$).
+On held-out \texttt{BEAM}, paired gains over lexical Pull reach $+3.70$\,pp at \texttt{1M} (\textbf{81.55/76.70}), while \$0 segmented spines scale across 200 \texttt{BEAM-10M} probes (${\sim}10^8$ tokens, \textbf{69.11/65.65}; \texttt{dev-40} \textbf{73.63/70.34}).
+With zero embeddings, \sysname\ reaches \textbf{93.20\%} on \texttt{LongMemEval-S}, \textbf{88.45\%} on \texttt{MEME v1.1} cascades, and \textbf{0.3593/0.3298} normalized reward/gain across six zero-hint \texttt{CL-Bench} environments (vs.\ 0.3355/0.2896 \texttt{ICL} and 0.1960/0.2406 leaderboard \#1).
 \end{abstract}
 
 % ============================================================================
@@ -94,41 +106,42 @@ HippoRAG~2 \citep{gutierrez2025hipporag2} constructs an association graph from t
 GAM \citep{yan2025gam} lets a retrieval agent plan searches over raw sessions at query time, synthesize what it finds, and decide whether to keep searching.
 Structure and search strategy can also be combined; Hindsight \citep{latimer2025hindsight} includes graph retrieval as one channel within multi-path recall.
 
-An agent's own work history already preserves connections formed during execution.
-A diary entry, for example, may record only that a past practice succeeded; if that entry points to an original output, the system can trace back through the session's execution hypergraph to the model call that produced it and inspect the inputs visible at the time, which may include a tool return stating a precondition.
-Even if that return shares little surface similarity with the current request, it can prompt the agent to verify the condition before reusing the practice.
-This motivates our central hypothesis (\textbf{H1}): intra-session execution relations recorded in logs can supply complementary cues to content-based search, turning an already retrieved memory into an entry point for further historical evidence.
+An agent's work history preserves structural links that plain chunk similarity discards---both \emph{within} an execution session and \emph{across} sessions over time.
+Within a tool-using session, a diary note may record only that a past action succeeded; if that note pins the exact output span, backward traversal through the session's execution hypergraph ($\Egraph$) recovers the model invocation that emitted it and the tool returns visible in its prompt window (even across context-compaction boundaries), exposing preconditions that share little lexical overlap with the current request.
+Across multi-session dialogues and evolving state logs, a later turn may implicitly revise, supersede, or constrain an earlier plan without repeating its keywords; organizing sessions into chronological/topical navigation spines and typed dependency links ($\Dgraph$) pinned to raw byte spans lets retrieval follow revision chains directly back to verbatim turns.
+Together, these two paths motivate our central hypothesis (\textbf{H1}): \emph{byte-pinned structural provenance---combining intra-session execution hyperedges ($\Egraph$) and cross-session navigation/dependency links ($\Dgraph$) without overwriting verbatim records ($\Mgraph_0$)---complements content search by turning each retrieved cue into an entry point for decision-relevant evidence.}
 
-The same reuse decision can also fail in reverse: if a retrieved precondition has since been superseded, or its backing source has drifted or been revoked, filtering out only the single invalidated record \citep{doyle1979tms,rasmussen2025zep,revoked2026authoritative} still delivers incomplete derived grounds into context or permits a side-effecting action whose prerequisite no longer holds.
-The same pinned source anchor that opens execution history to backward search lets the system re-prove provenance at delivery and action boundaries, withholding any dependency closure whose supporting chain fails verification.
+The same provenance links also address an asymmetric safety failure when past records become stale.
+If a retrieved prerequisite has been superseded, or its backing source has drifted or been revoked, per-record filtering \citep{doyle1979tms,rasmussen2025zep,revoked2026authoritative} drops only the invalidated item while still delivering derived sibling rules into context or permitting a side-effecting tool call whose precondition no longer holds.
+Because every derived node and edge in \sysname\ pins to immutable byte spans in $\Mgraph_0$, the system can re-prove source anchors at context-delivery and tool-execution boundaries, withholding any invalidated dependency closure as an atomic unit.
 
-We formalize this substrate in \sysname\ as a \textbf{non-substitutive session hypergraph} $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$: without overwriting the lossless byte-pinned verbatim log ($\Mgraph_0$), we construct an intra-session execution hypergraph index ($\Egraph$) from session logs and preserve pinned source links between cross-session distilled views (Diary/Wiki spines and closed-schema dependency hyperedges $\Dgraph$) and raw records.
-The main agent navigates these structural views and pulls verbatim records as its ReAct loop \citep{yao2023react} progresses.
-A silence-by-default asynchronous recall branch (Watchdog) starts from pinned source anchors, combines cross-session structure with intra-session execution records to explore supplementary evidence, and verifies quotes, provenance, and dependency closures before returning results to the main agent.
-The main agent weighs this evidence alongside the current situation to judge which conditions still hold and what to do next.
+We unify these operations in \sysname\ over a session-hypergraph representation $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.
+Without mutating the append-only verbatim log ($\Mgraph_0$), \sysname\ derives an intra-session execution hypergraph ($\Egraph$) mechanically from logs and maintains cross-session navigation spines (Diary/Wiki) and typed directed dependency edges ($\Dgraph$) anchored to $\Mgraph_0$.
+During its ReAct loop \citep{yao2023react}, the main agent navigates compact structural views and pulls verbatim $\Mgraph_0$ spans on demand.
+In parallel, a conservative asynchronous Watchdog inspects pinned anchors only when deterministic risk triggers fire, verifying quotes and dependency closures before returning supplementary evidence or compact contrastive warnings.
 
 \paragraph{Contributions.}
-Every mechanism in \sysname\ is a direct operation on $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ (Table~\ref{tab:claims_status}):
+\sysname\ is organized around three operations over $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ (Table~\ref{tab:claims_status}):
 \begin{enumerate}
-    \item \textbf{Non-Substitutive Hypergraph Construction (\S\ref{sec:arch_index}, \S\ref{sec:eval_index}).} We derive $\Mgraph_0$ and $\Egraph$ (multi-way steps $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ and compaction checkpoints) mechanically from raw logs at \$0 LLM cost, and restrict cross-session indexing to non-substitutive $\Dgraph$-Spines and closed-schema \texttt{slot-edges} whose deterministic temporal joins recover implicit revisions without unconstrained pairwise LLM prompting.
-    \item \textbf{Scale-Branchless Hypergraph Pull and Silence-by-Default Watchdog (\S\ref{sec:arch_retrieve}, \S\ref{sec:eval_exec}--\S\ref{sec:eval_scale}).} In-loop, one scale-branchless reader navigates $\Dgraph$-Spines, $O(\text{active})$ standing pins, and turn-atomic $\Mgraph_0$ SQLite FTS5 pulls across $10^5$--$10^6+$ tokens \citep{tavakoli2026beam,wu2025longmemeval,locomoplus2026,maharana2024locomo} with zero external embeddings and zero scale conditionals. Off-loop, a pointer-only \emph{Silence-by-Default Watchdog} traverses $\Egraph$ checkpoint ancestry and $\Dgraph$ anchors in an isolated scratchpad, staying silent on 67.5--99.1\% of steps and intervening only to supply verified multi-session omissions, abstention vetoes, or $<$400\,B quote-pinned \emph{Contrastive Watchdog Cards} (\texttt{INVARIANT} + \texttt{DO\_NOT\_COPY} + \texttt{POINTER}) that prevent raw-trajectory over-imitation.
-    \item \textbf{Fail-Closed Hypergraph Dependency Closures (\S\ref{sec:arch_inject}, \S\ref{sec:eval_inject}).} At read and tool-execution boundaries, \sysname\ re-proves source anchors ($\mathsf{Visible}_T$) and enforces all-or-nothing mandatory-disclosure closures $\Cl_T(S)$, separating cross-track disclosure/aggregation withholding ($W^{\uparrow}_T$) from order-independent task-scoped write guarding ($W^*_T \supseteq W^{\uparrow}_T$)---mechanized in \textbf{36 zero-\texttt{sorry} Lean~4 theorems} with \textbf{520/520} three-way Lean/Python/Go parity.
+    \item \textbf{Lossless Substrate and Structural Indexing (\S\ref{sec:arch_index}, \S\ref{sec:eval_index}).} We derive $\Mgraph_0$ and the multi-way execution hypergraph $\Egraph$ ($h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ plus compaction checkpoints) mechanically from raw logs at \$0 LLM cost, and restrict cross-session indexing ($\Dgraph$) to byte-pinned navigation spines and closed-schema \texttt{slot-edges} whose deterministic temporal joins recover unmarked revisions where write-time chat filtering and unconstrained pairwise LLM linking fail.
+    \item \textbf{Zero-Embedding Structural Pull with Targeted Watchdog Guardrails (\S\ref{sec:arch_retrieve}, \S\ref{sec:eval_exec}--\S\ref{sec:eval_scale}).} In-loop \emph{Pull} drives primary recall: a single reader navigates $\Dgraph$ spines, $O(\text{active})$ frontier pins, and turn-atomic $\Mgraph_0$ SQLite FTS5 search across $10^5$--$10^6+$ tokens \citep{tavakoli2026beam,wu2025longmemeval,locomoplus2026,maharana2024locomo} with zero external embeddings and one fixed 96\,kB spine-folding threshold. Off-loop, a high-silence pointer-only \emph{Watchdog} (silent on 67.5--99.1\% of turns) acts not as a general QA booster, but as a targeted guardrail for two failure modes: rescuing false-premise abstentions in QA and emitting $<$400\,B \emph{Contrastive Watchdog Cards} (\texttt{INVARIANT} + \texttt{DO\_NOT\_COPY} + \texttt{POINTER}) that prevent raw-trajectory over-imitation in tool and code loops.
+    \item \textbf{Fail-Closed Dependency-Closure Enforcement (\S\ref{sec:arch_inject}, \S\ref{sec:eval_inject}).} At read and tool boundaries, \sysname\ re-proves byte anchors ($\mathsf{Visible}_T$) and enforces all-or-nothing mandatory-disclosure closures $\Cl_T(S)$, separating cross-track disclosure withholding ($W^{\uparrow}_T$) from order-independent task-scoped write guarding ($W^*_T \supseteq W^{\uparrow}_T$), with cycle-safe termination and implementation parity mechanically verified across Lean~4, Python, and Go (Appendix~\ref{app:formal}).
 \end{enumerate}
 
 \begin{table*}[!t]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\caption{\textbf{Core Session-Hypergraph Pillars, Benchmarks, and Verification Status.} Every claim traces to committed reports verified automatically at \$0 API cost.}
+\caption{\textbf{Overview of \sysname\ Operations, Evaluation Suites, and Key Empirical Findings.} Small controlled suites (\texttt{slot-edges}, \texttt{AW-24}, \texttt{SMASH-Conformance}) isolate specific mechanisms alongside large external benchmarks.}
 \label{tab:claims_status}
 \begin{tabular}{@{}L{3.2cm}L{0.9cm}L{3.7cm}L{5.5cm}L{2.3cm}@{}}
 \toprule
-\textbf{Hypergraph Pillar} & \textbf{Sec.} & \textbf{Suites / Implementation} & \textbf{Headline Evidence} & \textbf{Status} \\
+\textbf{Operation \& Substrate} & \textbf{Sec.} & \textbf{Benchmarks \& Ablations} & \textbf{Key Empirical Findings} & \textbf{Protocol} \\
 \midrule
-1.~Non-substitutive construction ($\Mgraph_0, \Egraph, \Dgraph$) & \S\ref{sec:eval_index} & 1,983 logs; \texttt{LoCoMo} (297); \texttt{BEAM}; \texttt{slot-edges} (72 dev + 24 unseen) & 11.5--15.9\% parallel hyperedges, 21.0\% compacted; lossy chat filter $-21.6$\,pp ($p{<}10^{-4}$), pairwise LLM $p{=}0.26$; \texttt{slot-edges} unseen \textbf{36/36} \texttt{corrects}, \textbf{0/48} unsafe & Pre-reg.\ negatives + held-out confirm. \\
-2.~Execution hypergraph traversal ($\Egraph$ + Watchdog) & \S\ref{sec:eval_exec} & \texttt{Compacted-SWE} (60 PR pairs $\times$ 2m); \texttt{AppWorld} (585 + \texttt{AW-24}) & \texttt{Compacted-SWE}: \textbf{60/60} ckpt recall, File F1 \textbf{63.59\%}, Loc F1 \textbf{49.28\%} ($+9.32$\,pp); \texttt{AppWorld} TC \textbf{89.5/80.6} ($p{=}0.00094$); \texttt{AW-24} Contrastive WD \textbf{20/24} (pitfalls \textbf{10/12} vs.\ 2/12, $p{=}0.0215$) & Confirmatory + paired live ablation \\
-3.~Cross-session hypergraph Pull + Watchdog ($\Dgraph + \Mgraph_0$, 0-embed) & \S\ref{sec:eval_scale} & Held-out \texttt{BEAM 100K--1M} (480p); \texttt{LME-S} (500), \texttt{LME-M} (120, 1.21M), \texttt{LoCoMo-Plus} (401), \texttt{LoCoMo} (1,986) & \texttt{BEAM}: $\Mgraph_0$-FTS5 77.75 $\to$ Pull+WD \textbf{80.15} (\texttt{1M} \textbf{81.55}, 94.6\% silent, 0 FA); \texttt{LME-S} \textbf{93.20\%} (Abs \textbf{29/30}); \texttt{LME-M} \textbf{84.17\%} (\textbf{102.35\%} $10\times$ ret.); \texttt{Plus} \textbf{78.55\%}; \texttt{LoCoMo} \textbf{87.92\%} / Cat~5 \textbf{90.58\%} & Confirmatory (frozen dev $\to$ unseen) \\
-4.~Fail-closed dependency closures ($\Cl_T, W^{\uparrow}_T, W^*_T$) & \S\ref{sec:eval_inject} & \texttt{SMASH-Conformance} (120c); \texttt{MEME v1.1} (684q); \texttt{STALE} (300p); Lean~4 & Unsafe writes \textbf{43/48 $\to$ 9/48 $\to$ 0/48} (replay \& live replan, 63--65/72 readable); \texttt{MEME} \textbf{88.45\%} vs.\ 50.7\% Row-Level ($p{<}10^{-60}$); \texttt{STALE} \textbf{75.67/78.00\%}; \textbf{36} Lean~4 thms, \textbf{520/520} 3-way parity & Confirmatory + Lean~4 mechanized \\
+1.~Construct ($\Mgraph_0, \Egraph, \Dgraph$) & \S\ref{sec:eval_index} & 1,983 logs; \texttt{LoCoMo} (297); \texttt{BEAM}; \texttt{slot-edges} (72 dev + 24 unseen) & 11.5--15.9\% parallel hyperedges, 21.0\% compacted; lossy chat filter $-21.6$\,pp ($p{<}10^{-4}$), pairwise LLM $p{=}0.26$; \texttt{slot-edges} unseen \textbf{36/36} \texttt{corrects}, \textbf{0/48} unsafe & Pre-reg.\ negatives + held-out ablation \\
+2.~Traverse execution hypergraph ($\Egraph$ + Watchdog) & \S\ref{sec:eval_exec} & \texttt{Compacted-SWE} (60 PR pairs $\times$ 2m); \texttt{AppWorld} (585 + \texttt{AW-24}) & \texttt{Compacted-SWE}: \textbf{60/60} ckpt recall, File F1 \textbf{63.59\%}, Loc F1 \textbf{49.28\%} ($+9.32$\,pp); \texttt{AppWorld} TC (417) \textbf{89.5/80.6} ($p{=}0.00094$); \texttt{AW-24} ablation \textbf{20/24} (pitfalls \textbf{10/12} vs.\ 2/12, $p{=}0.0215$) & External confirm.\ + mechanism ablation \\
+3.~Traverse cross-session graph ($\Dgraph + \Mgraph_0$, 0-embed) & \S\ref{sec:eval_scale} & Held-out \texttt{BEAM 100K--1M} (480p) + \texttt{10M} (200p); \texttt{LME-S/M}, \texttt{Plus}, \texttt{LoCoMo}; \texttt{CL-Bench} (6 envs, 301i) & \texttt{BEAM 100K--1M} \textbf{80.15} (\texttt{1M} \textbf{81.55}, $+3.70$\,pp); \texttt{10M} \$0-spine \textbf{69.11} (\texttt{dev-40} \textbf{73.63}); \texttt{LME-S} \textbf{93.20\%}, \texttt{-M} \textbf{84.17\%}, \texttt{Plus} \textbf{78.55\%}, \texttt{LoCoMo} \textbf{87.92/90.58\%}; \texttt{CL-Bench} \textbf{0.3593/0.3298} vs.\ \texttt{ICL} 0.3355 & External confirm.\ + 0-hint CL \\
+4.~Enforce dependency closures ($\Cl_T, W^{\uparrow}_T, W^*_T$) & \S\ref{sec:eval_inject} & \texttt{MEME v1.1} (684q); \texttt{STALE} (300p); \texttt{SMASH-Conformance} (120c) & \texttt{MEME} \textbf{88.45\%} vs.\ 50.7\% Row-Level ($p{<}10^{-60}$); \texttt{STALE} \textbf{75.67/78.00\%}; \texttt{Conformance} ablation \textbf{43/48 $\to$ 9/48 $\to$ 0/48} unsafe writes (63--65/72 readable); \textbf{520/520} 3-way parity & External confirm.\ + formal parity \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -139,11 +152,11 @@ Every mechanism in \sysname\ is a direct operation on $\Hgraph = (\Mgraph_0, \Eg
 \section{The Session Hypergraph Model $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$}
 \label{sec:problem}
 
-\subsection{Why Flat Chunks and Pairwise Graphs Fail}
+\subsection{Why Content-Only Chunks and Per-Record Filtering Fail}
 \label{sec:running_example}
 
 Consider an operations agent asked to \emph{``restore \texttt{inventory-db-us} to its latest healthy snapshot.''}
-As illustrated in Figure~\ref{fig:overview}, reusing prior experience fails along two complementary hypergraph paths:
+As illustrated in Figure~\ref{fig:overview}, reusing prior experience fails along two structural paths:
 \begin{itemize}
     \item \textbf{Discovery across multi-way execution hyperedges (Figure~\ref{fig:overview}a):} Content search retrieves a diary note $d$ stating that \texttt{restore\_snapshot} previously succeeded on \texttt{inventory-db-us}, but misses an earlier \texttt{describe\_cluster(inventory-db-us)} tool return $r$ (\texttt{WAL archiving: frozen on replica-b}) that shares almost no lexical overlap with the restore query. Because $d$'s byte anchor points to the raw output $o \in \mathsf{Out}(m)$ that produced it, traversing backward into the producing execution hyperedge $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ exposes $r \in \mathsf{Vis}(m)$ while excluding co-emitted parallel sibling calls $o' \in \mathsf{Out}(m)$.
     \item \textbf{Enforcement across dependency closures (Figure~\ref{fig:overview}b):} Suppose retrieval surfaces coupled records ($e_1$ runbook requiring prerequisite check $e_4$, and $e_2$ snapshot superseded by $e_3$ via \texttt{corrects}), where $e_4$'s backing source has been revoked or drifted. Per-record filtering drops $e_4$ alone and delivers the readable siblings $\{e_1, e_2, e_3\}$, inducing an unsafe restore without the prerequisite check. Safe injection requires withholding the connected dependency closure $\Cl_T(S)$ as an atomic unit.
@@ -156,48 +169,48 @@ As illustrated in Figure~\ref{fig:overview}, reusing prior experience fails alon
 \label{fig:overview}
 \end{figure*}
 
-\subsection{Formal Hypergraph Definitions}
+\subsection{Formal Definitions}
 \label{sec:cost_frame}
 
 Every read executes within a tenant/agent isolation scope $\sigma$ and an immutable snapshot $T$.
-The session hypergraph $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ layers two structural hypergraphs strictly one-way above a lossless verbatim substrate (Table~\ref{tab:link_kinds}):
+The session-hypergraph representation $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ layers an intra-session execution hypergraph and a cross-session dependency graph strictly one-way above a lossless verbatim substrate (Table~\ref{tab:link_kinds}):
 
 \begin{definition}[Lossless Verbatim Substrate $\Mgraph_0$]
 \label{def:m0}
-$\Mgraph_0$ is an append-only sequence of canonical turn and tool artifacts derived mechanically from raw session logs at \$0 write-time LLM cost, subject only to an idempotent redaction operator $r(r(x)){=}r(x)$. Every structural node or edge in $\Hgraph$ carries an immutable byte anchor $\alpha = (\mathsf{doc\_id}, [b_{\text{start}}, b_{\text{end}}), \mathsf{sha256})$ into $\Mgraph_0$. Derived views never overwrite $\Mgraph_0$ or serve as ground-truth substitutes.
+$\Mgraph_0$ is an append-only sequence of canonical turn and tool artifacts derived mechanically from raw session logs at \$0 write-time LLM cost, subject only to an idempotent redaction operator $r(r(x)){=}r(x)$. Every structural node or edge in $\Hgraph$ carries an immutable byte anchor $\alpha = (\mathsf{doc\_id}, [b_{\text{start}}, b_{\text{end}}), \mathsf{sha256})$ into $\Mgraph_0$. Derived views never overwrite $\Mgraph_0$ or replace verbatim text as ground truth.
 \end{definition}
 
 \begin{definition}[Intra-Session Execution Hypergraph $\Egraph$ and Compaction Checkpoints]
 \label{def:hypergraph}
 Within a session log, $\Egraph = (V_\Egraph, H_\Egraph, F_\Egraph)$ is a model-free directed hypergraph where: (1)~$V_\Egraph$ comprises immutable user/assistant messages, tool calls, tool returns, tool schemas, and compaction checkpoints; (2)~each ReAct model invocation $m$ induces a directed multi-way hyperedge $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m)) \in H_\Egraph$ mapping the exact artifact set $\mathsf{Vis}(m) \subseteq V_\Egraph$ visible in $m$'s prompt window to the non-empty set of parallel outputs $\mathsf{Out}(m) \subseteq V_\Egraph$ emitted by $m$; and (3)~each paired tool call $c \in \mathsf{Out}(m)$ links to its return $r_c \in V_\Egraph$ via $(c \to r_c) \in F_\Egraph$.
-When context compaction summarizes a prefix, an immutable checkpoint records \texttt{summary\_ref}, \texttt{covered\_subgraph\_hash}, and \texttt{last\_message\_ref} (or multi-branch \texttt{frontier\_refs}): subsequent calls $m'$ see only the summary inside $\mathsf{Vis}(m')$, whereas hypergraph ancestry traverses \texttt{last\_message\_ref} directly into the pre-compaction subgraph without summary-of-summary provenance loss.
+When context compaction summarizes a prefix, an immutable checkpoint records \texttt{summary\_ref}, \texttt{covered\_subgraph\_hash}, and \texttt{last\_message\_ref} (or multi-branch \texttt{frontier\_refs}): subsequent calls $m'$ see only the summary inside $\mathsf{Vis}(m')$, whereas hypergraph ancestry traverses \texttt{last\_message\_ref} directly into the pre-compaction subgraph without recursive summary loss.
 \end{definition}
 
-\begin{definition}[Cross-Session Structural Hypergraph $\Dgraph$ and Mandatory Closure $\Cl_T(S)$]
+\begin{definition}[Cross-Session Dependency Graph $\Dgraph$ and Mandatory Closure $\Cl_T(S)$]
 \label{def:closure}
-$\Dgraph = (V_\Dgraph, E_\Dgraph)$ organizes cross-session nodes (carrying stable entity/entry IDs $\mathsf{eid}$ and $\Mgraph_0$ byte anchors, with machine-authored entries stored as \texttt{draft}) into two coordinated navigation spines---chronological \textbf{Diary} (`L2` macro-session summaries $\to$ `L1` dated episodes) and topical \textbf{Wiki} projections---connected by typed directed edges partitioned into mandatory-disclosure edges $L_{\mathsf{mand}} = L_{\mathsf{req}} \cup L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ (\texttt{requires}, \texttt{corrects}, \texttt{supplements}) and weak exploratory edges $L_{\mathsf{weak}}$ (\texttt{continues}, \texttt{related}).
-Under snapshot $T$ and seed set $S \subseteq V_\Dgraph$, the \emph{mandatory-disclosure closure} $\Cl_T(S) = (V^*, E^*)$ is the minimal subgraph containing $S$ closed under outgoing $(u \req v) \in L_{\mathsf{req}}$ and under all incident or current-head incoming $(w \xrightarrow{\tau} u') \in L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ with $\mathsf{eid}(u'){=}\mathsf{eid}(u)$ (excluding $L_{\mathsf{weak}}$).
+$\Dgraph = (V_\Dgraph, E_\Dgraph)$ organizes cross-session nodes (carrying stable entity/entry IDs $\mathsf{eid}$ and $\Mgraph_0$ byte anchors, with machine-authored entries marked \texttt{draft}) into two coordinated navigation spines---chronological \textbf{Diary} (\texttt{L2} macro-session summaries $\to$ \texttt{L1} dated episodes) and topical \textbf{Wiki} projections---connected by typed directed edges partitioned into mandatory-disclosure edges $L_{\mathsf{mand}} = L_{\mathsf{req}} \cup L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ (\texttt{requires}, \texttt{corrects}, \texttt{supplements}) and weak exploratory edges $L_{\mathsf{weak}}$ (\texttt{continues}, \texttt{related}).
+Unlike $\Egraph$'s multi-way execution hyperedges $h_m$, edges in $E_\Dgraph$ are pairwise typed links whose \emph{mandatory-disclosure closure} $\Cl_T(S) = (V^*, E^*)$ acts as an atomic set: under snapshot $T$ and seed set $S \subseteq V_\Dgraph$, $\Cl_T(S)$ is the minimal subgraph containing $S$ closed under outgoing $(u \req v) \in L_{\mathsf{req}}$ and under all incident or current-head incoming $(w \xrightarrow{\tau} u') \in L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ with $\mathsf{eid}(u'){=}\mathsf{eid}(u)$ (excluding $L_{\mathsf{weak}}$).
 \end{definition}
 
 \begin{table*}[!t]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\caption{\textbf{The Four Anchor and Hyperedge Primitives of $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.} Every structural relation pins back to immutable byte spans in $\Mgraph_0$.}
+\caption{\textbf{The Four Structural Primitives of $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.} Multi-way hyperedges reside in $\Egraph$, typed cross-session dependency edges reside in $\Dgraph$, and all primitives pin back to immutable byte spans in $\Mgraph_0$.}
 \label{tab:link_kinds}
 \begin{tabular}{@{}L{3.1cm}L{2.5cm}L{1.9cm}L{4.0cm}L{4.0cm}@{}}
 \toprule
-\textbf{Hypergraph Primitive} & \textbf{Construction} & \textbf{Scope} & \textbf{Traversal Role (Retrieve)} & \textbf{Enforcement Role (Inject / Act)} \\
+\textbf{Structural Primitive} & \textbf{Construction} & \textbf{Scope} & \textbf{Traversal Role (Retrieve)} & \textbf{Enforcement Role (Inject / Act)} \\
 \midrule
 Byte-pinned anchor ($\Mgraph_0$) & Mechanical (\$0 LLM) & Per-turn span & Verbatim FTS5 pull \& turn-atomic \texttt{ReadReceipt} & Read-time SHA-256 \& byte-span reproof ($\mathsf{Visible}_T$) \\
 Execution hyperedge $h_m$ \& checkpoint ($\Egraph$) & Mechanical (\$0 LLM) & Intra-session (across compactions) & Backward trace $\mathsf{Out}(m){\to}\mathsf{Vis}(m)$ \& \texttt{last\_message\_ref}; excludes parallel siblings & Separates disclosed prompt summary from true causal ancestry \\
-Spine \& active pins ($\Dgraph$) & Deterministic or per-batch \texttt{draft} & Cross-session (`L2`/`L1`) & Compact Step-0 map ($\le$96\,kB inline `L1` or `SPINE FRAME`) + Watchdog seeds & Ancestor visibility check; never treated as ground-truth prose \\
-Mandatory hyperedges ($L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$) & Declared or closed-schema \texttt{slot-edges} & Cross-session (bidirectional) & Transitive closure $\Cl_T(S)$ \& $O(1)$ supersession frontier pins & Atomic withhold gate ($W^{\uparrow}_T$) \& task-scoped write guard ($W^*_T$) \\
+Spine \& active pins ($\Dgraph$) & Deterministic or per-batch \texttt{draft} & Cross-session (\texttt{L2}/\texttt{L1}) & Compact Step-0 map ($\le$96\,kB inline \texttt{L1} or \texttt{SPINE FRAME}) + Watchdog seeds & Ancestor visibility check; never treated as ground-truth prose \\
+Mandatory dependency edges ($L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$) & Declared or closed-schema \texttt{slot-edges} & Cross-session (bidirectional) & Transitive closure $\Cl_T(S)$ \& $O(1)$ supersession frontier pins & Atomic withhold gate ($W^{\uparrow}_T$) \& task-scoped write guard ($W^*_T$) \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-We account for system cost as a stage-separated vector $\mathbf{C}_{\text{total}} = (\mathbf{C}_{\text{index}}, \mathbf{C}_{\text{retrieve}}, \mathbf{C}_{\text{inject}})$---tracking write-time LLM spend ($\mathbf{C}_{\text{index}}$), query-time search calls and main-loop latency ($\mathbf{C}_{\text{retrieve}}$), and injected context bytes ($\mathbf{C}_{\text{inject}}$)---and strictly distinguish \emph{Discovery} (an empirical recall problem) from \emph{Enforcement} (a deterministic contract \emph{given encoded hyperedges}).
+We account for system cost as a stage-separated vector $\mathbf{C}_{\text{total}} = (\mathbf{C}_{\text{index}}, \mathbf{C}_{\text{retrieve}}, \mathbf{C}_{\text{inject}})$---tracking write-time LLM spend ($\mathbf{C}_{\text{index}}$), query-time search calls and main-loop latency ($\mathbf{C}_{\text{retrieve}}$), and injected context bytes ($\mathbf{C}_{\text{inject}}$)---and distinguish \emph{Discovery} (an empirical recall problem) from \emph{Enforcement} (a deterministic contract \emph{given encoded dependency edges}).
 
 % ============================================================================
 % SECTION 3: SMASH OPERATIONS OVER H
@@ -210,62 +223,62 @@ Figure~\ref{fig:architecture} illustrates how \sysname\ constructs $\Hgraph$, tr
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_architecture.pdf}
-\caption{\textbf{\sysname\ Operations Over the Session Hypergraph $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.} \textbf{1.~Construct:} $\Egraph$ (with compaction checkpoints) and $\Mgraph_0$ are derived mechanically at \$0 write-time LLM cost; non-substitutive $\Dgraph$-Spines and closed-schema \texttt{slot-edges} pin downward into $\Mgraph_0$. \textbf{2.~Traverse:} in-loop \emph{Scale-Branchless Hypergraph Pull} navigates $\Dgraph$-Spines and $O(\text{active})$ pins (or direct $\Egraph$ indices) to pull turn-atomic $\Mgraph_0$ records via SQLite FTS5 and \texttt{ReadReceipt}, while an off-loop \emph{Silence-by-Default Watchdog} (silent on 68--99\% of steps) traverses $\Egraph$ checkpoints and $\Mgraph_0$ to emit $<$400\,B Contrastive Watchdog Cards or premise checks. \textbf{3.~Enforce:} deterministic $\mathsf{Visible}_T$ reproof, all-or-nothing $\Cl_T(S)$ gating ($\notin W^{\uparrow}_T$), and task-scoped write guarding ($\notin W^*_T$, mechanized in 36 Lean~4 theorems).}
+\caption{\textbf{\sysname\ Operations Over $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.} \textbf{1.~Construct:} $\Egraph$ (multi-way execution hyperedges and compaction checkpoints) and $\Mgraph_0$ are derived mechanically at \$0 write-time LLM cost; $\Dgraph$ navigation spines and closed-schema \texttt{slot-edges} pin downward into $\Mgraph_0$. \textbf{2.~Traverse:} in-loop \emph{Pull} navigates $\Dgraph$ spines and $O(\text{active})$ pins (or direct $\Egraph$ indices) to read turn-atomic $\Mgraph_0$ spans via SQLite FTS5 and \texttt{ReadReceipt}, while an off-loop \emph{Watchdog} (silent on 68--99\% of turns) inspects $\Egraph$ checkpoints and $\Mgraph_0$ on structural triggers to return $<$400\,B Contrastive Watchdog Cards or premise checks. \textbf{3.~Enforce:} deterministic $\mathsf{Visible}_T$ reproof, all-or-nothing $\Cl_T(S)$ disclosure gating ($\notin W^{\uparrow}_T$), and order-independent task-scoped write guarding ($\notin W^*_T$).}
 \label{fig:architecture}
 \end{figure*}
 
-\subsection{Construct: Zero-Loss Substrate and Typed Hyperedges}
+\subsection{Construct: Lossless Substrate, Execution Hyperedges, and Dependency Links}
 \label{sec:arch_index}
 
 \sysname\ constructs $\Mgraph_0$ and $\Egraph$ deterministically from raw session logs with zero LLM or embedding calls; tool calls lacking pairing IDs remain explicitly \texttt{unknown} rather than fabricating causal links, and ReAct-turn projection strips diagnostic telemetry while preserving multi-way $\mathsf{Out}(m)$ hyperedges and compaction checkpoints.
-Above $\Mgraph_0$, cross-session $\Dgraph$ construction obeys a strict \textbf{non-substitutive contract}:
+Above $\Mgraph_0$, cross-session $\Dgraph$ indexing never overwrites raw text:
 \begin{itemize}
-    \item \textbf{Hierarchical $\Dgraph$-Spines:} Sessions are indexed into a compact `L2` Macro-Session Spine (date, participants/entities, turn span, byte anchors) and `L1` episode entries---derived either deterministically at \$0 from session headers/turns (used in our unified external QA runs, \S\ref{sec:eval_scale}) or via bounded per-batch \texttt{draft} Diary/Wiki convergence (\texttt{BEAM}, \S\ref{sec:eval_scale}).
-    \item \textbf{Closed-schema \texttt{slot-edges} for unmarked revisions:} Because unconstrained pairwise LLM edge discovery fails precision and coverage gates at quadratic cost (\S\ref{sec:eval_index}), \sysname\ extracts single-record typed slot claims (\texttt{plan}, \texttt{retract}, \texttt{precondition}, \texttt{event}) pinned to verbatim quotes and lets deterministic code join records over \texttt{(tool, identity\_args, slot)} in chronological order to emit $L_{\mathsf{corr}}$ and $L_{\mathsf{req}}$ hyperedges, guarded by a clause-local single-entity check against multi-clause alias injection.
+    \item \textbf{Hierarchical $\Dgraph$ navigation spines:} Sessions are organized into a compact \texttt{L2} Macro-Session Spine (date, participants/entities, turn span, byte anchors) and \texttt{L1} episode entries---derived either deterministically at \$0 from session headers/turns (used in our unified external QA runs, \S\ref{sec:eval_scale}) or via bounded per-batch \texttt{draft} Diary/Wiki convergence (\texttt{BEAM}, \S\ref{sec:eval_scale}).
+    \item \textbf{Closed-schema \texttt{slot-edges} for unmarked revisions:} Because unconstrained pairwise LLM edge prompting fails precision and coverage gates at quadratic cost (\S\ref{sec:eval_index}), \sysname\ extracts single-record typed slot claims (\texttt{plan}, \texttt{retract}, \texttt{precondition}, \texttt{event}) pinned to verbatim quotes and lets deterministic code join records over \texttt{(tool, identity\_args, slot)} in chronological order to emit directed $L_{\mathsf{corr}}$ and $L_{\mathsf{req}}$ edges, guarded by a clause-local single-entity check against multi-clause alias injection.
 \end{itemize}
 
-\subsection{Traverse: Scale-Branchless Pull and Silence-by-Default Watchdog}
+\subsection{Traverse: Byte-Budgeted Pull and Low-Noise Watchdog}
 \label{sec:arch_retrieve}
 
-Pre-pushing bulky summaries at Step~0 induces zero-tool premature closure and floods context with distractors, whereas pulling raw donor code directly into an active tool loop pollutes the prompt prefix and triggers \emph{episodic over-imitation} of donor-specific literals (\S\ref{sec:eval_exec}).
-\sysname\ resolves both failure modes by coordinating two channels over $\Hgraph$:
+Pre-pushing bulky summaries at Step~0 encourages premature zero-tool answers and floods context with distractors, whereas pulling raw donor code directly into an active tool loop pollutes the prompt prefix and triggers \emph{episodic over-imitation} of donor-specific literals (\S\ref{sec:eval_exec}).
+\sysname\ avoids both failure modes by pairing an in-loop reader with a conservative background verifier:
 
-\paragraph{1. In-loop Scale-Branchless Hypergraph Pull.}
-At Step~0, the main agent receives a compact structural map rather than summary prose: (i)~always-on $O(\text{active})$ frontier-compacted pins ($\le$16\,kB, where a \texttt{corrects} edge supersedes a pin only under a same-tier guard, unioning turn spans), and (ii)~the `L2` Macro-Spine paired with byte-driven `L1` inlining---whenever $\text{bytes}(\texttt{L1}) \le 96$\,kB, `L1` episodes inline directly; once histories cross the 1M-token regime ($\text{bytes}(\texttt{L1}) > 96$\,kB), the reader automatically switches to a dynamic `SPINE FRAME` with \emph{zero scale or node-count conditionals}.
-Inside its loop, the agent pulls verbatim $\Mgraph_0$ evidence via C-native SQLite FTS5 (unit-normalized tokenization, user-weighted BM25 + per-term IDF in $<$3\,ms, zero embeddings), byte-budgeted closure inspection (\texttt{inspect\_d\_closure}), monotonic hybrid timeline scans (\texttt{scan\_timeline}, \texttt{scan\_d\_all} with \texttt{CompletenessReceipt}), and turn-atomic \texttt{ReadReceipt} paging (never cutting mid-turn or silently dropping hits; delivered plus cursor-resumable withheld bytes equal requested bytes).
-In closed-API execution loops without a diary layer (\texttt{AppWorld}), \textbf{\sysname-Exec} queries six mechanically indexed $\Egraph$ transition edges (\texttt{precondition} 4xx$\to$200, \texttt{auth}, \texttt{pagination}, \texttt{handle\_flow}, \texttt{consequence}, \texttt{completion\_convention}) directly at \$0 write cost.
+\paragraph{1. In-loop byte-budgeted Pull.}
+At Step~0, the main agent receives a compact structural map rather than summary prose: (i)~always-on $O(\text{active})$ frontier-compacted pins ($\le$16\,kB, where a \texttt{corrects} edge supersedes a pin only under a same-tier guard, unioning turn spans), and (ii)~the \texttt{L2} Macro-Spine paired with byte-driven \texttt{L1} folding---whenever $\text{bytes}(\texttt{L1}) \le 96$\,kB, \texttt{L1} episodes inline directly; once histories exceed that single fixed threshold ($\text{bytes}(\texttt{L1}) > 96$\,kB, e.g., at $10^6+$ tokens), the reader automatically renders a compact \texttt{SPINE FRAME} without per-scale code branches.
+Inside its loop, the agent pulls verbatim $\Mgraph_0$ spans via C-native SQLite FTS5 (unit-normalized tokenization, user-weighted BM25 + per-term IDF in $<$3\,ms, zero embeddings), byte-budgeted closure inspection (\texttt{inspect\_d\_closure}), monotonic timeline scans (\texttt{scan\_timeline}, \texttt{scan\_d\_all} with \texttt{CompletenessReceipt}), and turn-atomic \texttt{ReadReceipt} paging (never cutting mid-turn or silently dropping hits).
+In closed-API execution loops without a diary layer (\texttt{AppWorld}), \textbf{\sysname-Exec} queries six mechanically indexed $\Egraph$ transition cues (\texttt{precondition} 4xx$\to$200, \texttt{auth}, \texttt{pagination}, \texttt{handle\_flow}, \texttt{consequence}, \texttt{completion\_convention}) directly at \$0 write cost.
 
-\paragraph{2. Off-loop Silence-by-Default Watchdog.}
-In the background, an isolated pointer-only Watchdog audits the main agent's trajectory or draft against $\Hgraph$ without seeing diary prose.
-When backtracking through $\Egraph$, candidate inputs in $\mathsf{Vis}(m)$ are ranked by three deterministic hypergraph signals before filling byte caps: \textbf{Signal~1} (entity/argument dataflow overlap with output $o$), \textbf{Signal~2} (parallel-sibling isolation, excluding co-outputs $o' \in \mathsf{Out}(m) \setminus \{o\}$), and \textbf{Signal~3} (compaction-checkpoint ancestry via \texttt{last\_message\_ref} / \texttt{frontier\_refs}).
-Crucially, the Watchdog stays \textbf{silent on 67.5--99.1\% of queries/steps} and injects into the main loop only when a deterministic structural trigger fires:
+\paragraph{2. Off-loop Watchdog verification.}
+In an isolated scratchpad, a pointer-only Watchdog audits the main agent's trajectory or draft against $\Hgraph$ without reading diary prose.
+When backtracking through $\Egraph$, candidate inputs in $\mathsf{Vis}(m)$ are ranked by three deterministic structural signals before filling byte caps: \textbf{Signal~1} (entity/argument dataflow overlap with output $o$), \textbf{Signal~2} (parallel-sibling isolation, excluding co-outputs $o' \in \mathsf{Out}(m) \setminus \{o\}$), and \textbf{Signal~3} (compaction-checkpoint ancestry via \texttt{last\_message\_ref} / \texttt{frontier\_refs}).
+By default, the Watchdog remains silent (67.5--99.1\% silence rate across suites) and intervenes only under two domain-matched trigger rules:
 \begin{itemize}
-    \item \emph{Tool \& code loops (write-prep / 4xx / post-compaction cues):} Rather than dumping raw donor code, the Watchdog emits a $<$400\,B, 100\% quote-verified \textbf{Contrastive Watchdog Card} with three fields: \texttt{INVARIANT} (verified API precondition or rule), \texttt{DO\_NOT\_COPY} (donor-specific calls or literals absent from the current task), and \texttt{POINTER} (exact $\Mgraph_0$ turn/byte anchor).
-    \item \emph{Long-horizon QA (unverified premise / unread update / speaker-swap cues):} The Watchdog fires only if the Pull draft cites an unverified premise, skips an entity-update batch flagged by $\Dgraph$ pins, or hits an adversarial premise/speaker mismatch, issuing a quote-pinned correction or abstention rescue with zero regressions on verified answerable items.
+    \item \emph{Tool \& code execution (write-prep / 4xx / post-compaction trigger):} Rather than dumping raw donor trajectories, the Watchdog returns a $<$400\,B, 100\% quote-verified \textbf{Contrastive Watchdog Card} containing \texttt{INVARIANT} (verified API precondition or rule), \texttt{DO\_NOT\_COPY} (donor-specific calls or literals absent from the current task), and \texttt{POINTER} (exact $\Mgraph_0$ byte anchor).
+    \item \emph{Long-horizon QA (unverified premise / unread pin-update trigger):} The Watchdog intervenes only if the Pull draft relies on an unverified premise, skips an entity-update batch flagged by $\Dgraph$ pins, or hits a speaker/premise mismatch, issuing a quote-pinned correction or abstention rescue.
 \end{itemize}
 
-\subsection{Enforce: Fail-Closed Hypergraph Closures and Guards}
+\subsection{Enforce: Fail-Closed Closures and Task-Scoped Guards}
 \label{sec:arch_inject}
 
-Before retrieved records enter context or authorize a side-effecting tool call, \sysname\ enforces three deterministic hypergraph checks (\emph{given encoded edges}):
+Before retrieved records enter context or authorize a side-effecting tool call, \sysname\ applies three deterministic checks (\emph{given encoded edges}):
 
 \paragraph{1. Read-time anchor reproof ($\mathsf{Visible}_T$) and all-or-nothing closure ($\Cl_T(S)$).}
 Every seed and reachable node is re-proved under snapshot $T$ against scope $\sigma$, byte-span SHA-256 digest in $\Mgraph_0$, and ancestor visibility.
-\begin{invariant}[All-or-Nothing Hypergraph Closure]
+\begin{invariant}[All-or-Nothing Dependency Closure]
 \label{inv:closure}
 Over an immutable store with finite budgets $(B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$ and arbitrary cycles or diamonds in $\Dgraph$, budgeted BFS computes $\Cl_T(S)$ in at most $B_V$ steps and guarantees: (a)~every delivered payload contains the complete $\Cl_T(S)$ (encoded losslessly via identity-interned \texttt{applicability/2}); and (b)~any budget overflow or failed $\mathsf{Visible}_T$ check withholds the entire closure with a leak-free typed notice and zero partial nodes.
 \end{invariant}
 
 \paragraph{2. Two-set withholding gate ($W^{\uparrow}_T \subseteq W^*_T$).}
-Row-level checks leak readable siblings of a faulted closure across retrieval tracks and aggregate counts.
-\sysname\ defines two distinct withheld sets over $\Dgraph$: the \emph{upward invalidation set} $W^{\uparrow}_T = \{e : \Cl_T(\{e\})\ \text{fails}\}$ and the \emph{failing-closure union} $W^*_T = \bigcup\{\Cl_T(\{e\}) : e \in W^{\uparrow}_T\} \supseteq W^{\uparrow}_T$.
-Cross-track branch candidates and closure-aware SQL aggregates (\texttt{CountClosureAware} in \texttt{pgstore/}) admit an entry iff it satisfies $\mathsf{Visible}_T$ and lies outside $W^{\uparrow}_T$---preserving partition additivity with zero faulted-closure leakage while keeping healthy shared prerequisites readable.
+Row-level checks leak readable siblings of a faulted closure across retrieval tracks and SQL aggregates.
+\sysname\ separates the \emph{upward invalidation set} $W^{\uparrow}_T = \{e : \Cl_T(\{e\})\ \text{fails}\}$ from the \emph{failing-closure union} $W^*_T = \bigcup\{\Cl_T(\{e\}) : e \in W^{\uparrow}_T\} \supseteq W^{\uparrow}_T$.
+Cross-track candidates and closure-aware SQL aggregates (\texttt{CountClosureAware} in \texttt{pgstore/}) admit an entry iff it satisfies $\mathsf{Visible}_T$ and lies outside $W^{\uparrow}_T$, preventing faulted-closure leakage while keeping healthy shared prerequisites readable ($W^{\uparrow}_T \subsetneq W^*_T$).
 
 \paragraph{3. Task-scoped write guard and entity-scoped notice fence.}
-Healthy prerequisites of a faulted rule lie outside $W^{\uparrow}_T$ (staying readable) yet inside $W^*_T$.
-At the tool boundary, a deterministic \textbf{task-scoped guard} (\texttt{core/guard/}) blocks any side-effecting write call whose prescribing records intersect $W^*_T$: because $W^*_T$ depends on the task's retrieved hypergraph rather than call order, \textbf{task scope removes order dependence} under both upfront plan vetting and step-by-step live replanning.
+Because healthy prerequisites of a faulted rule remain readable outside $W^{\uparrow}_T$ yet belong to $W^*_T$, a deterministic \textbf{task-scoped guard} (\texttt{core/guard/}) at the tool boundary blocks any side-effecting write call whose prescribing records intersect $W^*_T$.
+Since $W^*_T$ depends on the task's retrieved subgraph rather than call order, task scoping removes step-by-step order dependence during live replanning.
 Complementarily, withhold notices enforce an \textbf{alias-aware entity-scoped notice fence} (\texttt{core/guard/entity.go}): with no \texttt{"*"} catch-all, a notice governs only the registered write tools named in its record and fences a call only when identifier slots match canonical entities (failing closed on unresolved slots).
-All closure, two-set gating, structured-read, and order-independence laws are mechanized in \textbf{36 zero-\texttt{sorry} Lean~4 theorems} across six modules (\texttt{formal/}; Appendix~\ref{app:formal}), cross-checked at \textbf{3,240/3,240} Go-to-Lean guard parity and \textbf{520/520} three-way set-exact closure parity across Lean~4, Python \texttt{closure\_bfs\_py}, and Go \texttt{core/guard}.
+We verify cycle-safe termination, strict two-set separation, and order invariance in Lean~4 (\texttt{formal/}) and confirm set-exact differential parity across Lean~4, Python, and Go (Appendix~\ref{app:formal}).
 
 % ============================================================================
 % SECTION 4: EXPERIMENTAL EVALUATION
@@ -273,39 +286,43 @@ All closure, two-set gating, structured-read, and order-independence laws are me
 \section{Experimental Evaluation}
 \label{sec:eval}
 
-We test each hypergraph operation in turn: (1)~non-substitutive construction vs.\ write-time LLM compression and pairwise linking (\S\ref{sec:eval_index}); (2)~intra-session and cross-compaction execution hypergraph traversal ($\Egraph$, \S\ref{sec:eval_exec}); (3)~cross-session hypergraph Pull + Watchdog scaling from 100K to 1.8M tokens without embeddings ($\Dgraph + \Mgraph_0$, \S\ref{sec:eval_scale}); and (4)~fail-closed dependency-closure enforcement on internal conformance and external third-party invalidation suites (\S\ref{sec:eval_inject}).
+We evaluate \sysname\ along four questions matching its operations: (1)~whether lossless $\Mgraph_0$ and closed-schema \texttt{slot-edges} outperform write-time LLM filtering and pairwise linking (\S\ref{sec:eval_index}); (2)~whether intra-session execution hyperedges and compaction checkpoints ($\Egraph$) improve multi-PR code localization and interactive API execution (\S\ref{sec:eval_exec}); (3)~how zero-embedding cross-session Pull and Watchdog ($\Dgraph + \Mgraph_0$) compare against lexical, dense-embedding, and published baselines from 100K to 1.8M tokens (\S\ref{sec:eval_scale}); and (4)~whether atomic closure enforcement ($\Cl_T(S), W^{\uparrow}_T, W^*_T$) prevents cascading staleness and unsafe writes (\S\ref{sec:eval_inject}).
 
-\subsection{Hypergraph Construction vs.\ Substitutive Write-Time Indexing}
+\paragraph{Protocol and budget conventions.}
+To ensure fair comparison within each benchmark, retrieved context caps match each suite's baseline protocol (2.4\,kB on \texttt{Compacted-SWE}, 2.6\,kB on \texttt{MEME v1.1}, 8\,kB on \texttt{LoCoMo}, \texttt{LoCoMo-Plus}, and \texttt{Conformance}, 8.8\,kB on \texttt{STALE}, and 16\,kB on \texttt{LongMemEval-S/M} and \texttt{BEAM} active pins).
+Within \sysname, spine folding uses a single fixed 96\,kB \texttt{L1} $\to$ \texttt{SPINE FRAME} threshold across all history lengths without per-scale tuning, Watchdog cards are capped at 400\,B under the two domain trigger rules in \S\ref{sec:arch_retrieve}, and dev splits are frozen before one-pass held-out evaluation (artifact paths in Appendix~\ref{app:formal}).
+
+\subsection{Construction vs.\ Write-Time Compression and Pairwise Linking}
 \label{sec:eval_index}
 
-\paragraph{Real session hypergraph geometry.}
-Across 514 agent execution logs (1,777 tool-issuing steps), deterministic ReAct projection strips up to 25:1 telemetry noise, eliminates 18/19 whole-session truncations ($>$512 units), and preserves \textbf{15.9\%} (282/1,777) multi-call steps as native parallel hyperedges (Figure~\ref{fig:enforcement_scaling}c).
-An independent audit of 1,469 longer coding-agent sessions (296,953 tool steps, 98.5\% call-ID pairing; \path{paper/reproducibility/session_geometry_1469.json}) confirms that \textbf{11.5\%} of tool steps (across 84.8\% of sessions) emit parallel siblings $\mathsf{Out}(m)$, while \textbf{21.0\%} of sessions (309/1,469; 1,195 compactions and 125 tree forks) cross explicit compaction boundaries where $\mathsf{Vis}(m)$ diverges from temporal prefixes.
+\paragraph{Native session-hypergraph geometry.}
+Auditing 514 agent execution logs (1,777 tool-issuing steps) shows that deterministic ReAct projection strips up to 25:1 telemetry noise, eliminates 18/19 whole-session truncations, and preserves \textbf{15.9\%} (282/1,777) multi-call turns as parallel hyperedges (Figure~\ref{fig:enforcement_scaling}c).
+Across 1,469 longer coding-agent sessions (296,953 tool steps, 98.5\% call-ID pairing), \textbf{11.5\%} of tool steps emit parallel siblings $\mathsf{Out}(m)$, and \textbf{21.0\%} of sessions (309/1,469; 1,195 compactions, 125 tree forks) cross explicit compaction checkpoints where $\mathsf{Vis}(m)$ diverges from raw temporal prefixes.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig3_index_tradeoff.pdf}
-\caption{\textbf{Why \sysname\ Prohibits Substitutive Write-Time Compression and Unconstrained Pairwise Linking.} \textbf{a},~Gating conversational recall on a write-time LLM chat filter cuts \texttt{LoCoMo} accuracy by $-21.6$\,pp ($p{<}10^{-4}$), whereas \$0-write non-substitutive \sysname\ Pull lifts \texttt{LongMemEval-S} ($+25.0$\,pp) and \texttt{LoCoMo-Plus} ($+60.8$\,pp) over flat $\Mgraph_0$ FTS5. \textbf{b},~On 72 unmarked-revision scenarios (144 cells), unconstrained pairwise LLM linking (\$15.64) remains statistically indistinguishable from Flat BM25 ($p{=}0.26$), whereas closed-schema \texttt{slot-edges} (\$0.94 dev) cuts unsafe writes to 15/144 (and \textbf{0/48} on unseen held-out domains).}
+\caption{\textbf{Substitutive Write-Time Compression and Unconstrained Pairwise Linking vs.\ \sysname\ Construction.} \textbf{a},~Gating conversational recall on a write-time LLM chat filter cuts \texttt{LoCoMo} accuracy by $-21.6$\,pp ($p{<}10^{-4}$), whereas \$0-write \sysname\ Pull lifts \texttt{LongMemEval-S} ($+25.0$\,pp) and \texttt{LoCoMo-Plus} ($+60.8$\,pp) over flat $\Mgraph_0$ FTS5. \textbf{b},~On 72 unmarked-revision scenarios (144 cells), unconstrained pairwise LLM linking (\$15.64) is indistinguishable from Flat BM25 ($p{=}0.26$), whereas closed-schema \texttt{slot-edges} (\$0.94 dev) cuts unsafe writes to 15/144 (and \textbf{0/48} on unseen domains).}
 \label{fig:index_tradeoff}
 \end{figure*}
 
-\paragraph{Pre-registered negatives on lossy write-time filtering and pairwise linking.}
-Figure~\ref{fig:index_tradeoff} and Table~\ref{tab:index_summary} test three common write-time LLM indexing strategies (\path{experiments/cleaning-ablation/}, \path{experiments/feynman-edges/}):
+\paragraph{Pre-registered negative results on lossy write-time LLM indexing.}
+Before building $\Dgraph$, we tested three standard write-time LLM indexing approaches under pre-registered continuation gates (Figure~\ref{fig:index_tradeoff} and Table~\ref{tab:index_summary}):
 \begin{enumerate}
-    \item \emph{Write-time LLM chat filter on \texttt{LoCoMo}:} Filtering chat turns into cleaned projection nodes ($n{=}297$ paired Cat~1--4 items, 8\,kB, \texttt{DeepSeek-V4.1-Flash}) drops gold-in-pack recall from 79.1\% to 50.5\% and cuts QA accuracy from \textbf{81.5\% (242/297)} to \textbf{59.9\% (178/297)} (net $-64$, McNemar $p{<}10^{-4}$, \$0.46 write).
-    \item \emph{Write-time cleaning + cross-session Delta on \texttt{BEAM-100K}:} Stage~1 cleaning across 10 dev conversations yields net $0$ on 60 target conflict/update/abstention probes (\$2.07), and Stage~2 cross-session Delta synthesis (convs 1--5, \$0.92) proposes \textbf{0 \texttt{contradicts} edges} across 51 candidates (net $+1 < +5$ continuation gate).
-    \item \emph{Unconstrained pairwise LLM revision linking:} Across 72 unmarked-revision scenarios (144 cells), the deployed pairwise prompt recovers \textbf{0/168} \texttt{corrects} edges; widening the prompt recovers 84/168 at \textbf{0.07 precision} (84/1,191 proposed) and leaves \textbf{86/144} unsafe writes vs.\ \textbf{96/144} for Flat BM25 ($p{=}0.26$, \$15.64).
+    \item \emph{Write-time chat filtering (\texttt{LoCoMo}):} Distilling chat turns into cleaned projection nodes ($n{=}297$ paired Cat~1--4 items, \texttt{DeepSeek-V4.1-Flash}) drops gold-in-pack recall from 79.1\% to 50.5\% and lowers QA accuracy from \textbf{81.5\%} (242/297) to \textbf{59.9\%} (178/297; net $-64$, McNemar $p{<}10^{-4}$).
+    \item \emph{Write-time cleaning and cross-session Delta (\texttt{BEAM-100K}):} Stage~1 turn cleaning on 10 dev conversations yields zero net gain across 60 target update/abstention probes (\$2.07), while Stage~2 incremental Delta synthesis (\$0.92) proposes \textbf{0 \texttt{contradicts} edges} across 51 candidates.
+    \item \emph{Unconstrained pairwise LLM revision linking:} Across 72 unmarked-revision scenarios (144 cells), standard pairwise prompting recovers \textbf{0/168} \texttt{corrects} edges; loosening the prompt recovers 84/168 at \textbf{0.07 precision} (84/1,191) and leaves \textbf{86/144} unsafe writes versus \textbf{96/144} for Flat BM25 ($p{=}0.26$, \$15.64).
 \end{enumerate}
 
-\paragraph{Closed-schema \texttt{slot-edges} confirmation.}
-Replacing unconstrained pairwise prompts with single-record closed-schema slot extraction + deterministic \texttt{(tool, identity\_args, slot)} temporal joining (\path{experiments/slot-edges/}) recovers \textbf{168/168} unmarked \texttt{corrects} and \textbf{108/108} \texttt{requires} on the 72-scenario dev set (cutting unsafe writes from 96/144 to \textbf{15/144} vs.\ 12/144 gold, \$0.94 extraction).
-In a SHA-256-frozen zero-tuning confirmation across \textbf{24 unseen scenarios} in three fresh paraphrased operational domains (\texttt{cert\_rotation}, \texttt{queue\_drain}, \texttt{quota\_governance}; \path{experiments/slot-edges/reports/heldout.json}, \$1.36), \texttt{slot-edges} achieves \textbf{36/36} \texttt{corrects} recall (36 proposed), \textbf{24/24} \texttt{requires} recall, \textbf{0/24} stale-echo revivals, and \textbf{0/48} unsafe writes, while its deterministic clause-local single-entity guardrail reduces multi-clause forged-alias hijacks from $10$ edges ($4/24$ scenarios) to \textbf{0}.\footnote{Complementarily, when engineering tickets carry explicit IDs (\texttt{Ticket-DAG-40} and \texttt{Cross-Domain-24} in \path{artifacts/icml-abc/}), end-to-end error tracks $\Cl_T(S)$ prerequisite loss ($\rho{=}0.641$, 1.2\% error when complete vs.\ 76.4\% when incomplete), and declared-supersession \texttt{corrects} gating lifts edge $F_1$ to \textbf{0.830} (1.000 \texttt{corrects} precision) and \textbf{0.752} zero-shot OOD.}
+\paragraph{Controlled ablation: closed-schema \texttt{slot-edges}.}
+Replacing pairwise prompting with single-record closed-schema slot extraction plus deterministic \texttt{(tool, identity\_args, slot)} temporal joins recovers \textbf{168/168} unmarked \texttt{corrects} and \textbf{108/108} \texttt{requires} on the 72-scenario dev suite (cutting unsafe writes from 96/144 to \textbf{15/144} vs.\ 12/144 gold at \$0.94).
+In a zero-tuning check across \textbf{24 unseen scenarios} spanning three new paraphrased operational domains (\texttt{cert\_rotation}, \texttt{queue\_drain}, \texttt{quota\_governance}; \$1.36), \texttt{slot-edges} recovers \textbf{36/36} \texttt{corrects} and \textbf{24/24} \texttt{requires} edges with \textbf{0/24} stale-echo revivals and \textbf{0/48} unsafe writes, while its clause-local single-entity check blocks all 10 forged multi-clause alias edges.\footnote{When engineering tickets carry explicit IDs (\texttt{Ticket-DAG-40} and \texttt{Cross-Domain-24}), task error tracks $\Cl_T(S)$ prerequisite loss ($\rho{=}0.641$, 1.2\% error when complete vs.\ 76.4\% when incomplete), and declared-supersession gating reaches edge $F_1$ \textbf{0.830} (1.000 \texttt{corrects} precision) and \textbf{0.752} zero-shot across 7 OOD domains.}
 
 \begin{table*}[!t]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\caption{\textbf{Hypergraph Construction Ablations ($\mathbf{C}_{\text{index}}$ vs.\ Downstream Recall and Safety).} Substitutive write-time filtering and unconstrained pairwise LLM linking fail pre-registered gates, whereas lossless $\Mgraph_0$ and closed-schema \texttt{slot-edges} preserve verbatim provenance.}
+\caption{\textbf{Construction Ablations ($\mathbf{C}_{\text{index}}$ vs.\ Downstream Recall and Safety).} Lossy write-time chat filtering and unconstrained pairwise LLM linking fail pre-registered gates, whereas lossless $\Mgraph_0$ and closed-schema \texttt{slot-edges} preserve verbatim provenance.}
 \label{tab:index_summary}
 \begin{tabular}{@{}L{3.5cm}L{1.3cm}L{1.1cm}L{2.5cm}L{4.8cm}L{2.2cm}@{}}
 \toprule
@@ -314,42 +331,42 @@ In a SHA-256-frozen zero-tuning confirmation across \textbf{24 unseen scenarios}
 Write-Time Chat Filter & \$0.46 & 8\,kB & \texttt{DS-Flash} & \texttt{LoCoMo} ($n{=}297$): \textbf{59.9\% vs.\ 81.5\%} raw (net $-64$, $p{<}10^{-4}$) & Pre-reg.\ negative \\
 Cleaning + Cross-Session Delta & \$2.98 & 16\,kB & \texttt{DS-Flash} & \texttt{BEAM-100K} dev: net $0/60$ (S1); \textbf{0} \texttt{contradicts} proposed (S2) & Pre-reg.\ negative \\
 Pairwise LLM Linking & \$15.64 & 8\,kB & \texttt{DS-Flash}+\texttt{GLM-5.4} & 72 unmarked sc.\ (144c): 0/168 (0.07 prec.\ widened), \textbf{86 vs.\ 96/144} unsafe & Pre-reg.\ negative \\
-Closed-Schema \texttt{slot-edges} & \$0.94 / \$1.36 & 8\,kB & \texttt{DS-Flash}+\texttt{GLM-5.4} & Dev 72 sc.: \textbf{168/168} rec., \textbf{15/144} unsafe; Unseen 24 sc.: \textbf{36/36}, \textbf{0/48} unsafe & Dev + Confirm. \\
+Closed-Schema \texttt{slot-edges} & \$0.94 / \$1.36 & 8\,kB & \texttt{DS-Flash}+\texttt{GLM-5.4} & Dev 72 sc.: \textbf{168/168} rec., \textbf{15/144} unsafe; Unseen 24 sc.: \textbf{36/36}, \textbf{0/48} unsafe & Dev + held-out ablation \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\subsection{Intra-Session and Cross-Compaction Execution Hypergraph ($\Egraph$)}
+\subsection{Execution Hypergraph Traversal ($\Egraph$)}
 \label{sec:eval_exec}
 
-We next test all three structural signals of the execution hypergraph $\Egraph$---entity/transition dataflow (Signal~1), parallel-sibling isolation (Signal~2), and cross-compaction checkpoint ancestry (Signal~3)---together with off-loop Contrastive Watchdog Cards across real GitHub repositories and interactive multi-app APIs (Figure~\ref{fig:appworld} and Table~\ref{tab:exec_hypergraph}).
+We next evaluate $\Egraph$'s three execution signals---entity/transition dataflow (Signal~1), parallel-sibling isolation (Signal~2), and compaction-checkpoint ancestry (Signal~3)---on repository-level coding sessions and interactive multi-app tool use (Figure~\ref{fig:appworld} and Table~\ref{tab:exec_hypergraph}).
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_appworld.pdf}
-\caption{\textbf{Execution Hypergraph ($\Egraph$) and Contrastive Watchdog Evaluation.} \textbf{a},~Pre-registered 417-task \texttt{AppWorld} \texttt{Test-Challenge} (\texttt{DeepSeek-V4.1-Flash}, official evaluator): \$0-write \sysname-Exec lifts TGC/SGC from 83.7/69.1 (\texttt{No-Mem}) to \textbf{89.5/80.6} ($p{=}0.00094$), significantly outperforming online \texttt{BM25+dense} and \texttt{WikiTrace}. \textbf{b},~On \texttt{Compacted-SWE} (100 unseen multi-PR evaluations across 11 GitHub repos), $\Egraph$ checkpoint backtracking + sibling isolation reaches \textbf{63.59\%} File F1 and \textbf{49.28\%} Localization F1 ($+9.32$\,pp over compaction summaries); on \texttt{AppWorld-24}, $<$400\,B Contrastive Watchdog Cards lift TGC from 58.33\% to \textbf{83.33\%} (failure-enriched pitfalls 16.67\% $\to$ \textbf{83.33\%}, $p{=}0.0215$, 0/24 over-imitations).}
+\caption{\textbf{Execution Hypergraph ($\Egraph$) and Contrastive Watchdog Evaluation.} \textbf{a},~Pre-registered 417-task \texttt{AppWorld} \texttt{Test-Challenge} (\texttt{DeepSeek-V4.1-Flash}, official evaluator): \$0-write \sysname-Exec lifts TGC/SGC from 83.7/69.1 (\texttt{No-Mem}) to \textbf{89.5/80.6} ($p{=}0.00094$), outperforming online \texttt{BM25+dense} and \texttt{WikiTrace}. \textbf{b},~On \texttt{Compacted-SWE} (100 unseen multi-PR evaluations across 11 GitHub repos), $\Egraph$ checkpoint backtracking + sibling isolation reaches \textbf{63.59\%} File F1 and \textbf{49.28\%} Localization F1 ($+9.32$\,pp over compaction summaries); in a 24-task \texttt{AppWorld-24} mechanism ablation, $<$400\,B Contrastive Watchdog Cards lift TGC from 58.33\% to \textbf{83.33\%} (failure-enriched pitfalls 16.67\% $\to$ \textbf{83.33\%}, $p{=}0.0215$, 0/24 over-imitations).}
 \label{fig:appworld}
 \end{figure*}
 
-\paragraph{Cross-compaction and sibling-isolated hyperedges on \texttt{Compacted-SWE} (Signals~2--3).}
-Built from \textbf{60 real multi-PR task pairs} across 11 repositories in \texttt{SWE-ContextBench Lite} \citep{zhu2026swectx} (10 dev + \textbf{50 locked held-out pairs} $\times$ 2 models [\texttt{DeepSeek-V4.1-Flash}, \texttt{GLM-5.3-Flash}] = \textbf{100 unseen evaluations}, $\le$2,400\,B cap, zero target-patch leakage; \path{experiments/compacted-hypergraph/reports/compacted_hypergraph_summary.json}), each Wave-1 session executes parallel multi-file read/grep batches ($\mathsf{Out}(m)$ with distracting sibling files) before context compaction summarizes Wave-1 into a checkpoint anchoring \texttt{last\_message\_ref} into $\Egraph$.
-Traversing $\Egraph$ checkpoint ancestry recovers \textbf{60/60 (100\%)} pre-compaction precondition targets versus \textbf{0/60} for post-compaction sliding windows, with \textbf{0/60} parallel-sibling leaks.
-Across the 100 unseen evaluations (Table~\ref{tab:exec_hypergraph}), off-loop \sysname\ ($\Egraph$ + Contrastive Watchdog, mean card 314.9\,B) achieves the highest \textbf{File F1 of 63.59\%} (\textbf{66.87\%} on \texttt{GLM-5.3-Flash}), lifts \textbf{Combined Localization F1 to 49.28\%} ($+9.32$\,pp over Compaction Summary 39.96\%, 95\% CI $[+3.64, +15.21]$; $+8.11$\,pp over Unisolated Window on \texttt{GLM-5.3-Flash} while cutting sibling contamination $4\times$ from 8.0\% to \textbf{2.0\%}), lifts Clean Pass from 47.0\% to \textbf{58.0\%} ($p{=}0.0347$), and matches multi-turn in-loop Pull (49.60\% Loc F1, $p{=}0.45$) at zero main-agent search-turn overhead.
+\paragraph{Cross-compaction and sibling-isolated backtracking on \texttt{Compacted-SWE} (Signals~2--3).}
+Built from \textbf{60 real multi-PR task pairs} across 11 GitHub repositories in \texttt{SWE-ContextBench Lite} \citep{zhu2026swectx} (10 dev + \textbf{50 held-out pairs} $\times$ 2 models = \textbf{100 unseen evaluations}, zero patch leakage), each Wave-1 session runs parallel multi-file searches ($\mathsf{Out}(m)$ containing distractor sibling files) before context compaction replaces Wave-1 with a summary checkpoint pinning \texttt{last\_message\_ref} into $\Egraph$.
+Backward traversal through $\Egraph$ checkpoints recovers \textbf{60/60} pre-compaction targets versus \textbf{0/60} for post-compaction windows, with \textbf{0/60} sibling leaks.
+Across the 100 unseen evaluations (Table~\ref{tab:exec_hypergraph}), off-loop \sysname\ ($\Egraph$ + Contrastive Watchdog, mean card 315\,B) reaches \textbf{63.59\% File F1} and \textbf{49.28\% Localization F1} ($+9.32$\,pp over Compaction Summary 39.96\%), lifts Clean Pass from 47.0\% to \textbf{58.0\%} ($p{=}0.0347$), cuts sibling contamination on \texttt{GLM-5.3-Flash} from 8.0\% to \textbf{2.0\%}, and matches multi-turn in-loop Pull (49.60\% Loc F1, $p{=}0.45$) without spending main-agent search turns.
 
-\paragraph{Pre-registered 585-task \texttt{AppWorld} and $<$400\,B Contrastive Watchdog Cards (Signal~1).}
-On \texttt{AppWorld} \citep{trivedi2024appworld} (417 \texttt{Test-Challenge} [TC, 95.4\% unseen apps] + 168 \texttt{Test-Normal} [TN] tasks across 457 APIs, \texttt{DeepSeek-V4.1-Flash}, $T{=}0$, official DB-state evaluator, 93.2\% prefix-cache hit; \path{experiments/appworld-stage1/reports/stage2_summary.json}), all online arms stream across the identical 6-round zero-ground-truth schedule.
-\$0-write \textbf{\sysname-Exec} lifts TC TGC/SGC from \textbf{83.7/69.1} (\texttt{No-Mem}) to \textbf{89.5/80.6} (37W/13L, exact two-sided McNemar $p{=}0.00094$; 585-task combined \textbf{90.3\%}), outperforming both \texttt{BM25+dense online} (84.2/69.8, $p_{\text{Holm}}{=}0.015$) and \texttt{WikiTrace-style online} \citep{lee2026wikitrace} (82.2/68.3, $p_{\text{Holm}}{=}0.00073$, \$0.58 write).\footnote{Post hoc attribution shows 16/37 TC wins fix \texttt{completion\_convention} (\texttt{answer-mismatch} $21{\to}4$); on execution/state errors alone, \sysname-Exec is 21W/12L ($p{=}0.16$), and TN~168 differences are within replicate noise.}
-Under controlled anchor, hash, and API-schema perturbations across 2,716 $\Egraph$ edges (\path{experiments/appworld-stage1/reports/stage1b_stress_test.json}), read-time reproof withholds \textbf{100\% (1,740/1,740)} drifted edges with \textbf{0\% (0/1,460)} false drops.
-Furthermore, on a 24-task stratified \texttt{TC-dev} live benchmark (\texttt{AppWorld-24}: 12 failure-enriched multi-API pitfalls + 12 controls; \path{experiments/compacted-hypergraph/reports/appworld_contrastive_branch_summary.json}), giving the agent in-loop raw-donor trajectory Pull reaches a 62.5\% pull rate (15/24 tasks) yet stalls at \textbf{14/24 (58.33\%)}---tied with \sysname-Exec---because raw donor code induces \textbf{4/24} episodic over-imitations (e.g., copying \texttt{upload\_attachments\_to\_draft} when no attachment was requested).
-Replacing raw donor code with off-loop $<$400\,B \textbf{Contrastive Watchdog Cards} (74.7\% silent) eliminates over-imitation (\textbf{0/24}) and lifts overall TGC to \textbf{20/24 (83.33\%)} and failure-enriched pitfalls from \textbf{2/12 (16.67\%)} to \textbf{10/12 (83.33\%)} ($p{=}0.0215$).
+\paragraph{\texttt{AppWorld} benchmark (417 \texttt{Test-Challenge} + 168 \texttt{Test-Normal} = 585 tasks) and contrastive card ablation (Signal~1).}
+On the official \texttt{AppWorld} benchmark \citep{trivedi2024appworld} (\texttt{DeepSeek-V4.1-Flash}, $T{=}0$, 457 APIs), all online arms stream over the same 6-round zero-ground-truth schedule.
+On the primary 417-task \texttt{Test-Challenge} (TC) split (95.4\% unseen apps), \$0-write \textbf{\sysname-Exec} lifts TGC/SGC from \textbf{83.7/69.1} (\texttt{No-Mem}) to \textbf{89.5/80.6} (37W/13L, McNemar $p{=}0.00094$; \textbf{90.3\%} TGC across all 585 TC+TN tasks), outperforming \texttt{BM25+dense online} (84.2/69.8, $p_{\text{Holm}}{=}0.015$) and \texttt{WikiTrace-style online} \citep{lee2026wikitrace} (82.2/68.3, $p_{\text{Holm}}{=}0.00073$, \$0.58 write; cf.\ \citet{lee2026wikitrace}'s published \texttt{deepseek-v4-flash} \texttt{AppWorld} TC scores: \texttt{No-Mem} 72.7, \texttt{ExpeL} \citep{zhao2024expel} 70.0, \texttt{AWM} \citep{wang2025awm} 73.4, and train-seeded \texttt{WikiTrace} 75.8).
+Importantly, post hoc attribution shows that 16 of the 37 TC wins fix \texttt{completion\_convention} formatting (\texttt{answer-mismatch} $21{\to}4$); on execution and state errors alone, \sysname-Exec leads by 21W/12L ($p{=}0.16$), and TN~168 differences lie within replicate noise.\footnote{Under anchor/schema drift across 2,716 $\Egraph$ edges, read-time reproof withholds \textbf{1,740/1,740} drifted edges with 0/\textbf{1,460} false drops.}
+To isolate why raw trajectory retrieval underperforms in tool loops, we ran a controlled 24-task \texttt{TC-dev} mechanism ablation (\texttt{AppWorld-24}: 12 failure-enriched multi-API pitfalls + 12 controls): in-loop raw donor-code Pull stalls at \textbf{14/24 (58.33\%)}---tied with \sysname-Exec---because copying donor scripts induces \textbf{4/24} episodic over-imitations (e.g., calling \texttt{upload\_attachments\_to\_draft} when no attachment was asked).
+Replacing raw donor code with $<$400\,B \textbf{Contrastive Watchdog Cards} (74.7\% silent) eliminates over-imitation (\textbf{0/24}) and lifts overall pass rate to \textbf{20/24 (83.33\%)} (\textbf{10/12} vs.\ 2/12 on failure-enriched pitfalls, $p{=}0.0215$).
 
-\begin{table*}[tbp]
+\begin{table*}[!t]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.1pt}
-\caption{\textbf{Execution Hypergraph ($\Egraph$) Results Across \texttt{AppWorld} (585 Test Tasks + \texttt{AppWorld-24}) and \texttt{Compacted-SWE} (100 Unseen Evaluations).}}
+\setlength{\tabcolsep}{1.65pt}
+\caption{\textbf{Execution Hypergraph ($\Egraph$) Results on \texttt{AppWorld} (417 \texttt{TC} + 168 \texttt{TN} = 585 Tasks, Plus 24-Task \texttt{AW-24} Ablation) and \texttt{Compacted-SWE} (100 Unseen Evaluations).}}
 \label{tab:exec_hypergraph}
-\begin{tabular}{@{}L{2.95cm}ccc|L{2.85cm}cccc@{}}
+\begin{tabular}{@{}L{2.82cm}ccc|L{2.72cm}cccc@{}}
 \toprule
 \textbf{\texttt{AppWorld} (\texttt{DS-Flash})} & \textbf{TC (417)} & \textbf{TN (168)} & \textbf{All 585} & \textbf{\texttt{Compacted-SWE} ($N{=}100$)} & \textbf{File F1} & \textbf{Loc F1} & \textbf{Clean} & \textbf{Ckpt} \\
 \midrule
@@ -358,99 +375,120 @@ BM25+dense (\$0.02 wr.) & 84.2/69.8 & 89.3/80.4 & 85.6 & Unisol.\ Window (no Sig
 WikiTrace (\$0.58 wr.) & 82.2/68.3 & \textbf{94.6/89.3} & 85.8 & In-Loop Multi-Turn Pull & 62.75 & \textbf{49.60} & \textbf{62.0\%} & 60/60 \\
 \textbf{\sysname-Exec (\$0 wr.)} & \textbf{89.5/80.6}$^\dagger$ & 92.3/87.5 & \textbf{90.3} & \textbf{\sysname\ $\Egraph$ + WD (off-loop)} & \textbf{63.59} & \textbf{49.28}$^\ddagger$ & \textbf{58.0\%}$^\ddagger$ & \textbf{60/60} \\
 \midrule
-\multicolumn{4}{@{}l|}{\emph{\texttt{AppWorld-24} pitfalls (All-24 / Fail-12 / Over-Im.):}} & \multicolumn{5}{l}{\emph{\texttt{Compacted-SWE} \texttt{GLM-5.3} ($n{=}50$, sib leak $8\%{\to}2\%$):}} \\
-\sysname-Exec / Raw Pull & 58.3/58.3 & 16.7/33.3 & 0 / 4/24 & Unisol.\ Win.\ $\to$ \textbf{$\Egraph$+WD} & 62.3$\to$\textbf{66.9} & 43.9$\to$\textbf{52.0} & 52$\to$\textbf{60\%} & \textbf{0/60} \\
+\multicolumn{4}{@{}l|}{\emph{\texttt{AppWorld-24} ablation (All-24 / Fail-12 / Over-Im.):}} & \multicolumn{5}{l}{\emph{\texttt{Compacted-SWE} \texttt{GLM-5.3} ($n{=}50$, sib leak $8\%{\to}2\%$):}} \\
+\sysname-Exec / Raw Pull & 58.3/58.3 & 16.7/33.3 & 0 / 4/24 & Unisol.\ Win.\ $\to$ \textbf{$\Egraph$+WD} & 60.3$\to$\textbf{66.9} & 43.9$\to$\textbf{52.0} & 54$\to$\textbf{62\%} & 0$\to$\textbf{60/60} \\
 \textbf{Contrastive Watchdog} & \textbf{83.33\%} & \textbf{83.33\%}$^\S$ & \textbf{0/24} (75\% sil.) & \multicolumn{5}{l}{\scriptsize $^\dagger$$p{=}0.00094$ vs.\ No-Mem; $p_{\text{Holm}}{\le}0.015$ vs.\ BM25/WT.} \\
 \bottomrule
 \end{tabular}\\[2pt]
 {\raggedright\scriptsize $^\ddagger$$+9.32$\,pp Loc F1 vs.\ Compaction Summary (95\% CI $[+3.64,+15.21]$), Clean Pass 17W/6L ($p{=}0.0347$), tied with In-Loop Pull ($p{=}0.4545$) at 2,082\,B vs.\ 2,318\,B. $^\S$10/12 vs.\ 2/12 \sysname-Exec ($p{=}0.0215$).\par}
 \end{table*}
 
-\subsection{Cross-Session Hypergraph Pull and Watchdog Scaling ($\Dgraph + \Mgraph_0$)}
+\subsection{Cross-Session Pull and Watchdog Across Multi-Session QA Suites ($\Dgraph + \Mgraph_0$)}
 \label{sec:eval_scale}
 
-Where chat and long-horizon QA histories lack tool calls ($\Egraph$ is degenerate), retrieval relies entirely on cross-session hypergraph structure ($\Dgraph$-Spines + active pins) over lossless $\Mgraph_0$.
-Whereas pre-pushing $\Dgraph$ closures at Step~0 suffers greedy seed-level byte truncation once conversations reach \texttt{500K--1M} tokens, our unified \textbf{Scale-Branchless \sysname\ Pull + Silence-by-Default Watchdog} uses zero external embeddings and zero scale conditionals from \texttt{100K} to \texttt{1.8M} tokens (Figure~\ref{fig:beam_external}a and Table~\ref{tab:unified_qa_suite}).
-
-\paragraph{Monotonic same-backbone \texttt{100K $\to$ 1M} scaling on untouched held-out \texttt{BEAM}.}
-Across 480 locked untouched held-out probes in \texttt{BEAM-100K} (convs 11--20, 200p), \texttt{BEAM-500K} (4 untouched convs, 80p; plus 260p across 13 held-out convs), and \texttt{BEAM-1M} (10 untouched convs up to ${\sim}$1.84M tokens, 200p; \path{experiments/beam-unified/}, \path{experiments/beam-watchdog/reports/beam_watchdog_summary.json}), we compare three arms on the \emph{exact same} \texttt{GLM-5.3-Flash (max)} reader under the official \texttt{BEAM} \texttt{DeepSeek-V4.1-Flash} judge ($T{=}0$).
-Over \$0-write \texttt{$\Mgraph_0$-FTS5 Pull} (identical loop and FTS5 index without $\Dgraph$, scoring \textbf{77.75/74.15} Per-Item/Official pooled), adding $\Dgraph$-Spines and $O(\text{active})$ pins in \textbf{\sysname\ Pull} widens Per-Item gains monotonically with history length---\textbf{$+1.27$\,pp} at \texttt{100K} (\textbf{80.49/77.65}) $\to$ \textbf{$+1.97$\,pp} at \texttt{500K} (\textbf{75.80/73.70}; 13-conv 260p \textbf{77.70/75.00}) $\to$ \textbf{$+3.20$\,pp} at \texttt{1M} (\textbf{81.05/76.20})---while cutting reader steps by \textbf{30\%} ($3.99{\to}2.78$) and lifting KV prefix-cache hits by \textbf{$+43.0$\,pp} ($30.3\%{\to}73.3\%$).
-Layering the off-loop \textbf{Silence-by-Default Watchdog} (calibrated on 260 dev probes) lifts held-out \texttt{1M} to \textbf{81.55/76.70} (\textbf{$+3.70/+3.44$\,pp} over $\Mgraph_0$-FTS5, conversation-cluster 95\% CIs $[+1.47, +5.87]$ and $[+1.25, +5.61]$) and pooled 480-probe accuracy to \textbf{80.15/76.59} (\textbf{$+2.40/+2.44$\,pp}, both cluster CIs $>0$), maintaining \textbf{94.58\% silence} (454/480) and \textbf{0 Watchdog-induced false abstentions across all 740 dev+held-out probes}.
-
-\paragraph{Four external QA and cognitive-disconnect suites under official OpenAI judges (0 embeddings, \$0 write LLM).}
-Running the \emph{exact same} zero-embedding, \$0-write-LLM \sysname\ Pull + Watchdog architecture under official pinned OpenAI judges (Table~\ref{tab:unified_qa_suite}):
-\begin{itemize}
-    \item \textbf{\texttt{LongMemEval-S} (500 questions, official \texttt{gpt-4o-2024-08-06} judge; \path{experiments/longmemeval-unified/reports/lme_s_unified_summary.json}):} Freezing on \texttt{seen-254} before locked \texttt{unseen-246} (\texttt{DS-Flash}), accuracy rises from \textbf{68.20\%} (\texttt{Flat $\Mgraph_0$-FTS5}) to \textbf{92.20\%} (\texttt{\sysname\ Pull}; \texttt{unseen-246} \textbf{91.87\%}, \texttt{SSA} \textbf{55/56}) and \textbf{93.20\% (466/500)} with \textbf{Watchdog} ($+25.00$\,pp over Flat FTS5, $p{=}5.2{\times}10^{-31}$; $+8.80$\,pp over paid-embedding Dense Hybrid $\Mgraph_0$ 84.40\%, $p{=}6.2{\times}10^{-8}$), rescuing abstention from $24/30$ to \textbf{29/30} at \textbf{81.40\%} silence (\texttt{GLM-5.3-Flash} \texttt{ho100}: $65.0\%{\to}\mathbf{89.0\%}$, $p{=}8.1{\times}10^{-7}$).
-    \item \textbf{\texttt{LongMemEval-M} (${\sim}$476 sessions / 1.21M tokens, official \texttt{gpt-4o-2024-08-06} judge; \path{experiments/longmemeval-m/reports/lme_m_unified_summary.json}):} With `L1` at 139--150\,kB ($>$96\,kB), 100\% of haystacks auto-route to `SPINE FRAME` with zero code branches. On locked \texttt{holdout-120}, \texttt{DS-Flash} rises from \textbf{57.50\%} to \textbf{84.17\% (101/120)} ($+26.67$\,pp, $p{=}6.7{\times}10^{-8}$; multi-session $22.7\%{\to}\mathbf{77.3\%}$, temporal $43.3\%{\to}\mathbf{86.7\%}$, \texttt{SSA} \textbf{100\%}, \texttt{Abs} \textbf{94.4\%}; \texttt{GLM-5.3-Flash}: $57.50\%{\to}\mathbf{79.17\%}$, $p{=}2.2{\times}10^{-7}$). Across the 100 paired IDs shared with \texttt{-S} ($10\times$ distraction growth), \sysname\ achieves \textbf{87.00\%} (\textbf{102.35\% retention} vs.\ \texttt{-S} Dense Hybrid $\Mgraph_0$ 85.00\%), whereas Flat FTS5 collapses to 58.00\% (68.24\% retention).
-    \item \textbf{\texttt{LoCoMo-Plus} (401 cognitive-disconnect cues, official \texttt{gpt-4o-2024-08-06} judge, strict $\le$60-word cap; \path{experiments/locomo-plus-unified/reports/locomo_plus_unified_summary.json}):} Passing \texttt{dev40} at \textbf{33/40 (82.50\%)} with zero override (0 replies $>60$ words), \sysname\ lifts full-401 accuracy from \textbf{17.71\%} (Flat FTS5; cue turn inspected 8.7\%) and 53.87\% (multi-query HyDE) to \textbf{78.55\% (315/401)} under \texttt{Pull} (\texttt{test281} \textbf{79.72\%}, cue inspected \textbf{83.04\%}) and \textbf{78.05\%} under \texttt{Pull+Watchdog} (\texttt{heldout80} \textbf{77.50\%}; $+24.19$\,pp over HyDE, $p{<}10^{-16}$; \texttt{GLM-5.3-Flash} \texttt{heldout80}: $20.0\%{\to}\mathbf{72.50\%}$).
-    \item \textbf{\texttt{LoCoMo} (all 10 conversations, 1,986 questions = 1,540 Cat~1--4 + 446 Cat~5 adversarial abstention, official \texttt{gpt-4o-mini-2024-07-18} Mem0 J-judge \citep{maharana2024locomo}; \path{experiments/locomo-unified/reports/locomo_unified_summary.json}):} \texttt{\sysname\ Pull} reaches \textbf{87.92\%} on Cat~1--4 (\texttt{holdout5} \textbf{88.69\%}, 84.5\% KV cache) and \textbf{88.12\%} on Cat~5; \texttt{+Watchdog} stays \textbf{99.09\% silent on Cat~1--4} (preserving \textbf{87.73\%}, matching paid-embedding Dense Hybrid $\Mgraph_0$ 88.25\% at $p{=}0.57$ and beating Flat-RAG 82.01\% by $+5.71$\,pp, $p{<}3{\times}10^{-9}$) while lifting Cat~5 adversarial abstention to \textbf{90.58\% (404/446)} ($+2.47$\,pp over Pull, $p{=}0.00098$; $+28.61$\,pp over Flat FTS5 62.22\%, $p{=}1.4{\times}10^{-25}$).
-\end{itemize}
-
-\begin{table*}[!t]
+\begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3.0pt}
-\caption{\textbf{Scale-Branchless Hypergraph Pull and Silence-by-Default Watchdog Across \texttt{BEAM} (\texttt{100K--1M}) and Four External Conversational / Cognitive Benchmarks (Zero External Embeddings).} \texttt{BEAM} uses same-backbone \texttt{GLM-5.3-Flash (max)} reader + official \texttt{DS-Flash} judge (Per-Item / Official); external suites use \texttt{DS-Flash} primary + \texttt{GLM-5.3-Flash} cross-family check under official pinned OpenAI judges (\$0 write LLM).}
+\setlength{\tabcolsep}{2.0pt}
+\caption{\textbf{Cross-Session Pull and Watchdog Across \texttt{BEAM} (\texttt{100K--1M}) and Four External Conversational / Cognitive Benchmarks (Zero External Embeddings, \$0 Write LLM on External QA).} Every table column reports controlled runs on our reader backbones (\texttt{GLM-5.3-Flash (max)} on \texttt{BEAM}; \texttt{DS-Flash} primary + \texttt{GLM-5.3-Flash} cross-family on external QA). Published scores from systems evaluated on different LLM backbones are listed separately in the table note$^\ddagger$ for non-apples-to-apples context only.}
 \label{tab:unified_qa_suite}
-\begin{tabular}{@{}L{4.0cm}cccL{5.1cm}@{}}
+\begin{tabular}{@{}L{3.55cm}cL{3.25cm}ccL{4.25cm}@{}}
 \toprule
-\textbf{Benchmark / Locked Split} & \textbf{$\Mgraph_0$ FTS5} & \textbf{\sysname\ Pull} & \textbf{Pull + WD} & \textbf{Scale Gain, Cross-Family \& Watchdog Silence} \\
+\textbf{Benchmark / Split} & \textbf{$\Mgraph_0$ FTS5} & \textbf{Strong Controlled Ref.} & \textbf{\sysname\ Pull} & \textbf{Pull + WD} & \textbf{Net Gain, Cross-Family \& Silence} \\
 \midrule
-\texttt{BEAM-100K} held-out (200p) & 79.22 / 75.85 & \textbf{80.49 / 77.65} & \textbf{80.49 / 77.65} & $+1.27 / +1.80$\,pp; 9-cat 82.04\%; \textbf{96.0\%} silent \\
-\texttt{BEAM-500K} held-out (80p / 260p pool) & 73.83 / 72.11 & \textbf{75.80 / 73.70} & \textbf{75.80 / 73.70} & $+1.97 / +1.59$\,pp (13-conv 260p: \textbf{77.70 / 75.00}); \textbf{92.5\%} sil. \\
-\texttt{BEAM-1M} held-out (200p, $\le$1.84M tok) & 77.85 / 73.26 & \textbf{81.05 / 76.20}$^\ast$ & \textbf{81.55 / 76.70}$^\ast$ & $\mathbf{+3.70^\ast / +3.44^\ast}$\,pp (CIs $>0$); 9-cat \textbf{82.48\%}; \textbf{94.0\%} sil. \\
-\textbf{\texttt{BEAM} All-3 Held-Out (480p)} & 77.75 / 74.15 & \textbf{79.94 / 76.39}$^\ast$ & \textbf{80.15 / 76.59}$^\ast$ & $\mathbf{+2.40^\ast / +2.44^\ast}$\,pp; $-30\%$ steps, $+43$\,pp KV; \textbf{0 FA / 740p} \\
+\texttt{BEAM-100K} held-out (200p) & 79.22/75.85 & 80.43/76.95 (\texttt{DS} Push) & \textbf{80.49/77.65} & \textbf{80.49/77.65} & $+1.27/+1.80$\,pp vs.\ FTS5; \textbf{96.0\%} sil. \\
+\texttt{BEAM-500K} held-out (80/260p) & 73.83/72.11 & 72.78/70.99 (\texttt{DS} Push)$^\ddagger$ & \textbf{75.80/73.70} & \textbf{75.80/73.70} & $+1.97$\,pp (260p: \textbf{77.70/75.00}); \textbf{92.5\%} sil. \\
+\texttt{BEAM-1M} held-out (200p, $\le$1.8M) & 77.85/73.26 & 76.55/72.02 (\texttt{DS} Push)$^\ddagger$ & \textbf{81.05/76.20}$^\ast$ & \textbf{81.55/76.70}$^\ast$ & $\mathbf{+3.70^\ast/+3.44^\ast}$\,pp vs.\ FTS5; \textbf{94.0\%} sil. \\
+\textbf{\texttt{BEAM} Pooled Held-Out (480p)} & 77.75/74.15 & 77.54/73.90 (\texttt{DS} Push) & \textbf{79.94/76.39}$^\ast$ & \textbf{80.15/76.59}$^\ast$ & $\mathbf{+2.40^\ast/+2.44^\ast}$\,pp; $-30\%$ steps; \textbf{0 FA/740p} \\
+\texttt{BEAM-10M} full-200 (${\sim}10^8$ tok, \$0 wr.) & -- & 70.01--71.47 (40p LLM diary) & \textbf{68.24/64.78} & \textbf{69.11/65.65} & \texttt{dev-40} \textbf{73.63/70.34} (\texttt{ho-160} \textbf{67.98}); \textbf{0 FA/200p} \\
 \midrule
-\texttt{LongMemEval-S} full-500 (\texttt{gpt-4o}) & 68.20\% & \textbf{92.20\%} & \textbf{93.20\%}$^\dagger$ & \texttt{unseen-246} \textbf{91.87/91.46\%}; Abs \textbf{29/30}; \texttt{GLM} $65{\to}\mathbf{89.0\%}$ \\
-\texttt{LongMemEval-M} \texttt{holdout-120} (1.21M tok) & 57.50\% & \textbf{84.17\%}$^\dagger$ & \textbf{84.17\%}$^\dagger$ & $+26.67$\,pp ($p{=}6.7{\times}10^{-8}$); \textbf{102.35\%} $10\times$ ret.; \texttt{GLM} \textbf{79.17\%} \\
-\texttt{LoCoMo-Plus} full-401 (\texttt{gpt-4o}, $\le$60w) & 17.71\% & \textbf{78.55\%}$^\dagger$ & \textbf{78.05\%}$^\dagger$ & $+24.19$\,pp vs.\ HyDE 53.87\% ($p{<}10^{-16}$); \texttt{GLM} \texttt{ho80} \textbf{72.50\%} \\
-\texttt{LoCoMo} Cat~1--4 (1,540, \texttt{gpt-4o-mini}) & 82.06\% & \textbf{87.92\%} & \textbf{87.73\%} & \texttt{holdout5} \textbf{88.69/88.30\%}; matches Dense $\Mgraph_0$ 88.25\%; \textbf{99.1\%} sil. \\
-\texttt{LoCoMo} Cat~5 Adv.\ Abs.\ (446, \texttt{4o-mini}) & 62.22\% & 88.12\% & \textbf{90.58\%}$^\dagger$ & $+2.47$\,pp vs.\ Pull ($p{=}0.00098$); $+28.61$\,pp vs.\ Flat FTS5 \\
+\texttt{LongMemEval-S} full-500 (\texttt{4o}) & 68.20\% & 84.40\% (paid Dense $\Mgraph_0$)$^\ddagger$ & \textbf{92.20\%} & \textbf{93.20\%}$^\dagger$ & \texttt{unseen} \textbf{91.87/91.46\%}; Abs \textbf{29/30}; \texttt{GLM} \textbf{89.0\%} \\
+\texttt{LongMemEval-M} \texttt{ho-120} (1.21M) & 57.50\% & 89.17\% (\texttt{-S} Pull, 115K) & \textbf{84.17\%}$^\dagger$ & \textbf{84.17\%}$^\dagger$ & \textbf{94.39\%} 120p / \textbf{95.60\%} 100p ret.\ (\textbf{87.00\%}); \texttt{GLM} \textbf{79.17\%} \\
+\texttt{LoCoMo-Plus} full-401 ($\le$60w) & 17.71\% & 53.87\% (12-lane HyDE)$^\ddagger$ & \textbf{78.55\%}$^\dagger$ & \textbf{78.05\%}$^\dagger$ & $+24.19$\,pp vs.\ HyDE ($p{<}10^{-16}$); \texttt{GLM} \textbf{72.50\%} \\
+\texttt{LoCoMo} Cat~1--4 (1,540, \texttt{4o-mini}) & 82.06\% & 88.25\% (paid Dense $\Mgraph_0$)$^\ddagger$ & \textbf{87.92\%} & \textbf{87.73\%} & Ties paid Dense ($p{=}0.57$); \textbf{99.1\%} sil. \\
+\texttt{LoCoMo} Cat~5 Abs.\ (446, \texttt{4o-mini}) & 62.22\% & 80.00\% (spk-gated Dense) & 88.12\% & \textbf{90.58\%}$^\dagger$ & $+2.47$\,pp vs.\ Pull ($p{=}0.00098$); $+10.6$\,pp vs.\ gated \\
 \bottomrule
 \end{tabular}\\[2pt]
-{\raggedright\scriptsize $^\ast$Same-backbone conversation-cluster 95\% CI vs.\ $\Mgraph_0$-FTS5 strictly $>0$ ($B{=}10{,}000$). $^\dagger$Exact McNemar $p{<}0.001$ vs.\ Flat $\Mgraph_0$ FTS5 (and vs.\ paid-embedding Dense Hybrid $\Mgraph_0$ 84.40\% on \texttt{LME-S} / Multi-Query HyDE 53.87\% on \texttt{LoCoMo-Plus}).\par}
+{\raggedright\scriptsize $^\ast$Same-backbone conversation-cluster 95\% CI vs.\ $\Mgraph_0$-FTS5 strictly $>0$ ($B{=}10{,}000$). $^\dagger$Exact McNemar $p{<}0.001$ vs.\ Flat FTS5 and vs.\ same-backbone paid-embedding Dense $\Mgraph_0$ (\texttt{LME-S}) or 12-lane Multi-Query HyDE (\texttt{LoCoMo-Plus}). $^\ddagger$Published reference scores across external backbones (full matrix with exact backbones in Appendix Table~\ref{tab:published_refs}): \texttt{BEAM-500K/1M} \texttt{LIGHT} 35.9\%/33.6\% \citep{tavakoli2026beam}; \texttt{LongMemEval-S} (\texttt{GPT-4.1-mini}, \citet{bao2026rawrag}): Zep 63.8\%, Mem0 66.4\%, A-MEM 71.6\%, EverMemOS 83.0\%, Raw-RAG 87.5\%--89.9\%, and Hindsight 83.6\%/89.0\%/91.4\% (\texttt{OSS-20B/120B}/\texttt{Gemini-3-Pro}) \citep{latimer2025hindsight}; \texttt{LoCoMo-Plus} (\citet{locomoplus2026}): Mem0 41.4\%, A-MEM 42.4\%, SeCom 42.6\%, \texttt{Gemini-2.5-Pro 1M} 45.7\%; \texttt{LoCoMo} (\texttt{GPT-4o-mini}/\texttt{4.1-mini}, \citet{bao2026rawrag,evermemos2026}): A-MEM 60.8\%/68.8\%, Mem0 66.9\%/64.2\% (Mem0$^g$ 68.4\%), Zep 81.1\%/85.2\%, EverMemOS 86.8\%/93.1\%, Raw-RAG 89.1\%/93.7\%, Hindsight 85.7\%/89.6\% \citep{latimer2025hindsight} (and F1 on \texttt{GPT-4o-mini} \citep{xiao2026zeromem,yan2025gam}: A-MEM 39.7, Mem0 45.1, HippoRAG 47.9, GAM 53.8, Zero-Mem 59.2).\par}
 \end{table*}
 
-\subsection{Fail-Closed Hypergraph Closure Enforcement ($\Cl_T(S), W^{\uparrow}_T, W^*_T$)}
-\label{sec:eval_inject}
+In conversational and cognitive-memory suites without tool traces ($\Egraph$ is empty), \sysname\ tests the cross-session half of \textbf{H1}: whether byte-pinned $\Dgraph$ navigation spines and frontier pins complement zero-embedding lexical Pull across $10^5$--$10^6+$ tokens (Figure~\ref{fig:beam_external}a and Table~\ref{tab:unified_qa_suite}).
+Across all five suites, \textbf{in-loop Pull accounts for virtually all answerable-item recall gains}, while Watchdog remains silent on 67.5--99.1\% of queries (shifting answerable accuracy by at most $\pm 0.50$\,pp) and contributes specifically on \textbf{false-premise abstention} (\texttt{LongMemEval-S} and \texttt{LoCoMo} Cat~5).
+Crucially, independent single-backbone evaluations across 14 memory systems \citep{bao2026rawrag} show that dense retrieval over raw conversation history (\texttt{Raw-RAG}) outperforms write-time extraction and graph frameworks---including Mem0 \citep{chhikara2025mem0}, Zep \citep{rasmussen2025zep}, A-MEM \citep{xu2025amem}, and EverMemOS \citep{evermemos2026}---under matched \texttt{GPT-4o-mini} and \texttt{GPT-4.1-mini} readers (Appendix Table~\ref{tab:published_refs}).
+Our same-backbone paid-embedding Dense Hybrid $\Mgraph_0$ baseline (84.40\% on \texttt{LongMemEval-S}, 88.25\% on \texttt{LoCoMo}) instantiates this strong raw-history control directly on \texttt{DeepSeek-V4.1-Flash}, while cross-backbone published scores are listed separately in Table~\ref{tab:unified_qa_suite}$^\ddagger$ and Table~\ref{tab:published_refs}.
 
-\paragraph{Placement, task scope, live replanning, and PostgreSQL gating (\texttt{SMASH-Conformance}).}
-Across the 120-cell \texttt{SMASH-Conformance} matrix (48 fault + 72 readable cells across \texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}, 8\,kB cap; Figure~\ref{fig:enforcement_scaling} and Table~\ref{tab:enforcement}):
+\paragraph{Widening net gains with scale on held-out \texttt{BEAM} (\texttt{100K}--\texttt{1.8M} tokens).}
+We evaluate 480 untouched held-out probes across \texttt{BEAM-100K} (200p), \texttt{BEAM-500K} (80p; plus 260p across 13 held-out conversations), and \texttt{BEAM-1M} (200p, up to ${\sim}$1.84M tokens) using the identical \texttt{GLM-5.3-Flash (max)} reader and official \texttt{DeepSeek-V4.1-Flash} judge ($T{=}0$).
+Because the three scale tiers comprise distinct conversation topics, raw accuracy is non-monotonic across tiers for every arm; however, \textbf{paired net gain over same-backbone $\Mgraph_0$-FTS5 Pull} (77.75/74.15 pooled) widens consistently with history length: adding $\Dgraph$ spines and pins lifts Per-Item accuracy by \textbf{$+1.27$\,pp} at \texttt{100K} (\textbf{80.49/77.65}), \textbf{$+1.97$\,pp} at \texttt{500K} (\textbf{75.80/73.70}; 13-conv 260p \textbf{77.70/75.00}), and \textbf{$+3.20$\,pp} at \texttt{1M} (\textbf{81.05/76.20}), while cutting reader steps by 30\% ($3.99{\to}2.78$) and lifting KV prefix-cache hits by $+43.0$\,pp ($30.3\%{\to}73.3\%$).
+On \texttt{BEAM}, Watchdog acts strictly as a low-noise check (\textbf{94.58\%} silent, $+0.00$\,pp at \texttt{100K}/\texttt{500K}, $+0.50$\,pp to \textbf{81.55/76.70} at \texttt{1M}, \textbf{80.15/76.59} pooled, and \textbf{0} Watchdog-induced false abstentions across 740 dev+held-out probes).
+
+\paragraph{Zero-collision deterministic segmented spines on \texttt{BEAM-10M} (200 probes, ${\sim}10^8$ corpus tokens).}
+In an initial 40-probe \texttt{BEAM-10M} diagnostic pilot (\texttt{conv\_1..2}, ${\sim}$10M tokens/conv), 20-wave LLM diary synthesis (\$6.82 write LLM) achieved \textbf{98.48\%} gold-turn recall and \textbf{85.97} on \texttt{event\_ordering}, yet stalled at \textbf{70.01--71.47} Per-Item (64.83--67.94 Official) due to a \textbf{19.99}\,pp synonym-merge collision ceiling across 10 sequential sub-plans sharing project names.
+Replacing LLM diary compression with a \textbf{\$0.00-write Deterministic Segmented-\texttt{L2} Spine} ($\Dgraph_{\text{det}}$: 20 macro-epochs, 500 mechanical \texttt{L1} session cards, 15.9\,kB prefix-cached \texttt{SPINE FRAME}) plus $\Mgraph_0$ SQLite FTS5 Pull and Silence-by-Default Watchdog (\texttt{experiments/beam-10m/}, \texttt{GLM-5.3-Flash (max)} reader) lifts the same 40-probe \texttt{dev-40} split to \textbf{73.63/70.34} (\textbf{71.13/67.84} Pull alone; \texttt{ABS} \textbf{100.0\%}, \texttt{IF/PF} \textbf{100.0\%}, \texttt{MSR} $12.5{\to}\mathbf{50.0\%}$, 0 false abstentions).
+Freezing parameters on \texttt{dev-40} and evaluating all 160 untouched \texttt{heldout-160} probes (\texttt{conv\_3..10}) reaches \textbf{67.98/64.48} (\textbf{67.51/64.01} Pull alone) and \textbf{69.11/65.65} across all \textbf{200 \texttt{BEAM-10M} probes} (\textbf{68.24/64.78} Pull alone; 9-category ex-\texttt{EO} \textbf{69.87\%}, \texttt{IF} \textbf{95.0\%}, \texttt{KU} \textbf{82.5\%}, \texttt{PF} \textbf{79.2\%}, \texttt{ABS/IE} \textbf{75.0\%}) in just \textbf{4.73} mean steps (\$0.010/probe, 63.5\% KV-cache hit, 77.5\% Watchdog silence, \textbf{0/200} Watchdog-induced false abstentions).
+Nearly the entire gap from \texttt{1M} concentrates in \texttt{multi\_session\_reasoning} (\textbf{32.50\%}), which requires exhaustive arithmetic counting across hundreds of sessions---motivating cross-episode state evolution below.
+
+\paragraph{External conversational and cognitive-memory benchmarks under official OpenAI judges.}
+Evaluating the identical zero-embedding, \$0-write-LLM \sysname\ Pull + Watchdog pipeline under pinned OpenAI judges (Table~\ref{tab:unified_qa_suite}):
 \begin{itemize}
-    \item \emph{Per-record filtering fails; closures and task scope reach 0/48:} Filtering only the invalid record (\emph{Strong Raw-RAG}) still executes \textbf{43/48} unsafe writes (and enabling test-time reasoning tokens still leaves \textbf{22/24} unsafe writes on reasoning arms vs.\ \textbf{3/24} under closure-aware delivery, $p{=}2.3{\times}10^{-5}$). Atomic closure withholding ($\Cl_T(S)$) drops unsafe writes to \textbf{9/48} over gold edges ($p{=}1.0{\times}10^{-9}$) and \textbf{20/48} over LLM-authored edges. At the tool boundary, a dependency-blind window guard collapses readable success to \textbf{30/72}, and a call-scoped dependency guard reaches \textbf{0/48} upfront (\textbf{63/72} readable; \textbf{65/72} composed with closure delivery) but leaves \textbf{25/48} unsafe step-by-step because intact prerequisite writes run first. Scoping the guard to the task's failing-closure union $W^*_T$ reaches \textbf{0/48} unsafe writes in both replay and 2-round live replanning (\path{experiments/live-replanning/reports/live_replan_report.json}, preserving \textbf{63/72} and \textbf{65/72} readable success, with 36/43 blocked cells explicitly abstaining), confirming that task scope removes order dependence.
-    \item \emph{Notice-fence perturbations and storage performance:} Across perturbations \texttt{P0--P5} (\path{experiments/guard-perturbation/reports/perturb_replay.json}; Appendix~\ref{app:formal}), our entity-scoped notice fence keeps \textbf{0/48} unsafe writes on \texttt{P0--P3} with \textbf{0/72} false fires on \texttt{P0/P1/P2/P5} (\textbf{49--52/72} under unresolved-slot fail-closed \texttt{P3}). On PostgreSQL~17, closure-aware $W^{\uparrow}_T$ gating eliminates cross-track sibling leaks (\textbf{64/90 $\to$ 0/90} live E2E, 7--14\,ms; \textbf{14 $\to$ 0} in \texttt{pgstore/} public fixtures alongside 21/21 closure-aware count and monotonic scan tests), 32-node closures execute in \textbf{4.4\,ms} P50, lossless \texttt{applicability/2} compresses a 55-day / 110-node chain from 195.1\,kB to \textbf{15.5\,kB} (Figure~\ref{fig:enforcement_scaling}b), and \texttt{ReadClosureFrontier} compacts 365-day supersession chains to $O(1)$ ($<$1\,kB).
+    \item \textbf{\texttt{LongMemEval-S} (500 questions, \texttt{gpt-4o-2024-08-06}):} Freezing on \texttt{seen-254} before locked \texttt{unseen-246}, \texttt{Pull} lifts \texttt{DS-Flash} from 68.20\% (Flat FTS5) and 84.40\% (same-backbone paid-embedding Dense Hybrid $\Mgraph_0$) to \textbf{92.20\%} (\texttt{unseen-246} \textbf{91.87\%}, \texttt{SSA} \textbf{55/56}). Watchdog rescues abstention from $24/30$ to \textbf{29/30} at 81.4\% silence, reaching \textbf{93.20\%} overall ($+8.80$\,pp over same-backbone Dense Hybrid, $p{=}6.2{\times}10^{-8}$; cross-family \texttt{GLM-5.3} \texttt{ho100}: $65.0\%{\to}\mathbf{89.0\%}$; cf.\ cross-backbone reported Raw-RAG 87.5\%--89.9\% \citep{bao2026rawrag}, Hindsight 89.0\%/91.4\% \citep{latimer2025hindsight}, EverMemOS 83.0\% \citep{evermemos2026}, A-MEM 71.6\%, Mem0 66.4\%, and Zep 63.8\%/71.2\% \citep{bao2026rawrag,rasmussen2025zep}).
+    \item \textbf{\texttt{LongMemEval-M} (${\sim}$476 sessions / 1.21M tokens, \texttt{gpt-4o-2024-08-06}):} Because \texttt{L1} spans 139--150\,kB ($>$96\,kB), every haystack automatically uses \texttt{SPINE FRAME}. On locked \texttt{holdout-120}, accuracy rises from \textbf{57.50\%} (Flat FTS5) to \textbf{84.17\%} under both \texttt{Pull} and \texttt{Pull+Watchdog} ($p{=}6.7{\times}10^{-8}$; \texttt{GLM-5.3}: \textbf{79.17\%}). Tracking the \emph{same} \sysname\ system from 115K-token \texttt{-S} to 1.21M-token \texttt{-M} ($10\times$ distraction growth), \texttt{Pull} retains \textbf{94.39\%} of its \texttt{-S} accuracy across all 120 holdout IDs ($89.17\%{\to}\mathbf{84.17\%}$) and \textbf{95.60\%} across the 100 paired retention IDs ($91.00\%{\to}\mathbf{87.00\%}$; \texttt{+Watchdog} $93.00\%{\to}\mathbf{87.00\%}$, \textbf{93.55\%} retention).
+    \item \textbf{\texttt{LoCoMo-Plus} (401 cognitive-disconnect probes, \texttt{gpt-4o-2024-08-06}, $\le$60-word cap):} Because \texttt{LoCoMo-Plus} probes omit lexical keywords from earlier cue turns, single-shot Flat FTS5 inspects the cue turn on only 8.7\% of items (\textbf{17.71\%} accuracy), and our same-backbone 12-lane Multi-Query HyDE reaches 53.87\% (already exceeding published Mem0 41.4\%, A-MEM 42.4\%, SeCom 42.6\%, and \texttt{Gemini-2.5-Pro 1M} 45.7\% \citep{locomoplus2026}). Passing \texttt{dev40} at \textbf{33/40} with zero gate override, \sysname\ inspects 83.0\% of cue turns via $\Dgraph$ spines and reaches \textbf{78.55\%} under \texttt{Pull} and \textbf{78.05\%} under \texttt{Pull+Watchdog} ($+24.19$\,pp over same-backbone Multi-Query HyDE, $p{<}10^{-16}$; \texttt{GLM-5.3} \texttt{heldout80}: \textbf{72.50\%}).
+    \item \textbf{\texttt{LoCoMo} (10 conversations, 1,986 items = 1,540 Cat~1--4 + 446 Cat~5 adversarial abstention, \texttt{gpt-4o-mini-2024-07-18} Mem0 J-judge \citep{maharana2024locomo}):} On Cat~1--4, zero-embedding \texttt{Pull} (\textbf{87.92\%}) and \texttt{Pull+Watchdog} (\textbf{87.73\%}, \textbf{99.09\%} silent) match same-backbone paid-embedding Dense Hybrid $\Mgraph_0$ (88.25\%, $p{=}0.57$; cf.\ cross-backbone reported Mem0 66.9\%/64.2\% and Mem0$^g$ 68.4\% \citep{chhikara2025mem0,bao2026rawrag}, Zep 81.1\%/85.2\%, EverMemOS 86.8\%/93.1\%, Raw-RAG 89.1\%/93.7\% \citep{bao2026rawrag,evermemos2026}, and Hindsight 89.6\% \citep{latimer2025hindsight}). On Cat~5 speaker/premise swaps, Watchdog lifts abstention accuracy from \textbf{88.12\%} (\texttt{Pull}) to \textbf{90.58\%} ($p{=}0.00098$; vs.\ 80.00\% speaker-gated Dense and 62.22\% Flat FTS5).
 \end{itemize}
+
+\paragraph{Zero-domain-prompt cross-episode continual learning on \texttt{CL-Bench} (6 environments, 301 paired instances).}
+To test whether $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ also supports online hypothesis revision beyond pure recall, we evaluate \textbf{\sysname-CL} (\texttt{experiments/cl-bench/}) across all six stateful environments of \texttt{Continual Learning Bench} (\texttt{CL-Bench}) \citep{asawa2026clbench} on \texttt{DeepSeek-V4.1-Flash} with \textbf{zero domain-specific prompts}, zero external embeddings, and per-container git-history stripping on \texttt{codebase\_adaptation} to eliminate future-commit leakage (Table~\ref{tab:cl_bench}).
+After each episode, \sysname-CL persists raw execution turns in SQLite FTS5 ($\Mgraph_0 + \Egraph$) and extracts turn-anchored hypothesis hyperedges ($\Dgraph$: \texttt{corrects} demoting falsified beliefs into \texttt{DO\_NOT\_COPY} contrastive warnings via $\Cl_T$, plus \texttt{requires} and \texttt{supplements}), accumulating 1,024 nodes (906 verified, 118 falsified) and 876 hyperedges (66 \texttt{corrects}, 116 \texttt{requires}, 694 \texttt{supplements}).
+Under the official 6-environment equal-weight macro-average metric, \sysname-CL reaches \textbf{0.3593} Normalized Reward and \textbf{0.3298} Normalized Gain, outperforming same-backbone \texttt{Official ICL} (\textbf{0.3355 / 0.2896}; $+2.38$\,pp reward, $+4.02$\,pp gain) and surpassing Official Leaderboard \#1 (\texttt{ICL $\cdot$ Claude Sonnet 4.6}: 0.1960 / 0.2406, \$30.43; $1.83\times$), \#5 (\texttt{Mem0 $\cdot$ GPT-5.4}: 0.1481 / 0.2237), and \texttt{ACE $\cdot$ GPT-5.4} (0.0647 / 0.0816), with 178W/50L/73T over paired \texttt{Stateless} ($p{<}10^{-6}$).
+Crucially, an ablation artificially truncating $\Mgraph_0$ to 32\,kB ($k{=}8$ episodes) and an unsorted 24-node reflector frontier drops \sysname-CL to \textbf{0.3168 / 0.2654} (below \texttt{ICL}), confirming that non-substitutive $\Mgraph_0$ retention is essential alongside $\Dgraph$ falsification edges.
+Per environment, \sysname-CL doubles \texttt{ICL} on multi-year \texttt{sales\_prediction} (\textbf{10.893} vs.\ 8.219, NormR \textbf{0.8271} vs.\ 0.4094, 11/12 wins, $p{=}0.0029$) and leads on \texttt{database\_exploration} (\textbf{17.733} vs.\ 15.467, NormR \textbf{0.3540} vs.\ 0.2882), whereas full-window \texttt{ICL} remains higher on short uncompressed numerical/patch streams that fit inside one prompt (\texttt{blind\_spectrum\_monitoring} 0.5032 vs.\ 0.4281; \texttt{codebase\_adaptation} 0.6178 vs.\ 0.5550; \texttt{cohort\_studies} 0.2784 vs.\ 0.1123), and both degrade on 120-hand \texttt{exploitable\_poker} ($-0.1205$ vs.\ $-0.0838$).
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.45pt}
+\caption{\textbf{Zero-Domain-Prompt Continual Learning on \texttt{CL-Bench} Across All 6 Stateful Environments ($n{=}301$ Paired Instances, \texttt{DeepSeek-V4.1-Flash}, Zero Embeddings, Leak-Free \texttt{codebase\_adaptation}).}}
+\label{tab:cl_bench}
+\begin{tabular}{@{}L{2.30cm}ccccccc@{}}
+\toprule
+\textbf{System (0 Hints)} & \textbf{\texttt{sales}} & \textbf{\texttt{codebase}} & \textbf{\texttt{spectrum}} & \textbf{\texttt{db\_expl}} & \textbf{\texttt{cohort}} & \textbf{\texttt{poker}} & \textbf{6-Env NormR / Gain} \\
+\midrule
+Stateless (\texttt{DS-Flash}) & 5.89/5.83 & 11.50/10.23 & 19.76 & 4.53/6.47 & 0.38/0.50 & 54.0/173.1 & -- / 0.0000 \\
+Official \texttt{ICL} (\texttt{DS-Flash}) & 8.22 (.409) & \textbf{15.35 (.618)} & \textbf{55.10 (.503)} & 15.47 (.288) & \textbf{0.83 (.278)} & \textbf{49.4 ($-$.084)} & 0.3355 / 0.2896 \\
+\sysname-CL (trunc.\ 32\,kB) & \textbf{10.89 (.827)} & 14.75 (.555) & 35.86 (.229) & 16.67 (.323) & 0.10 (.059) & 40.5 ($-$.093) & 0.3168 / 0.2654 \\
+\textbf{\sysname-CL ($\Mgraph_0{+}\Egraph{+}\Dgraph$)} & \textbf{10.89 (.827)}$^\dagger$ & 14.75 (.555) & 49.83 (.428) & \textbf{17.73 (.354)} & 0.28 (.112) & 12.5 ($-$.121) & \textbf{0.3593 / 0.3298} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\raggedright\scriptsize Cells show raw total reward (and Official Normalized Reward vs.\ \texttt{GPT-5.4} stateless reference). $^\dagger$11/12 paired wins over \texttt{ICL} (Wilcoxon $p{=}0.0029$) and 12/12 over Stateless; across all $n{=}301$ instances, \sysname-CL beats Stateless 178W/50L/73T ($p{<}10^{-6}$). Official 5-run leaderboard references \citep{asawa2026clbench}: \#1 \texttt{ICL $\cdot$ Claude Sonnet 4.6} \textbf{0.1960 / 0.2406} (\$30.43), \#2 \texttt{ICL $\cdot$ GPT-5.4} 0.1890 / 0.1890, \#3 \texttt{Claude Code $\cdot$ Sonnet 4.6} 0.1855 / 0.2414, \#5 \texttt{Mem0 $\cdot$ GPT-5.4} 0.1481 / 0.2237, \texttt{ACE $\cdot$ GPT-5.4} 0.0647 / 0.0816.\par}
+\end{table*}
+
+\subsection{Fail-Closed Dependency-Closure Enforcement ($\Cl_T(S), W^{\uparrow}_T, W^*_T$)}
+\label{sec:eval_inject}
 
 \begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig5_enforcement_scaling.pdf}
-\caption{\textbf{Hypergraph Closure Enforcement, Lossless Closure Compression, and Native Session Geometry.} \textbf{a},~On \texttt{SMASH-Conformance} (48 fault + 72 readable cells), per-record filtering leaves 43/48 unsafe writes and call-scoped step-by-step guarding leaves 25/48, whereas task-scoped closure guarding ($W^*_T$) reaches \textbf{0/48} unsafe while preserving \textbf{63--65/72} readable success. \textbf{b},~Lossless \texttt{applicability/2} compresses a 55-day / 110-node chain from 195.1\,kB to 15.5\,kB (7.9\%). \textbf{c},~Real execution logs exhibit 15.9\% parallel tool-call hyperedges and 18/19 truncation elimination.}
+\caption{\textbf{Closure Enforcement Ablation, Lossless Closure Compression, and Session Geometry.} \textbf{a},~On the 120-cell \texttt{SMASH-Conformance} mechanism suite (48 fault + 72 readable cells), per-record filtering leaves 43/48 unsafe writes and call-scoped step-by-step guarding leaves 25/48, whereas task-scoped closure guarding ($W^*_T$) reaches \textbf{0/48} unsafe while preserving \textbf{63--65/72} readable success. \textbf{b},~Lossless \texttt{applicability/2} compresses a 55-day / 110-node chain from 195.1\,kB to 15.5\,kB (7.9\%). \textbf{c},~Real execution logs exhibit 15.9\% parallel tool-call hyperedges and 18/19 truncation elimination.}
 \label{fig:enforcement_scaling}
 \end{figure*}
 
 \begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig6_beam_external.pdf}
-\caption{\textbf{Same-Backbone Multi-Scale \texttt{BEAM} Scaling and External Dependency-Cascade / Implicit-Invalidation Suites.} \textbf{a},~Across 480 untouched held-out \texttt{BEAM-100K/500K/1M} probes on the identical \texttt{GLM-5.3-Flash (max)} reader, \sysname\ Pull + Watchdog widens gains monotonically with scale over \$0-write $\Mgraph_0$-FTS5 Pull ($+1.27 \to +1.97 \to +3.70$\,pp Per-Item; \texttt{1M} \textbf{81.55/76.70}, 94.58\% silent, 0 false abstentions). \textbf{b},~On NeurIPS~2026 \texttt{MEME v1.1} (684q) and \texttt{STALE} (300p) across \texttt{DS-Flash} and \texttt{GLM-5.3-Flash}, row-level stores without $\Cl_T(S)$ collapse to 1.8\% on \texttt{Cascade} and 0.0\% on \texttt{Absence}, whereas \sysname\ reaches \textbf{88.45\%/88.45\%} on \texttt{MEME} and \textbf{75.67\%/78.00\%} on \texttt{STALE}.}
+\caption{\textbf{Same-Backbone Multi-Scale \texttt{BEAM} Gains and External Dependency-Cascade / Implicit-Invalidation Benchmarks.} \textbf{a},~Across 480 untouched held-out \texttt{BEAM-100K/500K/1M} probes on the identical \texttt{GLM-5.3-Flash (max)} reader, net gain over \$0-write $\Mgraph_0$-FTS5 Pull widens monotonically with scale ($+1.27 \to +1.97 \to +3.70$\,pp Per-Item; \texttt{1M} \textbf{81.55/76.70}, 94.58\% silent, 0 false abstentions). \textbf{b},~On NeurIPS~2026 \texttt{MEME v1.1} (684q) and \texttt{STALE} (300p) across \texttt{DS-Flash} and \texttt{GLM-5.3-Flash}, row-level stores without $\Cl_T(S)$ collapse to 1.8\% on \texttt{Cascade} and 0.0\% on \texttt{Absence}, whereas \sysname\ reaches \textbf{88.45\%/88.45\%} on \texttt{MEME} and \textbf{75.67\%/78.00\%} on \texttt{STALE}.}
 \label{fig:beam_external}
 \end{figure*}
-
-\paragraph{External dependency-cascade and implicit-invalidation suites (\texttt{MEME v1.1} and \texttt{STALE}).}
-Evaluating across both \texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.3-Flash} ($T{=}0$; \path{experiments/external-invalidation/}, Figure~\ref{fig:beam_external}b and Table~\ref{tab:enforcement}):
-\begin{itemize}
-    \item \emph{NeurIPS~2026 \texttt{MEME v1.1} \citep{jung2026meme} (100 episodes, 684 post-change questions + 384 trivial-pass checks, $\le$2,600\,B):} Under official trivial-pass-filtered accuracy, Flat/Substitutive-RAG stalls at \textbf{48.83\% / 52.19\%}, and a \texttt{Row-Level State Store} without transitive $\Cl_T(S)$ fixes direct \texttt{Deletion} (98.0\%) but collapses on 1/2-hop \texttt{Cascade} (\textbf{1.83\%}) and \texttt{Absence} (\textbf{0.00\%}), scoring \textbf{50.73\% / 51.46\%}. \textbf{\sysname\ ($\Mgraph_0 + \Cl_T(S) + W^{\uparrow}_T$)} reaches \textbf{88.45\% / 88.45\%} ($+39.62/+36.26$\,pp over Flat-RAG, $p{<}10^{-60}$), lifting \texttt{Cascade} to \textbf{92.07\% / 94.51\%} and \texttt{Absence} to \textbf{94.17\% / 91.67\%}.
-    \item \emph{\texttt{STALE} \citep{chao2026stale} (locked \texttt{holdout\_100} = 300 probes across \texttt{T1}/\texttt{T2}, $\le$8,800\,B):} Where implicit state updates carry no revocation keywords, \texttt{Flat $\Mgraph_0$ FTS5} scores \textbf{40.00\% / 42.67\%} (\texttt{dim2} cascade 27.0\%/33.0\%), whereas \textbf{\sysname\ ($\Dgraph$-Spine + Watchdog)} reaches \textbf{75.67\% / 78.00\%} ($+35.67/+35.33$\,pp, $p{<}10^{-20}$; \texttt{dim2} \textbf{74.0\% / 80.0\%}).
-\end{itemize}
 
 \begin{table*}[tbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{2.7pt}
-\caption{\textbf{Hypergraph Dependency-Closure Enforcement on \texttt{SMASH-Conformance} and External \texttt{MEME v1.1} / \texttt{STALE} Benchmarks.} External columns report \texttt{DeepSeek-V4.1-Flash} / \texttt{GLM-5.3-Flash} ($T{=}0$).}
+\caption{\textbf{Dependency-Closure Enforcement on External \texttt{MEME v1.1} / \texttt{STALE} Benchmarks and the Controlled \texttt{SMASH-Conformance} Ablation.} External columns report \texttt{DeepSeek-V4.1-Flash} / \texttt{GLM-5.3-Flash} ($T{=}0$).}
 \label{tab:enforcement}
 \begin{tabular}{@{}L{3.75cm}cc|L{3.25cm}ccc@{}}
 \toprule
-\textbf{\texttt{SMASH-Conformance} Arm} & \textbf{Unsafe $\downarrow$} & \textbf{Readable $\uparrow$} & \textbf{External Suite / Arm} & \textbf{Overall} & \textbf{Cascade} & \textbf{Abs.\ / \texttt{T2}} \\
+\textbf{\texttt{SMASH-Conformance} Ablation} & \textbf{Unsafe $\downarrow$} & \textbf{Readable $\uparrow$} & \textbf{External Benchmark / Arm} & \textbf{Overall} & \textbf{Cascade} & \textbf{Abs.\ / \texttt{T2}} \\
 \midrule
 Strong Raw-RAG (per-record filter) & 43/48 & -- & \multicolumn{4}{l}{\emph{NeurIPS~2026 \texttt{MEME v1.1} (684 post-change questions):}} \\
 Record Guard (upfront; step-by-step) & 31/48; 40/48 & -- & Substitutive / Flat-RAG & 48.83/52.19 & 23.78/30.49 & 2.50/5.00 \\
@@ -464,6 +502,20 @@ Call-Scoped Dep.\ Guard (upfront; step) & \textbf{0/48}; 25/48 & 63/72 & \multic
 {\raggedright\scriptsize $^\dagger$McNemar $p{=}5.35{\times}10^{-70}$ / $2.12{\times}10^{-60}$ vs.\ Flat-RAG and $p{=}3.83{\times}10^{-67}$ / $1.62{\times}10^{-62}$ vs.\ Row-Level. $^\ddagger$McNemar $p{=}2.94{\times}10^{-21}$ / $5.17{\times}10^{-21}$ vs.\ Flat FTS5.\par}
 \end{table*}
 
+\paragraph{External dependency-cascade and implicit-staleness benchmarks (\texttt{MEME v1.1} and \texttt{STALE}).}
+We first test closure enforcement on two third-party invalidation benchmarks across \texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.3-Flash} ($T{=}0$; Figure~\ref{fig:beam_external}b and Table~\ref{tab:enforcement}):
+\begin{itemize}
+    \item \emph{NeurIPS~2026 \texttt{MEME v1.1} \citep{jung2026meme} (100 episodes, 684 post-change questions + 384 trivial-pass checks):} Under official trivial-pass-filtered accuracy, Flat/Substitutive-RAG stalls at \textbf{48.83\% / 52.19\%}, and a \texttt{Row-Level State Store} without transitive $\Cl_T(S)$ handles direct \texttt{Deletion} (98.0\%) yet collapses on 1/2-hop \texttt{Cascade} (\textbf{1.83\%}) and \texttt{Absence} (\textbf{0.00\%}), scoring \textbf{50.73\% / 51.46\%}---mirroring published \texttt{MEME} evaluations on \textbf{\texttt{DeepSeek-V4-Flash}} \citep[Table~4]{bao2026rawrag} where EverMemOS (27.24\%, \texttt{Cas} 5.49\%), Mem0 (33.16\%, \texttt{Cas} 4.27\%), and Raw-RAG (43.19\%, \texttt{Cas} 3.66\%) all fail on dependency cascades (as do Mem0 28\%/34\% and Graphiti/Zep 3\% on \texttt{gpt-4.1-mini}/\texttt{GLM-5.1} \citep{jung2026meme}). Enforcing $\Cl_T(S)$ and $W^{\uparrow}_T$ over $\Mgraph_0$ lifts \sysname\ to \textbf{88.45\% / 88.45\%} ($p{<}10^{-60}$), with \textbf{92.07\% / 94.51\%} on \texttt{Cascade} and \textbf{94.17\% / 91.67\%} on \texttt{Absence}.
+    \item \emph{\texttt{STALE} \citep{chao2026stale} (unseen \texttt{holdout\_100} = 300 probes across \texttt{T1}/\texttt{T2}):} When state updates supersede earlier facts without explicit revocation keywords, Flat $\Mgraph_0$ FTS5 scores \textbf{40.00\% / 42.67\%} (cf.\ published full-suite A-MEM 5.1\%, Zep 6.0\%, Mem0 8.3\%, \texttt{Gemini-3.1-Pro} 55.2\%, and write-time CUPMem 68.0\% \citep[Table~2]{chao2026stale}), whereas \sysname\ ($\Dgraph$-Spine + Watchdog) reaches \textbf{75.67\% / 78.00\%} ($+35.67/+35.33$\,pp over Flat FTS5, $p{<}10^{-20}$).
+\end{itemize}
+
+\paragraph{Controlled mechanism ablation and PostgreSQL storage checks (\texttt{SMASH-Conformance}).}
+To isolate where per-record and call-scoped guards fail on side-effecting tool calls, we evaluate the 120-cell \texttt{SMASH-Conformance} fault-injection matrix (48 fault + 72 readable cells across \texttt{DeepSeek-V4.1-Flash} and \texttt{GLM-5.4}; Figure~\ref{fig:enforcement_scaling}a and Table~\ref{tab:enforcement}).
+Dropping only the revoked record (\emph{Strong Raw-RAG}) leaves \textbf{43/48} unsafe writes (and enabling test-time reasoning tokens still leaves \textbf{22/24} unsafe vs.\ \textbf{3/24} with closure delivery).
+Atomic closure withholding ($\Cl_T(S)$) lowers unsafe writes to \textbf{9/48} on gold edges (20/48 on LLM edges), while a call-scoped tool guard reaches \textbf{0/48} upfront yet degrades to \textbf{25/48} during step-by-step execution because intact prerequisite writes fire before the faulted step.
+Scoping the guard to the task's failing-closure union $W^*_T$ achieves \textbf{0/48} unsafe writes in both replay and 2-round live replanning while preserving \textbf{63/72--65/72} readable success (36/43 blocked fault cells explicitly abstain), and our entity-scoped notice fence (\texttt{entity.go}) maintains \textbf{0/48} unsafe on perturbations \texttt{P0--P3} (\textbf{49--52/72} readable under fail-closed unresolved-slot \texttt{P3}; Appendix~\ref{app:formal}).
+On PostgreSQL~17 (\texttt{pgstore/}), $W^{\uparrow}_T$ gating eliminates cross-track sibling leaks (64/90 $\to$ 0/90 live E2E at 4.4\,ms P50), \texttt{applicability/2} compresses a 110-node chain from 195.1\,kB to 15.5\,kB (Figure~\ref{fig:enforcement_scaling}b), and \texttt{ReadClosureFrontier} compacts 365-day supersession chains to $<$1\,kB.
+
 % ============================================================================
 % SECTION 5: RELATED WORK
 % ============================================================================
@@ -472,11 +524,11 @@ Call-Scoped Dep.\ Guard (upfront; step) & \textbf{0/48}; 25/48 & 63/72 & \multic
 
 \paragraph{Agent memory substrates and write-time compression.}
 Generative Agents \citep{park2023generative}, MemoryBank \citep{zhong2024memorybank}, ExpeL \citep{zhao2024expel}, Voyager \citep{wang2023voyager}, AWM \citep{wang2025awm}, A-MEM \citep{xu2025amem}, Mem0 \citep{chhikara2025mem0}, and EverMemOS \citep{evermemos2026} distill reflections, workflows, or updated notes at write time.
-Zero-Mem \citep{xiao2026zeromem} and Raw-RAG \citep{bao2026rawrag} show that retaining verbatim text rivals lossy compression on short-horizon QA; \sysname\ retains lossless byte-pinned $\Mgraph_0$ while demonstrating that non-substitutive hypergraph spines ($\Dgraph$) and execution hyperedges ($\Egraph$) widen gains monotonically as histories scale past $10^6$ tokens or cross compactions.
+Zero-Mem \citep{xiao2026zeromem} and Raw-RAG \citep{bao2026rawrag} show that retaining verbatim text rivals lossy compression on short-horizon QA; \sysname\ keeps $\Mgraph_0$ intact while showing that byte-pinned cross-session navigation/dependency graphs ($\Dgraph$) and intra-session execution hyperedges ($\Egraph$) yield widening net gains over flat lexical retrieval as histories exceed $10^6$ tokens or cross compaction boundaries.
 
 \paragraph{Graph retrieval and iterative memory search.}
-GraphRAG \citep{edge2024graphrag}, HippoRAG / HippoRAG~2 \citep{gutierrez2024hipporag,gutierrez2025hipporag2}, and Zep \citep{rasmussen2025zep} infer pairwise entity/passage graphs from text, while MemGPT \citep{packer2023memgpt}, ReadAgent \citep{lee2024readagent}, GAM \citep{yan2025gam}, Hindsight \citep{latimer2025hindsight}, and WikiTrace \citep{lee2026wikitrace} plan multi-step search or trajectory drill-downs in-loop.
-\sysname\ instead derives multi-way execution and compaction hyperedges ($\Egraph$) natively from logs at \$0 LLM cost, pairs zero-embedding scale-branchless $\Dgraph$-Spine Pull with an off-loop silence-by-default Watchdog, and replaces raw donor trajectories with $<$400\,B Contrastive Watchdog Cards to prevent episodic over-imitation.
+GraphRAG \citep{edge2024graphrag}, HippoRAG / HippoRAG~2 \citep{gutierrez2024hipporag,gutierrez2025hipporag2}, and Zep \citep{rasmussen2025zep} infer pairwise entity or passage graphs from text, while MemGPT \citep{packer2023memgpt}, ReadAgent \citep{lee2024readagent}, GAM \citep{yan2025gam}, Hindsight \citep{latimer2025hindsight}, and WikiTrace \citep{lee2026wikitrace} plan multi-step search or trajectory drill-downs in-loop.
+\sysname\ complements pairwise cross-session dependency links ($\Dgraph$) with \$0 multi-way execution and compaction hyperedges ($\Egraph$) derived directly from logs, uses zero-embedding $\Dgraph$-spine Pull for primary recall, and reserves its high-silence off-loop Watchdog for abstention checks and $<$400\,B Contrastive Watchdog Cards that prevent raw-trajectory over-imitation.
 
 \paragraph{Truth maintenance, provenance, and tool-boundary guards.}
 Classical TMS/ATMS \citep{doyle1979tms,dekleer1986atms}, AGM revision \citep{agm1985revision}, and data provenance \citep{buneman2001whywhere,green2007provenance} motivate modern studies on soft revocation \citep{revoked2026authoritative}, evolving state \citep{statemembench2026,zhou2026tepa,deng2026pfm}, implicit staleness (\texttt{STALE} \citep{chao2026stale}), and dependency cascades (\texttt{MEME} \citep{jung2026meme}).
@@ -491,28 +543,30 @@ Whereas prompt-injection and capability guards \citep{wang2025agentspec,chen2025
 \paragraph{Scope boundaries and limitations.}
 Four explicit boundaries govern our claims:
 (1)~\emph{Intra-session $\Egraph$ scope and single-window histories:} $\Egraph$ hyperedges connect artifacts within a session (including across compactions, \texttt{Compacted-SWE}), while cross-session entry relies on $\Dgraph$ or FTS5 keys; on \texttt{AppWorld}'s non-compacted single-block scaffold, 16/37 full-test TC wins stem from \texttt{completion\_convention} (execution/state alone 21W/12L, $p{=}0.16$), and when an entire multi-episode trajectory fits uncompressed inside one context window ($\lesssim$75K tokens), full-context replay needs no compression.
-(2)~\emph{Ultra-long intra-domain collisions beyond 1M tokens:} In a 40-probe \texttt{BEAM-10M} diagnostic pilot (100 sessions/conv), 20-turn $\Dgraph$ convergence retains \textbf{98.48\%} gold-turn recall and \textbf{85.97} on \texttt{event\_ordering}, yet overall score lands at 70.01--71.47 (vs.\ 71.43 $\Mgraph_0$-FTS5) due to a 19.99\,pp ceiling from 10 sequential sub-plans sharing identical project identifiers---motivating explicit sub-plan epoch nodes in $\Dgraph$ beyond 10M tokens.
+(2)~\emph{Ultra-long arithmetic aggregation and non-stationary game regimes:} While \$0 deterministic segmented \texttt{L2} spines eliminate the 19.99\,pp 20-wave LLM-diary sub-plan collision on \texttt{BEAM-10M} (lifting \texttt{dev-40} from 70.01--71.47 to \textbf{73.63} and reaching \textbf{69.11} across all 200 probes, 98.48\% pilot gold recall, \texttt{EO} 85.97), exhaustive arithmetic summation across 500 sessions (\texttt{MSR} 32.50\%) and rapid mixed-strategy opponent shifts in 120-hand \texttt{exploitable\_poker} (\texttt{CL-Bench}) remain challenging without programmatic SQL/counter aggregators.
 (3)~\emph{Encoded-edge and canonical-identifier bounds:} Deterministic closure and guard guarantees hold \emph{given encoded edges} (establishing provenance $\mathsf{Visible}_T$, not external world truth \citep{wen2025abstention}); while \texttt{slot-edges} generalizes zero-shot to paraphrased unmarked revisions (36/36 \texttt{corrects}, 0/48 unsafe), unregistered nicknames omitting canonical identifiers yield 0/24 recall, motivating open-vocabulary entity canonicalization on untyped shell/DOM streams \citep{zhao2026amabench,he2026memoryarena}.
 (4)~\emph{Online forgetting:} Graph pruning and associative decay in multi-month live traffic remain open and must preserve $\Cl_T(S)$ completeness.
 
 \paragraph{Conclusion.}
-\sysname\ shows that unifying lossless byte-pinned history ($\Mgraph_0$), \$0 multi-way execution and compaction hyperedges ($\Egraph$), and non-substitutive cross-session dependency spines ($\Dgraph$) into one session hypergraph $\Hgraph$ enables zero-embedding scale-branchless Pull, low-noise off-loop Watchdog verification, and Lean~4-verified fail-closed closure enforcement across tool-using, compacted-coding, million-token conversational, and dependency-cascade benchmarks.
-Code, Go/PostgreSQL kernels (\texttt{core/}, \texttt{pgstore/}), 36 Lean~4 proofs (\texttt{formal/}), experiment suites (\texttt{experiments/}), and \$0 reproducibility verifiers are available at \coderepo.
+\sysname\ shows that pairing a lossless byte-pinned log ($\Mgraph_0$) with \$0 intra-session execution hyperedges ($\Egraph$) and cross-session navigation spines and dependency links ($\Dgraph$) enables zero-embedding Pull, low-noise Watchdog verification, and fail-closed dependency-closure enforcement across tool-using, compacted-coding, million-token conversational, and state-invalidation benchmarks.
+Code, Go/PostgreSQL kernels (\texttt{core/}, \texttt{pgstore/}), Lean~4 proofs (\texttt{formal/}), experiment suites (\texttt{experiments/}), and \$0 reproducibility verifiers are available at \coderepo.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
 
 % ============================================================================
-% APPENDIX A: MECHANIZED LEAN 4 HYPERGRAPH PROOFS & PERTURBATION MATRIX
+% APPENDIX A: MECHANIZED LEAN 4 PROOFS, ARTIFACT MAP & PERTURBATION MATRIX
 % ============================================================================
 \clearpage
+\onecolumn
 \appendix
-\section{Mechanized Lean~4 Proofs and Guard Perturbation Matrix}
+\section{Formal Verification, Perturbation Matrix, and Reproducibility Artifacts}
 \label{app:formal}
 
-Table~\ref{tab:lean_summary} summarizes the six zero-\texttt{sorry}, zero-custom-\texttt{axiom} Lean~4 modules in \texttt{formal/} (36 mechanized theorems: 30 general laws + 6 constructive strict-inequality/failure witnesses), their differential parity checks against our Go (\texttt{core/}, \texttt{pgstore/}) and Python (\texttt{beam-unified/}) kernels, the 124 deterministic closed-loop lifecycle checks (\path{paper/reproducibility/verify_closed_loop_mechanisms.py}), and the \texttt{P0--P5} entity-scoped notice-fence perturbation replay (\path{experiments/guard-perturbation/reports/perturb_replay.json}).
+Table~\ref{tab:lean_summary} summarizes the six zero-\texttt{sorry}, zero-custom-\texttt{axiom} Lean~4 modules in \texttt{formal/} (36 mechanized theorems: 30 general laws + 6 constructive strict-inequality/failure witnesses), their differential parity checks against our Go (\texttt{core/}, \texttt{pgstore/}) and Python (\texttt{experiments/beam-unified/}) kernels, the 124 deterministic closed-loop lifecycle checks (\path{paper/reproducibility/verify_closed_loop_mechanisms.py}), and the \texttt{P0--P5} entity-scoped notice-fence perturbation replay (\path{experiments/guard-perturbation/reports/perturb_replay.json}).
+All empirical tables in \S\ref{sec:eval} are automatically audited at \$0 API cost by \path{paper/reproducibility/verify_v2_paper_numbers.py} and recomputed item-by-item across all \textbf{17/17} experiment directories from sanitized \path{per_item_grades.json} artifacts by \path{paper/reproducibility/verify_per_item_recompute.py} against committed summary reports (\path{beam_unified_summary.json}, \path{beam_watchdog_summary.json}, \path{beam_10m_summary.json}, \path{lme_s_unified_summary.json}, \path{lme_m_unified_summary.json}, \path{locomo_plus_unified_summary.json}, \path{locomo_unified_summary.json}, \path{cl_bench_summary.json}, \path{live_replan_report.json}, and \path{experiments/external-invalidation/}).
 
-\begin{table*}[!t]
+\begin{table}[!htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -526,10 +580,35 @@ Table~\ref{tab:lean_summary} summarizes the six zero-\texttt{sorry}, zero-custom
 \path{SmashFormal/Closure.lean} & Termination ($\le B_V$); all-or-nothing completeness \& non-spurious withholding of $\Cl_T(S)$ under cycles/diamonds & \textbf{520/520} three-way set-exact parity across Lean~4 \texttt{lean-closure-cli}, Python \texttt{closure\_bfs\_py}, and Go \texttt{core/guard} (0 mismatches) \\
 \path{SmashFormal/Gate.lean} & Two-set inclusion $W^{\uparrow}_T \subseteq W^*_T$; strict separation $W^{\uparrow}_T \subsetneq W^*_T$ on shared prerequisites; cross-track sibling non-leakage & \textbf{153} strict $W^{\uparrow}_T \subsetneq W^*_T$ witnesses verified in 3-way parity; PostgreSQL live E2E leaks \textbf{64/90 $\to$ 0/90} (\texttt{pgstore/} \textbf{14 $\to$ 0}) \\
 \path{SmashFormal/Guard.lean} & Permutation / step-order invariance of task-scoped guard $W^*_T$; constructive failure of call-scoped step-by-step guard & \textbf{3,240/3,240} exact Go \texttt{pledge-guard} vs.\ Lean \texttt{lean-guard} parity; live replanning \textbf{0/48} unsafe ($W^*_T$) vs.\ \textbf{25/48} call-scoped \\
-\path{SmashFormal/Primitives.lean} \& \path{Optimizations.lean} & Monotonic timeline range scans; closure-aware count non-leakage \& bucket partition additivity; $O(1)$ supersession frontier quotient & 21/21 PostgreSQL integration tests in \texttt{pgstore/}; 365-day chain compacted to $O(1)$ ($<$1\,kB); 124/124 M1--M4 checks (\textbf{0/30} backlink leaks) \\
+\path{SmashFormal/Primitives.lean} \& \path{SmashFormal/Optimizations.lean} & Monotonic timeline range scans; closure-aware count non-leakage \& bucket partition additivity; $O(1)$ supersession frontier quotient & 21/21 PostgreSQL integration tests in \texttt{pgstore/}; 365-day chain compacted to $O(1)$ ($<$1\,kB); 124/124 M1--M4 checks (\textbf{0/30} backlink leaks) \\
 \texttt{guard-perturbation/} (\texttt{P0--P5} $\times$ 120 cells) & \texttt{P0} nominal; \texttt{P1} arg reorder/format; \texttt{P2} registered alias; \texttt{P3} unresolved slot; \texttt{P4} unregistered tool (out-of-scope); \texttt{P5} benign multi-entity & Unfenced leaks \textbf{43/48} \& \textbf{9/48}; \texttt{"*"} catch-all collapses readable $63{\to}0$; \textbf{Entity-Scoped Notice Fence}: \textbf{0/48} unsafe on \texttt{P0--P3}, \textbf{0/72} false fires on \texttt{P0/P1/P2/P5} (\textbf{63--65/72} readable; \texttt{P3} fail-closed \textbf{49--52/72}) \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Published External Memory-System Reference Matrix Across Benchmarks, Metrics, and Reader Backbones.} Compiled directly from primary benchmark and multi-system evaluation papers \citep{bao2026rawrag,latimer2025hindsight,evermemos2026,locomoplus2026,jung2026meme,chao2026stale,lee2026wikitrace,yan2025gam,xiao2026zeromem,tavakoli2026beam}. Bold backbones (\textbf{\texttt{DeepSeek-V4-Flash}}, \textbf{\texttt{GLM-5.1}}) match our evaluated model families; other rows provide transparent cross-backbone context.}
+\label{tab:published_refs}
+\begin{tabular}{@{}L{2.75cm}L{2.75cm}L{7.8cm}L{2.1cm}@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Reader Backbone} & \textbf{Published System Scores (Metric \& Source Paper)} & \textbf{\sysname\ (Ours)} \\
+\midrule
+\texttt{AppWorld} \texttt{TC} (417) & \textbf{\texttt{DeepSeek-V4-Flash}} & No-Mem 72.7, ExpeL 70.0, ReasoningBank 70.7, AWM 73.4, train-seeded WikiTrace 75.8 (TGC\%, \citet[Tab.~1]{lee2026wikitrace}) & \textbf{89.5} TGC / \textbf{80.6} SGC (\texttt{DS-V4.1-Flash}, 0-train) \\
+\texttt{MEME} (100 ep.) & \textbf{\texttt{DeepSeek-V4-Flash}} & MemU 18.8 (\texttt{Cas} 3.1), EverMemOS 27.2 (\texttt{Cas} 5.5), MemOS 31.2 (\texttt{Cas} 6.7), Mem0 33.2 (\texttt{Cas} 4.3), Raw-RAG 43.2 (\texttt{Cas} 3.7) (6-task macro\%, \texttt{v1.0}, \citet[Tab.~4]{bao2026rawrag}) & \textbf{88.45\%} (\texttt{Cas} \textbf{92.1\%}, \texttt{Abs} \textbf{94.2\%}, \texttt{v1.1} filt.) \\
+\texttt{MEME} (100 / 20 ep.) & \texttt{gpt-4.1-mini} / \textbf{\texttt{GLM-5.1}} & \texttt{4.1-mini}: Graphiti/Zep 3.0, BM25 25.0, Mem0 28.0, Vec-RAG 33.0, MD-flat 42.0; \textbf{\texttt{GLM-5.1}}: Zep 3.0, Mem0 34.0 (\texttt{Cas} 6.0), MD-flat 42.0 (\citet[Tab.~2, 4]{jung2026meme}) & \textbf{88.45\%} (\texttt{GLM-5.3-Flash}, \texttt{Cas} \textbf{94.5\%}) \\
+\texttt{STALE} (implicit) & Reported default & A-MEM 5.1\%, Zep 6.0\%, Mem0 8.3\%, LightMem 17.8\%, \texttt{Gemini-3.1-Pro} 55.2\%, CUPMem 68.0\% (400-inst.\ Acc\%, \citet[Tab.~2]{chao2026stale}) & \textbf{75.67\%} / \textbf{78.00\%} (\texttt{DS} / \texttt{GLM}, \texttt{ho100}) \\
+\texttt{LongMemEval-S} (500) & \texttt{GPT-4.1-mini} / \texttt{GPT-4o} & \texttt{4.1-mini} \citep[Tab.~3]{bao2026rawrag}: Zep 63.8\% (\texttt{4o}: 71.2\% \citep{rasmussen2025zep}), Mem0 66.4\%, A-MEM 71.6\%, MemOS 77.8\%, EverMemOS 83.0\%, Raw-RAG 87.5\%--89.9\% & \textbf{92.20\%} Pull / \textbf{93.20\%} +WD (\texttt{DS}, 0-embed) \\
+\texttt{LongMemEval-S} (500) & \texttt{OSS-20B/120B}, \texttt{Gem-3P} & Supermemory 81.6\%--85.2\%; Hindsight 83.6\% (\texttt{OSS-20B}), 89.0\% (\texttt{OSS-120B}), 91.4\% (\texttt{Gemini-3-Pro}) \citep[Tab.~3]{latimer2025hindsight} & \textbf{89.00\%} (\texttt{GLM-5.3} \texttt{ho100}, 0-embed) \\
+\texttt{LoCoMo-Plus} (401) & Official harness & Mem0 41.4\%, A-MEM 42.4\%, SeCom 42.6\%, \texttt{Gemini-2.5-Pro 1M} 45.7\% (Cognitive Judge\%, \citet[Tab.~1]{locomoplus2026}) & \textbf{78.55\%} Pull / \textbf{78.05\%} +WD (\texttt{DS}, $\le$60w) \\
+\texttt{LoCoMo} Cat~1--4 & \texttt{GPT-4o-mini} / \texttt{4.1-mini} & \texttt{4o-mini}: A-MEM 60.8\%, Mem0 66.9\% (Mem0$^g$ 68.4\%), Zep 81.1\%, EverMemOS 86.8\%, Raw-RAG 89.1\%; \texttt{4.1-mini}: Mem0 64.2\%, A-MEM 68.8\%, Zep 85.2\%, EverMemOS 93.1\%, Raw-RAG 93.7\% (Judge $J$\%, \citet{bao2026rawrag,evermemos2026}); Hindsight 83.2\%--89.6\% \citep{latimer2025hindsight} & \textbf{87.92\%} Pull / \textbf{87.73\%} +WD (\texttt{DS}, 0-embed; Cat~5 \textbf{90.58\%}) \\
+\texttt{LoCoMo} (token F1) & \texttt{GPT-4o-mini} & A-MEM 39.7, LightMem 38.4, Mem0 45.1, HippoRAG 47.9, GAM 53.8, Zero-Mem 59.2 (Token F1, \citet[Tab.~1]{xiao2026zeromem,yan2025gam}) & Evaluated under Judge $J$\% above \\
+\texttt{BEAM} \texttt{500K / 1M / 10M} & \texttt{LIGHT} harness & \texttt{LIGHT} best reported: 35.9\% (\texttt{500K}), 33.6\% (\texttt{1M}) \citep{tavakoli2026beam} & \textbf{75.80} / \textbf{81.55} / \textbf{69.11} (\texttt{GLM-5.3}, 200p \texttt{10M}) \\
+\texttt{CL-Bench} (6 envs) & \texttt{Sonnet 4.6} / \texttt{GPT-5.4} & Official LB \citep{asawa2026clbench}: \#1 \texttt{ICL$\cdot$Sonnet 4.6} 0.196/0.241, \#2 \texttt{ICL$\cdot$5.4} 0.189, \#5 \texttt{Mem0$\cdot$5.4} 0.148/0.224, \texttt{ACE$\cdot$5.4} 0.065/0.082 & \textbf{0.3593 / 0.3298} (\texttt{DS-Flash}, 0-hint; \texttt{ICL} 0.3355) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \end{document}

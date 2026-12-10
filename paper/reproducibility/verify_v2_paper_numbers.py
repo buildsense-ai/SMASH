@@ -64,6 +64,15 @@ def main() -> int:
 
     v.check("hygiene:no_pending_macro_en", "\\pending" not in en_tex and "PENDING EXPERIMENT" not in en_tex)
     v.check("hygiene:no_pending_macro_zh", "\\pending" not in zh_tex and "待补实验" not in zh_tex)
+    v.check(
+        "hygiene:no_markdown_backticks_en_zh",
+        re.search(r"(?<!`)`[^`'\n]+`", en_tex) is None and re.search(r"(?<!`)`[^`'\n]+`", zh_tex) is None,
+    )
+    en_abs = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", en_tex, re.S)
+    en_abs_clean = re.sub(r"\\[a-zA-Z]+\{([^}]*)\}", r"\1", en_abs.group(1) if en_abs else "")
+    en_abs_clean = re.sub(r"\\[a-zA-Z]+|[$%{}]", " ", en_abs_clean)
+    en_abs_words = len(en_abs_clean.split())
+    v.check("hygiene:abstract_under_250_words_en", 120 <= en_abs_words <= 240, f"words={en_abs_words}")
     v.check("hygiene:authors_en", all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang"]))
     v.check("hygiene:authors_zh", all(a in zh_tex for a in ["林益", "李冠烨", "朱汉元", "方快"]))
     v.check(
@@ -167,7 +176,14 @@ def main() -> int:
         and v.close(chg_ho["arms"]["arm0_summary"]["combined_loc_f1_pct"], 39.96, 0.01)
         and v.close(chg_ho["paired_comparisons"]["arm3_vs_arm0_summary"]["strict_clean_pass_mcnemar_p"], 0.0347, 1e-4)
         and chg_ho["arms"]["arm3_smash_hypergraph_contrastive"]["card_telemetry"]["all_quotes_verified"] is True
-        and all(tok in en_tex and tok in zh_tex for tok in ["Compacted-SWE", "60/60", "63.59", "49.28", "39.96", "0.0347"]),
+        and v.close(chg["heldout_50_by_model"]["zai/glm-5.3-flash"]["arms"]["arm1_unisolated_window"]["file_f1_pct"], 60.28, 0.01)
+        and v.close(chg["heldout_50_by_model"]["zai/glm-5.3-flash"]["arms"]["arm3_smash_hypergraph_contrastive"]["file_f1_pct"], 66.87, 0.01)
+        and v.close(chg["heldout_50_by_model"]["zai/glm-5.3-flash"]["arms"]["arm1_unisolated_window"]["strict_clean_pass_pct"], 54.0, 0.01)
+        and v.close(chg["heldout_50_by_model"]["zai/glm-5.3-flash"]["arms"]["arm3_smash_hypergraph_contrastive"]["strict_clean_pass_pct"], 62.0, 0.01)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["Compacted-SWE", "60/60", "63.59", "49.28", "39.96", "0.0347", "60.3$\\to$\\textbf{66.9}", "54$\\to$\\textbf{62\\%}", "0$\\to$\\textbf{60/60}"]
+        ),
     )
 
     stress = load_json("experiments/appworld-stage1/reports/stage1b_stress_test.json")
@@ -225,16 +241,22 @@ def main() -> int:
         and all(tok in en_tex and tok in zh_tex for tok in ["20/24", "83.33", "10/12", "0.0215", "0/24"]),
     )
 
-    # 4. Pillar 3: Cross-Session Hypergraph Pull & Watchdog Scaling (BEAM, LongMemEval-S/M, LoCoMo-Plus, LoCoMo)
+    # 4. Pillar 3: Cross-Session Hypergraph Pull & Watchdog Scaling (BEAM, LongMemEval-S/M, LoCoMo-Plus, LoCoMo, CL-Bench)
+    bu = load_json("experiments/beam-unified/reports/beam_unified_summary.json")
     v.check(
         "beam_unified_pull:package_and_en_zh_numbers",
         (ROOT / "experiments/beam-unified/unified_core.py").exists()
         and (ROOT / "experiments/beam-unified/unified_pull.py").exists()
         and (ROOT / "experiments/beam-unified/test_unified.py").exists()
+        and bu["go_main_sha256_ok"] is True
+        and v.close(bu["pooled_virgin_480"]["arms"]["smash_pull_glm"]["per_item"], 79.94, 0.01)
+        and v.close(bu["pooled_virgin_480"]["arms"]["smash_pull_plus_watchdog_glm"]["per_item"], 80.15, 0.01)
+        and v.close(bu["pilot_10m_40"]["write_time_diary_recall"]["overall_gold_coverage_pct"], 98.48, 0.01)
         and all(
             tok in en_tex and tok in zh_tex
             for tok in [
                 "experiments/beam-unified/",
+                "beam_unified_summary.json",
                 "80.49",
                 "77.65",
                 "75.80",
@@ -251,6 +273,55 @@ def main() -> int:
                 "19.99",
             ]
         ),
+    )
+
+    b10 = load_json("experiments/beam-10m/reports/beam_10m_summary.json")
+    v.check(
+        "beam_10m:200p_zero_collision_det_spine",
+        b10["write_time_llm_cost_usd"] == 0.0
+        and b10["external_embeddings"] == 0
+        and v.close(b10["dev_40"]["arms"]["smash_det_pull"]["per_item_mean"], 71.13, 0.02)
+        and v.close(b10["dev_40"]["arms"]["smash_det_pull_plus_watchdog"]["per_item_mean"], 73.63, 0.02)
+        and v.close(b10["dev_40"]["arms"]["smash_det_pull_plus_watchdog"]["official_per_item_mean"], 70.34, 0.02)
+        and b10["dev_40"]["arms"]["smash_det_pull_plus_watchdog"]["false_abstention_count"] == 0
+        and v.close(b10["heldout_160"]["arms"]["smash_det_pull_plus_watchdog"]["per_item_mean"], 67.98, 0.02)
+        and v.close(b10["heldout_160"]["arms"]["smash_det_pull_plus_watchdog"]["official_per_item_mean"], 64.48, 0.02)
+        and v.close(b10["full_200"]["arms"]["smash_det_pull"]["per_item_mean"], 68.24, 0.02)
+        and v.close(b10["full_200"]["arms"]["smash_det_pull_plus_watchdog"]["per_item_mean"], 69.11, 0.02)
+        and v.close(b10["full_200"]["arms"]["smash_det_pull_plus_watchdog"]["official_per_item_mean"], 65.65, 0.02)
+        and b10["full_200"]["watchdog_stats"]["watchdog_induced_false_abstention_count"] == 0
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["beam_10m_summary.json", "73.63", "70.34", "67.98", "68.24", "69.11", "65.65", "32.50"]
+        ),
+    )
+
+    clb = load_json("experiments/cl-bench/reports/cl_bench_summary.json")
+    clb_sys = {s["system"]: s for s in clb["systems"]}
+    v.check(
+        "cl_bench:6env_zero_domain_prompt_hypergraph",
+        clb_sys["smash_cl"]["tasks_included"] == 6
+        and clb_sys["icl"]["tasks_included"] == 6
+        and v.close(clb_sys["smash_cl"]["normalized_reward_mean"], 0.35932, 1e-4)
+        and v.close(clb_sys["smash_cl"]["normalized_gain_mean"], 0.32980, 1e-4)
+        and v.close(clb_sys["icl"]["normalized_reward_mean"], 0.33554, 1e-4)
+        and v.close(clb_sys["icl"]["normalized_gain_mean"], 0.28957, 1e-4)
+        and v.close(clb_sys["smash_cl"]["per_task"]["sales_prediction"]["mean_total_reward"], 10.8928, 1e-3)
+        and v.close(clb_sys["smash_cl"]["per_task"]["sales_prediction"]["normalized_reward"], 0.82707, 1e-4)
+        and v.close(clb_sys["smash_cl"]["per_task"]["database_exploration"]["mean_total_reward"], 17.7333, 1e-3)
+        and v.close(clb_sys["smash_cl"]["per_task"]["codebase_adaptation"]["mean_total_reward"], 14.75, 1e-3)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["cl_bench_summary.json", "0.3593", "0.3298", "0.3355", "0.2896", "0.1960", "10.89", "17.73"]
+        ),
+    )
+
+    per_item_files = sorted((ROOT / "experiments").glob("*/reports/per_item_grades.json"))
+    v.check(
+        "per_item_recompute:all_17_suites_closed",
+        len(per_item_files) == 17
+        and (ROOT / "paper/reproducibility/verify_per_item_recompute.py").exists()
+        and all(tok in en_tex and tok in zh_tex for tok in ["verify_per_item_recompute.py", "17/17"]),
     )
 
     bw = load_json("experiments/beam-watchdog/reports/beam_watchdog_summary.json")
@@ -322,8 +393,13 @@ def main() -> int:
         and v.close(lme_m_glm["smash_pull_watchdog"]["accuracy"], 0.7917, 1e-4)
         and v.close(lme_m_ret["flat_m0_fts5_16k_ds_vs_lme_s_e2_ds_100"]["retention_ratio"], 0.6824, 1e-4)
         and v.close(lme_m_ret["smash_pull_watchdog_ds_vs_lme_s_e2_ds_100"]["lme_m_acc"], 0.87, 1e-4)
-        and v.close(lme_m_ret["smash_pull_watchdog_ds_vs_lme_s_e2_ds_100"]["retention_ratio"], 1.0235, 1e-4)
-        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_unified_summary.json", "84.17", "57.50", "79.17", "102.35", "68.24"]),
+        and v.close(lme_m_ret["smash_pull_watchdog_ds_vs_lme_s_e2_ds_100"]["lme_s_acc"], 0.85, 1e-4)
+        and "102.35" not in en_tex
+        and "102.35" not in zh_tex
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["lme_m_unified_summary.json", "84.17", "57.50", "79.17", "87.00", "94.39", "95.60", "93.55"]
+        ),
     )
 
     lp_u = load_json("experiments/locomo-plus-unified/reports/locomo_plus_unified_summary.json")

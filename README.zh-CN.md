@@ -9,7 +9,7 @@
 **SMASH** 在共享字节锚接口之上，将多会话历史统一建模为一张**非替代会话超图** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$：
 
 1. **构造（Construct：$\mathcal{M}_0, \mathcal{E}, \mathcal{D}$）：** 以 `$0` 写时 LLM 成本与零外部向量依赖保留不可变字节锚原文底座 $\mathcal{M}_0$，从日志机械派生会话内**执行超图** $\mathcal{E}$（多路执行超边 $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ 与跨压缩 checkpoint，`$0` 写时 LLM），并单向投射向下锚定 $\Mgraph_0$ 的跨会话 **$\mathcal{D}$-Spine 骨架**（`L2`/`L1`）与封闭模式**槽位超边**（`slot-edges`：`corrects`、`requires`、`supplements`）。
-2. **遍历（Traverse：无尺度分支拉取 + 默认静默哨兵）：** 循环内用同一套零外部向量、零尺度分支阅读器贯穿 `100K` 至 `1.8M+` token（$\mathcal{D}$-Spine + $O(\text{active})$ 置顶 + $\mathcal{M}_0$ SQLite FTS5 与轮次原子化 `ReadReceipt`）；主循环外配仅指针**默认静默哨兵**（`67.5%–99.1%` 静默），沿 $\mathcal{E}$ 压缩检查点回溯并投递 `< 400 B` **对比哨兵卡片**（`INVARIANT` + `DO_NOT_COPY` + `POINTER`）或前提修正，消除原码过度模仿。
+2. **遍历（Traverse：无尺度分支拉取 + 默认静默哨兵）：** 循环内用同一套零外部向量、零尺度分支阅读器贯穿 `100K` 至 `10M+` token（200 题 `BEAM-10M` 约 1 亿语料 token）及 6 个持续学习环境（`CL-Bench`）（$\mathcal{D}$-Spine + $O(\text{active})$ 置顶 + $\mathcal{M}_0$ SQLite FTS5 与轮次原子化 `ReadReceipt`）；主循环外配仅指针**默认静默哨兵**（`67.5%–99.1%` 静默），沿 $\mathcal{E}$ 压缩检查点回溯并投递 `< 400 B` **对比哨兵卡片**（`INVARIANT` + `DO_NOT_COPY` + `POINTER`）或前提修正，消除原码过度模仿。
 3. **强制（Enforce：Lean 4 证明的失效关闭依赖闭包）：** 读时核验字节锚可见性（$\mathsf{Visible}_T$），在跨轨披露与聚合计数上强制全有或全无必披露闭包 $\mathrm{Cl}_T(S)$（门控集 $W^\uparrow_T$），并在工具边界执行无顺序依赖的任务级写守卫（$W^*_T \supseteq W^\uparrow_T$）——由 **36 条零 `sorry` Lean 4 定理**与 **520/520** 项 Lean/Python/Go 三方对拍机械化验证。
 
 ## 快速开始
@@ -21,8 +21,9 @@
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go test ./...)
 
-# 2. 核对会话超图主稿全部核心指标（43/43）、超图闭环不变量（124/124）及归档一致性套件（60/60）
+# 2. 核对会话超图主稿全部核心指标、17/17 实验目录逐题离线复算、超图闭环不变量（124/124）及归档一致性套件（60/60）
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
+python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
 python3 -I paper/reproducibility/verify_paper_numbers.py
 

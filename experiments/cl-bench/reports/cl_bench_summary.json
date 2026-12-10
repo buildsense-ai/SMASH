@@ -1,0 +1,594 @@
+{
+  "schema_version": "smash.cl_bench_summary.v2",
+  "backbone": "catsco/deepseek-flash",
+  "formulas": {
+    "normalized_gain": "gain / (reference_reward - own_stateless_baseline)",
+    "normalized_reward": "(reward - gpt54_stateless_baseline) / (reference_reward - gpt54_stateless_baseline)",
+    "reference_reward": "r_max * n_instances"
+  },
+  "g54_stateless_baselines": {
+    "blind_spectrum_monitoring": 19.761000000000003,
+    "codebase_adaptation": 9.45,
+    "cohort_studies": -0.09771299999999994,
+    "database_exploration": 5.533333333333332,
+    "exploitable_poker": 133.6,
+    "sales_prediction": 5.5973
+  },
+  "official_leaderboard_reference": {
+    "ICL \u00b7 Claude Sonnet 4.6 (#1)": {
+      "agg_reward": 0.196006,
+      "agg_gain": 0.24061,
+      "cost_usd": 30.43
+    },
+    "ICL \u00b7 GPT-5.4 (#2)": {
+      "agg_reward": 0.188955,
+      "agg_gain": 0.188955,
+      "cost_usd": 18.39
+    },
+    "Claude Code \u00b7 Sonnet 4.6 (#3)": {
+      "agg_reward": 0.185459,
+      "agg_gain": 0.241398,
+      "cost_usd": 38.6
+    },
+    "ICL \u00b7 Claude Opus 4.7 (#4)": {
+      "agg_reward": 0.18322,
+      "agg_gain": 0.194524,
+      "cost_usd": 49.62
+    },
+    "Mem0 \u00b7 GPT-5.4 (#5)": {
+      "agg_reward": 0.148056,
+      "agg_gain": 0.223657,
+      "cost_usd": 18.34
+    },
+    "ACE \u00b7 GPT-5.4": {
+      "agg_reward": 0.0647,
+      "agg_gain": 0.0816,
+      "cost_usd": null
+    }
+  },
+  "systems": [
+    {
+      "system": "icl",
+      "model": "openai/catsco/deepseek-flash",
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.33554,
+      "normalized_gain_mean": 0.28957,
+      "per_task": {
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.612273,
+          "mean_total_reward": 55.1046,
+          "stateless_baseline_total": 19.7597,
+          "stateless_baseline_mean": 0.219552,
+          "reference_reward": 90.0,
+          "gain": 35.3449,
+          "normalized_gain": 0.5032,
+          "normalized_reward": 0.50319,
+          "hypergraph_stats": {
+            "nodes": 0,
+            "verified": 0,
+            "falsified": 0,
+            "edges": 0,
+            "corrects": 0,
+            "requires": 0,
+            "supplements": 0,
+            "episodes_reflected": 0,
+            "runs_with_artifacts": 0
+          }
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.807895,
+          "mean_total_reward": 15.35,
+          "stateless_baseline_total": 10.225,
+          "stateless_baseline_mean": 0.538158,
+          "reference_reward": 19.0,
+          "gain": 5.125,
+          "normalized_gain": 0.58405,
+          "normalized_reward": 0.6178,
+          "hypergraph_stats": {
+            "nodes": 0,
+            "verified": 0,
+            "falsified": 0,
+            "edges": 0,
+            "corrects": 0,
+            "requires": 0,
+            "supplements": 0,
+            "episodes_reflected": 0,
+            "runs_with_artifacts": 0
+          }
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.041634,
+          "mean_total_reward": 0.83268,
+          "stateless_baseline_total": 0.496726,
+          "stateless_baseline_mean": 0.024836,
+          "reference_reward": 3.24404,
+          "gain": 0.335954,
+          "normalized_gain": 0.12228,
+          "normalized_reward": 0.27841,
+          "hypergraph_stats": {
+            "nodes": 0,
+            "verified": 0,
+            "falsified": 0,
+            "edges": 0,
+            "corrects": 0,
+            "requires": 0,
+            "supplements": 0,
+            "episodes_reflected": 0,
+            "runs_with_artifacts": 0
+          }
+        },
+        "database_exploration": {
+          "n_instances": 40,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.386665,
+          "mean_total_reward": 15.4666,
+          "stateless_baseline_total": 6.4667,
+          "stateless_baseline_mean": 0.161668,
+          "reference_reward": 40.0,
+          "gain": 8.9999,
+          "normalized_gain": 0.26839,
+          "normalized_reward": 0.2882,
+          "hypergraph_stats": {
+            "nodes": 0,
+            "verified": 0,
+            "falsified": 0,
+            "edges": 0,
+            "corrects": 0,
+            "requires": 0,
+            "supplements": 0,
+            "episodes_reflected": 0,
+            "runs_with_artifacts": 0
+          }
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.411667,
+          "mean_total_reward": 49.4,
+          "stateless_baseline_total": 173.1,
+          "stateless_baseline_mean": 1.4425,
+          "reference_reward": 1138.5,
+          "gain": -123.7,
+          "normalized_gain": -0.12813,
+          "normalized_reward": -0.08379,
+          "hypergraph_stats": {
+            "nodes": 0,
+            "verified": 0,
+            "falsified": 0,
+            "edges": 0,
+            "corrects": 0,
+            "requires": 0,
+            "supplements": 0,
+            "episodes_reflected": 0,
+            "runs_with_artifacts": 0
+          }
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.684892,
+          "mean_total_reward": 8.2187,
+          "stateless_baseline_total": 5.8253,
+          "stateless_baseline_mean": 0.485442,
+          "reference_reward": 12.0,
+          "gain": 2.3934,
+          "normalized_gain": 0.38761,
+          "normalized_reward": 0.40942,
+          "hypergraph_stats": {
+            "nodes": 0,
+            "verified": 0,
+            "falsified": 0,
+            "edges": 0,
+            "corrects": 0,
+            "requires": 0,
+            "supplements": 0,
+            "episodes_reflected": 0,
+            "runs_with_artifacts": 0
+          }
+        }
+      },
+      "hypergraph_totals": null
+    },
+    {
+      "system": "smash_cl",
+      "model": "openai/catsco/deepseek-flash",
+      "tasks_included": 6,
+      "normalized_reward_mean": 0.35932,
+      "normalized_gain_mean": 0.3298,
+      "per_task": {
+        "blind_spectrum_monitoring": {
+          "n_instances": 90,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.553689,
+          "mean_total_reward": 49.832,
+          "stateless_baseline_total": 19.7597,
+          "stateless_baseline_mean": 0.219552,
+          "reference_reward": 90.0,
+          "gain": 30.0723,
+          "normalized_gain": 0.42813,
+          "normalized_reward": 0.42812,
+          "hypergraph_stats": {
+            "nodes": 146,
+            "verified": 143,
+            "falsified": 3,
+            "edges": 135,
+            "corrects": 3,
+            "requires": 2,
+            "supplements": 130,
+            "episodes_reflected": 88,
+            "runs_with_artifacts": 1
+          }
+        },
+        "codebase_adaptation": {
+          "n_instances": 19,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.776316,
+          "mean_total_reward": 14.75,
+          "stateless_baseline_total": 11.5,
+          "stateless_baseline_mean": 0.605263,
+          "reference_reward": 19.0,
+          "gain": 3.25,
+          "normalized_gain": 0.43333,
+          "normalized_reward": 0.55497,
+          "hypergraph_stats": {
+            "nodes": 100,
+            "verified": 90,
+            "falsified": 10,
+            "edges": 70,
+            "corrects": 5,
+            "requires": 15,
+            "supplements": 50,
+            "episodes_reflected": 18,
+            "runs_with_artifacts": 1
+          }
+        },
+        "cohort_studies": {
+          "n_instances": 20,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.013882,
+          "mean_total_reward": 0.277636,
+          "stateless_baseline_total": 0.379223,
+          "stateless_baseline_mean": 0.018961,
+          "reference_reward": 3.24404,
+          "gain": -0.101587,
+          "normalized_gain": -0.03546,
+          "normalized_reward": 0.11232,
+          "hypergraph_stats": {
+            "nodes": 100,
+            "verified": 71,
+            "falsified": 29,
+            "edges": 79,
+            "corrects": 11,
+            "requires": 4,
+            "supplements": 64,
+            "episodes_reflected": 19,
+            "runs_with_artifacts": 1
+          }
+        },
+        "database_exploration": {
+          "n_instances": 40,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.443333,
+          "mean_total_reward": 17.7333,
+          "stateless_baseline_total": 4.5336,
+          "stateless_baseline_mean": 0.11334,
+          "reference_reward": 40.0,
+          "gain": 13.1997,
+          "normalized_gain": 0.37217,
+          "normalized_reward": 0.35396,
+          "hypergraph_stats": {
+            "nodes": 196,
+            "verified": 155,
+            "falsified": 41,
+            "edges": 120,
+            "corrects": 18,
+            "requires": 23,
+            "supplements": 79,
+            "episodes_reflected": 39,
+            "runs_with_artifacts": 1
+          }
+        },
+        "exploitable_poker": {
+          "n_instances": 120,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.104167,
+          "mean_total_reward": 12.5,
+          "stateless_baseline_total": 54.0,
+          "stateless_baseline_mean": 0.45,
+          "reference_reward": 1138.5,
+          "gain": -41.5,
+          "normalized_gain": -0.03827,
+          "normalized_reward": -0.12051,
+          "hypergraph_stats": {
+            "nodes": 422,
+            "verified": 400,
+            "falsified": 22,
+            "edges": 413,
+            "corrects": 13,
+            "requires": 63,
+            "supplements": 337,
+            "episodes_reflected": 103,
+            "runs_with_artifacts": 1
+          }
+        },
+        "sales_prediction": {
+          "n_instances": 12,
+          "runs_completed": 1,
+          "schedule": "default",
+          "mean_per_instance_reward": 0.907733,
+          "mean_total_reward": 10.8928,
+          "stateless_baseline_total": 5.8865,
+          "stateless_baseline_mean": 0.490542,
+          "reference_reward": 12.0,
+          "gain": 5.0063,
+          "normalized_gain": 0.81889,
+          "normalized_reward": 0.82707,
+          "hypergraph_stats": {
+            "nodes": 60,
+            "verified": 47,
+            "falsified": 13,
+            "edges": 59,
+            "corrects": 16,
+            "requires": 9,
+            "supplements": 34,
+            "episodes_reflected": 11,
+            "runs_with_artifacts": 1
+          }
+        }
+      },
+      "hypergraph_totals": {
+        "nodes": 1024,
+        "verified": 906,
+        "falsified": 118,
+        "corrects": 66,
+        "requires": 116,
+        "supplements": 694,
+        "episodes_reflected": 278
+      }
+    }
+  ],
+  "paired_comparison": {
+    "blind_spectrum_monitoring": {
+      "smash_cl_vs_icl": {
+        "n": 90,
+        "mean_delta": -0.058584,
+        "ci95": [
+          -0.073167,
+          -0.045389
+        ],
+        "wins": 18,
+        "losses": 69,
+        "ties": 3,
+        "p_sign": 0.0,
+        "p_wilcoxon": 0.0
+      },
+      "smash_cl_vs_stateless": {
+        "n": 90,
+        "mean_delta": 0.334137,
+        "ci95": [
+          0.311441,
+          0.356861
+        ],
+        "wins": 88,
+        "losses": 1,
+        "ties": 1,
+        "p_sign": 0.0,
+        "p_wilcoxon": 0.0
+      }
+    },
+    "codebase_adaptation": {
+      "smash_cl_vs_icl": {
+        "n": 19,
+        "mean_delta": -0.031579,
+        "ci95": [
+          -0.078947,
+          0.015789
+        ],
+        "wins": 6,
+        "losses": 13,
+        "ties": 0,
+        "p_sign": 0.167068,
+        "p_wilcoxon": 0.268441
+      },
+      "smash_cl_vs_stateless": {
+        "n": 19,
+        "mean_delta": 0.171053,
+        "ci95": [
+          0.092105,
+          0.244737
+        ],
+        "wins": 16,
+        "losses": 2,
+        "ties": 1,
+        "p_sign": 0.001312,
+        "p_wilcoxon": 0.00137
+      }
+    },
+    "cohort_studies": {
+      "smash_cl_vs_icl": {
+        "n": 20,
+        "mean_delta": -0.027752,
+        "ci95": [
+          -0.047952,
+          -0.010476
+        ],
+        "wins": 5,
+        "losses": 15,
+        "ties": 0,
+        "p_sign": 0.041389,
+        "p_wilcoxon": 0.005734
+      },
+      "smash_cl_vs_stateless": {
+        "n": 20,
+        "mean_delta": -0.005079,
+        "ci95": [
+          -0.025752,
+          0.011554
+        ],
+        "wins": 9,
+        "losses": 11,
+        "ties": 0,
+        "p_sign": 0.823803,
+        "p_wilcoxon": 0.765198
+      }
+    },
+    "database_exploration": {
+      "smash_cl_vs_icl": {
+        "n": 40,
+        "mean_delta": 0.056668,
+        "ci95": [
+          -0.076668,
+          0.189995
+        ],
+        "wins": 13,
+        "losses": 11,
+        "ties": 16,
+        "p_sign": 0.83882,
+        "p_wilcoxon": 0.501948
+      },
+      "smash_cl_vs_stateless": {
+        "n": 40,
+        "mean_delta": 0.329993,
+        "ci95": [
+          0.214983,
+          0.453322
+        ],
+        "wins": 25,
+        "losses": 3,
+        "ties": 12,
+        "p_sign": 2.7e-05,
+        "p_wilcoxon": 3.1e-05
+      }
+    },
+    "exploitable_poker": {
+      "smash_cl_vs_icl": {
+        "n": 120,
+        "mean_delta": -0.3075,
+        "ci95": [
+          -0.649167,
+          0.0175
+        ],
+        "wins": 14,
+        "losses": 43,
+        "ties": 63,
+        "p_sign": 0.000154,
+        "p_wilcoxon": 0.03162
+      },
+      "smash_cl_vs_stateless": {
+        "n": 120,
+        "mean_delta": -0.345833,
+        "ci95": [
+          -1.134167,
+          0.534167
+        ],
+        "wins": 28,
+        "losses": 33,
+        "ties": 59,
+        "p_sign": 0.608921,
+        "p_wilcoxon": 0.113239
+      }
+    },
+    "sales_prediction": {
+      "smash_cl_vs_icl": {
+        "n": 12,
+        "mean_delta": 0.222842,
+        "ci95": [
+          0.0764,
+          0.420867
+        ],
+        "wins": 11,
+        "losses": 1,
+        "ties": 0,
+        "p_sign": 0.006348,
+        "p_wilcoxon": 0.002873
+      },
+      "smash_cl_vs_stateless": {
+        "n": 12,
+        "mean_delta": 0.417192,
+        "ci95": [
+          0.326933,
+          0.496525
+        ],
+        "wins": 12,
+        "losses": 0,
+        "ties": 0,
+        "p_sign": 0.000488,
+        "p_wilcoxon": 0.002218
+      }
+    },
+    "overall_normalized_r_max": {
+      "smash_cl_vs_icl": {
+        "n": 301,
+        "mean_delta": -0.027386,
+        "ci95": [
+          -0.05189,
+          -0.001933
+        ],
+        "wins": 67,
+        "losses": 152,
+        "ties": 82,
+        "p_sign": 0.0,
+        "p_wilcoxon": 2e-06
+      },
+      "smash_cl_vs_stateless": {
+        "n": 301,
+        "mean_delta": 0.154577,
+        "ci95": [
+          0.110057,
+          0.19912
+        ],
+        "wins": 178,
+        "losses": 50,
+        "ties": 73,
+        "p_sign": 0.0,
+        "p_wilcoxon": 0.0
+      }
+    }
+  },
+  "ledger": {
+    "total_cost_usd": 11.447,
+    "by_model": {
+      "catsco/deepseek-flash": {
+        "calls": 10775,
+        "cost_usd": 11.447,
+        "prompt_tokens": 174731122,
+        "completion_tokens": 9967347,
+        "cached_tokens": 141041920,
+        "avg_latency_s": 10.466
+      }
+    },
+    "by_kind": {
+      "respond": {
+        "calls": 7179,
+        "cost_usd": 7.9586
+      },
+      "reflector": {
+        "calls": 691,
+        "cost_usd": 1.2306
+      },
+      "agent": {
+        "calls": 2905,
+        "cost_usd": 2.2579
+      }
+    },
+    "calls": 10775,
+    "errors": 0
+  }
+}
