@@ -1,6 +1,6 @@
 # LongMemEval-S 100% Unified Zero-Embedding `$0`-Write SMASH
 
-Unifies **LongMemEval-S** (all 500 questions in `runs/longmemeval-data/longmemeval_s_cleaned.json`) onto the **Zero-Embedding `$0`-Write SMASH** architecture (`Scale-Branchless Pull + Silence-by-Default Watchdog`, turn-atomic `ReadReceipt`), evaluated on the pre-registered `seen-254` / `unseen-246` split (`experiments/official-parity/preregistration.json`) under the exact official `openai/gpt-4o-2024-08-06` `evaluate_qa.py` judge.
+Unifies **LongMemEval-S** (all 500 questions in `runs/longmemeval-data/longmemeval_s_cleaned.json`) onto the **Zero-Embedding `$0`-Write SMASH** architecture (`Scale-Branchless Pull + Silence-by-Default Watchdog`, turn-atomic `ReadReceipt`), evaluated on the pre-registered `seen-254` / `unseen-246` split ([`lme_split_prereg.json`](lme_split_prereg.json)) under the exact official `openai/gpt-4o-2024-08-06` `evaluate_qa.py` judge.
 
 ## Key Invariants
 - **Zero External Embeddings & `$0` Write-Time Indexing**: Every haystack is indexed deterministically in Python + C-native SQLite FTS5 (`porter unicode61` + `_norm_u` digit/unit splitting + user-weighted BM25/IDF + native FTS5 prefix-stem fallback). Embedding endpoints and `.npz` vector caches are hard-blocked (`EmbeddingBlockedError`).

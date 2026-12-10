@@ -49,6 +49,8 @@ Instead, `experiments/beam-10m/` constructs $\mathcal{H} = (\mathcal{M}_0, \math
 ## Files & Reproduction
 
 - [freeze.json](./freeze.json) — Locked parameters & signatures before `heldout_160`
+- [run_beam10m.py](./run_beam10m.py) & [test_beam_10m.py](./test_beam_10m.py) — `$0` $\mathcal{D}_{\text{det}}$ evaluation runner & offline unit tests
+- [run_m0_fts5_baseline.py](./run_m0_fts5_baseline.py) & [reports/beam_10m_m0_fts5_summary.json](./reports/beam_10m_m0_fts5_summary.json) — Same-backbone multi-step `M0-FTS5` baseline (`--dry-check` / `--live`)
 - [reports/beam_10m_summary.json](./reports/beam_10m_summary.json) — Full summary report (`dev_40`, `heldout_160`, `full_200`, telemetry, spend)
 - [reports/per_item_grades.json](./reports/per_item_grades.json) — Sanitized `smash.per_item_grades.v1` file for all 200 probes
 

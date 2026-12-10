@@ -11,7 +11,7 @@
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig6_beam_external`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
 | [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验会话超图主稿全部 **56/56** 项核心表格、p 值、Lean 4 不变量与中英文引用对称性 |
-| [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | 零 API 逐题离线重算校验器，从全部 **17/17** 个实验目录的脱敏 `reports/per_item_grades.json` 重算全部汇总指标 |
+| [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | 零 API 逐题离线重算校验器，从全部 **17/17** 个实验目录的脱敏 `reports/per_item_grades.json` 重算全部汇总指标（**80/80** 项检查） |
 | [`reproducibility/verify_closed_loop_mechanisms.py`](reproducibility/verify_closed_loop_mechanisms.py) | 零 API 确定性核验脚本，覆盖 **124/124** 项超图与溯源不变量（`closed_loop_verification_report.json`） |
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | 零 API 校验脚本，核验归档一致性套件（`SMASH-Conformance`）与边发现实验全部 **60/60** 项数字（`verification_report.json`） |
 | [`reproducibility/README.md`](reproducibility/README.md) | [`../artifacts/`](../artifacts/) 归档套件的数据划分与产物索引 |

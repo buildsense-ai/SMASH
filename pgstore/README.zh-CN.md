@@ -33,7 +33,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | **零向量 FTS 与 `LIMIT` 前置过滤**（§3.2、附录 A） | `search.go` `Search` 与 `primitives.go` `SearchFTS`：基于 GIN `tsvector` 与 `websearch_to_tsquery`（精确 `"短语"`、`OR`、`-否定`），在 `LIMIT` 之前强制执行 $\mathrm{Visible}_T$，游标采用域分离 HMAC 认证（`FilterAfterLimit` 为消融对照）。 |
 | **单调时间线与范围扫描**（§3.2、附录 A） | `primitives.go` `ScanEntriesRange` 与 `ScanProjectionsTimeline`：基于 `seq bigserial` 的严格单调扫描，在 `ORDER BY seq ASC LIMIT` 之前剔除漂移或撤回记录。 |
 | **闭包感知 SQL 聚合统计**（§3.3、附录 A） | `primitives.go` `CountClosureAware` 与 `GroupCountByDocClosureAware`：在单一快照内仅统计满足 $\mathrm{Visible}_T$ 且位于 $W^{\uparrow}_T$ 之外的活跃头条目（`CountRowLevel` 为泄漏兄弟条目的消融对照）。 |
-| **Lean 证明的结构优化**（§4.4、附录 A 表 9） | `optimizations.go`：`ReadPolarizedClosure`（消除共享修饰节点引发的跨规则传染）、`CommitEntries` / `ReadEntryClosure`（消除同日修订共驻误删）与 `ReadClosureFrontier`（365 天覆盖链压缩至 `< 1 kB` 的 $O(1)$ 活跃前沿）。 |
+| **Lean 证明的结构优化**（§4.4、附录 A 表 8） | `optimizations.go`：`ReadPolarizedClosure`（消除共享修饰节点引发的跨规则传染）、`CommitEntries` / `ReadEntryClosure`（消除同日修订共驻误删）与 `ReadClosureFrontier`（365 天覆盖链压缩至 `< 1 kB` 的 $O(1)$ 活跃前沿）。 |
 
 ## 测试覆盖
 

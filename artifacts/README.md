@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-Immutable archived evidence behind `SMASH-Conformance` (§4.1, §4.4 Table 7; archived under its pre-publication suite name `AgentAction-Bench v8–v13`) and the earlier `LoCoMo`/`LongMemEval` baselines: fixtures, harnesses, per-call logs, analyses, and run
+Immutable archived evidence behind `SMASH-Conformance` (§4.1, §4.4 Table 6; archived under its pre-publication suite name `AgentAction-Bench v8–v13`) and the earlier `LoCoMo`/`LongMemEval` baselines: fixtures, harnesses, per-call logs, analyses, and run
 state, kept exactly as executed and never edited here. (All 17 current session-hypergraph experiment suites and their sanitized `per_item_grades.json` reports live in [`../experiments/`](../experiments/README.md).) The only change from the internal source repository is the naming
 transform recorded in [`../PROVENANCE.json`](../PROVENANCE.json) (468 SHA-256-locked files). Many harnesses verify their
 own SHA-256 before running; to check or replay them, use [`../reproduce/`](../reproduce/README.md).
@@ -13,7 +13,7 @@ The files cite paths in the authors' internal repository: `acceptance-artifacts/
 ## Contents
 
 > [!NOTE]
-> The **Archived Protocol Ref** column below cites the table/appendix numbers of the archived `PledgeMem v9` conformance protocol indexed in [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) (checked by `verify_paper_numbers.py`, `60/60`). In the current **SMASH** manuscript ([`../paper/smash.pdf`](../paper/smash.pdf)), these archived suites back `SMASH-Conformance` (§4.1 & §4.4 Table 7).
+> The **Archived Protocol Ref** column below cites the table/appendix numbers of the archived `PledgeMem v9` conformance protocol indexed in [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) (checked by `verify_paper_numbers.py`, `60/60`). In the current **SMASH** manuscript ([`../paper/smash.pdf`](../paper/smash.pdf)), these archived suites back `SMASH-Conformance` (§4.1 & §4.4 Table 6).
 
 | path | what it is | Archived Protocol Ref |
 |---|---|---|

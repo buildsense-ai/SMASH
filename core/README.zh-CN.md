@@ -36,7 +36,7 @@ go run ./cmd/pledge-guard --help
 
 ### 2. `guard/` 与 `cmd/pledge-guard/` —— 工具边界写守卫与提示围栏
 
-`guard/` 实现 SMASH §3.3、§4.4（表 7）与附录 A（表 9）评测的写调用执行前确定性拦截机制：
+`guard/` 实现 SMASH §3.3、§4.4（表 6）与附录 A（表 8）评测的写调用执行前确定性拦截机制：
 
 - **守卫作用域：** `Window`（`g_any`）、`Record`（`g_local`）、单调用 `Dependency`（`g_dep`）以及顺序无关的任务级 **`Task`**（$W^*_T$，拦截支撑依据与失效闭包并集相交的一切写调用），支持整份计划审查与逐步执行审查。
 - **归因模式：** `Lexical`（工具名与标识参数词元边界匹配）、`Cited`（显式引用授权）与 `Hybrid`（`Lexical ∪ Cited` 叠加对 `Destructive` 高危调用强制要求携带位于 $W^*_T$ 之外的健康引用，对应 [`../formal/SmashFormal/Optimizations.lean`](../formal/SmashFormal/Optimizations.lean)）。
@@ -52,4 +52,4 @@ go run ./cmd/pledge-guard --help
 | 编码器版本 | 对应的归档 `SMASH-Conformance`（`AgentAction-Bench`）套件 |
 |---|---|
 | `606bd87`（当前目录） | `v10` 规模增长、`v11` 修订形式、`v13` block R |
-| `d8613e7`（[还原补丁](../artifacts/encoders/knowledge-606bd87-to-d8613e7.patch)） | `v8`、`v9`、边生成、`v12`、`v13` block S（§4.4 表 7；仅 `lineageKey` 会话坐标绑定不同） |
+| `d8613e7`（[还原补丁](../artifacts/encoders/knowledge-606bd87-to-d8613e7.patch)） | `v8`、`v9`、边生成、`v12`、`v13` block S（§4.4 表 6；仅 `lineageKey` 会话坐标绑定不同） |

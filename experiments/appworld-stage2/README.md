@@ -25,6 +25,7 @@ Builds on the mechanical $\mathcal{M}_0 + \mathcal{E}$ execution-hypergraph inde
 | `pipeline.py`, `run2.py`, `dryrun2.py` | Multi-round execution driver, official AppWorld evaluator wrapper, and `$0` dry-run harness check |
 | `analyze2.py` | Statistical analyzer computing TGC/SGC, exact McNemar & Holm-adjusted *p*-values, `rep2` drift, and attribution |
 | [`reports/per_item_grades.json`](reports/per_item_grades.json) | Sanitized per-task pass/fail grades across all arms (`Test-Challenge` 417 + `Test-Normal` 168), verified by `verify_per_item_recompute.py` |
+| [`../appworld-stage1/reports/stage2_prereg.json`](../appworld-stage1/reports/stage2_prereg.json), [`stage2_prereg_amendment1.json`](../appworld-stage1/reports/stage2_prereg_amendment1.json), [`stage2_prereg_amendment2.json`](../appworld-stage1/reports/stage2_prereg_amendment2.json) | Pre-registration SHA-256 manifest and pre-execution bugfix amendments verified by `run2.py` (`check_prereg`) |
 | [`../appworld-stage1/reports/stage2_summary.json`](../appworld-stage1/reports/stage2_summary.json) | Consolidated Stage 2 summary JSON checked by `verify_v2_paper_numbers.py` |
 
 ## `$0` Offline Verification

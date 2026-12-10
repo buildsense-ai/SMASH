@@ -33,7 +33,7 @@ HTTP, and verifies that all `2,175` requests hit the archive and reproduce the c
    |---|---|---|
    | `deepseek/deepseek-flash` | `DeepSeek-V4.1-Flash` | `v10`, `v11`, `v12`, `v13` |
    | `zai/glm-5.3` | `GLM-5.3` | `v10`, `v11` (registered runs) |
-   | `zai/glm-5.4` | `GLM-5.4` | `v13` (`SMASH-Conformance`, §4.4 Table 7), `v11` replication |
+   | `zai/glm-5.4` | `GLM-5.4` | `v13` (`SMASH-Conformance`, §4.4 Table 6), `v11` replication |
 
    `drop_params` strips request fields rejected by a provider (`temperature`, `seed`, `max_tokens`,
    `response_format`, `reasoning_effort`); `set_params` adds or overrides fields.

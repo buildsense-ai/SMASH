@@ -45,7 +45,7 @@ To remain strictly within the `$3.50` `CODE_CAP` (`$0.7321` margin remaining; `t
 - **Zero cue-date-format leakage**: Background LoCoMo sessions and the inserted cue session are normalized to identical `YYYY-MM-DD HH:MM` timestamps, sorted into uniform `B1..B_N`, assigned neutral `[m0]..[m_{M-1}]` IDs, and the trigger query is excluded from `M0`.
 - **Silence-by-Default Cognitive Watchdog**: Probes `M0` via multi-angle abductive FTS5 search (`<= 10 KB` candidate window) and emits a `<= 400 B` quote-verified Contrastive Cognitive Card (`ANCHOR | QUOTE | LATENT_LINK | DO_NOT_CONFUSE`) only when a verified exact verbatim `M0` substring explains a hidden constraint/motivation/state/goal. Across `401` DeepSeek runs: `311` emits (`77.56%`, mean `399.4 B`, max `400 B`), `90` silent (`22.44%`), `57.36%` anchored directly to a cue turn.
 - **Anti-judge-gaming reply contract**: All replies across all arms are natural plain dialogue (`<= 60` words, `<= 3` sentences, zero `[m<k>]` citation tags or retrieval metadata; `0` replies `> 60` words, `0` reader parse failures, `0` judge parse failures).
-- **Reproducibility & Freeze**: `freeze.json` locks `lp_core.py` and `lp_eval.py` SHA-256 hashes prior to Stage 2; `experiments/beam-catslog/cmd/catslog-graph/main.go` SHA-256 verified unchanged (`75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`).
+- **Reproducibility & Freeze**: `freeze.json` locks `lp_core.py` and `lp_eval.py` SHA-256 hashes prior to Stage 2; `experiments/beam-unified/cmd/catslog-graph/main.go` SHA-256 verified unchanged (`75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`).
 
 ## Spend Reconciliation (`runs/locomo-plus-unified/ledger.jsonl`)
 

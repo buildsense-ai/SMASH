@@ -36,7 +36,7 @@ For a complete Go caller building daily documents and running `EncodeGraphDelive
 
 ### 2. `guard/` & `cmd/pledge-guard/` — Tool-Boundary Guards & Notice Fence
 
-`guard/` implements the deterministic pre-write checks evaluated in SMASH §3.3, §4.4 (Table 7), and Appendix A (Table 9):
+`guard/` implements the deterministic pre-write checks evaluated in SMASH §3.3, §4.4 (Table 6), and Appendix A (Table 8):
 
 - **Guard scopes:** `Window` (`g_any`), `Record` (`g_local`), call-scoped `Dependency` (`g_dep`), and order-independent task-scoped **`Task`** ($W^*_T$, blocking any mutating call whose supporting records intersect the union of failing closures), under whole-plan or step-by-step execution.
 - **Attribution modes:** `Lexical` (Unicode-boundary match on tool + identity arguments), `Cited` (cite-to-act), and `Hybrid` (`Lexical ∪ Cited` + mandatory healthy citation outside $W^*_T$ on `Destructive` calls, matching [`../formal/SmashFormal/Optimizations.lean`](../formal/SmashFormal/Optimizations.lean)).
@@ -52,4 +52,4 @@ For a complete Go caller building daily documents and running `EncodeGraphDelive
 | Revision | Archived `SMASH-Conformance` (`AgentAction-Bench`) Suites |
 |---|---|
 | `606bd87` (this directory) | `v10` growth, `v11` revision-form, `v13` block R |
-| `d8613e7` ([patch](../artifacts/encoders/knowledge-606bd87-to-d8613e7.patch)) | `v8`, `v9`, edge authoring, `v12`, `v13` block S (§4.4 Table 7; differs only in `lineageKey` session binding) |
+| `d8613e7` ([patch](../artifacts/encoders/knowledge-606bd87-to-d8613e7.patch)) | `v8`, `v9`, edge authoring, `v12`, `v13` block S (§4.4 Table 6; differs only in `lineageKey` session binding) |

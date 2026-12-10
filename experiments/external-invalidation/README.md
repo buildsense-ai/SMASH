@@ -5,7 +5,8 @@ Third-party 2026 invalidation and dependency-cascade benchmark suite for **SMASH
 ## Directory Structure
 
 - `ext_core.py` — Self-contained Python stdlib primitives: flock-safe `Ledger` (`dry=True` by default), lossless byte-pinned `M0` store with `Visible_T` SHA-256 verification, C-native SQLite FTS5 index, exact transitive `closure_bfs` (`Cl_T(S)` parity with `experiments/beam-unified/unified_pull.py`), horizon-indexed `resolve_smash_state_at_t` (`Cl_T(S)` + `W^↑_T` separation + `CountClosureAware` vs `CountRowLevel`), cross-cluster isolated batching, and paired exact McNemar + episode-cluster bootstrap 95% CIs.
-- `meme_eval.py` — Zero-leakage **NeurIPS 2026 `MEME v1.1`** harness (`runs/bench-recon/meme/meme_nofiller.json`: all 100 episodes, 684 post-change questions + 384 pre-change trivial-pass state checks across 3 arms $\times$ 2 models).
+- `meme_eval.py` — Zero-leakage **NeurIPS 2026 `MEME v1.1`** canonical harness (`runs/bench-recon/meme/meme_nofiller.json`: all 100 episodes, 684 post-change questions + 384 pre-change trivial-pass state checks across 3 arms $\times$ 2 models).
+- `meme_generic_ablation.py` & [`reports/meme_generic_ablation.json`](reports/meme_generic_ablation.json) — Zero-domain-slot-list, zero-`"Uncertain"`-template generic prompt ablation on all 100 `MEME v1.1` episodes (`89.62% / 89.91%` vs. `51.02% / 51.75%` Generic Row-Level).
 - `stale_eval.py` — Zero-leakage **`STALE`** harness (`runs/bench-recon/stale/T1_T2_400_FULL.json`: deterministic stratified split `seed=20260601` with 15 dev sanity instances and 100 unseen held-out instances [50 `T1` + 50 `T2` = 300 probes] across 2 arms $\times$ 2 models).
 - `test_external.py` — Offline `$0.00` unit & invariant test suite (`Ledger.dry == True`).
 - `reports/meme_v11_summary.json` — Complete `MEME v1.1` results, 95% cluster-bootstrap CIs, exact McNemar $p$-values, and phase/model spend breakdown.

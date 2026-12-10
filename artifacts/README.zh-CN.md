@@ -2,14 +2,14 @@
 
 [English](README.md)
 
-论文 `SMASH-Conformance`（§4.1、§4.4 表 7；归档目录保留早期套件名 `AgentAction-Bench v8–v13`）及早期 `LoCoMo`/`LongMemEval` 对照的只读归档证据：测试数据、运行脚本、逐次调用日志、分析结果与运行状态，保持原始执行形态且从不在此修改。（当前会话超图架构的全部 17 组实验套件及脱敏 `per_item_grades.json` 位于 [`../experiments/`](../experiments/README.zh-CN.md)。）与内部源仓库相比，唯一的改动记录在 [`../PROVENANCE.json`](../PROVENANCE.json)（共锁定 468 个文件的 SHA-256）。许多脚本在运行前会自检 SHA-256；校验或重放请使用 [`../reproduce/`](../reproduce/README.zh-CN.md)。
+论文 `SMASH-Conformance`（§4.1、§4.4 表 6；归档目录保留早期套件名 `AgentAction-Bench v8–v13`）及早期 `LoCoMo`/`LongMemEval` 对照的只读归档证据：测试数据、运行脚本、逐次调用日志、分析结果与运行状态，保持原始执行形态且从不在此修改。（当前会话超图架构的全部 17 组实验套件及脱敏 `per_item_grades.json` 位于 [`../experiments/`](../experiments/README.zh-CN.md)。）与内部源仓库相比，唯一的改动记录在 [`../PROVENANCE.json`](../PROVENANCE.json)（共锁定 468 个文件的 SHA-256）。许多脚本在运行前会自检 SHA-256；校验或重放请使用 [`../reproduce/`](../reproduce/README.zh-CN.md)。
 
 文件中引用的是作者内部仓库中的路径：那边的 `acceptance-artifacts/` 即这里的 `artifacts/`，那边的 `docs/paper/` 即这里的 `paper/`。
 
 ## 内容
 
 > [!NOTE]
-> 下表“**归档协议位置**”列标注的是 [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) 所索引的早期 `PledgeMem v9` 一致性归档协议图表号（由 `verify_paper_numbers.py` 完成 `60/60` 项校验）。在当前 **SMASH** 论文主稿（[`../paper/smash_zh.pdf`](../paper/smash_zh.pdf)）中，这些归档数据支撑 `SMASH-Conformance`（§4.1 与 §4.4 表 7）。
+> 下表“**归档协议位置**”列标注的是 [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) 所索引的早期 `PledgeMem v9` 一致性归档协议图表号（由 `verify_paper_numbers.py` 完成 `60/60` 项校验）。在当前 **SMASH** 论文主稿（[`../paper/smash_zh.pdf`](../paper/smash_zh.pdf)）中，这些归档数据支撑 `SMASH-Conformance`（§4.1 与 §4.4 表 6）。
 
 | 路径 | 是什么 | 归档协议位置 |
 |---|---|---|

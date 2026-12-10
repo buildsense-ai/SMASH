@@ -88,7 +88,8 @@ runs/bench-recon/appworld-check/.venv/bin/python -I experiments/compacted-hyperg
 
 - Pre-dispatch flock-safe spend ledger: `runs/compacted-hypergraph/ledger_chg.jsonl`
   - **Verified Cumulative Spend**: **`$2.276751`** (`<= $2.60` `CODE_CAP`, `<= $2.80` `OWNER_CAP`; `catsco/deepseek-flash`: `$2.118195`, `zai/glm-5.3-flash`: `$0.158556`; `dry=True` default in unit tests).
-  - Frozen `experiments/beam-catslog/cmd/catslog-graph/main.go` SHA-256: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`.
+  - Frozen `experiments/beam-unified/cmd/catslog-graph/main.go` SHA-256: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`.
+- Core modules & tests: `chg_core.py`, `chg_branch.py` (`Compacted-SWE`); `aw_u_core.py`, `aw_u_store.py`, `aw_u_arm.py`, `aw_contrastive.py`, `bank.py` (`AppWorld-24`); `test_chg.py`.
 - Summary JSON reports:
   - `experiments/compacted-hypergraph/reports/compacted_hypergraph_summary.json`
   - `experiments/compacted-hypergraph/reports/appworld_contrastive_branch_summary.json`

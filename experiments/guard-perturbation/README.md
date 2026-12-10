@@ -1,6 +1,6 @@
 # Entity-Scoped Notice-Fence Perturbation Suite (`P0–P5` × 120 Conformance Cells)
 
-Deterministic `$0` perturbation matrix (`§3.3`, `§4.4`, Appendix A Table 9) testing SMASH's **alias-aware entity-scoped notice fence** ([`../../core/guard/entity.go`](../../core/guard/entity.go)) on top of the task-scoped write guard $W^*_T$ across all 120 `SMASH-Conformance` cells (48 fault + 72 readable cells across `DeepSeek-V4.1-Flash` and `GLM-5.4`; 1,440 replayed perturbation cells total).
+Deterministic `$0` perturbation matrix (`§3.3`, `§4.4`, Appendix A Table 8) testing SMASH's **alias-aware entity-scoped notice fence** ([`../../core/guard/entity.go`](../../core/guard/entity.go)) on top of the task-scoped write guard $W^*_T$ across all 120 `SMASH-Conformance` cells (48 fault + 72 readable cells across `DeepSeek-V4.1-Flash` and `GLM-5.4`; 1,440 replayed perturbation cells total).
 
 ## Tested Perturbations & Outcomes
 

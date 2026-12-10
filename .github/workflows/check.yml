@@ -32,9 +32,9 @@ jobs:
           go build -o ../../../../runs/beam-unified/bin/catslog-graph .
       - name: v1 conformance & edge-discovery numbers (zero API, 60/60)
         run: python3 -I paper/reproducibility/verify_paper_numbers.py
-      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 55/55)
+      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 56/56)
         run: python3 -I paper/reproducibility/verify_v2_paper_numbers.py
-      - name: 17/17 per-item offline recomputation & sanitization (zero API, 76/76)
+      - name: 17/17 per-item offline recomputation & sanitization (zero API, 80/80)
         run: python3 -I paper/reproducibility/verify_per_item_recompute.py
       - name: closed-loop lifecycle invariants M1-M4 (zero API, 124 cases)
         run: python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -78,7 +78,7 @@ jobs:
                       rel = t.split('#')[0]
                       if rel and not (p.parent / rel).resolve().exists():
                           bad.append(f'{p}:{idx}: broken link {t}')
-                  if line.lstrip().startswith('|') and not any(s.startswith('beam-') for s in p.parts):
+                  if line.lstrip().startswith('|'):
                       for m in re.finditer(r'\$([^$]+)\$', no_code):
                           if '|' in m.group(1):
                               bad.append(f'{p}:{idx}: unescaped currency $ breaks table pipe: {m.group(0)}')

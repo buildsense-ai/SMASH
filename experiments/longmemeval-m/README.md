@@ -6,10 +6,10 @@ Evaluates **100% Unified Zero-Embedding `$0`-Write SMASH** (`Scale-Branchless Pu
 
 `longmemeval_m_cleaned.json` (`2,737,100,077` bytes = `2.55 GiB`) was streamed once in 4 MB chunks (`O(single-object)` RAM via [`iter_json_array_stream`](lme_m_core.py)) into `runs/longmemeval-m/lme_m_135.jsonl` (`sha256: 767052ce...`):
 
-- **`dev_15`** (`n = 15`, seed `20261209`): stratified from `seen_ids` in `experiments/official-parity/preregistration.json` (disjoint from `heldout_subset.json` and `unseen_ids`), covering all 6 `question_type`s (2 each) + 3 abstention (`_abs`) items.
+- **`dev_15`** (`n = 15`, seed `20261209`): stratified from `seen_ids` in [`../longmemeval-unified/lme_split_prereg.json`](../longmemeval-unified/lme_split_prereg.json) (disjoint from `heldout_subset.json` and `unseen_ids`), covering all 6 `question_type`s (2 each) + 3 abstention (`_abs`) items.
 - **`holdout_120`** (`n = 120`, 0 overlap with `dev_15`):
   - All **100 IDs** in `artifacts/p1-live-eval/longmemeval/heldout_subset.json` (`KU=30, TR=30, MS=22, Abs=18`) — enabling an exact paired `LongMemEval-S` (~40 sessions, ~115K tokens) vs `LongMemEval-M` (~476 sessions, ~1.21M–1.5M tokens) **10x-scale retention audit**.
-  - Plus **20 stratified unseen single-session IDs** (`SSU=7, SSA=7, Pref=6`, seed `20261209`) from `unseen_ids` in `preregistration.json`.
+  - Plus **20 stratified unseen single-session IDs** (`SSU=7, SSA=7, Pref=6`, seed `20261209`) from `unseen_ids` in [`../longmemeval-unified/lme_split_prereg.json`](../longmemeval-unified/lme_split_prereg.json).
 
 | Split | `n` | Sessions (min / med / mean / max) | Messages (mean) | Paired Turns (mean) | Raw Text Bytes (mean) | Est. Tokens (`bytes/4` / `words×1.33`) |
 | :--- | ---: | :--- | ---: | ---: | ---: | ---: |
@@ -83,4 +83,5 @@ Evaluating a matched-budget (`16,384 B` cap) paid-embedding Dense Hybrid $\mathc
   - `zai/glm-5.3-flash`: `449` calls = `$0.3194`
   - `openai/gpt-4o-2024-08-06` (Judge): `646` calls = `$0.3715`
 - **`catslog-graph/main.go` SHA-256**: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b` (intact).
+- **Evaluation Drivers**: [`lme_m_eval.py`](lme_m_eval.py) (zero-embedding SMASH evaluation) and [`run_dense_hybrid_m0.py`](run_dense_hybrid_m0.py) (matched-budget paid `text-embedding-3-small` Dense Hybrid $\mathcal{M}_0$ baseline; `python3 -I experiments/longmemeval-m/run_dense_hybrid_m0.py --dry-check`).
 - **Offline Unit Tests**: `python3 -m unittest -v experiments/longmemeval-m/test_lme_m.py` — 17/17 PASS (`$0` dry mode).

@@ -53,6 +53,6 @@ Report: [`reports/locomo_unified_summary.json`](reports/locomo_unified_summary.j
 
 ## Verification & Spend Reconciliation
 
-- Unit tests: `python3 -m unittest -v experiments/locomo-unified/test_locomo_unified.py` (17 tests, `$0` offline).
+- Evaluation driver: [`locomo_u_eval.py`](locomo_u_eval.py); unit tests: `python3 -m unittest -v experiments/locomo-unified/test_locomo_unified.py` (17 tests, `$0` offline).
 - Total spend (`runs/locomo-unified/ledger.jsonl`): **`$2.718093`** (`< $2.80` `CODE_CAP`, 13,088 calls: 10,171 `catsco/deepseek-flash` = `$2.505464`, 2,917 `openai/gpt-4o-mini-2024-07-18` = `$0.212629`).
-- `experiments/beam-catslog/cmd/catslog-graph/main.go` SHA-256 verified unchanged: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`.
+- `experiments/beam-unified/cmd/catslog-graph/main.go` SHA-256 verified unchanged: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`.
