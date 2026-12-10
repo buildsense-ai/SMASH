@@ -223,6 +223,13 @@ def main() -> int:
         and attr_det["execution_only"]["losses"] == 12
         and v.close(attr_det["execution_only"]["p"], 0.16, 0.01),
     )
+    v.check(
+        "appworld_s2:rep2_noise_floor",
+        tc["nomem_rep2"]["TGC"] == 84.2
+        and tc["nomem_rep2"]["SGC"] == 69.8
+        and s2["noise_floor"]["tc"]["flips"] == 54
+        and all(tok in en_tex and tok in zh_tex for tok in ["rep2", "0.48", "+5.8"]),
+    )
 
     awc = load_json("experiments/compacted-hypergraph/reports/appworld_contrastive_branch_summary.json")
     v.check(
@@ -514,6 +521,45 @@ def main() -> int:
         and v.close(st_glm["flat_m0_fts5_rag"]["overall_acc"], 0.4267, 1e-4)
         and v.close(st_glm["smash_d_spine_watchdog"]["overall_acc"], 0.78, 1e-4)
         and all(tok in en_tex and tok in zh_tex for tok in ["experiments/external-invalidation/", "75.67", "78.00", "40.00", "42.67"]),
+    )
+
+    da = load_json("experiments/beam-unified/reports/dgraph_ablation_summary.json")
+    da_arms = da["ablation_a_component_decomposition"]["pooled_60"]["arms"]
+    v.check(
+        "dgraph_ablation:component_and_threshold_60",
+        da["zero_embeddings"] is True
+        and da["go_main_sha256_ok"] is True
+        and v.close(da_arms["1_no_d_m0_fts5"]["per_item"], 77.81, 0.02)
+        and v.close(da_arms["2_pins_only"]["per_item"], 83.10, 0.02)
+        and v.close(da_arms["3_spine_only_96k"]["per_item"], 80.77, 0.02)
+        and v.close(da_arms["4_full_dgraph_96k"]["per_item"], 81.47, 0.02)
+        and all(tok in en_tex and tok in zh_tex for tok in ["dgraph_ablation_summary.json", "77.81", "83.10", "80.77", "81.47", "2.68"]),
+    )
+
+    lme_md = load_json("experiments/longmemeval-m/reports/lme_m_dense_hybrid_summary.json")
+    v.check(
+        "lme_m_dense_hybrid:holdout120_dual_model",
+        lme_md["frozen_integrity_verified"] is True
+        and v.close(lme_md["deepseek_flash"]["holdout_120"]["accuracy"], 0.6917, 1e-4)
+        and v.close(lme_md["glm53_flash_cross_family"]["overall_120"]["accuracy"], 0.70, 1e-4)
+        and v.close(lme_md["same_system_10x_scale_retention_s_to_m"]["holdout_120_paired"]["retention_pct"], 81.37, 0.02)
+        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_dense_hybrid_summary.json", "69.17", "81.37", "70.00"]),
+    )
+
+    meme_gen = load_json("experiments/external-invalidation/reports/meme_generic_ablation.json")
+    mg_ds = meme_gen["models"]["catsco/deepseek-flash"]["arms"]
+    mg_glm = meme_gen["models"]["zai/glm-5.3-flash"]["arms"]
+    v.check(
+        "external_meme_v11:generic_zero_template_ablation",
+        meme_gen["n_episodes"] == 100
+        and meme_gen["n_after_questions"] == 684
+        and meme_gen["zero_leakage_verified"] is True
+        and all(meme_gen["ablation_controls_verified"].values())
+        and v.close(mg_ds["generic_row_level_store"]["overall_filtered_acc"], 0.5102, 1e-4)
+        and v.close(mg_ds["generic_smash_d_closure"]["overall_filtered_acc"], 0.8962, 1e-4)
+        and v.close(mg_glm["generic_row_level_store"]["overall_filtered_acc"], 0.5175, 1e-4)
+        and v.close(mg_glm["generic_smash_d_closure"]["overall_filtered_acc"], 0.8991, 1e-4)
+        and all(tok in en_tex and tok in zh_tex for tok in ["meme_generic_ablation.json", "89.62", "89.91", "51.02", "51.75", "88.86"]),
     )
 
     cl = load_json("paper/reproducibility/closed_loop_verification_report.json")

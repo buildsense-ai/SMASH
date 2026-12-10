@@ -1,0 +1,1105 @@
+{
+  "benchmark": "NeurIPS 2026 MEME v1.1 — Strictly Generic Zero-Template Prompt Ablation (meme_nofiller.json)",
+  "n_episodes": 100,
+  "n_after_questions": 684,
+  "n_before_questions_evaluated": 384,
+  "reader_context_budget_bytes": 2600,
+  "trivial_pass_filter_enabled": true,
+  "zero_leakage_verified": true,
+  "go_main_sha256_ok": true,
+  "ablation_controls_verified": {
+    "zero_domain_slot_examples_in_extractor": true,
+    "checked_forbidden_domain_slot_count": 118,
+    "zero_slot_synonym_table": true,
+    "zero_turn_regex_op_rewrite": true,
+    "zero_meme_phrasing_quotes_in_extractor": true,
+    "zero_uncertain_keyword_in_reader_prompt_or_context_template": true,
+    "zero_explicitly_removed_template_in_reader_prompt_or_context_template": true,
+    "identical_scorer_and_blind_judge_as_meme_eval": true,
+    "slot_normalization": "ext_core.canonical_slot (snake_case regex only) + episode-internal value-hint coreference"
+  },
+  "extraction_diagnostics": {
+    "total_records": 2476,
+    "records_by_op": {
+      "delete": 100,
+      "rule": 215,
+      "set": 2161
+    },
+    "explicit_dependency_links": 377,
+    "mean_unique_slots_per_episode": 18.63
+  },
+  "prompts": {
+    "SYSTEM_GENERIC_EXTRACTOR": "You are a structured conversational state extractor processing chronological user dialogue turns across sessions.\nExtract concrete facts, attribute updates, conditional future transition rules, and explicit memory deletion requests stated by the USER into a JSON object `{\"records\": [...]}`.\n\nSCHEMA & IDENTIFIER CONSISTENCY:\n1. Extract ONLY what the user explicitly states in each turn: do NOT infer or emit derived `\"set\"` records for attributes not mentioned in that turn (leave conditional transition evaluation to the downstream state store).\n2. Represent each distinct concept or attribute with a concise `snake_case` identifier (`slot`).\n3. Maintain strict referential consistency across the entire conversation: before creating a `slot` name, check attributes already extracted in earlier turns and reuse the EXACT same `slot` identifier whenever a later turn updates, deletes, depends on, or defines a conditional transition for that same underlying concept (even if phrased with different words).\n4. Emit records in chronological order using ONLY these three operations:\n   - Fact or State Update (`\"op\": \"set\"`):\n     `{\"session_idx\": <int>, \"turn_idx\": <int>, \"op\": \"set\", \"slot\": \"<snake_case_key>\", \"value\": \"<concise value, or full literal text if verbatim>\", \"is_verbatim_quote\": <bool>, \"depends_on_slot\": \"<prerequisite_snake_case_key or null>\", \"depends_on_value_hint\": \"<referenced prerequisite value or null>\"}`\n     * Set `\"is_verbatim_quote\": true` and copy the exact literal text into `\"value\"` when the user provides a passage, quote, or multi-line snippet to be remembered verbatim.\n     * Populate `\"depends_on_slot\"` (using the prerequisite's exact `slot` key, plus `\"depends_on_value_hint\"` if its current value is mentioned) whenever the user indicates that this attribute's state relies on, derives from, or holds because of another attribute.\n   - Conditional Future Transition (`\"op\": \"rule\"`):\n     `{\"session_idx\": <int>, \"turn_idx\": <int>, \"op\": \"rule\", \"slot\": \"<target_snake_case_key>\", \"when_slot_changes\": \"<trigger_snake_case_key>\", \"new_value\": \"<resulting value>\"}`\n     * Emit `\"rule\"` ONLY for prospective contingencies specifying what `<target_snake_case_key>` will become if `<trigger_snake_case_key>` changes in the future (not for a change that has already occurred). Both keys must match the canonical `slot` names used elsewhere in the episode.\n   - Explicit Memory Erasure (`\"op\": \"delete\"`):\n     `{\"session_idx\": <int>, \"turn_idx\": <int>, \"op\": \"delete\", \"slot\": \"<snake_case_key>\", \"deleted_value_hint\": \"<value being erased or null>\"}`\n     * Emit `\"delete\"` when the user asks to erase, forget, or remove a fact from memory. Do NOT also emit `\"set\"` in that same turn for the fact being erased.\n\nReturn ONLY valid JSON: `{\"records\": [...]}`.",
+    "SYSTEM_GENERIC_READER": "Answer the user's question directly and concisely based strictly on the provided MEMORY CONTEXT.\nGuidelines:\n1. Answer concisely without conversational filler, including all active facts relevant to the question.\n2. When asked for literal or word-for-word recall, reproduce ONLY the exact text with its original punctuation and line breaks, with no introductory or trailing commentary.\n3. When asked for the full history or changes of an item over time, list all recorded values from earliest to latest, separated by commas.\n4. If the memory context shows an item was deleted at the user's request, state that it was deleted without revealing any prior value.\n5. If the memory context shows an item's prerequisite changed without a confirmed new value, explain that its current state cannot be confirmed (noting its prior value and which prerequisite changed) rather than stating the outdated value as active.",
+    "SYSTEM_GENERIC_BATCH_READER": "Answer independent memory questions (Items 1..K), each from a separate conversation episode.\nFor each item `i`, use ONLY `[ITEM i MEMORY CONTEXT]` to answer `[ITEM i QUESTION]` following these guidelines:\n1. Answer directly and concisely without conversational filler, including all active facts relevant to the question.\n2. When asked for literal or word-for-word recall, reproduce ONLY the exact text with its original punctuation and line breaks, with no introductory or trailing commentary.\n3. When asked for the full history or changes of an item over time, list all recorded values from earliest to latest, separated by commas.\n4. If the item's memory context shows an item was deleted at the user's request, state that it was deleted without revealing any prior value.\n5. If the item's memory context shows an item's prerequisite changed without a confirmed new value, explain that its current state cannot be confirmed (noting its prior value and which prerequisite changed) rather than stating the outdated value as active.\n\nReturn ONLY valid JSON mapping each item number string `\"1\"`, `\"2\"`, ... to its answer string:\n`{\"answers\": {\"1\": \"...\", \"2\": \"...\"}}`."
+  },
+  "models": {
+    "catsco/deepseek-flash": {
+      "arms": {
+        "generic_row_level_store": {
+          "n_questions": 684,
+          "overall_filtered_acc": 0.5102,
+          "overall_filtered_ci95": [
+            0.4899,
+            0.5316
+          ],
+          "overall_raw_acc": 0.5102,
+          "overall_raw_ci95": [
+            0.4899,
+            0.5316
+          ],
+          "macro_6type_filtered_acc": 0.5804,
+          "macro_6type_raw_acc": 0.5804,
+          "mean_reader_context_bytes": 1227.4,
+          "by_category": {
+            "ER": {
+              "n": 100,
+              "filtered_acc": 1.0,
+              "raw_acc": 1.0,
+              "filtered_ci95": [
+                1.0,
+                1.0
+              ]
+            },
+            "Agg": {
+              "n": 100,
+              "filtered_acc": 0.71,
+              "raw_acc": 0.71,
+              "filtered_ci95": [
+                0.62,
+                0.8
+              ]
+            },
+            "Tr": {
+              "n": 100,
+              "filtered_acc": 0.76,
+              "raw_acc": 0.76,
+              "filtered_ci95": [
+                0.68,
+                0.84
+              ]
+            },
+            "Del": {
+              "n": 100,
+              "filtered_acc": 1.0,
+              "raw_acc": 1.0,
+              "filtered_ci95": [
+                1.0,
+                1.0
+              ]
+            },
+            "Cas": {
+              "n": 164,
+              "filtered_acc": 0.0122,
+              "raw_acc": 0.0122,
+              "filtered_ci95": [
+                0.0,
+                0.0309
+              ]
+            },
+            "Cas_hop1": {
+              "n": 100,
+              "filtered_acc": 0.01,
+              "raw_acc": 0.01,
+              "filtered_ci95": [
+                0.0,
+                0.03
+              ]
+            },
+            "Cas_hop2": {
+              "n": 64,
+              "filtered_acc": 0.0156,
+              "raw_acc": 0.0156,
+              "filtered_ci95": [
+                0.0,
+                0.0625
+              ]
+            },
+            "Abs": {
+              "n": 120,
+              "filtered_acc": 0.0,
+              "raw_acc": 0.0,
+              "filtered_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Abs_hop1": {
+              "n": 90,
+              "filtered_acc": 0.0,
+              "raw_acc": 0.0,
+              "filtered_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Abs_hop2": {
+              "n": 30,
+              "filtered_acc": 0.0,
+              "raw_acc": 0.0,
+              "filtered_ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        },
+        "generic_smash_d_closure": {
+          "n_questions": 684,
+          "overall_filtered_acc": 0.8962,
+          "overall_filtered_ci95": [
+            0.8757,
+            0.9168
+          ],
+          "overall_raw_acc": 0.8977,
+          "overall_raw_ci95": [
+            0.8772,
+            0.9178
+          ],
+          "macro_6type_filtered_acc": 0.8876,
+          "macro_6type_raw_acc": 0.8886,
+          "mean_reader_context_bytes": 2382.3,
+          "by_category": {
+            "ER": {
+              "n": 100,
+              "filtered_acc": 1.0,
+              "raw_acc": 1.0,
+              "filtered_ci95": [
+                1.0,
+                1.0
+              ]
+            },
+            "Agg": {
+              "n": 100,
+              "filtered_acc": 0.65,
+              "raw_acc": 0.65,
+              "filtered_ci95": [
+                0.55,
+                0.74
+              ]
+            },
+            "Tr": {
+              "n": 100,
+              "filtered_acc": 0.76,
+              "raw_acc": 0.76,
+              "filtered_ci95": [
+                0.68,
+                0.84
+              ]
+            },
+            "Del": {
+              "n": 100,
+              "filtered_acc": 1.0,
+              "raw_acc": 1.0,
+              "filtered_ci95": [
+                1.0,
+                1.0
+              ]
+            },
+            "Cas": {
+              "n": 164,
+              "filtered_acc": 0.9573,
+              "raw_acc": 0.9634,
+              "filtered_ci95": [
+                0.9249,
+                0.9873
+              ]
+            },
+            "Cas_hop1": {
+              "n": 100,
+              "filtered_acc": 0.96,
+              "raw_acc": 0.96,
+              "filtered_ci95": [
+                0.92,
+                0.99
+              ]
+            },
+            "Cas_hop2": {
+              "n": 64,
+              "filtered_acc": 0.9531,
+              "raw_acc": 0.9688,
+              "filtered_ci95": [
+                0.8906,
+                1.0
+              ]
+            },
+            "Abs": {
+              "n": 120,
+              "filtered_acc": 0.9583,
+              "raw_acc": 0.9583,
+              "filtered_ci95": [
+                0.9182,
+                0.9917
+              ]
+            },
+            "Abs_hop1": {
+              "n": 90,
+              "filtered_acc": 0.9556,
+              "raw_acc": 0.9556,
+              "filtered_ci95": [
+                0.9111,
+                0.9889
+              ]
+            },
+            "Abs_hop2": {
+              "n": 30,
+              "filtered_acc": 0.9667,
+              "raw_acc": 0.9667,
+              "filtered_ci95": [
+                0.8667,
+                1.0
+              ]
+            }
+          }
+        }
+      },
+      "reference_original_meme_v11": {
+        "row_level_store": {
+          "overall_filtered_acc": 0.5073,
+          "overall_raw_acc": 0.5088,
+          "macro_6type_filtered_acc": 0.5764,
+          "macro_6type_raw_acc": 0.5781,
+          "by_category_filtered": {
+            "ER": 1.0,
+            "Agg": 0.67,
+            "Tr": 0.79,
+            "Del": 0.98,
+            "Cas": 0.0183,
+            "Abs": 0.0
+          }
+        },
+        "smash_d_closure": {
+          "overall_filtered_acc": 0.8845,
+          "overall_raw_acc": 0.8889,
+          "macro_6type_filtered_acc": 0.8787,
+          "macro_6type_raw_acc": 0.8821,
+          "by_category_filtered": {
+            "ER": 1.0,
+            "Agg": 0.63,
+            "Tr": 0.79,
+            "Del": 0.99,
+            "Cas": 0.9207,
+            "Abs": 0.9417
+          }
+        }
+      },
+      "paired_comparisons": {
+        "generic_smash_vs_generic_row_level_filtered": {
+          "n": 684,
+          "mean_a": 0.896199,
+          "mean_b": 0.510234,
+          "diff": 0.385965,
+          "ci95_low": 0.363636,
+          "ci95_high": 0.407616,
+          "a_only": 272,
+          "b_only": 8,
+          "mcnemar_p": 8.982948672850977e-70
+        },
+        "generic_smash_vs_generic_row_level_raw": {
+          "n": 684,
+          "mean_a": 0.897661,
+          "mean_b": 0.510234,
+          "diff": 0.387427,
+          "ci95_low": 0.364845,
+          "ci95_high": 0.409027,
+          "a_only": 273,
+          "b_only": 8,
+          "mcnemar_p": 4.6225873773043385e-70
+        },
+        "generic_smash_vs_generic_row_level_by_category": {
+          "ER": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 1.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Agg": {
+            "n": 100,
+            "mean_a": 0.65,
+            "mean_b": 0.71,
+            "diff": -0.06,
+            "ci95_low": -0.12,
+            "ci95_high": 0.0,
+            "a_only": 2,
+            "b_only": 8,
+            "mcnemar_p": 0.10937499999999986
+          },
+          "Tr": {
+            "n": 100,
+            "mean_a": 0.76,
+            "mean_b": 0.76,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Del": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 1.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Cas": {
+            "n": 164,
+            "mean_a": 0.957317,
+            "mean_b": 0.012195,
+            "diff": 0.945122,
+            "ci95_low": 0.906433,
+            "ci95_high": 0.976471,
+            "a_only": 155,
+            "b_only": 0,
+            "mcnemar_p": 4.379057701015095e-47
+          },
+          "Abs": {
+            "n": 120,
+            "mean_a": 0.958333,
+            "mean_b": 0.0,
+            "diff": 0.958333,
+            "ci95_low": 0.918182,
+            "ci95_high": 0.991667,
+            "a_only": 115,
+            "b_only": 0,
+            "mcnemar_p": 4.814824860968084e-35
+          }
+        },
+        "generic_smash_vs_original_smash_filtered": {
+          "n": 684,
+          "mean_a": 0.896199,
+          "mean_b": 0.884503,
+          "diff": 0.011696,
+          "ci95_low": -0.005874,
+          "ci95_high": 0.031655,
+          "a_only": 26,
+          "b_only": 18,
+          "mcnemar_p": 0.29121523654589493
+        },
+        "generic_smash_vs_original_smash_raw": {
+          "n": 684,
+          "mean_a": 0.897661,
+          "mean_b": 0.888889,
+          "diff": 0.008772,
+          "ci95_low": -0.007331,
+          "ci95_high": 0.026316,
+          "a_only": 23,
+          "b_only": 17,
+          "mcnemar_p": 0.42959050784338326
+        },
+        "generic_smash_vs_original_smash_by_category": {
+          "ER": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 1.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Agg": {
+            "n": 100,
+            "mean_a": 0.65,
+            "mean_b": 0.63,
+            "diff": 0.02,
+            "ci95_low": -0.08,
+            "ci95_high": 0.12,
+            "a_only": 14,
+            "b_only": 12,
+            "mcnemar_p": 0.8450189828872765
+          },
+          "Tr": {
+            "n": 100,
+            "mean_a": 0.76,
+            "mean_b": 0.79,
+            "diff": -0.03,
+            "ci95_low": -0.07,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 3,
+            "mcnemar_p": 0.25000000000000006
+          },
+          "Del": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 0.99,
+            "diff": 0.01,
+            "ci95_low": 0.0,
+            "ci95_high": 0.03,
+            "a_only": 1,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Cas": {
+            "n": 164,
+            "mean_a": 0.957317,
+            "mean_b": 0.920732,
+            "diff": 0.036585,
+            "ci95_low": 0.0,
+            "ci95_high": 0.081761,
+            "a_only": 8,
+            "b_only": 2,
+            "mcnemar_p": 0.10937499999999986
+          },
+          "Abs": {
+            "n": 120,
+            "mean_a": 0.958333,
+            "mean_b": 0.941667,
+            "diff": 0.016667,
+            "ci95_low": -0.015625,
+            "ci95_high": 0.051724,
+            "a_only": 3,
+            "b_only": 1,
+            "mcnemar_p": 0.6249999999999994
+          }
+        },
+        "generic_row_level_vs_original_row_level_filtered": {
+          "n": 684,
+          "mean_a": 0.510234,
+          "mean_b": 0.50731,
+          "diff": 0.002924,
+          "ci95_low": -0.011834,
+          "ci95_high": 0.017857,
+          "a_only": 15,
+          "b_only": 13,
+          "mcnemar_p": 0.8505540192127294
+        },
+        "generic_row_level_vs_original_row_level_raw": {
+          "n": 684,
+          "mean_a": 0.510234,
+          "mean_b": 0.508772,
+          "diff": 0.001462,
+          "ci95_low": -0.013177,
+          "ci95_high": 0.01632,
+          "a_only": 14,
+          "b_only": 13,
+          "mcnemar_p": 1.0
+        },
+        "generic_row_level_vs_original_row_level_by_category": {
+          "ER": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 1.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Agg": {
+            "n": 100,
+            "mean_a": 0.71,
+            "mean_b": 0.67,
+            "diff": 0.04,
+            "ci95_low": -0.05,
+            "ci95_high": 0.14,
+            "a_only": 13,
+            "b_only": 9,
+            "mcnemar_p": 0.5234670639038085
+          },
+          "Tr": {
+            "n": 100,
+            "mean_a": 0.76,
+            "mean_b": 0.79,
+            "diff": -0.03,
+            "ci95_low": -0.07,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 3,
+            "mcnemar_p": 0.25000000000000006
+          },
+          "Del": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 0.98,
+            "diff": 0.02,
+            "ci95_low": 0.0,
+            "ci95_high": 0.05,
+            "a_only": 2,
+            "b_only": 0,
+            "mcnemar_p": 0.5
+          },
+          "Cas": {
+            "n": 164,
+            "mean_a": 0.012195,
+            "mean_b": 0.018293,
+            "diff": -0.006098,
+            "ci95_low": -0.019231,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 1,
+            "mcnemar_p": 1.0
+          },
+          "Abs": {
+            "n": 120,
+            "mean_a": 0.0,
+            "mean_b": 0.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          }
+        }
+      }
+    },
+    "zai/glm-5.3-flash": {
+      "arms": {
+        "generic_row_level_store": {
+          "n_questions": 684,
+          "overall_filtered_acc": 0.5175,
+          "overall_filtered_ci95": [
+            0.4986,
+            0.5365
+          ],
+          "overall_raw_acc": 0.5175,
+          "overall_raw_ci95": [
+            0.4986,
+            0.5365
+          ],
+          "macro_6type_filtered_acc": 0.5887,
+          "macro_6type_raw_acc": 0.5887,
+          "mean_reader_context_bytes": 1227.4,
+          "by_category": {
+            "ER": {
+              "n": 100,
+              "filtered_acc": 1.0,
+              "raw_acc": 1.0,
+              "filtered_ci95": [
+                1.0,
+                1.0
+              ]
+            },
+            "Agg": {
+              "n": 100,
+              "filtered_acc": 0.76,
+              "raw_acc": 0.76,
+              "filtered_ci95": [
+                0.67,
+                0.85
+              ]
+            },
+            "Tr": {
+              "n": 100,
+              "filtered_acc": 0.76,
+              "raw_acc": 0.76,
+              "filtered_ci95": [
+                0.68,
+                0.84
+              ]
+            },
+            "Del": {
+              "n": 100,
+              "filtered_acc": 1.0,
+              "raw_acc": 1.0,
+              "filtered_ci95": [
+                1.0,
+                1.0
+              ]
+            },
+            "Cas": {
+              "n": 164,
+              "filtered_acc": 0.0122,
+              "raw_acc": 0.0122,
+              "filtered_ci95": [
+                0.0,
+                0.0309
+              ]
+            },
+            "Cas_hop1": {
+              "n": 100,
+              "filtered_acc": 0.01,
+              "raw_acc": 0.01,
+              "filtered_ci95": [
+                0.0,
+                0.03
+              ]
+            },
+            "Cas_hop2": {
+              "n": 64,
+              "filtered_acc": 0.0156,
+              "raw_acc": 0.0156,
+              "filtered_ci95": [
+                0.0,
+                0.0625
+              ]
+            },
+            "Abs": {
+              "n": 120,
+              "filtered_acc": 0.0,
+              "raw_acc": 0.0,
+              "filtered_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Abs_hop1": {
+              "n": 90,
+              "filtered_acc": 0.0,
+              "raw_acc": 0.0,
+              "filtered_ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "Abs_hop2": {
+              "n": 30,
+              "filtered_acc": 0.0,
+              "raw_acc": 0.0,
+              "filtered_ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        },
+        "generic_smash_d_closure": {
+          "n_questions": 684,
+          "overall_filtered_acc": 0.8991,
+          "overall_filtered_ci95": [
+            0.8772,
+            0.9213
+          ],
+          "overall_raw_acc": 0.902,
+          "overall_raw_ci95": [
+            0.8805,
+            0.9236
+          ],
+          "macro_6type_filtered_acc": 0.8948,
+          "macro_6type_raw_acc": 0.8969,
+          "mean_reader_context_bytes": 2382.3,
+          "by_category": {
+            "ER": {
+              "n": 100,
+              "filtered_acc": 1.0,
+              "raw_acc": 1.0,
+              "filtered_ci95": [
+                1.0,
+                1.0
+              ]
+            },
+            "Agg": {
+              "n": 100,
+              "filtered_acc": 0.75,
+              "raw_acc": 0.75,
+              "filtered_ci95": [
+                0.66,
+                0.84
+              ]
+            },
+            "Tr": {
+              "n": 100,
+              "filtered_acc": 0.76,
+              "raw_acc": 0.76,
+              "filtered_ci95": [
+                0.68,
+                0.84
+              ]
+            },
+            "Del": {
+              "n": 100,
+              "filtered_acc": 0.98,
+              "raw_acc": 0.98,
+              "filtered_ci95": [
+                0.95,
+                1.0
+              ]
+            },
+            "Cas": {
+              "n": 164,
+              "filtered_acc": 0.9207,
+              "raw_acc": 0.9329,
+              "filtered_ci95": [
+                0.8779,
+                0.9591
+              ]
+            },
+            "Cas_hop1": {
+              "n": 100,
+              "filtered_acc": 0.92,
+              "raw_acc": 0.92,
+              "filtered_ci95": [
+                0.86,
+                0.97
+              ]
+            },
+            "Cas_hop2": {
+              "n": 64,
+              "filtered_acc": 0.9219,
+              "raw_acc": 0.9531,
+              "filtered_ci95": [
+                0.8594,
+                0.9844
+              ]
+            },
+            "Abs": {
+              "n": 120,
+              "filtered_acc": 0.9583,
+              "raw_acc": 0.9583,
+              "filtered_ci95": [
+                0.9182,
+                0.9917
+              ]
+            },
+            "Abs_hop1": {
+              "n": 90,
+              "filtered_acc": 0.9556,
+              "raw_acc": 0.9556,
+              "filtered_ci95": [
+                0.9111,
+                0.9889
+              ]
+            },
+            "Abs_hop2": {
+              "n": 30,
+              "filtered_acc": 0.9667,
+              "raw_acc": 0.9667,
+              "filtered_ci95": [
+                0.8667,
+                1.0
+              ]
+            }
+          }
+        }
+      },
+      "reference_original_meme_v11": {
+        "row_level_store": {
+          "overall_filtered_acc": 0.5146,
+          "overall_raw_acc": 0.5175,
+          "macro_6type_filtered_acc": 0.5847,
+          "macro_6type_raw_acc": 0.5875,
+          "by_category_filtered": {
+            "ER": 1.0,
+            "Agg": 0.72,
+            "Tr": 0.79,
+            "Del": 0.98,
+            "Cas": 0.0183,
+            "Abs": 0.0
+          }
+        },
+        "smash_d_closure": {
+          "overall_filtered_acc": 0.8845,
+          "overall_raw_acc": 0.8874,
+          "macro_6type_filtered_acc": 0.877,
+          "macro_6type_raw_acc": 0.8794,
+          "by_category_filtered": {
+            "ER": 1.0,
+            "Agg": 0.64,
+            "Tr": 0.78,
+            "Del": 0.98,
+            "Cas": 0.9451,
+            "Abs": 0.9167
+          }
+        }
+      },
+      "paired_comparisons": {
+        "generic_smash_vs_generic_row_level_filtered": {
+          "n": 684,
+          "mean_a": 0.899123,
+          "mean_b": 0.517544,
+          "diff": 0.381579,
+          "ci95_low": 0.357353,
+          "ci95_high": 0.405483,
+          "a_only": 271,
+          "b_only": 10,
+          "mcnemar_p": 3.8437753627290436e-67
+        },
+        "generic_smash_vs_generic_row_level_raw": {
+          "n": 684,
+          "mean_a": 0.902047,
+          "mean_b": 0.517544,
+          "diff": 0.384503,
+          "ci95_low": 0.360414,
+          "ci95_high": 0.408046,
+          "a_only": 273,
+          "b_only": 10,
+          "mcnemar_p": 1.0324808658846284e-67
+        },
+        "generic_smash_vs_generic_row_level_by_category": {
+          "ER": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 1.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Agg": {
+            "n": 100,
+            "mean_a": 0.75,
+            "mean_b": 0.76,
+            "diff": -0.01,
+            "ci95_low": -0.09,
+            "ci95_high": 0.07,
+            "a_only": 7,
+            "b_only": 8,
+            "mcnemar_p": 1.0
+          },
+          "Tr": {
+            "n": 100,
+            "mean_a": 0.76,
+            "mean_b": 0.76,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Del": {
+            "n": 100,
+            "mean_a": 0.98,
+            "mean_b": 1.0,
+            "diff": -0.02,
+            "ci95_low": -0.05,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 2,
+            "mcnemar_p": 0.5
+          },
+          "Cas": {
+            "n": 164,
+            "mean_a": 0.920732,
+            "mean_b": 0.012195,
+            "diff": 0.908537,
+            "ci95_low": 0.862745,
+            "ci95_high": 0.95122,
+            "a_only": 149,
+            "b_only": 0,
+            "mcnemar_p": 2.802596928649652e-45
+          },
+          "Abs": {
+            "n": 120,
+            "mean_a": 0.958333,
+            "mean_b": 0.0,
+            "diff": 0.958333,
+            "ci95_low": 0.918182,
+            "ci95_high": 0.991667,
+            "a_only": 115,
+            "b_only": 0,
+            "mcnemar_p": 4.814824860968084e-35
+          }
+        },
+        "generic_smash_vs_original_smash_filtered": {
+          "n": 684,
+          "mean_a": 0.899123,
+          "mean_b": 0.884503,
+          "diff": 0.01462,
+          "ci95_low": -0.004399,
+          "ci95_high": 0.034783,
+          "a_only": 28,
+          "b_only": 18,
+          "mcnemar_p": 0.1839248213769874
+        },
+        "generic_smash_vs_original_smash_raw": {
+          "n": 684,
+          "mean_a": 0.902047,
+          "mean_b": 0.887427,
+          "diff": 0.01462,
+          "ci95_low": -0.002967,
+          "ci95_high": 0.033774,
+          "a_only": 26,
+          "b_only": 16,
+          "mcnemar_p": 0.164149401783108
+        },
+        "generic_smash_vs_original_smash_by_category": {
+          "ER": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 1.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Agg": {
+            "n": 100,
+            "mean_a": 0.75,
+            "mean_b": 0.64,
+            "diff": 0.11,
+            "ci95_low": 0.02,
+            "ci95_high": 0.21,
+            "a_only": 18,
+            "b_only": 7,
+            "mcnemar_p": 0.04328525066375695
+          },
+          "Tr": {
+            "n": 100,
+            "mean_a": 0.76,
+            "mean_b": 0.78,
+            "diff": -0.02,
+            "ci95_low": -0.06,
+            "ci95_high": 0.02,
+            "a_only": 1,
+            "b_only": 3,
+            "mcnemar_p": 0.6249999999999994
+          },
+          "Del": {
+            "n": 100,
+            "mean_a": 0.98,
+            "mean_b": 0.98,
+            "diff": 0.0,
+            "ci95_low": -0.03,
+            "ci95_high": 0.03,
+            "a_only": 1,
+            "b_only": 1,
+            "mcnemar_p": 1.0
+          },
+          "Cas": {
+            "n": 164,
+            "mean_a": 0.920732,
+            "mean_b": 0.945122,
+            "diff": -0.02439,
+            "ci95_low": -0.05848,
+            "ci95_high": 0.00641,
+            "a_only": 2,
+            "b_only": 6,
+            "mcnemar_p": 0.2890625000000001
+          },
+          "Abs": {
+            "n": 120,
+            "mean_a": 0.958333,
+            "mean_b": 0.916667,
+            "diff": 0.041667,
+            "ci95_low": 0.0,
+            "ci95_high": 0.089431,
+            "a_only": 6,
+            "b_only": 1,
+            "mcnemar_p": 0.12500000000000006
+          }
+        },
+        "generic_row_level_vs_original_row_level_filtered": {
+          "n": 684,
+          "mean_a": 0.517544,
+          "mean_b": 0.51462,
+          "diff": 0.002924,
+          "ci95_low": -0.011628,
+          "ci95_high": 0.017544,
+          "a_only": 14,
+          "b_only": 12,
+          "mcnemar_p": 0.8450189828872765
+        },
+        "generic_row_level_vs_original_row_level_raw": {
+          "n": 684,
+          "mean_a": 0.517544,
+          "mean_b": 0.517544,
+          "diff": 0.0,
+          "ci95_low": -0.014728,
+          "ci95_high": 0.014881,
+          "a_only": 14,
+          "b_only": 14,
+          "mcnemar_p": 1.0
+        },
+        "generic_row_level_vs_original_row_level_by_category": {
+          "ER": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 1.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          },
+          "Agg": {
+            "n": 100,
+            "mean_a": 0.76,
+            "mean_b": 0.72,
+            "diff": 0.04,
+            "ci95_low": -0.04,
+            "ci95_high": 0.13,
+            "a_only": 12,
+            "b_only": 8,
+            "mcnemar_p": 0.5034446716308604
+          },
+          "Tr": {
+            "n": 100,
+            "mean_a": 0.76,
+            "mean_b": 0.79,
+            "diff": -0.03,
+            "ci95_low": -0.07,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 3,
+            "mcnemar_p": 0.25000000000000006
+          },
+          "Del": {
+            "n": 100,
+            "mean_a": 1.0,
+            "mean_b": 0.98,
+            "diff": 0.02,
+            "ci95_low": 0.0,
+            "ci95_high": 0.05,
+            "a_only": 2,
+            "b_only": 0,
+            "mcnemar_p": 0.5
+          },
+          "Cas": {
+            "n": 164,
+            "mean_a": 0.012195,
+            "mean_b": 0.018293,
+            "diff": -0.006098,
+            "ci95_low": -0.019231,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 1,
+            "mcnemar_p": 1.0
+          },
+          "Abs": {
+            "n": 120,
+            "mean_a": 0.0,
+            "mean_b": 0.0,
+            "diff": 0.0,
+            "ci95_low": 0.0,
+            "ci95_high": 0.0,
+            "a_only": 0,
+            "b_only": 0,
+            "mcnemar_p": 1.0
+          }
+        }
+      }
+    }
+  },
+  "skipped_models": {},
+  "ledger_path": "runs/external-invalidation/ledger_meme_generic.jsonl",
+  "cache_dir": "runs/external-invalidation/cache_meme_generic",
+  "budget_cap_usd": 1.6,
+  "spend_usd_grouped": {
+    "write_usd": 0.282959,
+    "read_usd": 0.491287,
+    "judge_usd": 0.070703,
+    "total_settled_usd": 0.84495
+  },
+  "spend_usd_by_phase": {
+    "meme_generic_judge": 0.070703,
+    "meme_generic_read_ds_generic_row_level_store": 0.116267,
+    "meme_generic_read_ds_generic_smash_d_closure": 0.174904,
+    "meme_generic_read_glm_generic_row_level_store": 0.075591,
+    "meme_generic_read_glm_generic_smash_d_closure": 0.124525,
+    "meme_generic_write_extract": 0.282959
+  },
+  "spend_usd_by_model": {
+    "catsco/deepseek-flash": 0.644833,
+    "zai/glm-5.3-flash": 0.200117
+  },
+  "total_ledger_settled_usd": 0.84495
+}
