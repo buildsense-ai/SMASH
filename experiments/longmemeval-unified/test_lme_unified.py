@@ -356,7 +356,10 @@ class TestLongMemEvalUnified(unittest.TestCase):
     def test_19_go_main_sha_and_upstream_judge_prompt(self) -> None:
         import ast
         self.assertTrue(C.go_main_ok())
-        src = (C.ROOT / "runs" / "longmemeval-data" / "evaluate_qa_upstream.py").read_text(encoding="utf-8")
+        up_path = C.ROOT / "runs" / "longmemeval-data" / "evaluate_qa_upstream.py"
+        if not up_path.exists():
+            self.skipTest("local evaluate_qa_upstream.py cache not present in CI")
+        src = up_path.read_text(encoding="utf-8")
         tree = ast.parse(src)
         fn_node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "get_anscheck_prompt")
         ns: dict = {}

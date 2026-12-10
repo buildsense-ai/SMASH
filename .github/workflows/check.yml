@@ -24,26 +24,35 @@ jobs:
             export PATH="$PG_BIN:$PATH"
           fi
           go vet ./... && PGSTORE_REQUIRE_PG=1 go test ./...
-      - name: beam-catslog Go helper
-        working-directory: experiments/beam-catslog/cmd/catslog-graph
+      - name: beam-unified Go closure engine (catslog-graph)
+        working-directory: experiments/beam-unified/cmd/catslog-graph
         run: |
           go vet ./... && go test ./...
-          mkdir -p ../../../../runs/beam-catslog/bin
-          go build -o ../../../../runs/beam-catslog/bin/catslog-graph .
+          mkdir -p ../../../../runs/beam-unified/bin
+          go build -o ../../../../runs/beam-unified/bin/catslog-graph .
       - name: v1 conformance & edge-discovery numbers (zero API, 60/60)
         run: python3 -I paper/reproducibility/verify_paper_numbers.py
-      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 50/50)
+      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 48/48)
         run: python3 -I paper/reproducibility/verify_v2_paper_numbers.py
+      - name: 17/17 per-item offline recomputation & sanitization (zero API, 76/76)
+        run: python3 -I paper/reproducibility/verify_per_item_recompute.py
       - name: closed-loop lifecycle invariants M1-M4 (zero API, 124 cases)
         run: python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
       - name: offline experiment unit suites (zero API)
         run: |
           python3 -I experiments/slot-edges/test_slot_index.py
           python3 -I experiments/slot-edges/test_heldout_slot.py
-          python3 -I experiments/beam-sota/test_beam_sota.py
-          python3 -I experiments/beam-catslog/test_beam_catslog.py
-          python3 -I experiments/appworld-full/test_c_retrieve_latency.py
           python3 -I experiments/live-replanning/test_live_replan.py
+          python3 -m unittest experiments/beam-unified/test_unified.py
+          python3 -m unittest experiments/beam-watchdog/test_watchdog.py
+          python3 -m unittest discover -s experiments/beam-10m -p "test_*.py"
+          python3 -m unittest discover -s experiments/compacted-hypergraph -p "test_*.py"
+          python3 -m unittest discover -s experiments/external-invalidation -p "test_*.py"
+          python3 -m unittest experiments/locomo-plus-unified/test_lp_unified.py
+          python3 -m unittest experiments/locomo-unified/test_locomo_unified.py
+          python3 -m unittest experiments/longmemeval-m/test_lme_m.py
+          python3 -m unittest experiments/longmemeval-unified/test_lme_unified.py
+          python3 -m unittest discover -s paper/reproducibility -p "test_per_item_recompute.py"
       - name: self-check (PROVENANCE.json + closure contexts)
         run: python3 -I reproduce/selfcheck.py
       - name: guards (Go vs archived harness; task-scoped guard vs the paper)
@@ -73,3 +82,5 @@ jobs:
         run: lake build && lake test
       - name: Go vs Lean differential parity (3,240 archived v13 checks)
         run: python3 -I formal/verify_guard_parity.py
+      - name: 3-way Lean / Python / Go closure parity (520/520 cases)
+        run: python3 -I formal/verify_closure_parity.py

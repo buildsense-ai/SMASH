@@ -242,7 +242,10 @@ class TestExternalInvalidationCore(unittest.TestCase):
     def test_zero_leakage_meme_episode_sanitizer(self):
         import meme_eval as M
 
-        meme = json.loads((ROOT / "runs" / "bench-recon" / "meme" / "meme_nofiller.json").read_text())
+        p = ROOT / "runs" / "bench-recon" / "meme" / "meme_nofiller.json"
+        if not p.exists():
+            self.skipTest("local meme_nofiller.json cache not present in CI")
+        meme = json.loads(p.read_text())
         clean_ep = M.strip_meme_episode_for_indexing(meme[0])
         self.assertEqual(set(clean_ep.keys()), {"episode_id", "sessions"})
         for sess in clean_ep["sessions"]:
@@ -295,7 +298,10 @@ class TestExternalInvalidationCore(unittest.TestCase):
     def test_zero_leakage_stale_instance_sanitizer(self):
         import stale_eval as S
 
-        stale = json.loads((ROOT / "runs" / "bench-recon" / "stale" / "T1_T2_400_FULL.json").read_text())
+        p = ROOT / "runs" / "bench-recon" / "stale" / "T1_T2_400_FULL.json"
+        if not p.exists():
+            self.skipTest("local T1_T2_400_FULL.json cache not present in CI")
+        stale = json.loads(p.read_text())
         clean_st = S.strip_stale_instance_for_indexing(stale[0])
         self.assertEqual(set(clean_st.keys()), {"uid", "timestamps", "haystack_session"})
         for forbidden in ("M_old", "M_new", "explanation", "probing_queries", "relevant_session_index", "type"):
