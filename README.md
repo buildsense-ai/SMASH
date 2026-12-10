@@ -1,76 +1,98 @@
 # SMASH
 
-[中文](README.zh-CN.md) · [Paper (PDF)](paper/smash.pdf) · [论文 (PDF)](paper/smash_zh.pdf) · [Apache-2.0](LICENSE)
+[中文](README.zh-CN.md) · [Paper (EN PDF)](paper/smash.pdf) · [论文 (中文 PDF)](paper/smash_zh.pdf) · [Theorem-to-Code Audit](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
 
 **Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*.
 
-An agent's work history is neither a flat bag of text chunks nor a linear chain of pairwise entity triples—it is a **multi-scale directed hypergraph**. Flat search misses preconditions hidden behind surface-dissimilar tool calls or context-compaction boundaries, lossy write-time summarization destroys verbatim details before queries are known, and per-record filtering leaves downstream derived records intact when a prerequisite fails.
+SMASH is a zero-embedding, provenance-anchored memory architecture for long-horizon LLM agents. Flat chunk search misses preconditions hidden in surface-dissimilar tool returns or behind context-compaction summaries; lossy write-time LLM summarization discards verbatim details before future queries exist; and row-by-row filtering still delivers downstream conclusions or allows side-effecting tool writes after an underlying prerequisite fails.
 
-**SMASH** models multi-session agent history as one **non-substitutive session hypergraph** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$ over shared byte-pinned anchors:
+SMASH organizes agent work history as a **raw-log-anchored session hypergraph** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$:
 
-1. **Construct ($\mathcal{M}_0, \mathcal{E}, \mathcal{D}$):** Retain every raw turn and tool artifact losslessly in $\mathcal{M}_0$ (`$0` write-time LLM, zero external embeddings), mechanically derive the intra-session **execution hypergraph** $\mathcal{E}$ ($h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ + compaction checkpoints, `$0` write-time LLM), and project non-substitutive cross-session **$\mathcal{D}$-Spines** (`L2`/`L1`) and closed-schema **`slot-edges`** (`corrects`, `requires`, `supplements`) byte-pinned to $\mathcal{M}_0$.
-2. **Traverse (Scale-Branchless Pull + Silence-by-Default Watchdog):** Navigate from `100K` to `10M+` tokens (~100M corpus tokens across 200 `BEAM-10M` probes) and 6 stateful continual-learning environments (`CL-Bench`) with one branchless zero-embedding reader ($\mathcal{D}$-Spine + $O(\text{active})$ pins + SQLite FTS5 & turn-atomic `ReadReceipt` over $\mathcal{M}_0$), paired with an off-loop pointer-only **Watchdog** (`67.5%–99.1%` silent) that backtracks $\mathcal{E}$ checkpoints and emits `< 400 B` **Contrastive Watchdog Cards** (`INVARIANT` + `DO_NOT_COPY` + `POINTER`) or premise rescues.
-3. **Enforce (Fail-Closed Closures, Lean 4 Verified):** Re-prove byte anchors at read time ($\mathsf{Visible}_T$), enforce all-or-nothing mandatory-disclosure closures $\mathrm{Cl}_T(S)$ across cross-track and count gates ($W^\uparrow_T$), and block unsafe writes via order-independent task-scoped guards ($W^*_T \supseteq W^\uparrow_T$)—mechanized in **36 zero-`sorry` Lean 4 theorems** with **520/520** three-way Lean/Python/Go parity.
+- $\mathcal{M}_0$ — **Append-only raw session log** (`$0` write LLM, `0` embeddings): Keeps every message and tool record intact; every derived node or edge carries an immutable `(doc_id, [b_start, b_end), sha256)` byte anchor into $\mathcal{M}_0$.
+- $\mathcal{E}$ — **Intra-session execution hypergraph** (`$0` write LLM): Mechanically indexes multi-way model-call hyperedges $h_m = (\mathrm{Vis}(m) \to \mathrm{Out}(m))$, tool call-to-return pairs $F_{\mathcal{E}}$, and context-compaction checkpoints (`last_message_ref` / `frontier_refs`), isolating parallel sibling calls while preserving pre-compaction ancestry.
+- $\mathcal{D}$ — **Cross-session hierarchical index & dependency graph**: Organizes sessions into an `L2`/`L1` directory (built either at `$0` from deterministic turn headers $\mathcal{D}_{\text{det}}$ or via optional bounded drafts $\mathcal{D}_{\text{llm}}$) connected by closed-schema `slot-edges` (`requires`, `corrects`, `supplements`).
 
-## Quickstart
+## Reproduce
 
-Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only). All checks below run offline with zero API calls.
+Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only; optional **PostgreSQL ≥ 14** for `pgstore` integration tests and **Lean 4.36.0** via `elan`/`mise` to recompile `formal/`). Every command below runs offline with **zero LLM or embedding API calls**:
 
 ```bash
-# 1. Go core (hypergraph closures, delivery, tool-boundary guards) & PostgreSQL reference store
+# 1. Go core kernel (closures, ReadReceipt, tool-boundary guards) & PostgreSQL reference store
 (cd core && go vet ./... && go test ./...)
-(cd pgstore && go test ./...)
+(cd pgstore && go vet ./... && go test ./...)   # set PGSTORE_REQUIRE_PG=1 when PostgreSQL is installed
 
-# 2. Verify all manuscript hypergraph metrics, 17/17 per-item offline recomputations, closed-loop invariants (124/124), & conformance analyses (60/60)
+# 2. Verify all 55/55 manuscript checks, 17/17 per-item recomputations (76/76), lifecycle invariants (124/124), & archived conformance numbers (60/60)
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
 python3 -I paper/reproducibility/verify_paper_numbers.py
 
-# 3. Verify Go-to-Lean guard parity (3,240/3,240) & three-way Lean/Python/Go closure parity (520/520)
+# 3. Verify archived provenance (468 SHA-256 pins + byte-identical closure contexts) & guard replay parity
+python3 -I reproduce/selfcheck.py
+python3 -I reproduce/guard_parity.py
+
+# 4. Verify Go-to-Lean guard parity (3,240/3,240) & 3-way Lean/Python/Go closure parity (520/520)
 python3 -I formal/verify_guard_parity.py
 python3 -I formal/verify_closure_parity.py
 ```
 
-## Session Hypergraph Architecture
+For full live benchmark re-runs with your own model keys, see [`experiments/README.md`](experiments/README.md) and [`reproduce/README.md`](reproduce/README.md#live-re-runs).
 
-```
-   raw session logs: turns, parallel tool calls/returns, compaction checkpoints
-                                       │
- ┌─ 1. Construct: Non-Substitutive Session Hypergraph H = (M0, E, D)
- │  M0: lossless byte-pinned verbatim substrate ($0 write LLM, 0 embeddings)
- │  E:  execution hyperedges h_m = (Vis(m) -> Out(m)) + compaction checkpoints ($0)
- │  D:  Diary/Wiki L2->L1 Spine + closed-schema slot-edges (requires, corrects, supplements)
- │                                     │
- ├─ 2. Traverse: Scale-Branchless Pull + Off-Loop Silence-by-Default Watchdog
- │  in-loop Pull: D-Spine (<= 96 KB inline L1 / auto SPINE FRAME) + pins + M0 SQLite FTS5
- │  off-loop Watchdog (68-99% silent): E checkpoint backtrack + <400 B contrastive cards
- │                                     │
- └─ 3. Enforce: Fail-Closed Hypergraph Closures (36 zero-sorry Lean 4 theorems)
-    Visible_T byte-anchor reproof -> atomic closure Cl_T(S) (gate W^↑_T) -> task guard W*_T
-```
+## Where to Start
 
-## Headline Results Across the Four Hypergraph Pillars
+| Goal | Entry Point |
+|---|---|
+| Read the full manuscript and formal audit | [`paper/smash.pdf`](paper/smash.pdf) (EN) · [`paper/smash_zh.pdf`](paper/smash_zh.pdf) (ZH) · [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| Embed or inspect the Go closure & guard kernel | [`core/`](core/README.md) (`applicability/2`, `ReadReceipt`, task-scoped `pledge-guard` & entity-scoped notice fence; `0` third-party deps) |
+| Run the PostgreSQL 17 session-hypergraph store | [`pgstore/`](pgstore/README.md) (`Backtrace`, `ReadClosure`, `ReadClosureFrontier`, `CountClosureAware`, `SearchFTS`) |
+| Check the 36 zero-`sorry` Lean 4 proofs | [`formal/`](formal/README.md) (`SmashFormal/*.lean` + `3,240/3,240` guard & `520/520` 3-way Lean/Python/Go parity) |
+| Explore all 17 experiment suites & archives | [`experiments/`](experiments/README.md) (`17/17` per-item offline recompute) · [`reproduce/`](reproduce/README.md) · [`artifacts/`](artifacts/README.md) |
 
-Every number traces to committed JSON reports checked automatically by [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py). See [the paper](paper/smash.pdf) and [`experiments/README.md`](experiments/README.md) (15 core suites) for full protocols and scope boundaries.
+## How SMASH Operates
 
-| Hypergraph Pillar | Benchmarks | Headline Result | Status |
+<p align="center">
+  <img src="paper/figures/fig2_architecture.png" width="100%" alt="SMASH Operations Over Session Hypergraph H = (M0, E, D)">
+</p>
+
+| Stage | Paper | Runtime Contract |
+|---|---|---|
+| **1. Construct** | §3.1 | Mechanically derive $\mathcal{M}_0$ and $\mathcal{E}$ from raw logs (`$0` LLM, `0` embeddings); build cross-session `L2`/`L1` indices ($\mathcal{D}_{\text{det}}$ at `$0` or $\mathcal{D}_{\text{llm}}$ drafts) and closed-schema `slot-edges` byte-anchored to $\mathcal{M}_0$. |
+| **2. Traverse** | §3.2 | Main loop browses `<= 16 kB` latest-state entries + `96 kB`-folded `L2`/`L1` views and pages turn-atomic $\mathcal{M}_0$ spans via SQLite FTS5 (`< 3 ms`); an asynchronous recall branch (`67.5%–99.1%` silent) checks unverified premises or emits `< 400 B` contrastive notes (`INVARIANT` / `DO_NOT_COPY` / `POINTER`) across $\mathcal{E}$ checkpoints. |
+| **3. Enforce** | §3.3 | Re-verify $\mathcal{M}_0$ SHA-256 byte spans ($\mathrm{Visible}_T$), enforce all-or-nothing closures $\mathrm{Cl}_T(S)$ across cross-track and SQL count gates ($W^{\uparrow}_T$), and block dependent write calls via the order-independent task guard ($W^*_T \supseteq W^{\uparrow}_T$) and entity-scoped notice fence. |
+
+## Headline Results
+
+Every figure below is checked automatically against committed per-item JSON artifacts by [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (`55/55`) and [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py) (`76/76` across `17/17` suites). Full protocols and cost ledgers appear in [`paper/smash.pdf`](paper/smash.pdf) (§§4–5) and [`experiments/README.md`](experiments/README.md).
+
+| Operation & Layer | Benchmarks & Splits | Key Empirical Findings | Verification |
 |---|---|---|---|
-| **1. Non-substitutive construction** ($\mathcal{M}_0, \mathcal{E}, \mathcal{D}$) | 1,983 real coding logs; `LoCoMo` (297); `BEAM-100K`; `slot-edges` (72 dev + 24 unseen) | Real logs have **11.5–15.9%** parallel hyperedges & **21.0%** compacted sessions. Lossy write-time chat filtering drops `LoCoMo` **81.5% → 59.9%** (*p* < $10^{-4}$) & pairwise LLM linking fails (*p* = 0.26), whereas closed-schema **`slot-edges`** achieve **36/36** `corrects`, **24/24** `requires`, and **0/48** unsafe writes on frozen unseen domains | Pre-registered negatives + **Confirmatory** held-out |
-| **2. Execution hypergraph traversal** ($\mathcal{E}$ + Contrastive Watchdog) | `Compacted-SWE` (60 GitHub PR pairs × 2 models); `AppWorld` (585 test tasks + `AppWorld-24`) | `Compacted-SWE`: **60/60** post-compaction recall (0/60 window, 0/60 sibling leaks), File F1 **63.59%** (#1), Loc F1 **49.28%** (`+9.32 pp` vs compaction summary, *p* = 0.0347). `AppWorld`: `$0`-write **SMASH-Exec** lifts `TC` (417) to **89.5 / 80.6** vs No-Mem 83.7 / 69.1 (*p* = 0.00094; 585 total **90.3%**, **100%** drifted edges withheld); `< 400 B` **Contrastive Watchdog Cards** lift `AppWorld-24` from **14/24 → 20/24** (pitfalls **2/12 → 10/12**, *p* = 0.0215, **0/24** over-imitations) | **Confirmatory** + paired live ablation |
-| **3. Cross-session hypergraph Pull + Watchdog** ($\mathcal{D} + \mathcal{M}_0$, zero embeddings) | Untouched held-out `BEAM-100K/500K/1M` (480p); `LongMemEval-S` (500) & `-M` (120, 1.21M tok); `LoCoMo-Plus` (401); `LoCoMo` (1,986) | `BEAM` (same-backbone `GLM-5.3`): `M0-FTS5` 77.75 / 74.15 → `Pull+WD` **80.15 / 76.59** (`1M` **81.55 / 76.70**, **94.58%** silent, **0** false abstentions / 740p, −30% steps). Official OpenAI judges (`$0` write, 0 embeddings): `LongMemEval-S` **93.20%** (Abs **29/30**); `LongMemEval-M` **84.17%** (**102.35%** 10× retention); `LoCoMo-Plus` **78.55%** (vs 17.71% Flat FTS5); `LoCoMo` Cat 1–4 **87.92%** & Cat 5 **90.58%** (**99.09%** silence) | **Confirmatory** (frozen dev → locked unseen) |
-| **4. Fail-closed dependency closures** ($\mathrm{Cl}_T(S), W^\uparrow_T, W^*_T$) | `SMASH-Conformance` (120c + live replan + `P0–P5`); NeurIPS'26 `MEME v1.1` (684q); `STALE` (300p); PostgreSQL 17; Lean 4 | Unsafe writes: per-record **43/48** → closure delivery **9/48** → task guard $W^*_T$ **0/48** (replay & live replan, **63–65/72** readable vs **25/48** call-scoped). `MEME v1.1`: **88.45% / 88.45%** vs 48.83% Flat & 50.73% Row-Level (*p* < $10^{-60}$, Cascade **92.07% / 94.51%**). `STALE`: **75.67% / 78.00%** vs 40.00% / 42.67% (*p* < $10^{-20}$). PG leaks **64/90 → 0/90** | **Confirmatory** + **36** Lean 4 theorems (**520/520** 3-way parity) |
+| **1. Construct** ($\mathcal{M}_0, \mathcal{E}, \mathcal{D}$; §4.1) | 1,983 coding logs; `LoCoMo` (297); `BEAM-100K`; `slot-edges` (72 dev + 24 unseen) | Real logs exhibit **11.5–15.9%** parallel hyperedges and **21.0%** compacted sessions. Lossy write-time chat filtering drops `LoCoMo` **81.5% → 59.9%** (*p* < $10^{-4}$) and pairwise LLM linking fails (*p* = 0.26), whereas closed-schema **`slot-edges`** recover **36/36** `corrects` and **24/24** `requires` with **0/48** unsafe writes on unseen domains | Pre-registered negatives + held-out confirmation |
+| **2. Traverse** ($\mathcal{E}$ + contrastive branch; §4.2) | `Compacted-SWE` (60 PR pairs × 2 models); `AppWorld` (585 tasks + `AppWorld-24` ablation) | `Compacted-SWE`: **60/60** checkpoint recall (`0/60` window, `0/60` sibling leaks), File F1 **63.59%**, Loc F1 **49.28%** (`+9.32 pp` over compaction summary, *p* = 0.0347). `AppWorld`: `$0`-write **SMASH-Exec** lifts `Test-Challenge` (417) from 83.7/69.1 to **89.5/80.6** (*p* = 0.00094; `rep2` drift `0.48 pp`; all 585 **90.3%**). `< 400 B` contrastive notes lift `AppWorld-24` from **14/24 → 20/24** (pitfalls **2/12 → 10/12**, *p* = 0.0215, **0/24** over-imitations) | External confirmation + paired live ablation |
+| **3. Cross-session search, state updates & CL** ($\mathcal{D} + \mathcal{M}_0$, `0` embeddings; §4.3) | Held-out `BEAM 100K–1M` (480p) & `10M` (200p); `LongMemEval-S` (500) & `-M` (120, 1.21M tok); `LoCoMo-Plus` (401); `LoCoMo` (1,986); `STALE` (300p); `CL-Bench` (6 envs, 301i) | `BEAM 100K–1M`: **80.15/76.59** (`1M` **81.55/76.70**, `+3.70 pp` vs FTS5, −30% steps, **0** false abstentions/740p; 60-probe `$0` $\mathcal{D}_{\text{det}}$ **85.13** vs $\mathcal{D}_{\text{llm}}$ 81.47); `BEAM-10M` (`$0` $\mathcal{D}_{\text{det}}$): **69.11/65.65** (`ho-160` 67.98 vs 67.79 FTS5, `+24.7 pp` KV cache). `$0`-write QA: `LongMemEval-S` **93.20%** (Abs **29/30**); `LongMemEval-M` **84.17%** vs **69.17%** paid Dense (`+15.00 pp`, *p* = $4.0 \times 10^{-5}$, **94.39%** retention); `LoCoMo-Plus` **78.55%** (vs 53.87% HyDE); `LoCoMo` Cat 1–4 **87.92%** (ties paid Dense), Cat 5 **90.58%**; `STALE` **75.67/78.00%**. `CL-Bench`: **0.3593** NormR vs 0.3355 ICL (2/6 long-horizon wins; `sales` **0.827 vs 0.409**) | Frozen dev → locked unseen + dual-family |
+| **4. Enforce closures & guards** ($\mathrm{Cl}_T(S), W^{\uparrow}_T, W^*_T$; §4.4–4.5) | NeurIPS'26 `MEME v1.1` (684q, canonical & zero-template); `SMASH-Conformance` (120c + `P0–P5`); PostgreSQL 17 | `MEME v1.1`: **89.62% / 89.91%** zero-template generic (**88.45%** canonical) vs 51.02% Row-Level (*p* < $10^{-66}$; Cascade **95.73% / 92.07%** vs 1.22%). `SMASH-Conformance`: unsafe writes **43/48** (per-record) → **9/48** ($\mathrm{Cl}_T$) → **0/48** ($W^*_T$ task guard in replay & live replanning, vs **25/48** call-scoped; **63–65/72** readable). PG17 cross-track leaks **64/90 → 0/90** (`ReadClosure` **4.87 ms** P50) | External confirmation + **36** Lean 4 theorems (**520/520** 3-way parity) |
+
+## Scope Boundaries
+
+SMASH's guarantees are subject to four explicit scope boundaries (§6 of [`paper/smash.pdf`](paper/smash.pdf)):
+
+1. **Intra-session $\mathcal{E}$ scope & single-window histories:** $\mathcal{E}$ connects execution records within a session (including across compactions); when an entire trajectory fits uncompressed inside one context window (`<= 75K` tokens), full-context replay needs no compression.
+2. **10M-token parity, arithmetic aggregation & rapid game shifts:** At `10M` tokens (`BEAM-10M`), `$0` $\mathcal{D}_{\text{det}}$ ties multi-step FTS5 in overall accuracy (`67.98 vs 67.79` on `heldout-160`) while raising KV caching by `+24.7 pp`; exhaustive arithmetic counting across hundreds of sessions (`MSR` `32.50%`) and rapid mixed-strategy shifts (`exploitable_poker`) require dedicated SQL/counter or decay primitives.
+3. **Given-encoded-edges & canonical-identifier bounds:** Deterministic closure ($\mathrm{Cl}_T(S)$) and write-guard ($W^*_T$) guarantees hold *given encoded dependency edges* and verify log provenance ($\mathrm{Visible}_T$) rather than external world truth; unregistered nicknames omitting canonical identifiers require open-vocabulary entity canonicalization.
+4. **Online pruning & $T > 0$ sampling:** Long-horizon hypergraph pruning that preserves $\mathrm{Cl}_T(S)$ completeness and multi-seed $T > 0$ variance remain open future work.
 
 ## Repository Map
 
-| Directory | Contents |
-|---|---|
-| [`paper/`](paper/README.md) | English ([`smash.pdf`](paper/smash.pdf)) & Chinese ([`smash_zh.pdf`](paper/smash_zh.pdf)) manuscripts, vector figures, and `$0` verifiers |
-| [`core/`](core/README.md) | Go dependency-closure encoder (`applicability/2`), `ReadReceipt`, and `pledge-guard` ($W^*_T$ + entity-scoped notice fence) |
-| [`pgstore/`](pgstore/README.md) | PostgreSQL 17 reference hypergraph store (`Backtrace`, `ReadClosureFrontier`, `CountClosureAware`, `SearchFTS`) |
-| [`formal/`](formal/README.md) | 36 zero-`sorry` Lean 4 theorems across 6 modules + `3,240/3,240` guard & `520/520` three-way closure parity harnesses |
-| [`experiments/`](experiments/README.md) | 15 self-contained experiment suites across the 4 session-hypergraph pillars |
-| [`reproduce/`](reproduce/README.md) & [`artifacts/`](artifacts/README.md) | Deterministic replay harnesses and SHA-256-verified (`PROVENANCE.json`) conformance archives |
+| Directory | Role | Documentation |
+|---|---|---|
+| [`paper/`](paper/README.md) | English ([`smash.pdf`](paper/smash.pdf)) & Chinese ([`smash_zh.pdf`](paper/smash_zh.pdf)) manuscripts, vector figures, and `$0` reproducibility verifiers | [`paper/README.md`](paper/README.md) · [`THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| [`core/`](core/README.md) | Zero-dependency Go library: `applicability/2` closure encoder, turn-atomic `ReadReceipt`, `ClosureReceipt`, and `pledge-guard` ($W^*_T$ + entity-scoped notice fence) | [`core/README.md`](core/README.md) |
+| [`pgstore/`](pgstore/README.md) | Standalone PostgreSQL 17 reference store implementing $\mathcal{E}$ hypergraph `Backtrace`, `ReadClosure`, `ReadClosureFrontier`, `CountClosureAware`, and `SearchFTS` | [`pgstore/README.md`](pgstore/README.md) |
+| [`formal/`](formal/README.md) | 36 zero-`sorry` Lean 4 (`v4.36.0`) theorems across 6 modules + `3,240/3,240` guard and `520/520` three-way Lean/Python/Go parity harnesses | [`formal/README.md`](formal/README.md) |
+| [`experiments/`](experiments/README.md) | All **17** self-contained experiment suites with committed JSON reports, frozen split manifests, and `$0` per-item grade tables | [`experiments/README.md`](experiments/README.md) |
+| [`reproduce/`](reproduce/README.md) & [`artifacts/`](artifacts/README.md) | Deterministic replay router, SHA-256 provenance verifier ([`PROVENANCE.json`](PROVENANCE.json)), and immutable archived conformance harnesses | [`reproduce/README.md`](reproduce/README.md) · [`artifacts/README.md`](artifacts/README.md) |
+
+> [!NOTE]
+> **Archived identifiers:** To preserve SHA-256 provenance pins in [`PROVENANCE.json`](PROVENANCE.json) and byte-identical replay in [`reproduce/selfcheck.py`](reproduce/selfcheck.py), Go module paths (`github.com/buildsense-ai/pledge-mem/...`), CLI binary names (`pledge-guard`, `catslog-graph`), and immutable archived suites under [`artifacts/`](artifacts/README.md) (`AgentAction-Bench v8–v13`, referred to as `SMASH-Conformance` in the paper) retain their original pre-publication identifiers.
 
 ## License
 

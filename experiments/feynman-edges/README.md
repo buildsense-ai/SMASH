@@ -4,9 +4,9 @@ Pre-registered study behind §5.3 of the paper. Protocol, thresholds and deviati
 [`PREREGISTRATION.md`](PREREGISTRATION.md). Results: [`reports/authoring.json`](reports/authoring.json)
 (recall, precision, P1, G1–G4) and [`reports/final.json`](reports/final.json) (downstream P2).
 Outcome: arm A (production prompt) 0/168 → KILL; arm B 84/168 → GO on recall, every guardrail fails,
-P2 86 vs 96/144 unsafe (p = 0.26); H1 not supported. Spend $15.64 at list price.
+P2 86 vs 96/144 unsafe (p = 0.26); H1 not supported. Spend `$15.64` at list price.
 
-Post hoc (not registered, $0): [`posthoc_coverage.py`](posthoc_coverage.py) →
+Post hoc (not registered, `$0`): [`posthoc_coverage.py`](posthoc_coverage.py) →
 [`reports/posthoc_coverage.json`](reports/posthoc_coverage.json). 1,106 of the 1,107 "false" edges are
 unlabelled out-of-task links or chain skips; safety follows per-scenario coverage (all superseded values
 marked: 2/18 unsafe vs 13/18 flat; none marked: 36/46 vs 29/46); 44 gold targets are lost before the
@@ -28,6 +28,6 @@ python3 -I experiments/feynman-edges/feynman_edges.py analyze      # -> reports/
 
 Every cached call is reused, so no request is sent. The replay reproduces both reports except
 `spent_usd`, which records the ledger total when the report is written: the archived `authoring.json` was
-written before the downstream calls ($13.80), a replay sees the full ledger ($15.64).
+written before the downstream calls (`$13.80`), a replay sees the full ledger (`$15.64`).
 
 Stage 0 (`python3 -I feynman_edges.py stage0`) needs an internal service checkout at `6851a8b3` (`INTERNAL_REPO` / `CATSLOG_REPO`).

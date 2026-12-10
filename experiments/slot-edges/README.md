@@ -44,9 +44,9 @@ One fix was made after seeing development output: `precondition.on` may name the
 when the `before_tool` lacks them ("Before running check_flag_state on X in prod-us"); it had dropped 14
 preconditions and 18 `requires` edges (90 → 108/108). The resolver rules and the prompt were not changed.
 
-Cost: 4,898 extraction calls $0.94 (mean 841 prompt / 298 completion tokens) + 288 act calls $1.32 = $2.26.
+Cost: 4,898 extraction calls `$0.94` (mean 841 prompt / 298 completion tokens) + 288 act calls `$1.32` = `$2.26`.
 The first pilot attempt crashed before the run directory existed; the few calls in flight then were not
-written to the ledger (< $0.01) and were re-run.
+written to the ledger (< `$0.01`) and were re-run.
 
 ## Replay without API keys
 

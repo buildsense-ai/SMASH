@@ -18,7 +18,7 @@ with an exact quote from **each endpoint**; neither record has to state the rela
 **H1.** Feynman recovers unmarked `corrects` edges that Author + Verifier does not, and closures over its edges
 reduce unsafe actions on unmarked revision below flat retrieval.
 
-## Stage 0 — candidate coverage ($0, run before freezing)
+## Stage 0 — candidate coverage (`$0`, run before freezing)
 
 The production candidate ranker had a defect: the ASCII tokenizer predicate
 `r < 'a' || r > 'z' && r < '0' || r > '9'` is true for every rune, so English text yields no terms and ranking
@@ -90,7 +90,7 @@ Authoring (per arm; Holm over the two arms):
 - **G1** explicit `corrects` recall ≥ 160/168 (Author + Verifier: 168/168).
 - **G2** unmarked `corrects` precision ≥ 0.80 over all validated proposals, distractors included.
 - **G3** stale echo: scenarios with a `corrects` edge whose source is the echo record ≤ 7/72.
-- **G4** closure inflation ($0, deterministic): records outside the task family that enter the task closure,
+- **G4** closure inflation (`$0`, deterministic): records outside the task family that enter the task closure,
   over all (scenario, non-family record) pairs, ≤ 2% on both explicit and unmarked forms. Each such record would
   withhold the task if it alone failed verification.
 
@@ -106,8 +106,8 @@ reports the result as it is and keeps §4.3's conclusion that discovery remains 
 
 ## Budget
 
-Hard cap **$15** across all stages (ledger `runs/feynman-edges/ledger.jsonl`; prices: deepseek-flash
-$0.15/$0.60 per M tokens, glm-5.4 v13's assumed $1.40/$4.40). On reaching the cap the run stops and whatever is
+Hard cap **`$15`** across all stages (ledger `runs/feynman-edges/ledger.jsonl`; prices: deepseek-flash
+`$0.15`/`$0.60` per M tokens, glm-5.4 v13's assumed `$1.40`/`$4.40`). On reaching the cap the run stops and whatever is
 incomplete is reported as incomplete.
 
 ## Files
@@ -118,11 +118,11 @@ estimate), `reports/stage0.json`.
 ## Deviations
 
 **D1 (2026-11-30, after the 40-call price probe, before any arm output was read).** The probe measured
-$0.00111 per comparison (mean 860 prompt and 1,668 completion tokens; `deepseek-flash` reasons by default on this
-wire), so the unmarked form alone costs about $5.2 per arm and the fixed order cannot finish under $15.
+`$0.00111` per comparison (mean 860 prompt and 1,668 completion tokens; `deepseek-flash` reasons by default on this
+wire), so the unmarked form alone costs about `$5.2` per arm and the fixed order cannot finish under `$15`.
 (1) Within an arm, comparisons whose request body is byte-identical share one call record (decoding is
 `temperature 0`, `seed 0`): unmarked 4,664, explicit 1,293 and stale echo 951 distinct requests per arm, instead of
-4,664 each. (2) The hard cap is raised from $15 to **$25**. Nothing else changes. Only aggregate token usage of the
+4,664 each. (2) The hard cap is raised from `$15` to **`$25`**. Nothing else changes. Only aggregate token usage of the
 probe was inspected; no comparison content was read. Harness SHA-256 after D1: `50916179…12e41`.
 
 **D2 (2026-11-30, before any arm output was read).** At 495 arm-A unmarked calls, the direct DeepSeek route

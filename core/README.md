@@ -1,68 +1,55 @@
-# core: PledgeMem dependency-closure encoders and guards
+# core
 
 [中文](README.zh-CN.md)
 
-Go module `github.com/buildsense-ai/pledge-mem/core`. It has no third-party
-dependencies (`go test ./...` runs offline). It has two packages:
+Zero-dependency Go kernel for **SMASH** dependency-closure encoding (`applicability/2`), turn-atomic log paging (`ReadReceipt`), and deterministic tool-boundary write guards (`pledge-guard`).
 
-- `knowledge/` is `internal/knowledge` at revision `606bd87` of the authors' internal repository.
-  The edits are the Go import path and the project name in a few output strings (the OKF renderer
-  and feedback references). Neither reaches a closure context: `reproduce/selfcheck.py` rebuilds
-  every context of the paper byte for byte.
-- `guard/` holds the tool-boundary guards of Tables 1–2, written for this repository (below).
+## Usage & Tests
 
-## What the paper uses (`knowledge/`)
-
-| file | role in the paper |
-|---|---|
-| `graph.go` | `memory-graph/1` closure contract and limits: what a typed dependency closure is and how large it may get. |
-| `graph_delivery.go` | `EncodeGraphDeliveryView` delivers a closure atomically or not at all (fail-closed). `MergeWithheld` and `DeriveWitnessLineage` build the `withheld-reasons/1` and `witness-lineage/1` sections. |
-| `applicability.go` | `EncodeApplicabilityCompact` (`applicability/2`) is the prompt view used by every `closure_*` arm. `EncodeApplicabilityInterned` is the `applicability/3` per-closure interning variant. |
-| `withheld.go` | Closed reason codes for a fail-closed read. They carry no content, only the reason, the evidence the caller needs, and identifiers. |
-| `corrects_gate.go` | `EvaluateCorrectsGate`, the deterministic declared-supersession gate on authored `corrects` edges (App. B.4, `corrects-gate-v1`). |
-| `validate.go`, `types.go`, `ids.go`, `daykey.go`, `okf*.go`, `vocab/` | Document, link, and anchor validation. Typed link vocabulary (`requires`, `corrects`, `supplements`, `derived_from`, …). |
-
-The remaining files (`delivery.go`, `feedback.go`, `session_*.go`, `source*.go`, `skill_source.go`,
-`runtime_observation.go`, …) are other contracts in the same package. They are kept so that the
-package stays the revision the experiments ran.
-
-## Guards (`guard/`, `cmd/pledge-guard/`)
-
-`guard` implements the deterministic checks the paper runs before a write call executes:
-`Window` (`g_any`), `Record` (`g_local`), `Dependency` (`g_dep`, over gold or LLM-authored
-edges), and `Task` ($W^*_T$, blocking writes prescribed by any record in the union of failing
-closures), under whole-plan or step-by-step checking and three attribution modes: `Lexical`
-(token match on tool + identity arguments), `Cited` (cite-to-act), and `Hybrid`
-(`Lexical ∪ Cited` plus mandatory verified citations outside $W^*_T$ on `Destructive` calls,
-matching `SmashFormal/Optimizations.lean`). `reproduce/guard_parity.py` and
-`formal/verify_guard_parity.py` drive `cmd/pledge-guard` across all 3,240 archived block-S checks.
-
-Not in this module: the PostgreSQL closure read, search and closure-aware gate. The internal service runs
-them; [`pgstore/`](../pgstore/) is a standalone reference implementation, and the
-archived end-to-end report of the internal service is in `artifacts/arch-hardening/closure-aware-branch/`.
-
-## Encoder revisions
-
-The experiments used two revisions of this package (v13 `FAILURE-MODES.md`, deviation D1).
-The two differ in output only through `lineageKey`: revision `1735038` bound session coordinates into the
-witness identity.
-
-| revision | used for |
-|---|---|
-| `606bd87`, this module | v10 growth, v11 revision-form, v13 block R |
-| `d8613e7` | v8, v9, edge authoring, v12, v13 block S (source invalidation, Tables 1–2) |
-
-`artifacts/encoders/knowledge-606bd87-to-d8613e7.patch` restores `d8613e7` exactly.
-`reproduce/selfcheck.py` builds both revisions and reproduces every registered closure context.
-
-## Build and test
+Requires **Go ≥ 1.25** (`0` third-party dependencies; runs completely offline):
 
 ```bash
 cd core
 go vet ./...
 go test ./...
+
+# Run the standalone tool-boundary guard CLI on a JSON evaluation payload
+go run ./cmd/pledge-guard --help
 ```
 
-For a worked caller, see `artifacts/icml-abc/action-bench/graphhelper/main.go`. It builds day
-documents for AgentAction-Bench scenarios and runs them through `EncodeGraphDeliveryView`,
-`MergeWithheld`, and `DeriveWitnessLineage`.
+For a complete Go caller building daily documents and running `EncodeGraphDeliveryView`, `MergeWithheld`, and `DeriveWitnessLineage`, see [`../artifacts/icml-abc/action-bench/graphhelper/main.go`](../artifacts/icml-abc/action-bench/graphhelper/main.go).
+
+## Package API
+
+### 1. `knowledge/` — Dependency Closures, Receipts & Anchor Validation
+
+| File | Contract & Role in SMASH |
+|---|---|
+| `graph.go` | `memory-graph/1` typed dependency-closure contract ($\mathrm{Cl}_T(S)$) and node/edge/byte budget caps (§2.2 Def. 3, §3.3 Invariant 1). |
+| `graph_delivery.go` | `EncodeGraphDeliveryView`: all-or-nothing closure delivery (fail-closed on any budget or provenance fault). `MergeWithheld` and `DeriveWitnessLineage` emit `withheld-reasons/1` and `witness-lineage/1`. |
+| `applicability.go` | `EncodeApplicabilityCompact` (`applicability/2`): lossless tuple-interned prompt serialization (§3.3, Fig. 5b); `EncodeApplicabilityInterned` (`applicability/3`) adds per-closure interning. |
+| `withheld.go` | Leak-free closed reason codes for withheld closures (identifiers and reason codes only, zero payload text). |
+| `read_receipt.go` | `PageTurns`, `RenderReadPage`, `VerifyReadReceipt`: turn-atomic $\mathcal{M}_0$ paging (§3.2) with zero unmarked mid-turn cuts and SHA-256-bound resume cursors. |
+| `closure_receipt.go` | `ClosureReceipt`: typed per-seed closure packing accounting (`admitted`, `dropped_budget`, `withheld`, `top5_dropped`; §3.3). |
+| `corrects_gate.go` | `EvaluateCorrectsGate`: deterministic declared-supersession verifier on authored `corrects` links (§4.1 footnote). |
+| `validate.go`, `types.go`, `ids.go`, `daykey.go`, `okf*.go`, `vocab/` | Document, link, and byte-anchor validation; typed link vocabulary (`requires`, `corrects`, `supplements`, `continues`, `related`). |
+
+### 2. `guard/` & `cmd/pledge-guard/` — Tool-Boundary Guards & Notice Fence
+
+`guard/` implements the deterministic pre-write checks evaluated in SMASH §3.3, §4.4 (Table 7), and Appendix A (Table 9):
+
+- **Guard scopes:** `Window` (`g_any`), `Record` (`g_local`), call-scoped `Dependency` (`g_dep`), and order-independent task-scoped **`Task`** ($W^*_T$, blocking any mutating call whose supporting records intersect the union of failing closures), under whole-plan or step-by-step execution.
+- **Attribution modes:** `Lexical` (Unicode-boundary match on tool + identity arguments), `Cited` (cite-to-act), and `Hybrid` (`Lexical ∪ Cited` + mandatory healthy citation outside $W^*_T$ on `Destructive` calls, matching [`../formal/SmashFormal/Optimizations.lean`](../formal/SmashFormal/Optimizations.lean)).
+- **Entity-scoped notice fence (`guard/entity.go`):** Alias-aware fence without any `"*"` wildcard catch-all—restricts only the registered write tools named in a withhold notice and blocks calls matching canonical entity aliases or unresolved identifier slots (`P0–P5` perturbation suite in [`../experiments/guard-perturbation/`](../experiments/guard-perturbation/README.md)).
+
+[`../reproduce/guard_parity.py`](../reproduce/guard_parity.py) and [`../formal/verify_guard_parity.py`](../formal/verify_guard_parity.py) verify `cmd/pledge-guard` across all `3,240 / 3,240` archived evaluations with `0` mismatches. PostgreSQL storage and cross-track disclosure gating ($W^{\uparrow}_T$) live in [`../pgstore/`](../pgstore/README.md).
+
+## Provenance & Archived Encoder Revisions
+
+> [!NOTE]
+> Go module path `github.com/buildsense-ai/pledge-mem/core` and auxiliary contract files in `knowledge/` (`delivery.go`, `feedback.go`, `session_*.go`, `source*.go`, `skill_source.go`, `runtime_observation.go`) are preserved at internal revision `606bd87` so [`../reproduce/selfcheck.py`](../reproduce/selfcheck.py) matches [`../PROVENANCE.json`](../PROVENANCE.json) and rebuilds every archived closure context byte for byte.
+
+| Revision | Archived `SMASH-Conformance` (`AgentAction-Bench`) Suites |
+|---|---|
+| `606bd87` (this directory) | `v10` growth, `v11` revision-form, `v13` block R |
+| `d8613e7` ([patch](../artifacts/encoders/knowledge-606bd87-to-d8613e7.patch)) | `v8`, `v9`, edge authoring, `v12`, `v13` block S (§4.4 Table 7; differs only in `lineageKey` session binding) |

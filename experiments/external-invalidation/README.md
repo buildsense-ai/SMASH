@@ -1,6 +1,6 @@
 # External Invalidation & Dependency-Cascade Benchmarks (`MEME v1.1` + `STALE`)
 
-Third-party 2026 invalidation and dependency-cascade benchmark suite for **SMASH §6 (`Inject & Enforcement`)**, evaluated across **both** `catsco/deepseek-flash` (`DeepSeek-V4.1-Flash`) and `zai/glm-5.3-flash` (`GLM-5.3-Flash`) under strict zero-leakage indexing, equal reader byte budgets, and a flock-safe pre-dispatch spend cap (`CODE_CAP = $3.40`, actual settled spend = **`$3.3918`**).
+Third-party 2026 invalidation and dependency-cascade benchmark suite for **SMASH §§4.3–4.4**, evaluated across **both** `catsco/deepseek-flash` (`DeepSeek-V4.1-Flash`) and `zai/glm-5.3-flash` (`GLM-5.3-Flash`) under strict zero-leakage indexing, equal reader byte budgets, and a flock-safe pre-dispatch spend cap. Includes both the canonical slot-prompt run ([`reports/meme_v11_summary.json`](reports/meme_v11_summary.json)) and the zero-template generic prompt ablation ([`reports/meme_generic_ablation.json`](reports/meme_generic_ablation.json): **89.62% / 89.91%** vs. **51.02% / 51.75%** Generic Row-Level, `$0.28` total write across 100 episodes, 0 domain slot lists, 0 `"Uncertain"` templates).
 
 ## Directory Structure
 

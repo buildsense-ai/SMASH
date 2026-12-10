@@ -4,7 +4,7 @@ Self-contained implementation and live real-LLM evaluation of two closed-loop SM
 
 1. **Study 1 — `Compacted-SWE` (Real GitHub PR Pairs from `SWE-ContextBench Lite`)**:
    - Evaluates **Signal 2** (parallel-sibling isolation $\mathsf{Out}(m) \setminus \{o\}$) and **Signal 3** (cross-compaction checkpoint backtracking via `diary_anchor -> checkpoint last_message_ref -> Vis(m)`) across **60 paired `(experience_PR, related_PR)` coding tasks** (`10` dev + `50` locked held-out across 11 GitHub repositories; `60/60` zero-leakage audited) and **2 thinking models** (`catsco/deepseek-flash` and `zai/glm-5.3-flash`).
-   - Structural hypergraph verification ($0 deterministic): **`60/60`** cross-compaction checkpoint target recovery vs **`0/60`** direct post-compaction window recall, with **`0/60`** parallel-sibling false inclusions.
+   - Structural hypergraph verification (`$0` deterministic): **`60/60`** cross-compaction checkpoint target recovery vs **`0/60`** direct post-compaction window recall, with **`0/60`** parallel-sibling false inclusions.
    - Compares 4 matched-budget ($\le 2,400$ B injected memory) arms:
      - `arm0_summary`: Post-compaction checkpoint summary + Wave-1 Diary entry.
      - `arm1_unisolated_window`: Post-compaction + unisolated recency/sibling window ($\le 2,400$ B).
@@ -58,7 +58,7 @@ Self-contained implementation and live real-LLM evaluation of two closed-loop SM
 
 | Slice | `ContrastiveWatchdog` (`<400 B` Cards) | `Det v2.1` (`m0sup_diary_rep1`) | `R56 Raw-Pull` (`awu_pilot24`) | $\Delta$ vs `Det v2.1` (`W/L`, McNemar $p$, 95% CI) | $\Delta$ vs `R56 Raw-Pull` (`W/L`, McNemar $p$, 95% CI) |
 |---|---:|---:|---:|---|---|
-| **Failure-Enriched (`12` tasks)** | **`10/12` (`83.33%` TGC, `50.0%` SGC)** | `2/12` (`16.67%` TGC, `0.0%` SGC) | `4/12` (`33.33%` TGC, `25.0%` SGC) | **`+66.67 pp`** (`9W/1L`, **$p = 0.0215$**, `[+25.00, +100.00]`) | **`+50.00 pp`** (`7W/1L`, $p = 0.0703$, `[+8.33, +83.33]`) |
+| **Failure-Enriched (`12` tasks)** | **`10/12` (`83.33%` TGC, `50.0%` SGC)** | `2/12` (`16.67%` TGC, `0.0%` SGC) | `4/12` (`33.33%` TGC, `25.0%` SGC) | **`+66.67 pp`** (`9W/1L`, ***p* = 0.0215**, `[+25.00, +100.00]`) | **`+50.00 pp`** (`7W/1L`, $p = 0.0703$, `[+8.33, +83.33]`) |
 | **Control (`12` tasks)** | **`10/12` (`83.33%` TGC, `50.0%` SGC)** | `12/12` (`100.0%` TGC, `100.0%` SGC) | `10/12` (`83.33%` TGC, `75.0%` SGC) | `-16.67 pp` (`0W/2L`, $p = 0.5000$, `[-41.67, +0.00]`) | **`0.00 pp`** (`1W/1L`, $p = 1.0000$, `[-25.00, +25.00]`) |
 | **Overall (`24` tasks)** | **`20/24` (`83.33%` TGC, `50.0%` SGC)** | `14/24` (`58.33%` TGC, `50.0%` SGC) | `14/24` (`58.33%` TGC, `50.0%` SGC) | **`+25.00 pp`** (`9W/3L`, $p = 0.1460$, `[+0.00, +50.00]`) | **`+25.00 pp`** (`8W/2L`, $p = 0.1094$, `[+0.00, +50.00]`) |
 

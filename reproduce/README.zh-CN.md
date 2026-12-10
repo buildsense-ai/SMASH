@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-这里的脚本把论文结果与 [`../artifacts/`](../artifacts/) 中的归档证据进行校验，并重跑论文中的实验。请在仓库根目录运行。它们从不修改 `artifacts/`；需要工作目录的运行会在临时目录或你指定的目录中构建。
+这里的脚本用于校验并重跑 [`../artifacts/`](../artifacts/) 中的归档一致性套件（论文中的 `SMASH-Conformance`，归档目录名为 `AgentAction-Bench v8–v13`）。（17 组会话超图实验套件与论文主稿 `$0` 校验脚本见 [`../experiments/README.zh-CN.md`](../experiments/README.zh-CN.md) 与 [`../paper/README.zh-CN.md`](../paper/README.zh-CN.md)。）请在仓库根目录运行以下命令；它们从不修改 `artifacts/`。
 
 | 文件 | 作用 | 报告 |
 |---|---|---|
@@ -23,7 +23,7 @@
 | 2. 数字 | `python3 -I paper/reproducibility/verify_paper_numbers.py` | Python | 60 项检查：核验主要归档一致性套件（`SMASH-Conformance`）、缩放与边发现产物及其记录的 SHA-256。报告：`paper/reproducibility/verification_report.json`。 |
 | 3. 机制 | `python3 -I reproduce/selfcheck.py` | Python、Go ≥ 1.25、git | `PROVENANCE.json` 中的全部 468 个文件一致，两个恢复的 LongMemEval 辅助脚本与归档驱动脚本固定的 SHA-256 一致。归档的桥接程序在两个登记过的编码器版本上针对 `core/` 编译，逐字节重新生成 v13 协议的全部 204 个 `closure_app2` 上下文。归档的 `step_replay.py` 用未改动的守卫代码重放 block S 的每份计划，复现 `step_replay.json`，从而重新推导逐步守卫的计数（25/48、7/48）。`pledgemem-bench/` 与它自己的清单一致（17,809 个文件），其离线测试通过。归档 LoCoMo 的每个实验臂都由其 1,986 条逐题评分重新推导并与分析结果一致。Pareto 审计中两条 LoCoMo-Plus n = 80 前沿上的每个方案都由其 80 条评分重新推导。 |
 | 4. 分析 | `python3 -I reproduce/run.py replay` | Python、Go ≥ 1.25 | 恢复归档的模型调用，用未改动的运行脚本跑 v10、v11、v12、v13 的每个分析步骤。每个步骤写出的文件都与已提交的文件相同，v10 和 v11 的 `prepared.json` 也被完全相同地重新生成。 |
-| 5. 线路 | `python3 -I reproduce/run.py wire v13` | Python、Go ≥ 1.25、空闲端口 3500 | 全新运行 `unified.py all` 和 `analyze`（表 1–2）：全部 2,175 个请求经 HTTP 通过归档的计费代理发送到重放模式的 `gateway/router.py`。每个 prompt 都必须在归档中，输出必须与已提交的相同。 |
+| 5. 线路 | `python3 -I reproduce/run.py wire v13` | Python、Go ≥ 1.25、空闲端口 3500 | 全新运行 `unified.py all` 和 `analyze`（`SMASH-Conformance`，§4.4 表 7）：全部 2,175 个请求经 HTTP 通过归档的计费代理发送到重放模式的 `gateway/router.py`。每个 prompt 都必须在归档中，输出必须与已提交的相同。 |
 | 6. 守卫 | `python3 -I reproduce/guard_parity.py` | Python、Go ≥ 1.25 | `core/guard` 与归档运行脚本的守卫（`unified.guard_blocks`）在 480 个 block S 单元和 60 份标准计划上，对 `g_any`、`g_local` 以及基于标准边和生成边的 `g_dep`，拦截相同的调用、给出相同的触发记录。第 4.2 节的任务级守卫在同一批计划上事后重放，其计数必须与论文引用的数字一致。 |
 | 7. 答案 | `uv run reproduce/locomo_rescore.py` | Python、uv、git、首次运行需联网 | 按固定版本把公开的 LoCoMo 和 LoCoMo-Plus 数据集克隆到 `runs/locomo-data`，并校验其 SHA-256。LoCoMo 表背后的每条 LoCoMo 评分（3 × 1,986）都等于上游 F1 评分器作用于归档答案的结果。每条 LoCoMo-Plus n = 80 评分（640 条）都带有由其归档答案构建的评判 prompt 的摘要。 |
 | 8. 存储 | `(cd pgstore && go test ./... && go run ./cmd/pgstore-eval)` | Go ≥ 1.25、PostgreSQL | 参考存储上的存储层保证（[`pgstore/README.zh-CN.md`](../pgstore/README.zh-CN.md)）。 |
@@ -43,7 +43,7 @@
 cp reproduce/gateway/router.example.json my-router.json   # 为每个别名填写服务商的模型 ID
 export DEEPSEEK_API_KEY=... ZHIPU_API_KEY=...
 python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json --smoke   # 先跑少量调用
-python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json           # 表 1–2
+python3 -I reproduce/run.py live v13 runs/v13 --config my-router.json           # SMASH-Conformance（§4.4 表 7）
 ```
 
 `live` 会搭建目录，说明原始运行的花费并在任何调用前征求确认，在套件登记的端口上启动 `gateway/router.py` 和归档的计费代理，再用未改动的运行脚本执行套件的各个步骤。之后它把新的分析与已提交的分析对比（每个登记检验的计数、Holm 校正后的 p 值和方向，以及每条判读规则的结论），写出 `runs/v13/compare_v13.json`。再次运行同一命令即可断点续跑；调用结果缓存在运行目录中。`run.py compare SUITE DIR` 只重做对比，`run.py list` 列出所有套件。应期待结果方向一致，而不是计数完全相同：服务商会更新某个 ID 背后的模型。要评测其他模型，或在重放路由上零成本走通整个在线流程，见 [`gateway/README.md`](gateway/README.md)。

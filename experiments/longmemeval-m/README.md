@@ -1,6 +1,6 @@
 # LongMemEval-M (~500 Sessions, ~1.21M–1.5M Tokens): 100% Unified Zero-Embedding `$0`-Write SMASH
 
-Evaluates **100% Unified Zero-Embedding `$0`-Write SMASH** (`Scale-Branchless Pull` + `Silence-by-Default Watchdog`, **0 external embeddings**, **$0 write-time LLM cost**) on a locked **120-question unseen `LongMemEval-M` confirmation suite** under the **exact official pinned `openai/gpt-4o-2024-08-06` `evaluate_qa.py` judge**.
+Evaluates **100% Unified Zero-Embedding `$0`-Write SMASH** (`Scale-Branchless Pull` + `Silence-by-Default Watchdog`, **0 external embeddings**, **`$0` write-time LLM cost**) on a locked **120-question unseen `LongMemEval-M` confirmation suite** under the **exact official pinned `openai/gpt-4o-2024-08-06` `evaluate_qa.py` judge**.
 
 ## 1. Corpus Geometry & Memory-Safe Streaming Extraction
 
@@ -17,7 +17,7 @@ Evaluates **100% Unified Zero-Embedding `$0`-Write SMASH** (`Scale-Branchless Pu
 | `holdout_120` | 120 | 463 / 476.0 / 476.5 / 489 | 4,898.9 | 2,468.6 | 4,854,933 B | 1,213,733 / 1,034,169 |
 | **`all_135`** | **135** | **463 / 476.0 / 476.3 / 489** | **4,894.4** | **2,466.5** | **4,846,633 B** | **1,211,658 / 1,032,435** |
 
-Indexing each ~476-session haystack on-the-fly with C-native SQLite FTS5 (`m0` + `sess_fts`) and `$0` deterministic session spine took **115.4 ms/item** (`15.58s` total for all 135 items), with **0 embedding API calls** and **$0 write-time LLM spend**.
+Indexing each ~476-session haystack on-the-fly with C-native SQLite FTS5 (`m0` + `sess_fts`) and `$0` deterministic session spine took **115.4 ms/item** (`15.58s` total for all 135 items), with **0 embedding API calls** and **`$0` write-time LLM spend**.
 
 ## 2. Scale-Branchless Architecture (3 Paired Arms)
 
@@ -63,13 +63,17 @@ Official Judge: `openai/gpt-4o-2024-08-06` (`temperature=0, max_tokens=10`, mode
 | `Pref` (single-session-pref) | 6 | 66.67% (4/6) | 0.00% (0/6) | 16.67% (1/6) | 0.00% (0/6) | **33.33% (2/6)** |
 | `Abs` (abstention) | 18 | 83.33% (15/18) | 88.89% (16/18) | **94.44% (17/18)** | 94.44% (17/18) | **94.44% (17/18)** |
 
-### 4.3 Exact Paired 10x-Scale Retention (`LongMemEval-S` -> `LongMemEval-M` on `heldout_subset.json`, `n = 100`)
+### 4.3 Same-Scale Paid Dense Hybrid $\mathcal{M}_0$ Baseline & Paired 10×-Scale Retention ([`reports/lme_m_dense_hybrid_summary.json`](reports/lme_m_dense_hybrid_summary.json))
 
-| System | Scale | Embeddings / Write Cost | `heldout_100` Acc | Retention vs LME-S `E2` | Paired vs LME-S `E2` (McNemar $p$) |
+Evaluating a matched-budget (`16,384 B` cap) paid-embedding Dense Hybrid $\mathcal{M}_0$ baseline (`openai/text-embedding-3-small` + BM25 RRF, `$1.20` embedding spend, `30.3 s`/item indexing vs. `115.4 ms`/item `$0` local FTS5) directly on `holdout_120`:
+
+| System | Scale | Embeddings / Write Cost | `holdout_120` Acc | 10× Retention (`LongMemEval-S` → `-M`) | Paired on `holdout_120` (McNemar $p$) |
 | :--- | :--- | :--- | ---: | ---: | :--- |
-| `E2` (`deepseek-flash`) | LME-S (~40 sess, ~115K) | `text-embedding-3-small` | 85.00% (85/100) | 100.0% (ref) | — |
-| `flat_m0_fts5_16k` (DS) | LME-M (~476 sess, ~1.21M+) | **0 embeddings / $0** | 58.00% (58/100) | **68.24%** | −27.0 pp `[-36.0, -18.0]`, `p = 4.63e-7` |
-| `smash_pull` / `+watchdog` (DS) | LME-M (~476 sess, ~1.21M+) | **0 embeddings / $0** | **87.00% (87/100)** | **102.35%** | **+2.0 pp** `[-5.0, +9.0]`, 8 vs 6, `p = 0.791` |
+| Paid Dense Hybrid $\mathcal{M}_0$ (`DS-Flash`) | LME-M (~476 sess, 1.21M) | `text-embedding-3-small` (`$1.20`) | 69.17% (83/120) | **81.37%** (`85.00% → 69.17%`; `MS` `81.82% → 54.55%`) | Reference |
+| Paid Dense Hybrid $\mathcal{M}_0$ (`GLM-5.3`) | LME-M (~476 sess, 1.21M) | `text-embedding-3-small` (shared) | 70.00% (84/120) | — | Reference (`GLM`) |
+| `flat_m0_fts5_16k` (`DS-Flash`) | LME-M (~476 sess, 1.21M) | **0 embeddings / `$0`** | 57.50% (69/120) | 68.24% (`heldout_100`: `58/100`) | −11.67 pp vs. Dense |
+| **`smash_pull` / `+watchdog` (`DS-Flash`)** | LME-M (~476 sess, 1.21M) | **0 embeddings / `$0`** | **84.17% (101/120)** | **94.39%** (`89.17% → 84.17%`, 120 IDs); **95.60%** (`91.00% → 87.00%`, 100 IDs) | **`+15.00 pp`** vs. paid Dense (`19W/1L`, **`p = 4.01e-5`**) |
+| **`smash_pull_watchdog` (`GLM-5.3`)** | LME-M (~476 sess, 1.21M) | **0 embeddings / `$0`** | **79.17% (95/120)** | — | **`+9.17 pp`** vs. paid Dense (**`p = 0.0266`**) |
 
 ## 5. Ledger Reconciliation & Integrity Checks
 

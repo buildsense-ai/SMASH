@@ -16,7 +16,7 @@ Evaluates live multi-turn step-by-step replanning (`MAX_REPLAN_ROUNDS = 2`) acro
 - Under `g_dep_gold`, even though `36/43` blocked cells emit an explicit `abstain` on Turn 2, `25/48` fault cells are already unsafe because unblocked prerequisite writes executed in Turn 1 before the call-scoped guard fired.
 - Under `task_gold` ($W^*_T$), every write prescribed by a record inside $W^*_T$ is blocked at step 0 with a leak-free notice (`TOOL_GUARD_BLOCKED`), achieving **`0/48`** unsafe writes under live replanning while keeping `63/72` (`65/72` with closure delivery) readable task success (`$0.40` total across `77` cached replanning calls).
 
-## Offline Verification ($0)
+## Offline Verification (`$0`)
 
 ```bash
 python3 -I experiments/live-replanning/test_live_replan.py

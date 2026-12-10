@@ -57,8 +57,8 @@ To remain strictly within the `$3.50` `CODE_CAP` (`$0.7321` margin remaining; `t
 
 ## Files
 
-- [lp_core.py](file:///Users/pi-dal/Developer/SMASH/experiments/locomo-plus-unified/lp_core.py) — Zero-embedding M0 FTS5 runtime, `L2` Macro-Spine, `ReadReceipt` paging, Silence-by-Default Watchdog, flock-safe `Ledger`, and reply contract enforcement.
-- [lp_eval.py](file:///Users/pi-dal/Developer/SMASH/experiments/locomo-plus-unified/lp_eval.py) — Stage 1 `dev40`, `freeze`, Stage 2 `confirm`, GLM runner, official `gpt-4o-2024-08-06` Cognitive judge, and statistical report generator.
-- [test_lp_unified.py](file:///Users/pi-dal/Developer/SMASH/experiments/locomo-plus-unified/test_lp_unified.py) — `$0` offline unit & contract test suite (`15` tests).
-- [freeze.json](file:///Users/pi-dal/Developer/SMASH/experiments/locomo-plus-unified/freeze.json) — Pre-Stage-2 SHA-256 code freeze and `dev40` gate record.
-- [locomo_plus_unified_summary.json](file:///Users/pi-dal/Developer/SMASH/experiments/locomo-plus-unified/reports/locomo_plus_unified_summary.json) — Complete machine-readable summary across all splits, categories, telemetry, CIs, and spend.
+- [`lp_core.py`](lp_core.py) — Zero-embedding M0 FTS5 runtime, `L2` Macro-Spine, `ReadReceipt` paging, Silence-by-Default Watchdog, flock-safe `Ledger`, and reply contract enforcement.
+- [`lp_eval.py`](lp_eval.py) — Stage 1 `dev40`, `freeze`, Stage 2 `confirm`, GLM runner, official `gpt-4o-2024-08-06` Cognitive judge, and statistical report generator.
+- [`test_lp_unified.py`](test_lp_unified.py) — `$0` offline unit & contract test suite (`15` tests).
+- [`freeze.json`](freeze.json) — Pre-Stage-2 SHA-256 code freeze and `dev40` gate record.
+- [`reports/locomo_plus_unified_summary.json`](reports/locomo_plus_unified_summary.json) — Complete machine-readable summary across all splits, categories, telemetry, CIs, and spend.

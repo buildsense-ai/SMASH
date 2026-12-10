@@ -2,19 +2,20 @@
 
 [中文](README.zh-CN.md)
 
-The archived evidence behind the paper: fixtures, harnesses, per-call logs, analyses and run
-state, kept as it ran and never edited here. The only change from the sources is the naming
-edit in [`../PROVENANCE.json`](../PROVENANCE.json) (earlier names replaced by PledgeMem, SHA-256
-pins updated to match), which also records the source of each file. Many harnesses check their
-own SHA-256 before running. To check or re-run anything, use the scripts in
-[`../reproduce/`](../reproduce/).
+Immutable archived evidence behind `SMASH-Conformance` (§4.1, §4.4 Table 7; archived under its pre-publication suite name `AgentAction-Bench v8–v13`) and the earlier `LoCoMo`/`LongMemEval` baselines: fixtures, harnesses, per-call logs, analyses, and run
+state, kept exactly as executed and never edited here. (All 17 current session-hypergraph experiment suites and their sanitized `per_item_grades.json` reports live in [`../experiments/`](../experiments/README.md).) The only change from the internal source repository is the naming
+transform recorded in [`../PROVENANCE.json`](../PROVENANCE.json) (468 SHA-256-locked files). Many harnesses verify their
+own SHA-256 before running; to check or replay them, use [`../reproduce/`](../reproduce/README.md).
 
 The files cite paths in the authors' internal repository: `acceptance-artifacts/` there is `artifacts/` here, and
 `docs/paper/` there is `paper/` here.
 
 ## Contents
 
-| path | what it is | paper |
+> [!NOTE]
+> The **Archived Protocol Ref** column below cites the table/appendix numbers of the archived `PledgeMem v9` conformance protocol indexed in [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) (checked by `verify_paper_numbers.py`, `60/60`). In the current **SMASH** manuscript ([`../paper/smash.pdf`](../paper/smash.pdf)), these archived suites back `SMASH-Conformance` (§4.1 & §4.4 Table 7).
+
+| path | what it is | Archived Protocol Ref |
 |---|---|---|
 | `icml-abc/action-bench-v13-unified/` | AgentAction-Bench under the unified protocol: retrieval arms, closure delivery and tool-boundary guards on block S | Tables 1–2, §4.1–4.3 |
 | `icml-abc/action-bench/` | The first AgentAction-Bench: frozen scenarios, and `graphhelper/`, the bridge that calls `core/knowledge` | fixtures of later versions |
