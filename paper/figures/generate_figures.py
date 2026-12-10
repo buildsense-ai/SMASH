@@ -806,39 +806,36 @@ def make_fig6_beam_external():
         gridspec_kw={"width_ratios": [1.02, 1.15], "wspace": 0.36}
     )
 
-    # --- Panel a: Held-out BEAM 100K -> 10M Unified $0-Write D_det Scaling ---
+    # --- Panel a: Held-out BEAM 100K -> 10M Unified $0-Write D_det Scaling (640 held-out probes) ---
     scales = ["100K\n(200p)", "500K\n(80p)", "1M\n(200p)", "Pooled\n(480p)", "10M\n(ho-160)"]
     x1 = np.arange(len(scales))
-    m0_glm   = [79.22, 73.83, 77.85, 77.75, 67.79]
-    pull_glm = [81.42, 75.46, 81.66, 80.53, 67.51]
-    wd_glm   = [81.42, 75.46, 81.66, 80.53, 67.98]
+    m0_glm = [79.22, 73.83, 77.85, 77.75, 67.79]
+    sm_glm = [81.42, 75.46, 81.66, 80.53, 67.98]
 
     ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
     ax1.set_axisbelow(True)
 
-    w1 = 0.25
-    ax1.bar(x1 - w1, m0_glm,   width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
+    w1 = 0.33
+    ax1.bar(x1 - w1 / 2, m0_glm, width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
             label=r"$\mathcal{M}_0$-FTS5 (\$0)", zorder=3)
-    ax1.bar(x1,      pull_glm, width=w1, color=COLORS["blue"], edgecolor="white", lw=0.5,
-            label=r"SMASH $\mathcal{D}_{\mathrm{det}}$ (\$0)", zorder=3)
-    b_wd = ax1.bar(x1 + w1, wd_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,
-                   label="SMASH + Branch", zorder=3)
+    b_sm = ax1.bar(x1 + w1 / 2, sm_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,
+                   label=r"SMASH $\mathcal{D}_{\mathrm{det}}$ (\$0)", zorder=3)
 
     lift_labels = ["+2.2", "+1.6", "+3.8*", "+2.8", "+0.2"]
-    for xi, rect, val, dl in zip(x1, b_wd, wd_glm, lift_labels):
+    for xi, rect, val, dl in zip(x1, b_sm, sm_glm, lift_labels):
         ax1.text(rect.get_x() + rect.get_width() / 2, val + 0.45, f"{val + 1e-6:.1f}",
-                 ha="center", va="bottom", fontsize=5.25, fontweight="bold", color=COLORS["teal"])
+                 ha="center", va="bottom", fontsize=5.45, fontweight="bold", color=COLORS["teal"])
         ax1.text(xi, val + 2.45, dl,
-                 ha="center", va="bottom", fontsize=5.25, fontweight="bold", color=COLORS["blue"])
+                 ha="center", va="bottom", fontsize=5.35, fontweight="bold", color=COLORS["blue"])
 
     ax1.set_xticks(x1)
-    ax1.set_xticklabels(scales, fontsize=5.75)
+    ax1.set_xticklabels(scales, fontsize=5.85)
     ax1.set_ylim(62, 87.8)
     ax1.set_ylabel("Per-Item score (%)")
-    ax1.set_title(r"Held-out BEAM \$0 $\mathcal{D}_{\mathrm{det}}$ (* cluster CI > 0)", fontsize=7.15, fontweight="bold", pad=22)
+    ax1.set_title(r"Held-out BEAM \$0 $\mathcal{D}_{\mathrm{det}}$ (640p; * cluster CI > 0)", fontsize=7.05, fontweight="bold", pad=20)
     despine(ax1)
     ax1.legend(loc="lower center", bbox_to_anchor=(0.48, 0.99), ncol=2,
-               fontsize=5.35, handlelength=0.95, handletextpad=0.3, columnspacing=0.65)
+               fontsize=5.55, handlelength=1.0, handletextpad=0.35, columnspacing=0.85)
     panel_label(ax1, "a", x=-0.20, y=1.14)
 
     # --- Panel b: Third-Party MEME v1.1 (NeurIPS'26, 684q) & STALE (300p) ---
