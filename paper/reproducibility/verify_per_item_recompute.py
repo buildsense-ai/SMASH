@@ -499,7 +499,7 @@ def verify_appworld_stage1(v: Verifier, doc: dict, s1_rep: dict, s1b_rep: dict, 
     )
 
 
-def verify_appworld_stage2(v: Verifier, doc: dict, s2_rep: dict) -> None:
+def verify_appworld_stage2(v: Verifier, doc: dict, s2_rep: dict, glm_rep: dict | None = None) -> None:
     splits = doc["splits"]
     for sp_key, rep_key in [("test_challenge", "tc"), ("test_normal", "tn")]:
         items = splits[sp_key]["items"]
@@ -531,6 +531,47 @@ def verify_appworld_stage2(v: Verifier, doc: dict, s2_rep: dict) -> None:
         "appworld-stage2:combined_585_and_primary_mcnemar",
         c585_ok and w == s2_rep["primary"]["wins"] and l == s2_rep["primary"]["losses"] and v.close(p_prim, s2_rep["primary"]["p"], 1e-5),
     )
+
+    if glm_rep is not None and "test_challenge_glm_139" in splits:
+        g_items = splits["test_challenge_glm_139"]["items"]
+        sc_map = defaultdict(list)
+        for it in g_items:
+            sc_map[it["scenario_id"]].append(it)
+        complete_sc = [sc for sc, grp in sc_map.items() if len(grp) == 3]
+        glm_nm = glm_rep["glm_5_3_flash"]["arms"]["nomem"]
+        glm_pm = glm_rep["glm_5_3_flash"]["arms"]["pledgemem_online"]
+        glm_pr = glm_rep["glm_5_3_flash"]["paired_smash_exec_vs_nomem"]
+        ds_pr = glm_rep["deepseek_v4_1_flash_same_slice"]["paired_smash_exec_vs_nomem"]
+        gw, gl, gp = mcnemar_vecs(
+            [it["grades"]["glm_pledgemem_online"] for it in g_items],
+            [it["grades"]["glm_nomem"] for it in g_items],
+        )
+        dw, dl, dp = mcnemar_vecs(
+            [it["grades"]["ds_pledgemem_online"] for it in g_items],
+            [it["grades"]["ds_nomem"] for it in g_items],
+        )
+        sw, sl_c, sp_p = mcnemar_vecs(
+            [all(bool(x["grades"]["glm_pledgemem_online"]) for x in sc_map[sc]) for sc in complete_sc],
+            [all(bool(x["grades"]["glm_nomem"]) for x in sc_map[sc]) for sc in complete_sc],
+        )
+        glm_ok = (
+            len(g_items) == 139
+            and len(complete_sc) == 46
+            and sum(it["grades"]["glm_nomem"] for it in g_items) == glm_nm["tgc_correct"]
+            and sum(it["grades"]["glm_pledgemem_online"] for it in g_items) == glm_pm["tgc_correct"]
+            and sum(1 for sc in complete_sc if all(bool(x["grades"]["glm_nomem"]) for x in sc_map[sc])) == glm_nm["sgc_correct"]
+            and sum(1 for sc in complete_sc if all(bool(x["grades"]["glm_pledgemem_online"]) for x in sc_map[sc])) == glm_pm["sgc_correct"]
+            and gw == glm_pr["wins"]
+            and gl == glm_pr["losses"]
+            and v.close(gp, glm_pr["mcnemar_p_two_sided"], 1e-5)
+            and sw == glm_pr["scenarios_complete"]["wins"]
+            and sl_c == glm_pr["scenarios_complete"]["losses"]
+            and v.close(sp_p, glm_pr["scenarios_complete"]["mcnemar_p_two_sided"], 1e-5)
+            and dw == ds_pr["wins"]
+            and dl == ds_pr["losses"]
+            and v.close(dp, ds_pr["mcnemar_p_two_sided"], 1e-5)
+        )
+        v.check("appworld-stage2:glm_tc139_cross_family", glm_ok)
 
 
 def verify_compacted_hypergraph(v: Verifier, doc: dict, chg_rep: dict, awc_rep: dict) -> None:
@@ -940,7 +981,14 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
             load_json(root / "experiments/appworld-stage1/reports/stage1b_stress_test.json"),
         )
     if "appworld-stage2" in docs:
-        verify_appworld_stage2(v, docs["appworld-stage2"], load_json(root / "experiments/appworld-stage1/reports/stage2_summary.json"))
+        glm_tc139_path = root / "experiments/appworld-stage2/reports/glm_tc139_cross_family_summary.json"
+        if glm_tc139_path.exists():
+            glm_raw = glm_tc139_path.read_text(encoding="utf-8")
+            v.check("appworld-stage2:glm_tc139_sanitization", check_sanitization(glm_raw) == [])
+            glm_doc = json.loads(glm_raw)
+        else:
+            glm_doc = None
+        verify_appworld_stage2(v, docs["appworld-stage2"], load_json(root / "experiments/appworld-stage1/reports/stage2_summary.json"), glm_doc)
     if "compacted-hypergraph" in docs:
         verify_compacted_hypergraph(
             v,

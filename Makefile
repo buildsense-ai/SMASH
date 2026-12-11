@@ -33,6 +33,7 @@ test: ## Run all $0 offline experiment unit test suites
 	$(PYTHON) -m unittest discover -s experiments/external-invalidation -p "test_*.py"
 	$(PYTHON) -m unittest experiments/cl-bench/test_smash_cl.py
 	$(PYTHON) -I experiments/cl-bench/test_cl_remedy.py
+	$(PYTHON) -m unittest experiments/appworld-stage2/test_glm_cross_family.py
 	$(PYTHON) -m unittest discover -s paper/reproducibility -p "test_per_item_recompute.py"
 
 formal: ## Build zero-sorry Lean 4 proofs and run 3,240/3,240 guard & 520/520 3-way closure parity

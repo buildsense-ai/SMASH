@@ -236,6 +236,49 @@ def main() -> int:
         and all(tok in en_tex and tok in zh_tex for tok in ["rep2", "0.48", "+5.8"]),
     )
 
+    aw_glm = load_json("experiments/appworld-stage2/reports/glm_tc139_cross_family_summary.json")
+    glm_arms = aw_glm["glm_5_3_flash"]["arms"]
+    glm_pair = aw_glm["glm_5_3_flash"]["paired_smash_exec_vs_nomem"]
+    ds_slice_pair = aw_glm["deepseek_v4_1_flash_same_slice"]["paired_smash_exec_vs_nomem"]
+    v.check(
+        "appworld_s2:glm_tc139_cross_family",
+        aw_glm["schema_version"] == "smash.glm_cross_family_summary.v2"
+        and aw_glm["slice"]["n_tasks"] == 139
+        and aw_glm["slice"]["n_complete_scenarios"] == 46
+        and aw_glm["budget_and_ledger"]["write_side_llm_usd"] == 0.0
+        and aw_glm["budget_and_ledger"]["within_hard_cap"] is True
+        and v.close(glm_arms["nomem"]["TGC"], 82.01, 0.02)
+        and v.close(glm_arms["nomem"]["SGC"], 60.87, 0.02)
+        and v.close(glm_arms["pledgemem_online"]["TGC"], 92.81, 0.02)
+        and v.close(glm_arms["pledgemem_online"]["SGC"], 82.61, 0.02)
+        and glm_arms["nomem"]["diagnostics"]["answer_mismatch"] == 14
+        and glm_arms["pledgemem_online"]["diagnostics"]["answer_mismatch"] == 0
+        and glm_pair["wins"] == 19
+        and glm_pair["losses"] == 4
+        and v.close(glm_pair["mcnemar_p_two_sided"], 0.002599, 1e-5)
+        and glm_pair["scenarios_complete"]["wins"] == 12
+        and glm_pair["scenarios_complete"]["losses"] == 2
+        and v.close(glm_pair["scenarios_complete"]["mcnemar_p_two_sided"], 0.012939, 1e-5)
+        and ds_slice_pair["wins"] == 16
+        and ds_slice_pair["losses"] == 1
+        and v.close(ds_slice_pair["mcnemar_p_two_sided"], 0.000275, 1e-5)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in [
+                "glm_tc139_cross_family_summary.json",
+                "82.01",
+                "60.87",
+                "92.81",
+                "82.61",
+                "91.37",
+                "89.13",
+                "0.0026",
+                "0.0129",
+                "97.67",
+            ]
+        ),
+    )
+
     awc = load_json("experiments/compacted-hypergraph/reports/appworld_contrastive_branch_summary.json")
     v.check(
         "appworld_contrastive_24:over_imitation_cured",

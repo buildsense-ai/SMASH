@@ -21,7 +21,7 @@ SMASH 将智能体的多会话工作历史组织为一张**锚定原始日志的
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # 已安装 PostgreSQL 时可加 PGSTORE_REQUIRE_PG=1
 
-# 2. 核验论文全部 63/63 项主稿指标、17/17 实验目录逐题离线重算（80/80）、闭环不变量（124/124）与归档一致性数字（60/60）
+# 2. 核验论文全部 64/64 项主稿指标、17/17 实验目录逐题离线重算（82/82）、闭环不变量（124/124）与归档一致性数字（60/60）
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -62,12 +62,12 @@ python3 -I formal/verify_closure_parity.py
 
 ## 核心实证结果
 
-下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`63/63`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `17/17` 套实验共 `80/80` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
+下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`64/64`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `17/17` 套实验共 `82/82` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
 
 | 操作与层级 | 评测基准与划分 | 核心实证发现 | 核验性质 |
 |---|---|---|---|
 | **1. 构造**（$\mathcal{M}_0, \mathcal{E}, \mathcal{D}$；§4.1） | 1,983 份编码日志；`LoCoMo` (297)；`BEAM-100K`；`slot-edges`（72 开发 + 24 未见） | 真实日志含 **11.5–15.9%** 并行超边与 **21.0%** 压缩会话。写时有损对话过滤使 `LoCoMo` 从 **81.5% 跌至 59.9%**（*p* < $10^{-4}$），两两开放式 LLM 建边失效（*p* = 0.26）；闭词表 **`slot-edges`** 在未见领域实现 **36/36** `corrects`、**24/24** `requires` 与 **0/48** 不安全写入 | 预注册负结果 + 留出集确认 |
-| **2. 遍历**（$\mathcal{E}$ + 对比分支；§4.2） | `Compacted-SWE`（60 组 PR 对 × 2 模型）；`AppWorld`（585 题 + `AppWorld-24` 消融） | `Compacted-SWE`：跨压缩召回 **60/60**（窗口 `0/60`，兄弟泄漏 `0/60`），File F1 **63.59%**，Loc F1 **49.28%**（较压缩摘要 `+9.32 pp`，*p* = 0.0347）。`AppWorld`：`$0` 写时 **SMASH-Exec** 将 `Test-Challenge`（417 题）从 83.7/69.1 提至 **89.5/80.6**（*p* = 0.00094；`rep2` 复跑漂移 `0.48 pp`；全集 585 题 **90.3%**）。`< 400 B` 对比注记将 `AppWorld-24` 从 **14/24 提至 20/24**（陷阱题 **2/12 → 10/12**，*p* = 0.0215，**0/24** 过度模仿） | 外部基准确认 + 配对在线消融 |
+| **2. 遍历**（$\mathcal{E}$ + 对比分支；§4.2） | `Compacted-SWE`（60 组 PR 对 × 2 模型）；`AppWorld`（585 题 + 139 题 `GLM` + `AppWorld-24` 消融） | `Compacted-SWE`：跨压缩召回 **60/60**（窗口 `0/60`，兄弟泄漏 `0/60`），File F1 **63.59%**，Loc F1 **49.28%**（较压缩摘要 `+9.32 pp`，*p* = 0.0347）。`AppWorld`：`$0` 写时 **SMASH-Exec** 将 `Test-Challenge`（417 题）从 83.7/69.1 提至 **89.5/80.6**（*p* = 0.00094；`rep2` 复跑漂移 `0.48 pp`；全集 585 题 **90.3%**），并在 `GLM-5.3-Flash` `TC-139` 跨模型切片上从 82.01/60.87 提至 **92.81/82.61**（`+10.80/+21.74 pp`，*p* = 0.0026，`answer-mismatch` `14 → 0`）。`< 400 B` 对比注记将 `AppWorld-24` 从 **14/24 提至 20/24**（陷阱题 **2/12 → 10/12**，*p* = 0.0215，**0/24** 过度模仿） | 外部基准确认 + 双模型与配对在线消融 |
 | **3. 跨会话搜索、状态更新与持续学习**（$\mathcal{D} + \mathcal{M}_0$，`0` 向量；§4.3，附录 A） | 留出 `BEAM 100K–1M`（480p + 未见会话 60p $2\times2$）与 `10M` (200p)；`LongMemEval-S` (500) 与 `-M` (120, 1.21M tok)；`LoCoMo-Plus` (401)；`LoCoMo` (1,986)；`STALE` (300p)；`CL-Bench`（6 环境 301 实例） | `BEAM 100K–1M`（`$0` $\mathcal{D}_{\text{det}}$）：**80.53/76.58**（`1M` **81.66/76.97**，较 FTS5 `+3.81/+3.71 pp`，KV 缓存 `81.6%`，`98.75%` 静默；未见会话 60p $2\times2$：**75.56/73.70** vs 无 $\mathcal{D}$ 68.54/66.68，`+7.01* pp`）；`BEAM-10M`（`$0` $\mathcal{D}_{\text{det}}$）：**69.11/65.65**（`ho-160` 67.98 vs 67.79 FTS5，KV 缓存 `+24.7 pp`）。`$0` 写时 QA：`LongMemEval-S` **93.20%**（弃权 **29/30**）；`LongMemEval-M` **84.17%** vs 4 轮迭代 Dense Agentic RAG **80.00%**（成本低 `5.7×`、建库快 `263×`）及单次 Dense **69.17%**（`+15.00 pp`，*p* = $4.0 \times 10^{-5}$）；`LoCoMo-Plus` **78.55%** vs 4 轮迭代 Dense Agentic RAG **73.07%**（`+5.49 pp`，*p* = 0.017）及 HyDE 53.87%；`LoCoMo` Cat 1–4 **87.92%**（持平付费 Dense）、Cat 5 **90.58%**；`STALE` **75.67/78.00%**。`CL-Bench`（附录表 10）：**0.3593** NormR vs 0.3355 ICL（`sales` **0.827 vs 0.409**） | 开发集冻结 → 未见集 + 双模型族 |
 | **4. 依赖闭包与工具写守卫**（$\mathrm{Cl}_T(S), W^{\uparrow}_T, W^*_T$；§4.4–4.5） | NeurIPS'26 `MEME v1.1`（684 题，标准与零模板）；`SMASH-Conformance`（120c + `P0–P5`）；PostgreSQL 17 | `MEME v1.1`：零模板通用版 **89.62% / 89.91%**（标准版 **88.45%**）vs 行级存储 51.02%（*p* < $10^{-66}$；级联 `Cascade` **95.73% / 92.07%** vs 1.22%）。`SMASH-Conformance`：不安全写入 **43/48**（逐条过滤）→ **9/48**（$\mathrm{Cl}_T$）→ **0/48**（$W^*_T$ 任务级守卫重放与在线重规划均归零，单调用守卫仍留 **25/48**；可读成功 **63–65/72**）。PG17 跨轨泄漏 **64/90 → 0/90**（`ReadClosure` **4.87 ms** P50） | 外部基准确认 + **36** 条 Lean 4 定理（**520/520** 三方对拍） |
 
