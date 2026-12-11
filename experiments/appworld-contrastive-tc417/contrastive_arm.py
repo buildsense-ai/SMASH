@@ -39,7 +39,10 @@ WRITE_METHODS = frozenset({"post", "put", "patch", "delete"})
 SKIP_FLOW_ARGS = frozenset({"access_token", "page_index", "page_limit", "page_size"})
 SKIP_NONDEFAULT_KEYS = frozenset({"access_token", "page_index", "page_limit", "page_size", "quantity"})
 SQL_TABLE = re.compile(r'^\["(INSERT INTO|UPDATE|DELETE FROM)\s+(\w+)')
-SECRET_KEY_RE = re.compile(r"pass|token|secret|auth|cvv|card_number|account_number|pin|ssn", re.I)
+SECRET_LEAF_RE = re.compile(
+    r"(?:^|_)(?:pass(?:word|code|phrase)?|token|secret|auth(?:orization)?|cvv|card_number|account_number|pin|ssn)(?:$|_)",
+    re.I,
+)
 MASK = "<secret>"
 MIN_SECRET_LEN = 6
 
@@ -114,8 +117,13 @@ def error_sig(c: dict[str, Any]) -> str:
     return f"{c.get('status')}:{norm_msg(c.get('response_body'))}"
 
 
+def is_secret_key(key_or_path: Any) -> bool:
+    leaf = str(key_or_path or "").rsplit(".", 1)[-1].replace("[]", "")
+    return bool(SECRET_LEAF_RE.search(leaf))
+
+
 def mask_val(k: Any, v: Any) -> Any:
-    return MASK if SECRET_KEY_RE.search(str(k)) else v
+    return MASK if is_secret_key(k) else v
 
 
 def arg_diff(a: dict | None, b: dict | None) -> dict[str, Any]:
@@ -287,7 +295,7 @@ class OnlineBank:
         for c in ep["calls"]:
             for container in (c.get("args"), c.get("response_body")):
                 for path, v in leaves(container):
-                    if isinstance(v, str) and len(v) >= MIN_SECRET_LEN and SECRET_KEY_RE.search(path):
+                    if isinstance(v, str) and len(v) >= MIN_SECRET_LEN and is_secret_key(path):
                         self._secrets.add(v)
 
     def add_episode(self, exp: str, task_id: str, m0_dir: Path, official_pass: bool | None) -> bool:
@@ -538,17 +546,26 @@ class OnlineBank:
 
     def verify_edge(self, e: dict[str, Any]) -> bool:
         app, api = e["app"], e["api"]
-        params = self.meta.api_params(app, api)
-        if params is None:
+        doc = self.meta.api_docs(app).get(api)
+        if doc is None:
             return False
+        params = {p["name"] for p in doc.get("parameters", [])}
+        req = {p["name"] for p in doc.get("parameters", []) if p.get("required")}
         a = e["anchor"]
         c = self.m0_calls_by_ep.get(a["episode"], {}).get(int(a["call_idx"]))
         if c is None or call_sha(c) != a.get("sha"):
             return False
+        if c.get("status") == 200:
+            c_args = set(c.get("args") or {})
+            if not (c_args <= params and req <= c_args):
+                return False
         if e["type"] == "precondition":
             fa = e["fix_anchor"]
             c2 = self.m0_calls_by_ep.get(fa["episode"], {}).get(int(fa["call_idx"]))
             if c2 is None or call_sha(c2) != fa.get("sha") or c2.get("status") != 200:
+                return False
+            c2_args = set(c2.get("args") or {})
+            if not (c2_args <= params and req <= c2_args):
                 return False
             if error_sig(c) != e["error_sig"]:
                 return False
@@ -684,7 +701,7 @@ def verify_contrastive_card(
     quote, _ = mask_with_re(secret_re, quote)
 
     repinned = False
-    if not quote or len(quote) < 6 or quote not in turn_blob or "\n" in quote:
+    if not quote or len(quote) < 6 or quote not in turn_blob or "\n" in quote or MASK in quote:
         repinned = bool(quote)
         quote = _extract_turn_quote(turn_blob, preferred_tokens or [])
     if len(quote) > 46:
@@ -1001,7 +1018,7 @@ class ContrastiveTC417Arm:
                     continue
                 if ("watchdog", app, write_api) in self._shown:
                     continue
-                if write_api in self._forbidden_apis or f"{app}.{write_api}" in self._forbidden_apis:
+                if f"{app}.{write_api}" in self._forbidden_apis:
                     continue
                 donor = self._select_contrasted_donor(app, write_api)
                 if donor is not None:
@@ -1009,9 +1026,12 @@ class ContrastiveTC417Arm:
                     card_txt, _ = self._synthesize_watchdog_card(app, write_api, donor)
                     dnc_ln = next((ln for ln in card_txt.splitlines() if ln.startswith("DO_NOT_COPY:")), "")
                     for tok in re.findall(r"[a-z_][a-z0-9_.]*", dnc_ln.lower()):
-                        if "_" in tok:
-                            self._forbidden_apis.add(tok)
-                            self._forbidden_apis.add(tok.split(".")[-1])
+                        if "." in tok:
+                            cand_app, cand_api = tok.split(".", 1)
+                        else:
+                            cand_app, cand_api = app, tok
+                        if (cand_app, cand_api) != (app, write_api) and self.bank.meta.api_method(cand_app, cand_api) in WRITE_METHODS:
+                            self._forbidden_apis.add(f"{cand_app}.{cand_api}")
                     lines.append(f"[Contrastive Watchdog Card | {app}.{write_api}]\n{card_txt}")
                     pres = [
                         e

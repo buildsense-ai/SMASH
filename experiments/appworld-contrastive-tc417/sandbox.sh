@@ -43,6 +43,11 @@ if [ "$mode" = "cleanup" ]; then
     exit 0
 fi
 
+if [ "$mode" = "check_stage" ]; then
+    [ -d "$stage/outputs/$exp_name/tasks/$task" ] && printf 'STAGE_OK\n'
+    exit 0
+fi
+
 if [ "$mode" = "copy_m0" ]; then
     dest_dir=$9
     src_m0="$stage/outputs/$exp_name/tasks/$task/m0"

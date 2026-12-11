@@ -373,10 +373,10 @@ def main() -> int:
 
     per_item_files = sorted((ROOT / "experiments").glob("*/reports/per_item_grades.json"))
     v.check(
-        "per_item_recompute:all_17_suites_closed",
-        len(per_item_files) == 17
+        "per_item_recompute:all_18_suites_closed",
+        len(per_item_files) == 18
         and (ROOT / "paper/reproducibility/verify_per_item_recompute.py").exists()
-        and all(tok in en_tex and tok in zh_tex for tok in ["verify_per_item_recompute.py", "17/17"]),
+        and all(tok in en_tex and tok in zh_tex for tok in ["verify_per_item_recompute.py", "18/18"]),
     )
 
     bw = load_json("experiments/beam-watchdog/reports/beam_watchdog_summary.json")
@@ -808,6 +808,29 @@ def main() -> int:
                 "75.56/73.70",
                 "80.04/77.09",
             ]
+        ),
+    )
+
+    awc417 = load_json("experiments/appworld-contrastive-tc417/reports/summary.json")
+    v.check(
+        "appworld_contrastive_tc417:domain_agnostic_zero_gt_417",
+        awc417["n_tasks"] == 417
+        and awc417["tgc_pass"] == 368
+        and v.close(awc417["tgc_pct"], 88.25, 0.01)
+        and awc417["sgc_pass"] == 110
+        and awc417["n_scenarios"] == 139
+        and v.close(awc417["sgc_pct"], 79.14, 0.01)
+        and v.close(awc417["telemetry"]["silence_rate_pct"], 81.99, 0.01)
+        and awc417["telemetry"]["watchdog_cards_total"] == 34
+        and awc417["telemetry"]["quote_verified_pct"] == 100.0
+        and awc417["telemetry"]["cross_episode_secret_leaks_in_notes"] == 0
+        and v.close(awc417["paired_vs_stage2"]["nomem"]["mcnemar_p"], 0.009399, 1e-5)
+        and v.close(awc417["paired_vs_stage2"]["wikitrace_online"]["mcnemar_p"], 0.001264, 1e-5)
+        and v.close(awc417["paired_vs_stage2"]["pledgemem_online"]["mcnemar_p"], 0.511376, 1e-5)
+        and v.close(awc417["ledger_by_phase"]["tc417_contrastive_watchdog_branch"]["cost_usd"], 0.0245, 1e-4)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["experiments/appworld-contrastive-tc417/", "88.25/79.14", "368/417", "81.99", "0.0094", "0.511", "0.0245"]
         ),
     )
 

@@ -32,8 +32,10 @@ if str(HERE) not in sys.path:
 
 from contrastive_arm import ContrastiveTC417Arm, MetaStore, OnlineBank  # noqa: E402
 
-GATEWAY_URL = "https://ai.ctaigw.cn/v1/chat/completions"
-MODEL_NAME = "deepseek-v4.1-flash-1017"
+DEFAULT_GATEWAY_BASE = os.environ.get("SMASH_GATEWAY_URL", "http://127.0.0.1:3425/v1")
+DEFAULT_MODEL_NAME = os.environ.get("SMASH_MODEL", "catsco/deepseek-flash")
+DEFAULT_HARD_CAP_USD = float(os.environ.get("AW_HARD_CAP", "15.0"))
+RESERVE_PER_CALL_USD = 0.02
 GEN_MAIN = {"temperature": 0.0, "seed": 0, "reasoning_effort": "low", "max_tokens": 4096}
 GEN_WATCHDOG = {
     "temperature": 0.0,
@@ -45,9 +47,20 @@ GEN_WATCHDOG = {
 # Exact SMASH Stage-1/2 price table (USD per 1M tokens)
 PRICE = {"input": 0.15, "output": 0.60, "cache_read": 0.003}
 
-DEFAULT_WSL_DISTRO = "appworld-bd-oldhost"
-DEFAULT_CHROOT_ROOT = "/work/appworld-task-eval-en-v2-955c/ubuntu"
-DEFAULT_ASSETS_WIN = r"D:\pi_workspace\appworld-test-runner-955c\error-effort-v2-0ec48d4b58f4b01dced6752a"
+DEFAULT_WSL_DISTRO = os.environ.get("APPWORLD_WSL_DISTRO", "ubuntu")
+DEFAULT_CHROOT_ROOT = os.environ.get("APPWORLD_CHROOT_ROOT", "/var/lib/appworld-chroot")
+DEFAULT_ASSETS_DIR = os.environ.get("APPWORLD_WHEELS_DIR", str(HERE.parents[1] / "runs" / "appworld-wheels"))
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+def normalize_chat_url(url: str) -> str:
+    u = (url or DEFAULT_GATEWAY_BASE).strip().rstrip("/")
+    if u.endswith("/chat/completions"):
+        return u
+    return u + "/chat/completions"
 
 
 def win_to_wsl(p: str | Path) -> str:
@@ -73,20 +86,49 @@ def calc_cost(u: dict[str, Any] | None) -> float:
 
 
 class GatewayClient:
-    """Thread-safe gateway client with 4-attempt jittered backoff retry and JSONL ledger."""
+    """Thread-safe budget-capped gateway client with 4-attempt jittered backoff retry and JSONL ledger."""
 
-    def __init__(self, api_key: str, ledger_path: Path, timeout: int = 180):
-        if not api_key or len(api_key) < 16:
-            raise RuntimeError("APPWORLD_GATEWAY_API_KEY missing or invalid")
+    def __init__(
+        self,
+        api_key: str,
+        ledger_path: Path,
+        gateway_url: str = DEFAULT_GATEWAY_BASE,
+        model_name: str = DEFAULT_MODEL_NAME,
+        hard_cap_usd: float = DEFAULT_HARD_CAP_USD,
+        timeout: int = 180,
+    ):
+        if not api_key:
+            raise RuntimeError("Gateway API key missing (set APPWORLD_GATEWAY_API_KEY or use local router token 'magpie')")
         self.api_key = api_key
+        self.chat_url = normalize_chat_url(gateway_url)
+        self.model_name = model_name
+        self.hard_cap_usd = float(hard_cap_usd)
         self.ledger_path = ledger_path
         self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
         self.timeout = timeout
         self._lock = threading.Lock()
+        self._spent_usd = 0.0
+        if self.ledger_path.exists():
+            for ln in self.ledger_path.read_text(encoding="utf-8").splitlines():
+                if ln.strip():
+                    self._spent_usd += float(json.loads(ln).get("cost_usd") or 0.0)
+
+    def spent_usd(self) -> float:
+        with self._lock:
+            return self._spent_usd
+
+    def _check_budget(self) -> None:
+        with self._lock:
+            if self._spent_usd + RESERVE_PER_CALL_USD > self.hard_cap_usd:
+                raise BudgetExceeded(
+                    f"Cumulative spend ${self._spent_usd:.4f} + reserve ${RESERVE_PER_CALL_USD:.2f} "
+                    f"exceeds hard cap ${self.hard_cap_usd:.2f}"
+                )
 
     def _log(self, rec: dict[str, Any]) -> None:
         line = json.dumps(rec, ensure_ascii=False, default=str) + "\n"
         with self._lock:
+            self._spent_usd += float(rec.get("cost_usd") or 0.0)
             with open(self.ledger_path, "a", encoding="utf-8") as f:
                 f.write(line)
 
@@ -98,7 +140,7 @@ class GatewayClient:
         gen: dict[str, Any],
         max_attempts: int = 4,
     ) -> dict[str, Any]:
-        body = {"model": MODEL_NAME, "messages": messages, **gen}
+        body = {"model": self.model_name, "messages": messages, **gen}
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
@@ -106,8 +148,9 @@ class GatewayClient:
         }
         last_err = ""
         for attempt in range(1, max_attempts + 1):
+            self._check_budget()
             t0 = time.monotonic()
-            req = urllib.request.Request(GATEWAY_URL, data=payload, headers=headers, method="POST")
+            req = urllib.request.Request(self.chat_url, data=payload, headers=headers, method="POST")
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                     raw = resp.read().decode("utf-8", errors="replace")
@@ -123,7 +166,7 @@ class GatewayClient:
                         {
                             "ts": round(time.time(), 3),
                             "phase": phase,
-                            "model": MODEL_NAME,
+                            "model": self.model_name,
                             "prompt_tokens": int(usage.get("prompt_tokens") or 0),
                             "cached_tokens": cached_of(usage),
                             "completion_tokens": int(usage.get("completion_tokens") or 0),
@@ -247,7 +290,7 @@ def run_one_task(
             mtype = msg.get("type")
             if mtype == "memory_begin":
                 note = arm.begin(msg.get("ctx") or {}) if arm is not None else ""
-                resp = {"note": note, "expose_read_turns": arm is not None}
+                resp = {"note": note, "expose_read_turns": False}
                 proc.stdin.write(json.dumps(resp, ensure_ascii=False) + "\n")
                 proc.stdin.flush()
             elif mtype == "read_turns":
@@ -344,7 +387,8 @@ def run_one_task(
             proc.kill()
         except Exception:  # noqa: BLE001
             pass
-        if do_grade:
+        run_succeeded = done_msg is not None and done_msg.get("status") == "ok"
+        if do_grade or not run_succeeded:
             cmd_clean = _wsl_cmd(
                 distro,
                 ["sh", sandbox_wsl, "cleanup", chroot_root, attempt, task_id, exp_name, repo_exp_wsl, assets_wsl, "30"],
@@ -455,9 +499,23 @@ def run_batch(
         ep = run_dir / "evals" / exp_name / f"{tid}.eval.json"
         if rp.exists():
             rec = json.loads(rp.read_text(encoding="utf-8"))
-            if rec.get("status") == "ok" and ((not do_grade) or (rec.get("graded") and ep.exists())):
-                results.append(rec)
-                continue
+            if rec.get("status") == "ok":
+                if ep.exists() and (rec.get("graded") or not do_grade):
+                    results.append(rec)
+                    continue
+                if not do_grade and rec.get("attempt"):
+                    sandbox_wsl = win_to_wsl(HERE / "sandbox.sh")
+                    repo_exp_wsl = win_to_wsl(HERE)
+                    assets_wsl = win_to_wsl(assets_win)
+                    chk = subprocess.run(
+                        _wsl_cmd(distro, ["sh", sandbox_wsl, "check_stage", chroot_root, str(rec["attempt"]), tid, exp_name, repo_exp_wsl, assets_wsl, "15"]),
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                    if "STAGE_OK" in chk.stdout:
+                        results.append(rec)
+                        continue
         pending.append(tid)
 
     print(f"[{exp_name}] total={len(task_ids)} already_done={len(results)} pending={len(pending)} workers={workers}", flush=True)
@@ -514,9 +572,12 @@ def main() -> None:
     ap.add_argument("--phase", required=True, choices=["dump_meta", "smoke", "train_seed", "tc417"])
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--workers", type=int, default=24)
+    ap.add_argument("--gateway-url", default=DEFAULT_GATEWAY_BASE)
+    ap.add_argument("--model", default=DEFAULT_MODEL_NAME)
+    ap.add_argument("--max-usd", type=float, default=DEFAULT_HARD_CAP_USD)
     ap.add_argument("--distro", default=DEFAULT_WSL_DISTRO)
     ap.add_argument("--chroot-root", default=DEFAULT_CHROOT_ROOT)
-    ap.add_argument("--assets-win", default=DEFAULT_ASSETS_WIN)
+    ap.add_argument("--assets-dir", "--assets-win", dest="assets_win", default=DEFAULT_ASSETS_DIR)
     args = ap.parse_args()
 
     run_dir = Path(args.run_dir)
@@ -529,8 +590,18 @@ def main() -> None:
         dump_meta(args.distro, args.chroot_root, meta_dir)
 
     meta = MetaStore(meta_dir)
-    api_key = os.environ.get("APPWORLD_GATEWAY_API_KEY", "").strip()
-    client = GatewayClient(api_key=api_key, ledger_path=run_dir / "ledger.jsonl")
+    api_key = (
+        os.environ.get("APPWORLD_GATEWAY_API_KEY")
+        or os.environ.get("SMASH_GATEWAY_API_KEY")
+        or "magpie"
+    ).strip()
+    client = GatewayClient(
+        api_key=api_key,
+        ledger_path=run_dir / "ledger.jsonl",
+        gateway_url=args.gateway_url,
+        model_name=args.model,
+        hard_cap_usd=args.max_usd,
+    )
 
     if args.phase == "smoke":
         tids = meta.task_ids("train")[:2]

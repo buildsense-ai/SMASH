@@ -21,7 +21,7 @@ SMASH 将智能体的多会话工作历史组织为一张**锚定原始日志的
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # 已安装 PostgreSQL 时可加 PGSTORE_REQUIRE_PG=1
 
-# 2. 核验论文全部 64/64 项主稿指标、17/17 实验目录逐题离线重算（82/82）、闭环不变量（124/124）与归档一致性数字（60/60）
+# 2. 核验论文全部 65/65 项主稿指标、18/18 实验目录逐题离线重算（85/85）、闭环不变量（124/124）与归档一致性数字（60/60）
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -46,7 +46,7 @@ python3 -I formal/verify_closure_parity.py
 | 接入或查看 Go 依赖闭包与写守卫内核 | [`core/`](core/README.zh-CN.md)（`applicability/2`、`ReadReceipt`、任务级 `pledge-guard` 与实体作用域围栏；`0` 第三方依赖） |
 | 运行 PostgreSQL 17 会话超图参考存储 | [`pgstore/`](pgstore/README.zh-CN.md)（`Backtrace`、`ReadClosure`、`ReadClosureFrontier`、`CountClosureAware`、`SearchFTS`） |
 | 核查 36 条零 `sorry` Lean 4 形式化证明 | [`formal/`](formal/README.zh-CN.md)（`SmashFormal/*.lean` + `3,240/3,240` 守卫对拍与 `520/520` Lean/Python/Go 三方对拍） |
-| 浏览全部 17 组实验套件与归档重放 | [`experiments/`](experiments/README.zh-CN.md)（`17/17` 逐题离线复算）· [`reproduce/`](reproduce/README.zh-CN.md) · [`artifacts/`](artifacts/README.zh-CN.md) |
+| 浏览全部 18 组实验套件与归档重放 | [`experiments/`](experiments/README.zh-CN.md)（`18/18` 逐题离线复算）· [`reproduce/`](reproduce/README.zh-CN.md) · [`artifacts/`](artifacts/README.zh-CN.md) |
 
 ## 会话超图运行流程
 
@@ -62,7 +62,7 @@ python3 -I formal/verify_closure_parity.py
 
 ## 核心实证结果
 
-下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`64/64`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `17/17` 套实验共 `82/82` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
+下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`65/65`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `18/18` 套实验共 `85/85` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
 
 | 操作与层级 | 评测基准与划分 | 核心实证发现 | 核验性质 |
 |---|---|---|---|

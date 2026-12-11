@@ -13,6 +13,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import contrastive_arm as ca  # noqa: E402
+import runner as rn  # noqa: E402
 
 
 class TestContrastiveTC417(unittest.TestCase):
@@ -40,6 +41,41 @@ class TestContrastiveTC417(unittest.TestCase):
         self.assertIn('[quote: "preserve_meta=True"]', card)
         self.assertNotIn("super_secret_tok_999", card)
         self.assertIn("POINTER: Turn 7", card)
+
+        # Raw quote containing <secret> placeholder must be repinned to a clean verbatim span
+        raw_masked_quote = {
+            "invariant": "Pass preserve_meta=True.",
+            "quote": "token='<secret>'",
+            "do_not_copy": "none",
+            "pointer": "Turn 7",
+        }
+        card2, meta2 = ca.verify_contrastive_card(
+            raw_masked_quote,
+            turn_k=7,
+            turn_blob=turn_blob,
+            secret_re=secret_re,
+            preferred_tokens=["preserve_meta"],
+        )
+        self.assertTrue(meta2["repinned"])
+        self.assertTrue(meta2["quote_verified"])
+        self.assertNotIn("<secret>", meta2["verified_quote"])
+        self.assertIn("preserve_meta=True", card2)
+
+    def test_secret_key_word_boundaries_and_gateway_budget_cap(self) -> None:
+        for secret_field in ("access_token", "user.password", "items[].pin", "api_secret", "auth_token", "authorization", "cvv", "ssn"):
+            self.assertTrue(ca.is_secret_key(secret_field), f"Expected secret match for {secret_field!r}")
+        for benign_field in ("author", "book.authors[]", "shipping_address", "shopping_cart", "pinned_note", "passengers", "auth.status"):
+            self.assertFalse(ca.is_secret_key(benign_field), f"Unexpected false-positive secret match for {benign_field!r}")
+
+        self.assertEqual(rn.normalize_chat_url("http://127.0.0.1:3425/v1"), "http://127.0.0.1:3425/v1/chat/completions")
+        self.assertEqual(rn.normalize_chat_url("http://127.0.0.1:3425/v1/chat/completions"), "http://127.0.0.1:3425/v1/chat/completions")
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger.jsonl"
+            ledger.write_text(json.dumps({"cost_usd": 0.99}) + "\n", encoding="utf-8")
+            client = rn.GatewayClient(api_key="magpie", ledger_path=ledger, hard_cap_usd=1.00)
+            self.assertAlmostEqual(client.spent_usd(), 0.99, places=4)
+            with self.assertRaises(rn.BudgetExceeded):
+                client._check_budget()
 
     def test_online_bank_zero_gt_and_silence_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -182,6 +218,40 @@ class TestContrastiveTC417(unittest.TestCase):
             )
             self.assertEqual(note2, "")
             self.assertEqual(arm2.log["watchdog_cards_emitted"], 0)
+
+            # DO_NOT_COPY optional arg names or same-named endpoints on another app must not poison _forbidden_apis
+            (meta_dir / "api_docs" / "standard" / "other_app.json").write_text(
+                json.dumps(
+                    {
+                        "share_note": {
+                            "method": "POST",
+                            "parameters": [{"name": "note_id", "required": True}],
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            arm3 = ca.ContrastiveTC417Arm(
+                bank,
+                watchdog_llm_fn=lambda _s, _u, _m: {
+                    "content": json.dumps(
+                        {
+                            "invariant": "Pass keep_tags=True.",
+                            "quote": "keep_tags=True",
+                            "do_not_copy": "keep_tags=False, list_notes, share_note",
+                            "pointer": "Turn 0",
+                        }
+                    )
+                },
+            )
+            arm3.begin({"task_id": "q3", "instruction": "Share my budget note with Sam and preserve tags."})
+            arm3.after_step(
+                1,
+                "apis.api_docs.show_api_doc(app_name='notes', api_name='share_note')",
+                "doc",
+                [{"app": "api_docs", "api": "show_api_doc", "args": {"app_name": "notes", "api_name": "share_note"}, "status": 200}],
+            )
+            self.assertEqual(arm3._forbidden_apis, set())
 
 
 if __name__ == "__main__":
