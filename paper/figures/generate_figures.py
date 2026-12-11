@@ -406,10 +406,10 @@ def make_fig2_architecture():
     arrow(87.0, 23.0, 87.0, 19.9, color=COLORS["teal"], lw=0.85)
 
     arrow(67.1, 40.5, 71.3, 40.5, color=COLORS["charcoal"], lw=0.9)
-    arrow(67.1, 21.4, 71.3, 26.8, color=COLORS["blue"], lw=0.9, ls="--")
-    ax.text(69.2, 19.1, "quotes", ha="center", va="center", fontsize=5.85,
+    arrow(67.1, 23.5, 71.3, 27.1, color=COLORS["blue"], lw=0.9, ls="--")
+    ax.text(69.2, 21.45, "quotes", ha="center", va="center", fontsize=5.8,
             fontweight="bold", color=COLORS["blue"],
-            bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.96),
+            bbox=dict(boxstyle="round,pad=0.08", fc="white", ec="none", alpha=0.96),
             zorder=6)
 
     save_fig(fig, "fig2_architecture")
@@ -973,8 +973,8 @@ def make_fig7_pareto():
 
     # Plot both DS (filled) and GLM (distinct blue/purple) points clearly
     ax1.scatter([0.685],  [57.50], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
-    ax1.scatter([10.697], [69.17], marker="s", s=36, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
-    ax1.scatter([10.597], [70.00], marker="D", s=36, facecolor="white", edgecolor=COLORS["blue"], lw=1.35, zorder=5)
+    ax1.scatter([10.697], [69.17], marker="s", s=28, color=COLORS["ochre"], edgecolors="white", lw=0.5, zorder=4)
+    ax1.scatter([10.597], [70.00], marker="D", s=56, facecolor="none", edgecolor=COLORS["blue"], lw=1.25, zorder=5)
     ax1.scatter([13.403], [80.00], marker="^", s=50, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
     ax1.scatter([13.823], [78.33], marker="v", s=50, color=COLORS["purple"], edgecolors="white", lw=0.6, zorder=4)
     ax1.scatter([2.360],  [84.17], marker="*", s=92, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
