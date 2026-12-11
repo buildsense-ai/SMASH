@@ -1120,14 +1120,14 @@ def run_dry_check() -> dict:
     else:
         assert SUMMARY_OUT.exists(), f"Missing committed summary report: {SUMMARY_OUT}"
         committed = json.loads(SUMMARY_OUT.read_text(encoding="utf-8"))
-        disj = committed["disjointness_audit"]
+        disj = committed["disjointness_verification"]
         assert disj["zero_overlap_with_dev"] is True
         assert disj["zero_overlap_with_virgin_480"] is True
         assert disj["zero_overlap_with_r50_260"] is True
         assert disj["zero_overlap_with_prior_60_ablation"] is True
         selected_pids = committed["sampling_protocol"]["probe_ids_by_scale"]
         assert sum(len(v) for v in selected_pids.values()) == 60
-        geom = committed["deterministic_d_det_geometry_unseen_12convs"]
+        geom = committed["unseen_det_geometry"]
         sample_pairs = [_make_synthetic_ci_conv()]
 
     # Verify Step-0 prompt assembly & in-loop tools across all 4 cells of the $0 D_det 2x2 factorial ($0)
