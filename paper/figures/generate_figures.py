@@ -406,8 +406,11 @@ def make_fig2_architecture():
     arrow(87.0, 23.0, 87.0, 19.9, color=COLORS["teal"], lw=0.85)
 
     arrow(67.1, 40.5, 71.3, 40.5, color=COLORS["charcoal"], lw=0.9)
-    arrow(67.1, 19.2, 71.3, 26.6, color=COLORS["blue"], lw=0.9, ls="--",
-          label="quotes", lx=69.2, ly=21.2, lsize=5.95)
+    arrow(67.1, 21.4, 71.3, 26.8, color=COLORS["blue"], lw=0.9, ls="--")
+    ax.text(69.2, 19.1, "quotes", ha="center", va="center", fontsize=5.85,
+            fontweight="bold", color=COLORS["blue"],
+            bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.96),
+            zorder=6)
 
     save_fig(fig, "fig2_architecture")
 
@@ -454,22 +457,22 @@ def make_fig3_index_tradeoff():
                     linewidth=0.65, zorder=5)
 
         if nv < bv:
-            ax1.text(bv + 3.0, yi, f"{bv:.1f}%", va="center", ha="left",
-                     fontsize=6.9, color=COLORS["muted"])
-            ax1.text(nv - 3.0, yi, f"{nv:.1f}%", va="center", ha="right",
-                     fontsize=7.0, fontweight="bold", color=col)
+            ax1.annotate(f"{bv:.1f}%", (bv, yi), xytext=(5.5, 0), textcoords="offset points",
+                         va="center", ha="left", fontsize=6.9, color=COLORS["muted"])
+            ax1.annotate(f"{nv:.1f}%", (nv, yi), xytext=(-5.5, 0), textcoords="offset points",
+                         va="center", ha="right", fontsize=7.0, fontweight="bold", color=col)
         else:
-            ax1.text(bv - 3.0, yi, f"{bv:.1f}%", va="center", ha="right",
-                     fontsize=6.9, color=COLORS["muted"])
-            ax1.text(nv + 3.0, yi, f"{nv:.1f}%", va="center", ha="left",
-                     fontsize=7.0, fontweight="bold", color=col)
+            ax1.annotate(f"{bv:.1f}%", (bv, yi), xytext=(-5.5, 0), textcoords="offset points",
+                         va="center", ha="right", fontsize=6.9, color=COLORS["muted"])
+            ax1.annotate(f"{nv:.1f}%", (nv, yi), xytext=(5.5, 0), textcoords="offset points",
+                         va="center", ha="left", fontsize=7.0, fontweight="bold", color=col)
 
         ax1.text((bv + nv) / 2, yi + 0.24, dl, va="bottom", ha="center",
                  fontsize=6.5, color=col, fontweight="bold")
 
     ax1.set_yticks(y)
     ax1.set_yticklabels(benchmarks, fontsize=6.9)
-    ax1.set_xlim(0, 112)
+    ax1.set_xlim(0, 114)
     ax1.set_xticks([0, 25, 50, 75, 100])
     ax1.set_ylim(-0.55, 2.75)
     ax1.set_xlabel("QA accuracy (%)")
@@ -499,8 +502,8 @@ def make_fig3_index_tradeoff():
 
     ax2.plot([0.0, 15.64], [96 / 144 * 100, 86 / 144 * 100],
              color=COLORS["red_mid"], lw=1.1, ls=":", zorder=2)
-    ax2.text(3.6, 65.5, "n.s. vs. BM25 (p = 0.26)", fontsize=6.3, color=COLORS["red"],
-             ha="center", va="bottom", rotation=-6)
+    ax2.text(1.95, 61.2, "n.s. vs. BM25 (p = 0.26)", fontsize=6.15, color=COLORS["red"],
+             ha="center", va="top", rotation=-5)
     ax2.plot([0.0, 0.94], [96 / 144 * 100, 15 / 144 * 100],
              color=COLORS["blue_mid"], lw=1.25, ls="-", zorder=2)
 
@@ -596,12 +599,12 @@ def make_fig4_appworld():
         ax.text((x1 + x2) / 2, y_top + 0.5, text, ha="center", va="bottom",
                 fontsize=6.3, color=COLORS["charcoal"])
 
-    sig_bracket(ax1, 2 - w / 2, 3 - w / 2, 98.5, r"$p_{\mathrm{Holm}}=0.00073$")
-    sig_bracket(ax1, 0 - w / 2, 3 - w / 2, 108.0, r"$p=0.00094$ (+5.8/+11.5)")
+    sig_bracket(ax1, 2 - w / 2, 3 - w / 2, 102.5, r"$p_{\mathrm{Holm}}=0.00073$")
+    sig_bracket(ax1, 0 - w / 2, 3 - w / 2, 113.0, r"$p=0.00094$ (+5.8/+11.5)")
 
     ax1.set_xticks(x)
     ax1.set_xticklabels(arms, fontsize=6.5)
-    ax1.set_ylim(0, 118)
+    ax1.set_ylim(0, 123)
     ax1.set_yticks([0, 20, 40, 60, 80, 100])
     ax1.set_ylabel("Completion rate (%)")
     ax1.set_title("AppWorld TC (n = 417)", fontweight="bold", pad=20)
@@ -648,7 +651,7 @@ def make_fig4_appworld():
     ax2.set_xlim(26.5, 76.5)
     ax2.set_xticks([30, 45, 60, 75])
     ax2.set_ylim(-0.55, 2.65)
-    ax2.set_xlabel("Localization F1 (%)")
+    ax2.set_xlabel("F1 (%)")
     ax2.set_title("Compacted-SWE (N = 100)", fontweight="bold", pad=20)
     despine(ax2)
 
@@ -916,24 +919,25 @@ def make_fig6_beam_external():
     ax2.grid(axis="y", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax2.set_axisbelow(True)
 
-    w2 = 0.25
+    w2 = 0.22
+    s2 = 0.265
     for i in range(len(groups)):
-        ax2.bar(x2[i] - w2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
+        ax2.bar(x2[i] - s2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
                 label="Flat RAG" if i == 0 else "", zorder=3)
         if not np.isnan(row_vals[i]):
             bar_h = max(row_vals[i], 0.8)  # visible baseline stub when 0.0
             ax2.bar(x2[i], bar_h, width=w2, color=COLORS["ochre"], edgecolor="white", lw=0.5,
                     label="Row-Level (no closure)" if i == 0 else "", zorder=3)
             if row_vals[i] == 0.0:
-                ax2.text(x2[i] - 0.01, 2.0, "0.0", ha="center", va="bottom",
-                         fontsize=5.8, fontweight="bold", color=COLORS["ochre"])
+                ax2.text(x2[i], 2.0, "0.0", ha="center", va="bottom",
+                         fontsize=5.6, fontweight="bold", color=COLORS["ochre"], zorder=6)
         else:
-            ax2.text(x2[i] - 0.01, 2.2, "n/a", ha="center", va="bottom",
-                     fontsize=5.7, style="italic", color=COLORS["muted"])
+            ax2.text(x2[i], 2.2, "n/a", ha="center", va="bottom",
+                     fontsize=5.5, style="italic", color=COLORS["muted"], zorder=6)
 
-        ax2.bar(x2[i] + w2, sm_vals[i], width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5,
+        ax2.bar(x2[i] + s2, sm_vals[i], width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5,
                 label="SMASH (ours)" if i == 0 else "", zorder=3)
-        ax2.text(x2[i] + w2, sm_vals[i] + 1.4, f"{sm_vals[i]:.1f}",
+        ax2.text(x2[i] + s2, sm_vals[i] + 1.4, f"{sm_vals[i]:.1f}",
                  ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=COLORS["teal"])
 
     ax2.set_xticks(x2)
@@ -963,11 +967,9 @@ def make_fig7_pareto():
     ax1.grid(True, color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
 
-    # DS Pareto frontier (no unexplained fill shading!)
+    # DS Pareto frontier (caption explains dashed frontier; no cluttered text label)
     ax1.plot([0.685, 2.360, 15.3], [57.50, 84.17, 84.17],
              color=COLORS["teal"], lw=1.15, ls="--", alpha=0.75, zorder=2)
-    ax1.text(15.2, 84.7, "DS Pareto frontier", fontsize=6.1, color=COLORS["teal"],
-             ha="right", va="bottom", style="italic")
 
     # Plot both DS (filled) and GLM (distinct blue/purple) points clearly
     ax1.scatter([0.685],  [57.50], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
@@ -1024,12 +1026,12 @@ def make_fig7_pareto():
     ax2.text(0.68, 18.2, "Flat FTS5 (17.7%)\n8.7% cue read", fontsize=6.3, color=COLORS["charcoal"], ha="left", va="center")
     ax2.text(6.3,  31.0, "1-Shot Dense+QExp\n(36.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
     ax2.text(9.8,  52.0, "12-Lane HyDE\n(53.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
-    ax2.annotate("Iter. Dense (73.1%)\n68.6% cue, 3.46 st",
-                 xy=(0.928, 73.07), xytext=(1.22, 64.0),
-                 fontsize=6.25, color=COLORS["red"], ha="left", va="center",
+    ax2.annotate("Iter. Dense (73.1%)\n68.6% cue, 3.46 steps",
+                 xy=(0.928, 73.07), xytext=(1.18, 63.8),
+                 fontsize=6.2, color=COLORS["red"], ha="left", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["red"], lw=0.7))
-    ax2.text(0.82, 83.8, "SMASH $0 Loop (78.6%*)\n83.0% cue, 2.99 st",
-             fontsize=6.35, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
+    ax2.text(0.76, 81.2, "SMASH $0 Loop (78.6%*)\n83.0% cue, 2.99 steps",
+             fontsize=6.3, fontweight="bold", color=COLORS["teal"], ha="left", va="bottom")
     ax2.annotate("+Branch (78.1%)",
                  xy=(1.569, 78.05), xytext=(2.45, 73.5),
                  fontsize=6.3, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
@@ -1038,7 +1040,7 @@ def make_fig7_pareto():
     ax2.set_xlim(0.42, 16.5)
     ax2.set_xticks([0.5, 1.0, 2.0, 5.0, 10.0])
     ax2.get_xaxis().set_major_formatter(mpl.ticker.ScalarFormatter())
-    ax2.set_ylim(11, 90.0)
+    ax2.set_ylim(11, 93.5)
     ax2.set_xlabel("Total E2E cost / query (m$, log)", fontsize=7.6)
     ax2.set_ylabel("Cognitive Judge (%)")
     ax2.set_title("LoCoMo-Plus (401q; *p=0.017)", fontweight="bold", pad=8)
