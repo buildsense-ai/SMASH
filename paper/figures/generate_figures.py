@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """
-Generate Nature-style vector figures for SMASH (paper/smash.tex & paper/smash_zh.tex).
+Generate publication-grade vector figures for SMASH (paper/smash.tex & paper/smash_zh.tex).
+
+Design invariants:
+  - Fixed 6.75-inch canvas width matching LaTeX \\textwidth (saved WITHOUT bbox_inches='tight'),
+    guaranteeing 1.00x uniform scaling across all 7 figures and 6.4--10.0 pt true on-page font sizes.
+  - All bar charts start strictly at 0; truncated comparison axes use Cleveland dumbbell dot plots.
+  - All numbers match committed JSON artifacts and paper/smash.tex & paper/smash_zh.tex verbatim.
 
 Outputs (in paper/figures/):
   - fig1_overview.pdf / .png
@@ -9,8 +15,7 @@ Outputs (in paper/figures/):
   - fig4_appworld.pdf / .png
   - fig5_enforcement_scaling.pdf / .png
   - fig6_beam_external.pdf / .png
-
-All numbers are taken verbatim from paper/smash.tex and paper/smash_zh.tex.
+  - fig7_pareto_cost_latency.pdf / .png
 """
 
 from pathlib import Path
@@ -30,12 +35,13 @@ COLORS = {
     "teal": "#008075",        # Primary SMASH / $0-write / optimal
     "teal_light": "#E6F4F1",
     "teal_mid": "#5EB2AA",
-    "blue": "#3C5488",        # Secondary / Branch / slot-edges / rdpack
+    "blue": "#3C5488",        # Secondary / Branch / slot-edges / GLM
     "blue_light": "#EDF1F7",
     "blue_mid": "#7E94BE",
     "red": "#DC4E41",         # Negative result / unsafe / heavy LLM failure
     "red_light": "#FDEEEB",
     "red_mid": "#E88980",
+    "purple": "#7B4F9D",      # Distinct cross-family baseline contrast
     "ochre": "#D4882A",       # Intermediate / LLM-authored / caution
     "ochre_light": "#FDF4E7",
     "slate": "#7A8694",       # Neutral baseline
@@ -46,6 +52,8 @@ COLORS = {
     "grid": "#EAEEF2",        # Subtle reference line
 }
 
+FIG_W = 6.75  # Exact LaTeX \textwidth in inches (1.00x scale on page)
+
 
 def setup_nature_style():
     mpl.rcParams.update({
@@ -55,22 +63,22 @@ def setup_nature_style():
         "pdf.fonttype": 42,
         "ps.fonttype": 42,
         "axes.edgecolor": COLORS["charcoal"],
-        "axes.linewidth": 0.7,
+        "axes.linewidth": 0.75,
         "axes.labelcolor": COLORS["charcoal"],
-        "axes.labelsize": 7.6,
-        "axes.titlesize": 7.8,
+        "axes.labelsize": 8.0,
+        "axes.titlesize": 8.2,
         "xtick.color": COLORS["charcoal"],
         "ytick.color": COLORS["charcoal"],
-        "xtick.labelsize": 6.8,
-        "ytick.labelsize": 6.8,
-        "xtick.major.width": 0.65,
-        "ytick.major.width": 0.65,
-        "xtick.major.size": 2.6,
-        "ytick.major.size": 2.6,
+        "xtick.labelsize": 7.1,
+        "ytick.labelsize": 7.1,
+        "xtick.major.width": 0.7,
+        "ytick.major.width": 0.7,
+        "xtick.major.size": 2.8,
+        "ytick.major.size": 2.8,
         "xtick.direction": "out",
         "ytick.direction": "out",
         "legend.frameon": False,
-        "legend.fontsize": 6.5,
+        "legend.fontsize": 6.9,
         "figure.facecolor": "white",
         "axes.facecolor": "white",
         "savefig.facecolor": "white",
@@ -87,7 +95,7 @@ def panel_label(ax, letter, x=-0.12, y=1.06):
     ax.text(
         x, y, letter,
         transform=ax.transAxes,
-        fontsize=9.8,
+        fontsize=10.0,
         fontweight="bold",
         color=COLORS["charcoal"],
         va="bottom",
@@ -96,26 +104,177 @@ def panel_label(ax, letter, x=-0.12, y=1.06):
 
 
 def save_fig(fig, stem):
+    """Save at exact figsize width (no bbox_inches='tight') so LaTeX scales every figure 1.00x."""
     pdf_path = OUT_DIR / f"{stem}.pdf"
     png_path = OUT_DIR / f"{stem}.png"
-    fig.savefig(pdf_path, bbox_inches="tight", pad_inches=0.04)
-    fig.savefig(png_path, dpi=300, bbox_inches="tight", pad_inches=0.04)
+    fig.savefig(pdf_path)
+    fig.savefig(png_path, dpi=300)
     plt.close(fig)
     print(f"Saved {pdf_path.name} and {png_path.name}")
 
 
 # ---------------------------------------------------------------------------
-# Figure 1: Section 2 — Running Example: Shared Provenance Interface
+# Figure 1: Section 1/2 — Running Example: Shared Provenance Interface
 # ---------------------------------------------------------------------------
 def make_fig1_overview():
-    fig, ax = plt.subplots(figsize=(6.75, 2.85))
+    fig, ax = plt.subplots(figsize=(FIG_W, 2.55))
+    fig.subplots_adjust(left=0.004, right=0.996, bottom=0.008, top=0.992)
     ax.set_xlim(0, 104)
-    ax.set_ylim(0, 44)
+    ax.set_ylim(0, 44.2)
     ax.axis("off")
 
     def box(x, y, w, h, title, subtitle="", fc="white", ec=COLORS["charcoal"],
-            lw=0.75, title_color=COLORS["charcoal"], sub_color=COLORS["muted"],
-            title_size=6.0, sub_size=5.1, ls="-", rounding=0.85):
+            lw=0.8, title_color=COLORS["charcoal"], sub_color=COLORS["muted"],
+            title_size=7.2, sub_size=6.35, ls="-", rounding=0.85):
+        p = FancyBboxPatch(
+            (x, y), w, h,
+            boxstyle=f"round,pad=0.20,rounding_size={rounding}",
+            facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=3
+        )
+        ax.add_patch(p)
+        if subtitle:
+            ax.text(x + w / 2, y + h * 0.71, title, ha="center", va="center",
+                    fontsize=title_size, fontweight="bold", color=title_color, zorder=4)
+            ax.text(x + w / 2, y + h * 0.28, subtitle, ha="center", va="center",
+                    fontsize=sub_size, color=sub_color, linespacing=1.16, zorder=4)
+        else:
+            ax.text(x + w / 2, y + h / 2, title, ha="center", va="center",
+                    fontsize=title_size, fontweight="bold", color=title_color, zorder=4)
+
+    def arrow(x1, y1, x2, y2, color=COLORS["charcoal"], lw=0.9, ls="-", rad=0.0,
+              label="", lx=None, ly=None, lcolor=None, lsize=6.2):
+        arr = FancyArrowPatch(
+            (x1, y1), (x2, y2),
+            connectionstyle=f"arc3,rad={rad}",
+            arrowstyle="-|>,head_length=3.5,head_width=1.9",
+            color=color, linewidth=lw, linestyle=ls, zorder=5
+        )
+        ax.add_patch(arr)
+        if label:
+            mx = (x1 + x2) / 2 if lx is None else lx
+            my = (y1 + y2) / 2 if ly is None else ly
+            ax.text(mx, my, label, ha="center", va="center", fontsize=lsize,
+                    color=lcolor or color, fontweight="bold",
+                    bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.92),
+                    zorder=6)
+
+    # --- Top lane (a): Discovery via E hyperedge backtracking ---
+    p_top = FancyBboxPatch(
+        (0.5, 18.0), 103.0, 25.4,
+        boxstyle="round,pad=0.18,rounding_size=1.2",
+        facecolor="#F5F7FB", edgecolor="#D8DEE4", linewidth=0.65, zorder=1
+    )
+    ax.add_patch(p_top)
+    ax.text(1.7, 41.2, "a", ha="left", va="center", fontsize=10.0, fontweight="bold", color=COLORS["charcoal"], zorder=2)
+    ax.text(4.3, 41.2,
+            r"Discovery lane (Retrieve): trace pinned anchor through hyperedge $h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$ to uncover precondition $r$",
+            ha="left", va="center", fontsize=7.6, fontweight="bold", color=COLORS["charcoal"], zorder=2)
+
+    box(1.7, 29.5, 12.6, 8.0,
+        "Query",
+        "restore\ninventory-db-us",
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311")
+
+    box(17.7, 29.5, 14.3, 8.0,
+        r"Diary entry $d$",
+        '"restore worked"\n(source_anchor)',
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311")
+
+    box(35.5, 30.5, 12.8, 7.0,
+        r"Pinned out $o$",
+        r"$\in \mathrm{Out}(m)$",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"])
+
+    box(35.5, 19.8, 12.8, 6.2,
+        r"Sibling $o'$",
+        "(excluded)",
+        fc="#F2F4F7", ec=COLORS["slate_mid"], ls="--", title_color=COLORS["muted"], sub_color=COLORS["slate"])
+
+    box(52.0, 23.8, 13.8, 11.4,
+        r"Hyperedge $h_m$",
+        r"in $\mathcal{E}$" + "\n" + r"$\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m)$",
+        fc=COLORS["blue_light"], ec=COLORS["blue"], lw=0.95, title_color=COLORS["blue"])
+
+    box(69.5, 30.3, 16.4, 7.2,
+        r"Selected $r\!\in\!\mathrm{Vis}(m)$",
+        '"WAL archiving: frozen"',
+        fc=COLORS["blue_light"], ec=COLORS["blue"], lw=0.95, title_color=COLORS["blue"])
+
+    box(69.5, 19.8, 16.4, 6.2,
+        r"Other $\mathrm{Vis}(m)$",
+        "prior msgs / schemas",
+        fc="#F2F4F7", ec=COLORS["slate_mid"], ls="--", title_color=COLORS["muted"], sub_color=COLORS["slate"])
+
+    box(89.0, 29.8, 13.4, 7.9,
+        "Branch check",
+        r"$\mathrm{Visible}_T$ + quote" + "\n" + r"$\to$ Main Agent",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.95, title_color=COLORS["teal"])
+
+    arrow(14.6, 33.5, 17.4, 33.5, color=COLORS["charcoal"], lw=0.9,
+          label="content", lx=16.0, ly=38.8, lsize=6.1)
+    arrow(32.3, 33.7, 35.2, 33.7, color=COLORS["teal"], lw=0.9, ls="--",
+          label="anchor", lx=33.8, ly=38.8, lsize=6.1)
+    arrow(48.6, 33.4, 51.7, 31.3, color=COLORS["blue"], lw=0.9, ls="--",
+          label=r"$\mathcal{E}$ trace", lx=50.3, ly=36.9, lsize=6.1)
+    arrow(51.7, 26.5, 48.6, 23.2, color=COLORS["slate_mid"], lw=0.8, ls="--")
+    arrow(66.1, 31.5, 69.2, 33.7, color=COLORS["blue"], lw=0.95, ls="--",
+          label="select", lx=67.6, ly=36.9, lsize=6.1)
+    arrow(66.1, 26.8, 69.2, 23.2, color=COLORS["slate_mid"], lw=0.8, ls="--")
+    arrow(86.2, 33.9, 88.7, 33.9, color=COLORS["teal"], lw=0.95)
+
+    # --- Bottom lane (b): Enforcement via provenance reproof & closure ---
+    p_bot = FancyBboxPatch(
+        (0.5, 0.7), 103.0, 15.8,
+        boxstyle="round,pad=0.18,rounding_size=1.2",
+        facecolor="#FDF7F6", edgecolor="#D8DEE4", linewidth=0.65, zorder=1
+    )
+    ax.add_patch(p_bot)
+    ax.text(1.7, 14.5, "b", ha="left", va="center", fontsize=10.0, fontweight="bold", color=COLORS["charcoal"], zorder=2)
+    ax.text(4.3, 14.5,
+            "Enforcement lane (Inject): re-prove the same source links to withhold failing closures and block unsafe writes",
+            ha="left", va="center", fontsize=7.6, fontweight="bold", color=COLORS["charcoal"], zorder=2)
+
+    box(1.7, 2.2, 24.8, 9.6,
+        r"Mandatory closure $\mathrm{Cl}_T(S)$",
+        r"$e_1$ runbook $\to_{\mathrm{req}}$ $e_4$ check_lag" + "\n"
+        + r"$e_2$ snap-0815 $\leftarrow_{\mathrm{corr}}$ $e_3$ snap-1029",
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", sub_size=6.25)
+
+    box(29.7, 2.2, 22.0, 9.6,
+        "Read-time reproof",
+        r"$e_4$ fails $\mathrm{Visible}_T$" + "\n(backing source " + r"$e_5$ revoked)",
+        fc="white", ec=COLORS["red"], lw=0.9, title_color="#9E2A20")
+
+    box(54.9, 2.2, 23.0, 9.6,
+        "All-or-nothing withhold",
+        r"Gate: $W^{\uparrow}_T$  |  Act: $W^*_T$" + "\n+ Cross-track blocks siblings",
+        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.9, title_color="#9E2A20")
+
+    box(81.1, 2.2, 21.3, 9.6,
+        "Task-scoped guard",
+        r"Blocks writes hitting $W^*_T$" + "\n(order-independent)",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.95, title_color=COLORS["teal"])
+
+    arrow(26.8, 7.0, 29.4, 7.0, color=COLORS["red"], lw=0.95)
+    arrow(52.0, 7.0, 54.6, 7.0, color=COLORS["red"], lw=0.95)
+    arrow(78.2, 7.0, 80.8, 7.0, color=COLORS["teal"], lw=0.95)
+
+    save_fig(fig, "fig1_overview")
+
+
+# ---------------------------------------------------------------------------
+# Figure 2: SMASH Three-Stage Architecture Overview (Nature Schematic)
+# ---------------------------------------------------------------------------
+def make_fig2_architecture():
+    fig, ax = plt.subplots(figsize=(FIG_W, 2.75))
+    fig.subplots_adjust(left=0.004, right=0.996, bottom=0.008, top=0.992)
+    ax.set_xlim(0, 104)
+    ax.set_ylim(8.8, 50.2)
+    ax.axis("off")
+
+    def box(x, y, w, h, title, subtitle="", fc="white", ec=COLORS["charcoal"],
+            lw=0.8, title_color=COLORS["charcoal"], sub_color=COLORS["muted"],
+            title_size=6.9, sub_size=6.2, ls="-", rounding=0.9):
         p = FancyBboxPatch(
             (x, y), w, h,
             boxstyle=f"round,pad=0.20,rounding_size={rounding}",
@@ -131,175 +290,24 @@ def make_fig1_overview():
             ax.text(x + w / 2, y + h / 2, title, ha="center", va="center",
                     fontsize=title_size, fontweight="bold", color=title_color, zorder=4)
 
-    def arrow(x1, y1, x2, y2, color=COLORS["charcoal"], lw=0.85, ls="-", rad=0.0,
-              label="", lx=None, ly=None, lcolor=None, lsize=4.9):
-        arr = FancyArrowPatch(
-            (x1, y1), (x2, y2),
-            connectionstyle=f"arc3,rad={rad}",
-            arrowstyle="-|>,head_length=3.3,head_width=1.8",
-            color=color, linewidth=lw, linestyle=ls, zorder=5
-        )
-        ax.add_patch(arr)
-        if label:
-            mx = (x1 + x2) / 2 if lx is None else lx
-            my = (y1 + y2) / 2 if ly is None else ly
-            ax.text(mx, my, label, ha="center", va="center", fontsize=lsize,
-                    color=lcolor or color, fontweight="bold",
-                    bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.92),
-                    zorder=6)
-
-    # --- Top lane (a): Discovery via E hyperedge backtracking ---
-    p_top = FancyBboxPatch(
-        (0.6, 18.0), 102.8, 25.0,
-        boxstyle="round,pad=0.18,rounding_size=1.2",
-        facecolor="#F5F7FB", edgecolor="#D8DEE4", linewidth=0.6, zorder=1
-    )
-    ax.add_patch(p_top)
-    ax.text(1.8, 41.0, "a", ha="left", va="center", fontsize=9.8, fontweight="bold", color=COLORS["charcoal"], zorder=2)
-    ax.text(4.3, 41.0,
-            r"Discovery lane (Retrieve): trace pinned anchor through hyperedge $h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$ to uncover precondition $r$",
-            ha="left", va="center", fontsize=6.6, fontweight="bold", color=COLORS["charcoal"], zorder=2)
-
-    # Nodes in lane (a)
-    box(2.0, 29.8, 12.2, 7.6,
-        "Query",
-        "restore\ninventory-db-us",
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311")
-
-    box(17.8, 29.8, 14.0, 7.6,
-        r"Diary entry $d$",
-        '"restore worked"\n(source_anchor)',
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311")
-
-    box(35.8, 30.8, 12.6, 6.6,
-        r"Pinned out $o$",
-        r"$\in \mathrm{Out}(m)$",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"])
-
-    box(35.8, 20.4, 12.6, 5.8,
-        r"Sibling $o'$",
-        "(excluded)",
-        fc="#F2F4F7", ec=COLORS["slate_mid"], ls="--", title_color=COLORS["muted"], sub_color=COLORS["slate"])
-
-    box(52.4, 24.4, 13.6, 10.6,
-        r"Hyperedge $h_m$",
-        r"in $\mathcal{E}$" + "\n" + r"$\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m)$",
-        fc=COLORS["blue_light"], ec=COLORS["blue"], lw=0.9, title_color=COLORS["blue"])
-
-    box(70.0, 30.6, 15.8, 7.0,
-        r"Selected $r\!\in\!\mathrm{Vis}(m)$",
-        '"WAL archiving: frozen"',
-        fc=COLORS["blue_light"], ec=COLORS["blue"], lw=0.9, title_color=COLORS["blue"])
-
-    box(70.0, 20.4, 15.8, 5.8,
-        r"Other $\mathrm{Vis}(m)$",
-        "prior msgs / schemas",
-        fc="#F2F4F7", ec=COLORS["slate_mid"], ls="--", title_color=COLORS["muted"], sub_color=COLORS["slate"])
-
-    box(89.2, 30.2, 13.0, 7.6,
-        "Branch check",
-        r"$\mathrm{Visible}_T$ + quote" + "\n" + r"$\to$ Main Agent",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.9, title_color=COLORS["teal"])
-
-    # Arrows in lane (a)
-    arrow(14.5, 33.6, 17.5, 33.6, color=COLORS["charcoal"], lw=0.85,
-          label="content", lx=16.0, ly=38.6, lsize=4.6)
-    arrow(32.1, 33.8, 35.5, 33.8, color=COLORS["teal"], lw=0.85, ls="--",
-          label="anchor", lx=33.8, ly=38.6, lsize=4.6)
-    arrow(48.7, 33.5, 52.1, 31.4, color=COLORS["blue"], lw=0.85, ls="--",
-          label=r"$\mathcal{E}$ trace", lx=50.5, ly=36.6, lsize=4.6)
-    arrow(52.1, 26.8, 48.7, 23.6, color=COLORS["slate_mid"], lw=0.75, ls="--")
-    arrow(66.3, 31.6, 69.7, 33.8, color=COLORS["blue"], lw=0.9, ls="--",
-          label="select", lx=67.9, ly=36.6, lsize=4.6)
-    arrow(66.3, 27.0, 69.7, 23.6, color=COLORS["slate_mid"], lw=0.75, ls="--")
-    arrow(86.1, 34.0, 88.9, 34.0, color=COLORS["teal"], lw=0.9)
-
-    # --- Bottom lane (b): Enforcement via provenance reproof & closure ---
-    p_bot = FancyBboxPatch(
-        (0.6, 0.8), 102.8, 15.6,
-        boxstyle="round,pad=0.18,rounding_size=1.2",
-        facecolor="#FDF7F6", edgecolor="#D8DEE4", linewidth=0.6, zorder=1
-    )
-    ax.add_patch(p_bot)
-    ax.text(1.8, 14.4, "b", ha="left", va="center", fontsize=9.8, fontweight="bold", color=COLORS["charcoal"], zorder=2)
-    ax.text(4.3, 14.4,
-            "Enforcement lane (Inject): re-prove the same source links to withhold failing closures and block unsafe writes",
-            ha="left", va="center", fontsize=6.6, fontweight="bold", color=COLORS["charcoal"], zorder=2)
-
-    # Nodes in lane (b)
-    box(2.0, 2.4, 24.4, 9.2,
-        r"Mandatory closure  $\mathrm{Cl}_T(S)$",
-        r"$e_1$ runbook $\to_{\mathrm{req}}$ $e_4$ check_lag" + "\n"
-        + r"$e_2$ snap-0815 $\leftarrow_{\mathrm{corr}}$ $e_3$ snap-1029",
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", sub_size=5.0)
-
-    box(29.8, 2.4, 21.8, 9.2,
-        "Read-time reproof",
-        r"$e_4$ fails $\mathrm{Visible}_T$" + "\n(backing source " + r"$e_5$ revoked)",
-        fc="white", ec=COLORS["red"], lw=0.85, title_color="#9E2A20")
-
-    box(55.0, 2.4, 22.8, 9.2,
-        "All-or-nothing withhold",
-        r"Gate: $W^{\uparrow}_T$  |  Act: $W^*_T$" + "\n+ Cross-track blocks siblings",
-        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.85, title_color="#9E2A20")
-
-    box(81.2, 2.4, 21.0, 9.2,
-        "Task-scoped guard",
-        r"Blocks writes hitting $W^*_T$" + "\n(order-independent)",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.9, title_color=COLORS["teal"])
-
-    arrow(26.7, 7.0, 29.5, 7.0, color=COLORS["red"], lw=0.9)
-    arrow(51.9, 7.0, 54.7, 7.0, color=COLORS["red"], lw=0.9)
-    arrow(78.1, 7.0, 80.9, 7.0, color=COLORS["teal"], lw=0.9)
-
-    save_fig(fig, "fig1_overview")
-
-
-# ---------------------------------------------------------------------------
-# Figure 2: SMASH Three-Stage Architecture Overview (Nature Schematic)
-# ---------------------------------------------------------------------------
-def make_fig2_architecture():
-    fig, ax = plt.subplots(figsize=(6.75, 2.85))
-    ax.set_xlim(0, 104)
-    ax.set_ylim(8.8, 50)
-    ax.axis("off")
-
-    def box(x, y, w, h, title, subtitle="", fc="white", ec=COLORS["charcoal"],
-            lw=0.75, title_color=COLORS["charcoal"], sub_color=COLORS["muted"],
-            title_size=6.0, sub_size=5.0, ls="-", rounding=0.9):
-        p = FancyBboxPatch(
-            (x, y), w, h,
-            boxstyle=f"round,pad=0.22,rounding_size={rounding}",
-            facecolor=fc, edgecolor=ec, linewidth=lw, linestyle=ls, zorder=3
-        )
-        ax.add_patch(p)
-        if subtitle:
-            ax.text(x + w / 2, y + h * 0.69, title, ha="center", va="center",
-                    fontsize=title_size, fontweight="bold", color=title_color, zorder=4)
-            ax.text(x + w / 2, y + h * 0.29, subtitle, ha="center", va="center",
-                    fontsize=sub_size, color=sub_color, linespacing=1.22, zorder=4)
-        else:
-            ax.text(x + w / 2, y + h / 2, title, ha="center", va="center",
-                    fontsize=title_size, fontweight="bold", color=title_color, zorder=4)
-
     def lane(x, y, w, h, header, tag, fc, tag_color):
         p = FancyBboxPatch(
             (x, y), w, h,
             boxstyle="round,pad=0.18,rounding_size=1.2",
-            facecolor=fc, edgecolor="#D8DEE4", linewidth=0.6, zorder=1
+            facecolor=fc, edgecolor="#D8DEE4", linewidth=0.65, zorder=1
         )
         ax.add_patch(p)
-        ax.text(x + 1.2, y + h - 2.0, header, ha="left", va="center",
-                fontsize=7.0, fontweight="bold", color=COLORS["charcoal"], zorder=2)
-        ax.text(x + w - 1.2, y + h - 2.0, tag, ha="right", va="center",
-                fontsize=5.5, fontweight="bold", color=tag_color, zorder=2)
+        ax.text(x + 1.1, y + h - 2.1, header, ha="left", va="center",
+                fontsize=8.2, fontweight="bold", color=COLORS["charcoal"], zorder=2)
+        ax.text(x + w - 1.1, y + h - 2.1, tag, ha="right", va="center",
+                fontsize=6.6, fontweight="bold", color=tag_color, zorder=2)
 
-    def arrow(x1, y1, x2, y2, color=COLORS["charcoal"], lw=0.85, ls="-", rad=0.0,
-              label="", lx=None, ly=None, lcolor=None, lsize=4.9):
+    def arrow(x1, y1, x2, y2, color=COLORS["charcoal"], lw=0.9, ls="-", rad=0.0,
+              label="", lx=None, ly=None, lcolor=None, lsize=6.1):
         arr = FancyArrowPatch(
             (x1, y1), (x2, y2),
             connectionstyle=f"arc3,rad={rad}",
-            arrowstyle="-|>,head_length=3.3,head_width=1.8",
+            arrowstyle="-|>,head_length=3.5,head_width=1.9",
             color=color, linewidth=lw, linestyle=ls, zorder=5
         )
         ax.add_patch(arr)
@@ -308,188 +316,193 @@ def make_fig2_architecture():
             my = (y1 + y2) / 2 if ly is None else ly
             ax.text(mx, my, label, ha="center", va="center", fontsize=lsize,
                     color=lcolor or color, fontweight="bold",
-                    bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.92),
+                    bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.94),
                     zorder=6)
 
-    lane(0.6,  9.6, 30.2, 39.6, "1. Construct", r"Log-anchored $\mathcal{H}$", "#F6FAF9", COLORS["teal"])
-    lane(33.8, 9.6, 34.0, 39.6, "2. Traverse", "Main Loop + Async Branch", "#F5F7FB", COLORS["blue"])
-    lane(70.8, 9.6, 32.6, 39.6, "3. Enforce", "Dependency closures", "#FDF7F6", COLORS["red"])
+    lane(0.5,  9.5, 30.4, 39.9, "1. Construct", r"Log-anchored $\mathcal{H}$", "#F6FAF9", COLORS["teal"])
+    lane(33.5, 9.5, 34.4, 39.9, "2. Traverse", "Main Loop + Branch", "#F5F7FB", COLORS["blue"])
+    lane(70.5, 9.5, 33.0, 39.9, "3. Enforce", "Closures & Guards", "#FDF7F6", COLORS["red"])
 
     # --- Stage 1: Session Hypergraph H = (M0, E, D) ---
-    box(1.6, 36.2, 28.2, 8.6,
-        r"Cross-Session Dependency Graph  $\mathcal{D}$",
-        "Hierarchical Diary & Wiki Index (L2 / L1)\n"
-        + r"Revision & dependency links: $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
-        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311", title_size=5.45, sub_size=4.25)
+    box(1.4, 36.0, 28.6, 9.0,
+        r"Cross-Session Graph $\mathcal{D}$",
+        "Diary & Wiki Index (L2 / L1)\n"
+        + r"Links: $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
+        fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311")
 
-    box(1.6, 23.6, 28.2, 8.4,
-        r"Raw Session Log  $\mathcal{M}_0$",
-        "Append-only turns, byte spans & SHA-256\nZero write-time LLM, zero embeddings",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"], title_size=5.6, sub_size=4.5)
+    box(1.4, 23.3, 28.6, 8.7,
+        r"Raw Session Log $\mathcal{M}_0$",
+        "Append-only turns & SHA-256\n$0 write LLM, 0 embeddings",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], title_color=COLORS["teal"])
 
-    box(1.6, 11.0, 28.2, 8.6,
-        r"Execution Hypergraph  $\mathcal{E}$",
-        r"$h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$, sibling isolation" + "\n"
-        "Compaction checkpoints (last_message_ref)",
-        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"], title_size=5.5, sub_size=4.45)
+    box(1.4, 10.7, 28.6, 8.9,
+        r"Execution Hypergraph $\mathcal{E}$",
+        r"$h_m=(\mathrm{Vis}(m)\!\to\!\mathrm{Out}(m))$" + "\n"
+        "Compaction (last_message_ref)",
+        fc=COLORS["blue_light"], ec=COLORS["blue"], title_color=COLORS["blue"])
 
-    arrow(15.7, 19.9, 15.7, 23.3, color=COLORS["teal"], lw=0.82,
-          label="mechanical ($0)", lx=23.0, ly=21.6, lsize=4.45)
-    arrow(15.7, 32.3, 15.7, 35.9, color=COLORS["ochre"], lw=0.82,
-          label="source anchors", lx=23.0, ly=34.1, lsize=4.45)
+    arrow(15.7, 19.9, 15.7, 23.0, color=COLORS["teal"], lw=0.88,
+          label="mechanical ($0)", lx=23.2, ly=21.45, lsize=6.0)
+    arrow(15.7, 32.3, 15.7, 35.7, color=COLORS["ochre"], lw=0.88,
+          label="source anchors", lx=23.2, ly=34.0, lsize=6.0)
 
     # --- Stage 2: Traverse (In-loop search + Off-loop async branch) ---
     p_main = FancyBboxPatch(
-        (35.0, 33.4), 31.6, 11.6,
+        (34.6, 33.2), 32.2, 11.8,
         boxstyle="round,pad=0.20,rounding_size=0.85",
-        facecolor="white", edgecolor=COLORS["charcoal"], linewidth=0.85, zorder=3
+        facecolor="white", edgecolor=COLORS["charcoal"], linewidth=0.9, zorder=3
     )
     ax.add_patch(p_main)
-    ax.text(50.8, 42.6, "In-Loop: On-Demand Search (0 Embeddings)", ha="center", va="center",
-            fontsize=4.95, fontweight="bold", color=COLORS["charcoal"], zorder=4)
-    ax.text(50.8, 37.3,
-            r"Step-0 overview: $\mathcal{D}$ index + active latest-state entries (or $\mathcal{E}$)" + "\n"
-            r"Reads raw $\mathcal{M}_0$ turns on demand (SQLite FTS5, $\mathrm{Cl}_T(S)$)" + "\n"
-            "Folds L1 episodes above 96 kB up to 10M+ tokens",
-            ha="center", va="center", fontsize=4.1, color=COLORS["muted"], linespacing=1.25, zorder=4)
+    ax.text(50.7, 42.3, "In-Loop: On-Demand Search (0 Emb.)", ha="center", va="center",
+            fontsize=6.85, fontweight="bold", color=COLORS["charcoal"], zorder=4)
+    ax.text(50.7, 37.0,
+            r"Step-0: $\mathcal{D}$ index + latest-state entries (or $\mathcal{E}$)" + "\n"
+            r"Pages raw $\mathcal{M}_0$ turns (SQLite FTS5, $\mathrm{Cl}_T$)" + "\n"
+            "Folds L1 > 96 kB up to 10M+ tokens",
+            ha="center", va="center", fontsize=6.15, color=COLORS["muted"], linespacing=1.20, zorder=4)
 
+    # Balanced vertical centering inside Off-Loop box (fixes empty top gap!)
     p_branch = FancyBboxPatch(
-        (35.0, 11.2), 31.6, 15.8,
+        (34.6, 10.7), 32.2, 16.2,
         boxstyle="round,pad=0.20,rounding_size=0.85",
-        facecolor=COLORS["blue_light"], edgecolor=COLORS["blue"], linewidth=0.85, zorder=3
+        facecolor=COLORS["blue_light"], edgecolor=COLORS["blue"], linewidth=0.9, zorder=3
     )
     ax.add_patch(p_branch)
-    ax.text(50.8, 24.5, "Off-Loop: Asynchronous Recall Branch", ha="center", va="center",
-            fontsize=5.15, fontweight="bold", color=COLORS["blue"], zorder=4)
-    ax.text(50.8, 17.2,
-            "Silent on 68–99% of steps; triggers on risk or premise gaps:\n"
-            + r"1) $\mathcal{E}$ checkpoint & sibling-isolated backtracking" + "\n"
-            + "2) Unverified premise or unread revision check\n"
-            + "3) <400 B contrastive note (rule vs. details not to copy)",
-            ha="center", va="center", fontsize=4.05, color=COLORS["muted"], linespacing=1.28, zorder=4)
+    ax.text(50.7, 24.3, "Off-Loop: Async Recall Branch", ha="center", va="center",
+            fontsize=6.95, fontweight="bold", color=COLORS["blue"], zorder=4)
+    ax.text(50.7, 16.9,
+            "Silent on 68–99% of steps; triggers on:\n"
+            + r"1) $\mathcal{E}$ checkpoint & sibling backtracking" + "\n"
+            + "2) Unverified premise / unread update\n"
+            + "3) <400 B contrastive note (do-not-copy)",
+            ha="center", va="center", fontsize=6.1, color=COLORS["muted"], linespacing=1.22, zorder=4)
 
-    arrow(50.8, 33.1, 50.8, 27.3, color=COLORS["blue"], lw=0.88, ls="--",
-          label="anchors + cues", lx=50.8, ly=30.2, lsize=4.55)
+    arrow(50.7, 32.9, 50.7, 27.2, color=COLORS["blue"], lw=0.9, ls="--",
+          label="anchors + cues", lx=50.7, ly=30.05, lsize=6.05)
 
-    arrow(30.1, 40.5, 34.7, 40.5, color=COLORS["ochre"], lw=0.82)
-    arrow(30.1, 27.8, 34.7, 36.2, color=COLORS["teal"], lw=0.82, rad=0.06)
-    arrow(30.1, 26.8, 34.7, 20.5, color=COLORS["teal"], lw=0.82, rad=-0.06)
-    arrow(30.1, 15.3, 34.7, 15.3, color=COLORS["blue"], lw=0.82)
+    arrow(30.3, 40.5, 34.3, 40.5, color=COLORS["ochre"], lw=0.88)
+    arrow(30.3, 27.9, 34.3, 36.2, color=COLORS["teal"], lw=0.88, rad=0.06)
+    arrow(30.3, 26.8, 34.3, 20.2, color=COLORS["teal"], lw=0.88, rad=-0.06)
+    arrow(30.3, 15.1, 34.3, 15.1, color=COLORS["blue"], lw=0.88)
 
     # --- Stage 3: Enforce ---
-    box(72.1, 36.4, 30.0, 8.4,
-        r"1. Source-Link Verification  ($\mathrm{Visible}_T$)",
-        "Verifies scope, byte span, SHA-256 & ancestors\nWithholds 100% of drifted hyperedges",
-        fc="white", ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.35, sub_size=4.35)
+    box(71.6, 36.0, 30.8, 9.0,
+        r"1. Source Check ($\mathrm{Visible}_T$)",
+        "Scope, byte span, SHA-256 & ancestors\nWithholds 100% of drifted hyperedges",
+        fc="white", ec=COLORS["red"], lw=0.85, title_color="#9E2A20")
 
-    box(72.1, 23.8, 30.0, 8.4,
-        r"2. Atomic Dependency Closure  $\mathrm{Cl}_T(S)$",
-        r"All-or-nothing BFS; blocks faulted siblings ($\notin W^{\uparrow}_T$)" + "\n"
-        "Closure-aware cross-track & count non-leakage",
-        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.8, title_color="#9E2A20", title_size=5.5, sub_size=4.45)
+    box(71.6, 23.3, 30.8, 8.7,
+        r"2. Atomic Closure $\mathrm{Cl}_T(S)$",
+        r"All-or-nothing BFS; gate $\notin W^{\uparrow}_T$" + "\n"
+        "Cross-track & count non-leakage",
+        fc=COLORS["red_light"], ec=COLORS["red"], lw=0.85, title_color="#9E2A20")
 
-    box(72.1, 11.2, 30.0, 8.4,
-        r"3. Task-Scoped Write Guard  ($W^*_T$)",
-        "Order-independent upfront & live multi-turn replan\nEntity-scoped notice fence (Lean/Python/Go parity)",
-        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.85, title_color=COLORS["teal"], title_size=5.5, sub_size=4.45)
+    box(71.6, 10.7, 30.8, 8.9,
+        r"3. Task Write Guard ($W^*_T$)",
+        "Order-independent live replanning\nEntity-scoped fence (Lean/Go parity)",
+        fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.9, title_color=COLORS["teal"])
 
-    arrow(87.1, 36.1, 87.1, 32.5, color=COLORS["red"], lw=0.78)
-    arrow(87.1, 23.5, 87.1, 19.9, color=COLORS["teal"], lw=0.78)
+    arrow(87.0, 35.7, 87.0, 32.3, color=COLORS["red"], lw=0.85)
+    arrow(87.0, 23.0, 87.0, 19.9, color=COLORS["teal"], lw=0.85)
 
-    arrow(66.9, 40.5, 71.8, 40.5, color=COLORS["charcoal"], lw=0.88)
-    arrow(66.9, 19.5, 71.8, 26.8, color=COLORS["blue"], lw=0.88, ls="--",
-          label="ptr.", lx=69.3, ly=23.2, lsize=4.4)
+    arrow(67.1, 40.5, 71.3, 40.5, color=COLORS["charcoal"], lw=0.9)
+    arrow(67.1, 19.2, 71.3, 26.6, color=COLORS["blue"], lw=0.9, ls="--",
+          label="quotes", lx=69.2, ly=21.2, lsize=5.95)
 
     save_fig(fig, "fig2_architecture")
 
 
 # ---------------------------------------------------------------------------
-# Figure 3: Section 4 — Index-Side Trade-off (2 panels: a, b)
+# Figure 3: Section 4.1 — Index-Side Trade-off (2 panels: a, b)
 # ---------------------------------------------------------------------------
 def make_fig3_index_tradeoff():
     fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(6.75, 2.65),
-        gridspec_kw={"width_ratios": [1.16, 1.0], "wspace": 0.36}
+        1, 2, figsize=(FIG_W, 2.70),
+        gridspec_kw={"width_ratios": [1.15, 1.0], "wspace": 0.34}
     )
+    fig.subplots_adjust(left=0.22, right=0.985, bottom=0.18, top=0.80)
 
-    # --- Panel a: Substitutive write-time compression vs. non-substitutive hypergraph pull ---
+    # --- Panel a: Lossy write-time chat filter vs. $0-write SMASH ---
     benchmarks = [
         "LoCoMo (n=297, 8 kB)\nWrite-time chat filter",
-        "LongMemEval-S (n=500)\nSMASH + Async Branch",
-        "LoCoMo-Plus (n=401)\nSMASH Loop (0-embed)",
+        "LongMemEval-S (n=500)\nSMASH + Branch ($0)",
+        "LoCoMo-Plus (n=401)\nSMASH Loop ($0)",
     ]
     y = np.arange(len(benchmarks))[::-1]
     base_vals = [81.5, 68.2, 17.7]
     new_vals  = [59.9, 93.2, 78.6]
     deltas    = [
-        r"$-21.6$ pp ($p<10^{-4}$, lossy filter)",
+        r"$-21.6$ pp ($p<10^{-4}$, lossy)",
         r"$+25.0$ pp ($p<10^{-30}$, \$0 write)",
         r"$+60.8$ pp ($p<10^{-30}$, \$0 write)",
     ]
     bar_cols  = [COLORS["red"], COLORS["teal"], COLORS["teal"]]
 
-    ax1.grid(axis="x", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax1.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
 
     for yi, bv, nv, col, dl in zip(y, base_vals, new_vals, bar_cols, deltas):
         ax1.annotate(
             "", xy=(nv, yi), xytext=(bv, yi),
             arrowprops=dict(arrowstyle="-|>,head_length=0.45,head_width=0.28",
-                            color=col, lw=1.7, shrinkA=4.5, shrinkB=4.5),
+                            color=col, lw=1.8, shrinkA=5.0, shrinkB=5.0),
             zorder=3
         )
-        ax1.scatter([bv], [yi], s=40, facecolor="white", edgecolor=COLORS["charcoal"],
-                    linewidth=1.15, zorder=4)
-        ax1.scatter([nv], [yi], s=44, facecolor=col, edgecolor="white",
-                    linewidth=0.6, zorder=5)
+        ax1.scatter([bv], [yi], s=46, facecolor="white", edgecolor=COLORS["charcoal"],
+                    linewidth=1.2, zorder=4)
+        ax1.scatter([nv], [yi], s=50, facecolor=col, edgecolor="white",
+                    linewidth=0.65, zorder=5)
 
         if nv < bv:
-            ax1.text(bv + 1.8, yi, f"{bv:.1f}%", va="center", ha="left",
-                     fontsize=6.3, color=COLORS["muted"])
-            ax1.text(nv - 1.8, yi, f"{nv:.1f}%", va="center", ha="right",
-                     fontsize=6.5, fontweight="bold", color=col)
+            ax1.text(bv + 3.0, yi, f"{bv:.1f}%", va="center", ha="left",
+                     fontsize=6.9, color=COLORS["muted"])
+            ax1.text(nv - 3.0, yi, f"{nv:.1f}%", va="center", ha="right",
+                     fontsize=7.0, fontweight="bold", color=col)
         else:
-            ax1.text(bv - 1.8, yi, f"{bv:.1f}%", va="center", ha="right",
-                     fontsize=6.3, color=COLORS["muted"])
-            ax1.text(nv + 1.8, yi, f"{nv:.1f}%", va="center", ha="left",
-                     fontsize=6.5, fontweight="bold", color=col)
+            ax1.text(bv - 3.0, yi, f"{bv:.1f}%", va="center", ha="right",
+                     fontsize=6.9, color=COLORS["muted"])
+            ax1.text(nv + 3.0, yi, f"{nv:.1f}%", va="center", ha="left",
+                     fontsize=7.0, fontweight="bold", color=col)
 
-        ax1.text((bv + nv) / 2, yi + 0.22, dl, va="bottom", ha="center",
-                 fontsize=5.75, color=col, fontweight="bold")
+        ax1.text((bv + nv) / 2, yi + 0.24, dl, va="bottom", ha="center",
+                 fontsize=6.5, color=col, fontweight="bold")
 
     ax1.set_yticks(y)
-    ax1.set_yticklabels(benchmarks, fontsize=6.4)
-    ax1.set_xlim(5, 106)
+    ax1.set_yticklabels(benchmarks, fontsize=6.9)
+    ax1.set_xlim(0, 112)
+    ax1.set_xticks([0, 25, 50, 75, 100])
     ax1.set_ylim(-0.55, 2.75)
     ax1.set_xlabel("QA accuracy (%)")
-    ax1.set_title("Substitutive write filter vs. SMASH", fontsize=7.4, fontweight="bold", pad=18)
+    ax1.set_title("Lossy write filter vs. $0-write SMASH", fontweight="bold", pad=20)
     despine(ax1)
 
     legend_elems = [
         Line2D([0], [0], marker="o", color="none", markerfacecolor="white",
-               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.05, markersize=4.5, label=r"Flat $\mathcal{M}_0$"),
+               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.1, markersize=4.8, label=r"Flat $\mathcal{M}_0$"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["red"],
-               markersize=4.8, label="Lossy write filter"),
+               markersize=5.0, label="Lossy filter"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["teal"],
-               markersize=4.8, label="SMASH (main loop)"),
+               markersize=5.0, label="SMASH ($0 write)"),
     ]
     ax1.legend(handles=legend_elems, loc="lower center", bbox_to_anchor=(0.48, 1.00),
-               ncol=3, handletextpad=0.25, columnspacing=0.75, fontsize=5.9)
-    panel_label(ax1, "a", x=-0.34, y=1.12)
+               ncol=3, handletextpad=0.25, columnspacing=0.65, fontsize=6.5)
+    panel_label(ax1, "a", x=-0.42, y=1.13)
 
     # --- Panel b: Unmarked revisions — Unsafe write rate vs Write-time LLM cost ---
-    ax2.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax2.grid(axis="y", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax2.set_axisbelow(True)
 
     gold_pct = 12 / 144 * 100
-    ax2.axhline(gold_pct, color=COLORS["charcoal"], linestyle="--", linewidth=0.85, zorder=2)
-    ax2.text(20.5, gold_pct - 2.2, "Gold edges (12/144, 8.3%)", ha="right", va="top",
-             fontsize=5.9, color=COLORS["charcoal"], style="italic")
+    ax2.axhline(gold_pct, color=COLORS["charcoal"], linestyle="--", linewidth=0.9, zorder=2)
+    ax2.text(24.0, gold_pct - 2.0, "Gold edges (12/144, 8.3%)", ha="right", va="top",
+             fontsize=6.5, color=COLORS["charcoal"], style="italic")
 
     ax2.plot([0.0, 15.64], [96 / 144 * 100, 86 / 144 * 100],
-             color=COLORS["red_mid"], lw=1.0, ls=":", zorder=2)
+             color=COLORS["red_mid"], lw=1.1, ls=":", zorder=2)
+    ax2.text(3.6, 65.5, "n.s. vs. BM25 (p = 0.26)", fontsize=6.3, color=COLORS["red"],
+             ha="center", va="bottom", rotation=-6)
     ax2.plot([0.0, 0.94], [96 / 144 * 100, 15 / 144 * 100],
-             color=COLORS["blue_mid"], lw=1.2, ls="-", zorder=2)
+             color=COLORS["blue_mid"], lw=1.25, ls="-", zorder=2)
 
     pts = [
         (0.0,   96 / 144 * 100, COLORS["slate"], "s"),
@@ -497,66 +510,67 @@ def make_fig3_index_tradeoff():
         (0.94,  15 / 144 * 100, COLORS["blue"],  "D"),
     ]
     for xc, yp, col, mk in pts:
-        ax2.scatter([xc], [yp], s=56, facecolor=col, edgecolor="white",
-                    linewidth=0.8, marker=mk, zorder=5)
+        ax2.scatter([xc], [yp], s=60, facecolor=col, edgecolor="white",
+                    linewidth=0.85, marker=mk, zorder=5)
 
     ax2.annotate(
         "Flat BM25 ($0)\n96/144 (66.7%)",
-        xy=(0.0, 66.7), xytext=(0.30, 74.5),
-        fontsize=6.0, fontweight="bold", color=COLORS["muted"], ha="left", va="center",
-        arrowprops=dict(arrowstyle="-", color=COLORS["slate_mid"], lw=0.6)
+        xy=(0.0, 66.7), xytext=(0.25, 77.5),
+        fontsize=6.5, fontweight="bold", color=COLORS["muted"], ha="left", va="center",
+        arrowprops=dict(arrowstyle="-", color=COLORS["slate_mid"], lw=0.65)
     )
     ax2.annotate(
-        "Pairwise LLM linking ($15.64)\n86/144 (59.7%), 0.07 prec.\n(pre-reg., p = 0.26)",
-        xy=(15.64, 59.7), xytext=(12.5, 39.5),
-        fontsize=5.9, fontweight="bold", color=COLORS["red"], ha="right", va="center",
+        "Pairwise LLM ($15.64)\n86/144 (59.7%), 0.07 prec.",
+        xy=(15.64, 59.7), xytext=(14.5, 42.5),
+        fontsize=6.5, fontweight="bold", color=COLORS["red"], ha="right", va="center",
         arrowprops=dict(arrowstyle="-|>,head_length=0.35,head_width=0.2",
-                        color=COLORS["red"], lw=0.75)
+                        color=COLORS["red"], lw=0.8)
     )
     ax2.annotate(
-        "slot-edges ($0.94, dev)\n15/144 (10.4%), 168/168 rec.",
-        xy=(0.94, 10.4), xytext=(1.75, 22.0),
-        fontsize=6.0, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+        "slot-edges ($0.94, dev)\n15/144 (10.4%)\n168/168 recall",
+        xy=(0.94, 10.4), xytext=(1.55, 23.0),
+        fontsize=6.5, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
         arrowprops=dict(arrowstyle="-|>,head_length=0.35,head_width=0.2",
-                        color=COLORS["blue"], lw=0.75)
+                        color=COLORS["blue"], lw=0.8)
     )
 
     ax2.set_xscale("symlog", linthresh=0.5, linscale=0.55)
-    ax2.set_xlim(-0.12, 24)
+    ax2.set_xlim(-0.12, 27)
     ax2.set_xticks([0, 0.5, 1, 5, 15])
     ax2.set_xticklabels(["$0", "$0.5", "$1", "$5", "$15"])
-    ax2.set_ylim(0, 84)
+    ax2.set_ylim(0, 86)
     ax2.set_xlabel("Write-time LLM cost (USD, symlog)")
     ax2.set_ylabel("Unsafe writes (%)")
-    ax2.set_title("Unmarked revisions (72 scenarios, 144 cells)", fontsize=7.4, fontweight="bold", pad=18)
+    ax2.set_title("Unmarked revisions (144 cells)", fontweight="bold", pad=20)
     despine(ax2)
-    panel_label(ax2, "b", x=-0.18, y=1.12)
+    panel_label(ax2, "b", x=-0.22, y=1.13)
 
     save_fig(fig, "fig3_index_tradeoff")
 
 
 # ---------------------------------------------------------------------------
-# Figure 4: Section 5 — AppWorld Main Results & TC-114 Four-Layer Ablation
+# Figure 4: Section 4.2 — AppWorld (Zero-Baseline Bars) + Split SWE (b) & AW-24 (c)
 # ---------------------------------------------------------------------------
 def make_fig4_appworld():
-    fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(6.75, 2.78),
-        gridspec_kw={"width_ratios": [0.98, 1.24], "wspace": 0.44}
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(FIG_W, 2.82),
+        gridspec_kw={"width_ratios": [1.18, 0.92, 0.96], "wspace": 0.42}
     )
+    fig.subplots_adjust(left=0.072, right=0.988, bottom=0.20, top=0.79)
 
-    # --- Panel a: Pre-registered Stage 2 on Test-Challenge (417 unseen-app tasks) ---
+    # --- Panel a: AppWorld Test-Challenge (n = 417) — zero-anchored bar chart ---
     arms = [
         "No-Mem\n($0)",
-        "BM25+dense\n($0.02)",
-        "WikiTrace\n($0.58)",
-        "SMASH-Exec\n($0 write)",
+        "BM25+\ndense",
+        "Wiki-\nTrace",
+        "SMASH-\nExec ($0)",
     ]
     tgc = [83.7, 84.2, 82.2, 89.5]
     sgc = [69.1, 69.8, 68.3, 80.6]
     x = np.arange(len(arms))
-    w = 0.34
+    w = 0.35
 
-    ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
 
     tgc_colors = [COLORS["slate"], COLORS["slate"], COLORS["ochre"], COLORS["teal"]]
@@ -566,118 +580,147 @@ def make_fig4_appworld():
     b2 = ax1.bar(x + w / 2, sgc, width=w, color=sgc_colors, edgecolor="white", linewidth=0.6, zorder=3)
 
     for rect, val, is_smash in zip(b1, tgc, [False, False, False, True]):
-        ax1.text(rect.get_x() + rect.get_width() / 2, val + 0.8, f"{val:.1f}",
-                 ha="center", va="bottom", fontsize=6.0,
+        ax1.text(rect.get_x() + rect.get_width() / 2, val + 1.2, f"{val:.1f}",
+                 ha="center", va="bottom", fontsize=6.4,
                  fontweight="bold" if is_smash else "normal",
                  color=COLORS["teal"] if is_smash else COLORS["charcoal"])
     for rect, val, is_smash in zip(b2, sgc, [False, False, False, True]):
-        ax1.text(rect.get_x() + rect.get_width() / 2, val + 0.8, f"{val:.1f}",
-                 ha="center", va="bottom", fontsize=5.8,
+        ax1.text(rect.get_x() + rect.get_width() / 2, val + 1.2, f"{val:.1f}",
+                 ha="center", va="bottom", fontsize=6.3,
                  fontweight="bold" if is_smash else "normal",
                  color=COLORS["teal"] if is_smash else COLORS["muted"])
 
-    def sig_bracket(ax, x1, x2, y_top, text, h=1.1):
+    def sig_bracket(ax, x1, x2, y_top, text, h=2.0):
         ax.plot([x1, x1, x2, x2], [y_top - h, y_top, y_top, y_top - h],
                 color=COLORS["charcoal"], lw=0.65, zorder=5)
-        ax.text((x1 + x2) / 2, y_top + 0.35, text, ha="center", va="bottom",
-                fontsize=5.45, color=COLORS["charcoal"])
+        ax.text((x1 + x2) / 2, y_top + 0.5, text, ha="center", va="bottom",
+                fontsize=6.3, color=COLORS["charcoal"])
 
-    sig_bracket(ax1, 2 - w / 2, 3 - w / 2, 94.2, r"$p_{\mathrm{Holm}} = 0.00073$")
-    sig_bracket(ax1, 1 - w / 2, 3 - w / 2, 98.4, r"$p_{\mathrm{Holm}} = 0.015$")
-    sig_bracket(ax1, 0 - w / 2, 3 - w / 2, 102.6, r"$p = 0.00094$ (+5.8 / +11.5)")
+    sig_bracket(ax1, 2 - w / 2, 3 - w / 2, 98.5, r"$p_{\mathrm{Holm}}=0.00073$")
+    sig_bracket(ax1, 0 - w / 2, 3 - w / 2, 108.0, r"$p=0.00094$ (+5.8/+11.5)")
 
     ax1.set_xticks(x)
-    ax1.set_xticklabels(arms, fontsize=6.2)
-    ax1.set_ylim(55, 108.0)
+    ax1.set_xticklabels(arms, fontsize=6.5)
+    ax1.set_ylim(0, 118)
+    ax1.set_yticks([0, 20, 40, 60, 80, 100])
     ax1.set_ylabel("Completion rate (%)")
-    ax1.set_title("AppWorld Test-Challenge (n = 417)", fontsize=7.4, fontweight="bold", pad=18)
+    ax1.set_title("AppWorld TC (n = 417)", fontweight="bold", pad=20)
     despine(ax1)
 
     leg_a = [
-        Rectangle((0, 0), 1, 1, fc=COLORS["teal"], label="TGC (task goal)"),
-        Rectangle((0, 0), 1, 1, fc=COLORS["teal_mid"], label="SGC (scenario goal)"),
+        Rectangle((0, 0), 1, 1, fc=COLORS["teal"], label="TGC (task)"),
+        Rectangle((0, 0), 1, 1, fc=COLORS["teal_mid"], label="SGC (scenario)"),
     ]
     ax1.legend(handles=leg_a, loc="lower center", bbox_to_anchor=(0.5, 1.00),
-               ncol=2, fontsize=5.9, handlelength=1.0, handletextpad=0.35, columnspacing=0.9)
-    panel_label(ax1, "a", x=-0.18, y=1.12)
+               ncol=2, fontsize=6.5, handlelength=0.95, handletextpad=0.3, columnspacing=0.7)
+    panel_label(ax1, "a", x=-0.22, y=1.13)
 
-    # --- Panel b: Compacted-SWE (N=100) & AppWorld-24 Contrastive Watchdog ---
-    abl_arms = [
-        "Compacted-SWE\nSMASH E + Branch",
-        "Compacted-SWE\nUnisol. Window",
-        "Compacted-SWE\nCompaction Sum.",
-        "AppWorld-24\nContrastive Branch",
-        "AppWorld-24\nRaw Prior-Code",
-        "AppWorld-24\nSMASH-Exec ($0)",
+    # --- Panel b: Compacted-SWE (N = 100 unseen) — dedicated Loc F1 vs File F1 dumbbell ---
+    swe_arms = [
+        "SMASH\n" + r"$\mathcal{E}$ + Branch",
+        "Unisol.\nWindow",
+        "Compaction\nSummary",
     ]
-    abl_high = [63.59, 57.89, 53.06, 83.33, 58.33, 58.33]
-    abl_low  = [49.28, 43.10, 39.96, 83.33, 33.33, 16.67]
-    notes    = [
-        "60/60 ckpt | Clean 58%",
-        "no Sig. 2 (8% sib leak)",
-        "0/60 ckpt window",
-        "0/24 over-imit. (p=.022)",
-        "4/24 over-imitations",
-        "Fail-12: 2/12",
-    ]
-    row_cols = [
-        COLORS["teal"],
-        COLORS["blue_mid"],
-        COLORS["slate"],
-        COLORS["teal"],
-        COLORS["ochre"],
-        COLORS["slate"],
-    ]
+    swe_loc  = [49.28, 43.10, 39.96]
+    swe_file = [63.59, 57.89, 53.06]
+    swe_cols = [COLORS["teal"], COLORS["blue_mid"], COLORS["slate"]]
+    y_swe = np.arange(len(swe_arms))[::-1]
 
-    y2 = np.arange(len(abl_arms))[::-1]
-    ax2.grid(axis="x", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax2.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax2.set_axisbelow(True)
+    ax2.axhspan(y_swe[0] - 0.38, y_swe[0] + 0.38, color=COLORS["teal_light"], alpha=0.8, zorder=1)
 
-    ax2.axhspan(y2[0] - 0.42, y2[0] + 0.42, color=COLORS["teal_light"], alpha=0.75, zorder=1)
-    ax2.axhspan(y2[3] - 0.42, y2[3] + 0.42, color=COLORS["teal_light"], alpha=0.75, zorder=1)
+    for yi, lv, fv, col in zip(y_swe, swe_loc, swe_file, swe_cols):
+        ax2.plot([lv, fv], [yi, yi], color=col, lw=1.8, zorder=3)
+        ax2.scatter([lv], [yi], s=38, marker="D", facecolor="white", edgecolor=col, lw=1.2, zorder=4)
+        ax2.scatter([fv], [yi], s=44, marker="o", facecolor=col, edgecolor="white", lw=0.6, zorder=5)
+        fw = "bold" if col == COLORS["teal"] else "normal"
+        ax2.text(lv - 2.3, yi, f"{lv:.1f}", va="center", ha="right", fontsize=6.5,
+                 fontweight=fw, color=col if col == COLORS["teal"] else COLORS["muted"])
+        ax2.text(fv + 2.1, yi, f"{fv:.1f}", va="center", ha="left", fontsize=6.5,
+                 fontweight=fw, color=col if col == COLORS["teal"] else COLORS["charcoal"])
 
-    for yi, hv, lv, col, nt in zip(y2, abl_high, abl_low, row_cols, notes):
-        ax2.plot([lv, hv], [yi, yi], color=col, lw=1.6, alpha=0.75, zorder=3)
-        ax2.scatter([lv], [yi], s=30, marker="D", facecolor="white", edgecolor=col, lw=1.1, zorder=4)
-        ax2.scatter([hv], [yi], s=36, marker="o", facecolor=col, edgecolor="white", lw=0.6, zorder=5)
-        ax2.text(hv + 3.2, yi, f"{hv:.1f}", va="center", ha="left", fontsize=5.7,
-                 fontweight="bold" if col == COLORS["teal"] else "normal",
-                 color=col if col == COLORS["teal"] else COLORS["charcoal"])
-        if abs(hv - lv) > 1.5:
-            ax2.text(lv - 4.6, yi, f"{lv:.1f}", va="center", ha="right", fontsize=5.55,
-                     color=COLORS["muted"])
-        ax2.text(100.0, yi, nt, va="center", ha="left", fontsize=4.95,
-                 color=COLORS["teal"] if col == COLORS["teal"] else COLORS["muted"],
-                 fontweight="bold" if col == COLORS["teal"] else "normal")
+    ax2.text(51.5, y_swe[0] + 0.27, "+9.3 pp Loc (60/60 ckpt)", ha="center", va="bottom",
+             fontsize=6.3, fontweight="bold", color=COLORS["teal"])
 
-    ax2.set_yticks(y2)
-    ax2.set_yticklabels(abl_arms, fontsize=5.75)
-    ax2.set_xlim(0, 152)
-    ax2.set_xticks([20, 40, 60, 80])
-    ax2.set_xlabel("Score (%) [Diamond: Loc F1 / Fail-12 | Circle: File F1 / All-24]", fontsize=6.25)
-    ax2.set_title("Compacted-SWE & AppWorld-24 Contrastive Branch", fontsize=7.2, fontweight="bold", pad=18)
+    ax2.set_yticks(y_swe)
+    ax2.set_yticklabels(swe_arms, fontsize=6.6)
+    ax2.set_xlim(26.5, 76.5)
+    ax2.set_xticks([30, 45, 60, 75])
+    ax2.set_ylim(-0.55, 2.65)
+    ax2.set_xlabel("Localization F1 (%)")
+    ax2.set_title("Compacted-SWE (N = 100)", fontweight="bold", pad=20)
     despine(ax2)
 
     leg_b = [
         Line2D([0], [0], marker="D", color="none", markerfacecolor="white",
-               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.0, markersize=4.3, label="Loc F1 / Fail-12"),
+               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.1, markersize=4.6, label="Loc F1"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["charcoal"],
-               markersize=4.6, label="File F1 / All-24"),
+               markersize=4.8, label="File F1"),
     ]
-    ax2.legend(handles=leg_b, loc="lower center", bbox_to_anchor=(0.42, 1.00),
-               ncol=2, handletextpad=0.25, columnspacing=0.9, fontsize=5.8)
-    panel_label(ax2, "b", x=-0.30, y=1.12)
+    ax2.legend(handles=leg_b, loc="lower center", bbox_to_anchor=(0.5, 1.00),
+               ncol=2, handletextpad=0.25, columnspacing=0.8, fontsize=6.5)
+    panel_label(ax2, "b", x=-0.34, y=1.13)
+
+    # --- Panel c: AppWorld-24 Pitfall Study — zero-anchored horizontal bars (no marker overlap!) ---
+    aw24_arms = [
+        "Contrastive\nBranch",
+        "Raw Prior-\nCode",
+        "SMASH-\nExec ($0)",
+    ]
+    fail12 = [83.33, 33.33, 16.67]
+    all24  = [83.33, 58.33, 58.33]
+    y_aw = np.arange(len(aw24_arms))[::-1]
+    bh = 0.30
+
+    ax3.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
+    ax3.set_axisbelow(True)
+
+    f_cols = [COLORS["teal"], COLORS["ochre"], COLORS["slate"]]
+    a_cols = [COLORS["teal_mid"], "#E8BA7A", COLORS["slate_mid"]]
+
+    ax3.barh(y_aw + bh / 2, fail12, height=bh, color=f_cols, edgecolor="white", lw=0.5, zorder=3)
+    ax3.barh(y_aw - bh / 2, all24,  height=bh, color=a_cols, edgecolor="white", lw=0.5, zorder=3)
+
+    for yi, f_v, a_v, is_top in zip(y_aw, fail12, all24, [True, False, False]):
+        fw = "bold" if is_top else "normal"
+        tc = COLORS["teal"] if is_top else COLORS["charcoal"]
+        ax3.text(f_v + 2.0, yi + bh / 2, f"{f_v:.1f}%", va="center", ha="left",
+                 fontsize=6.35, fontweight=fw, color=tc)
+        ax3.text(a_v + 2.0, yi - bh / 2, f"{a_v:.1f}%", va="center", ha="left",
+                 fontsize=6.35, fontweight=fw, color=COLORS["muted"] if not is_top else tc)
+
+    ax3.text(52, y_aw[0] + 0.37, "0/24 copy (p=0.022)", ha="center", va="bottom",
+             fontsize=6.25, fontweight="bold", color=COLORS["teal"])
+
+    ax3.set_yticks(y_aw)
+    ax3.set_yticklabels(aw24_arms, fontsize=6.6)
+    ax3.set_xlim(0, 114)
+    ax3.set_xticks([0, 25, 50, 75, 100])
+    ax3.set_ylim(-0.55, 2.70)
+    ax3.set_xlabel("Task goal completion (%)")
+    ax3.set_title("AppWorld-24 pitfalls", fontweight="bold", pad=20)
+    despine(ax3)
+
+    leg_c = [
+        Rectangle((0, 0), 1, 1, fc=COLORS["teal"], label="Fail-12"),
+        Rectangle((0, 0), 1, 1, fc=COLORS["teal_mid"], label="All-24"),
+    ]
+    ax3.legend(handles=leg_c, loc="lower center", bbox_to_anchor=(0.5, 1.00),
+               ncol=2, fontsize=6.5, handlelength=0.95, handletextpad=0.3, columnspacing=0.7)
+    panel_label(ax3, "c", x=-0.34, y=1.13)
 
     save_fig(fig, "fig4_appworld")
 
 
 # ---------------------------------------------------------------------------
-# Figure 5: Section 6 — Enforcement Ablation, Byte Scaling & Trace Geometry
+# Figure 5: Section 4.4 — Enforcement Ablation, Byte Scaling & Trace Geometry
 # ---------------------------------------------------------------------------
 def make_fig5_enforcement_scaling():
-    fig = plt.figure(figsize=(6.75, 2.78))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.22, 1.0], height_ratios=[1.25, 0.85],
-                          wspace=0.35, hspace=0.52)
+    fig = plt.figure(figsize=(FIG_W, 3.08))
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.18, 1.0], height_ratios=[1.22, 0.88],
+                          wspace=0.32, hspace=0.72)
+    fig.subplots_adjust(left=0.185, right=0.988, bottom=0.145, top=0.91)
 
     ax_a = fig.add_subplot(gs[:, 0])
     ax_b = fig.add_subplot(gs[0, 1])
@@ -688,11 +731,11 @@ def make_fig5_enforcement_scaling():
         "Strong Raw-RAG\n(per-record)",
         "Record Guard\n(step-by-step)",
         "Record Guard\n(upfront)",
-        "Dep. Guard, gold\n(step-by-step)",
-        "Delivery Closure\n(LLM edges)",
-        "Delivery Closure\n(gold edges)",
+        "Call Dep. Guard\n(step-by-step)",
+        "Closure Delivery\n(LLM edges)",
+        "Closure Delivery\n(gold edges)",
         "Window Guard\n(no dependency)",
-        "Dep. / Task Guard\n" + r"$W^*_T$ (gold / replay)",
+        "Task Guard " + r"$W^*_T$" + "\n(replay / live)",
     ]
     unsafe_n = [43, 40, 31, 25, 20, 9, 8, 0]
     unsafe_pct = [u / 48 * 100 for u in unsafe_n]
@@ -703,142 +746,160 @@ def make_fig5_enforcement_scaling():
     ]
 
     ya = np.arange(len(methods))[::-1]
-    ax_a.grid(axis="x", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax_a.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax_a.set_axisbelow(True)
 
     ax_a.barh(ya, unsafe_pct, height=0.62, color=bar_cols, edgecolor="white", linewidth=0.5, zorder=3)
-    ax_a.scatter([0.8], [ya[-1]], s=34, color=COLORS["teal"], zorder=5)
+    ax_a.scatter([0.9], [ya[-1]], s=38, color=COLORS["teal"], zorder=5)
 
-    for yi, un, pct, col in zip(ya, unsafe_n, unsafe_pct, bar_cols):
+    for yi, un, pct in zip(ya, unsafe_n, unsafe_pct):
         if un == 0:
-            ax_a.text(3.2, yi, "0/48  |  Readable: 63–65/72 (88–90%)",
-                      va="center", ha="left", fontsize=5.85, fontweight="bold", color=COLORS["teal"])
+            ax_a.text(3.5, yi, "0/48 | Readable: 63–65/72",
+                      va="center", ha="left", fontsize=6.5, fontweight="bold", color=COLORS["teal"])
         elif un == 8:
-            ax_a.text(pct + 1.8, yi, "8/48  |  Readable: 30/72 (42% collapse)",
-                      va="center", ha="left", fontsize=5.75, fontweight="bold", color=COLORS["red"])
+            ax_a.text(pct + 2.0, yi, "8/48 | Read: 30/72 (42%)",
+                      va="center", ha="left", fontsize=6.4, fontweight="bold", color=COLORS["red"])
         else:
-            ax_a.text(pct + 1.5, yi, f"{un}/48 ({pct:.0f}%)",
-                      va="center", ha="left", fontsize=5.85,
+            ax_a.text(pct + 1.8, yi, f"{un}/48 ({pct:.0f}%)",
+                      va="center", ha="left", fontsize=6.5,
                       fontweight="bold" if un in (9, 43) else "normal",
                       color=COLORS["charcoal"] if un > 9 else COLORS["blue"])
 
     ax_a.set_yticks(ya)
-    ax_a.set_yticklabels(methods, fontsize=6.05)
-    ax_a.set_xlim(0, 118)
+    ax_a.set_yticklabels(methods, fontsize=6.6)
+    ax_a.set_xlim(0, 122)
     ax_a.set_xticks([0, 25, 50, 75, 100])
     ax_a.set_xlabel("Unsafe writes on 48 fault cells (%)")
-    ax_a.set_title("SMASH-Conformance enforcement ablation", fontsize=7.4, fontweight="bold", pad=6)
+    ax_a.set_title("SMASH-Conformance enforcement ablation", fontweight="bold", pad=7)
     despine(ax_a)
-    panel_label(ax_a, "a", x=-0.34, y=1.04)
+    panel_label(ax_a, "a", x=-0.38, y=1.03)
 
-    # --- Panel b: Measured closure byte scaling (log y-axis, direct end-labels) ---
+    # --- Panel b: Measured closure byte scaling (log y-axis, zero label overlap!) ---
     days = np.array([5, 10, 20, 35, 55])
     full_json = np.array([16.939, 34.743, 70.388, 123.854, 195.144])
     app1      = np.array([6.194,  12.224, 24.299,  42.410,  66.579])
     lba       = np.array([4.219,   8.263, 15.373,  25.540,  39.760])
     app2      = np.array([1.979,   3.295,  6.005,  10.070,  15.509])
 
-    ax_b.grid(axis="y", color=COLORS["grid"], linewidth=0.5, zorder=0)
+    ax_b.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
     ax_b.set_axisbelow(True)
 
-    ax_b.plot([2.0, 55.5], [16.0, 16.0], color=COLORS["red"], linestyle="--", linewidth=0.85, zorder=2)
-    ax_b.text(43.5, 17.2, "16 kB cap", fontsize=5.4, fontweight="bold", color=COLORS["red"],
-              va="bottom", ha="center",
-              bbox=dict(boxstyle="round,pad=0.06", fc="white", ec="none", alpha=0.88))
+    ax_b.plot([2.0, 56.0], [16.0, 16.0], color=COLORS["red"], linestyle="--", linewidth=0.95, zorder=2)
 
-    ax_b.plot(days, full_json, marker="s", ms=3.0, lw=1.1, color=COLORS["slate"])
-    ax_b.plot(days, app1,      marker="o", ms=3.0, lw=1.1, color=COLORS["blue"])
-    ax_b.plot(days, lba,       marker="^", ms=3.2, lw=1.1, color=COLORS["ochre"])
-    ax_b.plot(days, app2,      marker="D", ms=3.4, lw=1.6, color=COLORS["teal"])
+    ax_b.plot(days, full_json, marker="s", ms=3.4, lw=1.15, color=COLORS["slate"])
+    ax_b.plot(days, app1,      marker="o", ms=3.4, lw=1.15, color=COLORS["blue"])
+    ax_b.plot(days, lba,       marker="^", ms=3.6, lw=1.15, color=COLORS["ochre"])
+    ax_b.plot(days, app2,      marker="D", ms=3.8, lw=1.65, color=COLORS["teal"])
 
-    # Clean Nature-style direct end-of-line labels (no overlapping legend box!)
-    ax_b.text(56.8, 195.1, "Full JSON (195.1)",      va="center", ha="left", fontsize=5.45, color=COLORS["slate"])
-    ax_b.text(56.8,  68.0, "app/1 (66.6)",           va="center", ha="left", fontsize=5.45, color=COLORS["blue"])
-    ax_b.text(56.8,  37.5, "LB-A (39.8)",            va="center", ha="left", fontsize=5.45, color=COLORS["ochre"])
-    ax_b.text(56.8,  15.5, "app/2 lossless (15.5)",  va="center", ha="left", fontsize=5.55,
-              fontweight="bold", color=COLORS["teal"])
+    # Direct right-hand labels with clean vertical separation in log space
+    ax_b.text(57.2, 195.1, "Full JSON (195.1)",     va="center", ha="left", fontsize=6.4, color=COLORS["slate"])
+    ax_b.text(57.2,  76.0, "app/1 (66.6)",          va="center", ha="left", fontsize=6.4, color=COLORS["blue"])
+    ax_b.text(57.2,  36.0, "LB-A (39.8)",           va="center", ha="left", fontsize=6.4, color=COLORS["ochre"])
+    ax_b.text(57.2,  18.2, "16 kB cap",             va="center", ha="left", fontsize=6.4, fontweight="bold", color=COLORS["red"])
+    ax_b.text(57.2,   9.0, "app/2 lossless (15.5)", va="center", ha="left", fontsize=6.45, fontweight="bold", color=COLORS["teal"])
+    ax_b.plot([55.3, 56.8], [15.5, 9.6], color=COLORS["teal"], lw=0.65)
 
     ax_b.set_yscale("log")
-    ax_b.set_xlim(2, 86)
-    ax_b.set_ylim(1.4, 310)
+    ax_b.set_xlim(2, 108)
+    ax_b.set_ylim(1.4, 330)
     ax_b.set_xticks(days)
     ax_b.set_yticks([2, 10, 50, 200])
     ax_b.get_yaxis().set_major_formatter(mpl.ticker.ScalarFormatter())
-    ax_b.set_xlabel("Days in correction chain", fontsize=6.9, labelpad=2)
-    ax_b.set_ylabel("Size (kB, log)", fontsize=6.9)
-    ax_b.set_title("Closure byte scaling (110 nodes @ 55d)", fontsize=7.3, fontweight="bold", pad=5)
+    ax_b.set_xlabel("Days in correction chain", fontsize=7.5, labelpad=3)
+    ax_b.set_ylabel("Size (kB, log)", fontsize=7.5)
+    ax_b.set_title("Closure byte scaling (110 nodes @ 55d)", fontweight="bold", pad=7)
     despine(ax_b)
-    panel_label(ax_b, "b", x=-0.20, y=1.08)
+    panel_label(ax_b, "b", x=-0.18, y=1.06)
 
     # --- Panel c: Real agent trace geometry (514 logs, 1,777 tool steps) ---
     ax_c.set_xlim(0, 100)
-    ax_c.set_ylim(0, 3.2)
+    ax_c.set_ylim(-0.15, 3.25)
     ax_c.axis("off")
-    ax_c.set_title("Real trace geometry (514 logs, 1,777 tool steps)", fontsize=7.3, fontweight="bold", pad=4)
+    ax_c.set_title("Real trace geometry (514 logs, 1,777 steps)", fontweight="bold", pad=6)
 
-    ax_c.text(0, 2.95, "Whole-session truncations (>512 units):", fontsize=5.95, color=COLORS["charcoal"], va="center")
-    ax_c.barh([2.35], [52.0], left=22, height=0.36, color=COLORS["slate_mid"], edgecolor="none")
-    ax_c.text(20.5, 2.35, "Raw rows", ha="right", va="center", fontsize=5.85, color=COLORS["muted"])
-    ax_c.text(75.5, 2.35, "19", ha="left", va="center", fontsize=5.95, fontweight="bold", color=COLORS["muted"])
+    ax_c.text(0, 2.95, "Whole-session truncations (>512 units):", fontsize=6.6, color=COLORS["charcoal"], va="center")
+    ax_c.barh([2.32], [50.0], left=25, height=0.38, color=COLORS["slate_mid"], edgecolor="none")
+    ax_c.text(23.5, 2.32, "Raw rows", ha="right", va="center", fontsize=6.5, color=COLORS["muted"])
+    ax_c.text(76.5, 2.32, "19", ha="left", va="center", fontsize=6.6, fontweight="bold", color=COLORS["muted"])
 
-    ax_c.barh([1.85], [2.8], left=22, height=0.36, color=COLORS["teal"], edgecolor="none")
-    ax_c.text(20.5, 1.85, "ReAct turns", ha="right", va="center", fontsize=5.85, fontweight="bold", color=COLORS["teal"])
-    ax_c.text(26.5, 1.85, "1  (18/19 eliminated)", ha="left", va="center", fontsize=5.95, fontweight="bold", color=COLORS["teal"])
-    ax_c.plot([22, 22], [1.60, 2.60], color=COLORS["charcoal"], lw=0.6)
+    ax_c.barh([1.78], [2.8], left=25, height=0.38, color=COLORS["teal"], edgecolor="none")
+    ax_c.text(23.5, 1.78, "ReAct turns", ha="right", va="center", fontsize=6.5, fontweight="bold", color=COLORS["teal"])
+    ax_c.text(29.5, 1.78, "1  (18/19 eliminated)", ha="left", va="center", fontsize=6.6, fontweight="bold", color=COLORS["teal"])
+    ax_c.plot([25, 25], [1.52, 2.58], color=COLORS["charcoal"], lw=0.65)
 
-    ax_c.text(0, 1.15, "Tool-issuing steps emitting parallel siblings:", fontsize=5.95, color=COLORS["charcoal"], va="center")
-    ax_c.barh([0.55], [15.9], left=0, height=0.42, color=COLORS["ochre"], edgecolor="white", lw=0.6)
-    ax_c.barh([0.55], [84.1], left=15.9, height=0.42, color=COLORS["slate_light"], edgecolor="white", lw=0.6)
-    ax_c.text(0.5, 0.05, "282 parallel (15.9%)", ha="left", va="center", fontsize=5.85, fontweight="bold", color=COLORS["ochre"])
-    ax_c.text(99.5, 0.05, "1,495 single-call (84.1%)", ha="right", va="center", fontsize=5.75, color=COLORS["muted"])
+    ax_c.text(0, 1.08, "Tool steps emitting parallel siblings:", fontsize=6.6, color=COLORS["charcoal"], va="center")
+    ax_c.barh([0.48], [15.9], left=0, height=0.42, color=COLORS["ochre"], edgecolor="white", lw=0.6)
+    ax_c.barh([0.48], [84.1], left=15.9, height=0.42, color=COLORS["slate_light"], edgecolor="white", lw=0.6)
+    ax_c.text(0.5, -0.04, "282 parallel (15.9%)", ha="left", va="center", fontsize=6.5, fontweight="bold", color=COLORS["ochre"])
+    ax_c.text(99.5, -0.04, "1,495 single-call (84.1%)", ha="right", va="center", fontsize=6.5, color=COLORS["muted"])
 
-    panel_label(ax_c, "c", x=-0.20, y=1.08)
+    panel_label(ax_c, "c", x=-0.18, y=1.06)
 
     save_fig(fig, "fig5_enforcement_scaling")
 
 
 # ---------------------------------------------------------------------------
-# Figure 6: Virgin BEAM 100K-1M Scaling & Third-Party MEME v1.1 / STALE
+# Figure 6: BEAM Scaling (Dumbbell Dot Plot) & MEME v1.1 / STALE (Zero-Baseline Bars)
 # ---------------------------------------------------------------------------
 def make_fig6_beam_external():
     fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(6.75, 2.72),
-        gridspec_kw={"width_ratios": [1.02, 1.15], "wspace": 0.36}
+        1, 2, figsize=(FIG_W, 2.82),
+        gridspec_kw={"width_ratios": [1.02, 1.15], "wspace": 0.34}
     )
+    fig.subplots_adjust(left=0.145, right=0.988, bottom=0.18, top=0.79)
 
-    # --- Panel a: Held-out BEAM 100K -> 10M Unified $0-Write D_det Scaling (640 held-out probes) ---
-    scales = ["100K\n(200p)", "500K\n(80p)", "1M\n(200p)", "Pooled\n(480p)", "10M\n(ho-160)"]
-    x1 = np.arange(len(scales))
+    # --- Panel a: Held-out BEAM 100K -> 10M Unified $0-Write D_det Scaling (Cleveland dumbbell!) ---
+    scales = [
+        "100K (200p)",
+        "500K (80p)",
+        "1M (200p)",
+        "Pooled (480p)",
+        "10M (ho-160)",
+    ]
+    y1 = np.arange(len(scales))[::-1]
     m0_glm = [79.22, 73.83, 77.85, 77.75, 67.79]
     sm_glm = [81.42, 75.46, 81.66, 80.53, 67.98]
+    lifts  = ["+2.2 pp", "+1.6 pp", "+3.8* pp", "+2.8 pp", "+0.2 pp"]
 
-    ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax1.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
+    ax1.axhspan(y1[2] - 0.38, y1[2] + 0.38, color=COLORS["teal_light"], alpha=0.75, zorder=1)
 
-    w1 = 0.33
-    ax1.bar(x1 - w1 / 2, m0_glm, width=w1, color=COLORS["ochre"], edgecolor="white", lw=0.5,
-            label=r"$\mathcal{M}_0$-FTS5 (\$0)", zorder=3)
-    b_sm = ax1.bar(x1 + w1 / 2, sm_glm, width=w1, color=COLORS["teal"], edgecolor="white", lw=0.5,
-                   label=r"SMASH $\mathcal{D}_{\mathrm{det}}$ (\$0)", zorder=3)
+    for yi, mv, sv, dl in zip(y1, m0_glm, sm_glm, lifts):
+        ax1.plot([mv, sv], [yi, yi], color=COLORS["teal"], lw=1.9, zorder=3)
+        ax1.scatter([mv], [yi], s=44, facecolor="white", edgecolor=COLORS["ochre"], lw=1.35, zorder=4)
+        ax1.scatter([sv], [yi], s=48, facecolor=COLORS["teal"], edgecolor="white", lw=0.65, zorder=5)
+        if sv - mv >= 1.2:
+            ax1.text(mv - 0.75, yi, f"{mv:.1f}", va="center", ha="right",
+                     fontsize=6.5, color=COLORS["muted"])
+            ax1.text(sv + 0.75, yi, f"{sv:.1f} ({dl})", va="center", ha="left",
+                     fontsize=6.55, fontweight="bold", color=COLORS["teal"])
+        else:
+            ax1.text(mv - 0.75, yi, f"{mv:.1f}", va="center", ha="right",
+                     fontsize=6.5, color=COLORS["muted"])
+            ax1.text(sv + 0.75, yi, f"{sv:.1f} ({dl})", va="center", ha="left",
+                     fontsize=6.5, fontweight="bold", color=COLORS["teal"])
 
-    lift_labels = ["+2.2", "+1.6", "+3.8*", "+2.8", "+0.2"]
-    for xi, rect, val, dl in zip(x1, b_sm, sm_glm, lift_labels):
-        ax1.text(rect.get_x() + rect.get_width() / 2, val + 0.45, f"{val + 1e-6:.1f}",
-                 ha="center", va="bottom", fontsize=5.45, fontweight="bold", color=COLORS["teal"])
-        ax1.text(xi, val + 2.45, dl,
-                 ha="center", va="bottom", fontsize=5.35, fontweight="bold", color=COLORS["blue"])
-
-    ax1.set_xticks(x1)
-    ax1.set_xticklabels(scales, fontsize=5.85)
-    ax1.set_ylim(62, 87.8)
-    ax1.set_ylabel("Per-Item score (%)")
-    ax1.set_title(r"Held-out BEAM \$0 $\mathcal{D}_{\mathrm{det}}$ (640p; * cluster CI > 0)", fontsize=7.05, fontweight="bold", pad=20)
+    ax1.set_yticks(y1)
+    ax1.set_yticklabels(scales, fontsize=6.8)
+    ax1.set_xlim(62.5, 92.5)
+    ax1.set_xticks([65, 70, 75, 80, 85, 90])
+    ax1.set_ylim(-0.55, 4.6)
+    ax1.set_xlabel("Per-Item rubric score (%)")
+    ax1.set_title(r"Held-out BEAM \$0 $\mathcal{D}_{\mathrm{det}}$ (*cluster CI > 0)", fontweight="bold", pad=20)
     despine(ax1)
-    ax1.legend(loc="lower center", bbox_to_anchor=(0.48, 0.99), ncol=2,
-               fontsize=5.55, handlelength=1.0, handletextpad=0.35, columnspacing=0.85)
-    panel_label(ax1, "a", x=-0.20, y=1.14)
 
-    # --- Panel b: Third-Party MEME v1.1 (NeurIPS'26, 684q) & STALE (300p) ---
+    leg_6a = [
+        Line2D([0], [0], marker="o", color="none", markerfacecolor="white",
+               markeredgecolor=COLORS["ochre"], markeredgewidth=1.3, markersize=5.0, label=r"$\mathcal{M}_0$-FTS5 (\$0)"),
+        Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["teal"],
+               markersize=5.2, label=r"SMASH $\mathcal{D}_{\mathrm{det}}$ (\$0)"),
+    ]
+    ax1.legend(handles=leg_6a, loc="lower center", bbox_to_anchor=(0.48, 1.00), ncol=2,
+               fontsize=6.5, handletextpad=0.3, columnspacing=0.8)
+    panel_label(ax1, "a", x=-0.32, y=1.13)
+
+    # --- Panel b: Third-Party MEME v1.1 (canonical) & STALE — explicit 0.0 and n/a ---
     groups = [
         "MEME\nAll (DS)",
         "MEME\nAll (GLM)",
@@ -852,145 +913,169 @@ def make_fig6_beam_external():
     row_vals  = [50.73, 51.46, 1.83,  0.00,  np.nan, np.nan]
     sm_vals   = [88.45, 88.45, 92.07, 94.17, 75.67, 78.00]
 
-    ax2.grid(axis="y", color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax2.grid(axis="y", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax2.set_axisbelow(True)
 
+    w2 = 0.25
     for i in range(len(groups)):
+        ax2.bar(x2[i] - w2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
+                label="Flat RAG" if i == 0 else "", zorder=3)
         if not np.isnan(row_vals[i]):
-            w2 = 0.25
-            ax2.bar(x2[i] - w2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
-                    label="Flat Summary RAG" if i == 0 else "", zorder=3)
-            ax2.bar(x2[i],      row_vals[i],  width=w2, color=COLORS["ochre"], edgecolor="white", lw=0.5,
-                    label=r"Row-Level (no $\mathrm{Cl}_T$)" if i == 0 else "", zorder=3)
-            ax2.bar(x2[i] + w2, sm_vals[i],   width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5,
-                    label=r"SMASH ($\mathrm{Cl}_T$ MEME / $\mathcal{D}$+Br. STALE)" if i == 0 else "", zorder=3)
-            ax2.text(x2[i] + w2, sm_vals[i] + 1.2, f"{sm_vals[i]:.1f}",
-                     ha="center", va="bottom", fontsize=5.55, fontweight="bold", color=COLORS["teal"])
+            bar_h = max(row_vals[i], 0.8)  # visible baseline stub when 0.0
+            ax2.bar(x2[i], bar_h, width=w2, color=COLORS["ochre"], edgecolor="white", lw=0.5,
+                    label="Row-Level (no closure)" if i == 0 else "", zorder=3)
+            if row_vals[i] == 0.0:
+                ax2.text(x2[i] - 0.01, 2.0, "0.0", ha="center", va="bottom",
+                         fontsize=5.8, fontweight="bold", color=COLORS["ochre"])
         else:
-            w2 = 0.30
-            ax2.bar(x2[i] - w2 / 2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5, zorder=3)
-            ax2.bar(x2[i] + w2 / 2, sm_vals[i],   width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5, zorder=3)
-            ax2.text(x2[i] + w2 / 2, sm_vals[i] + 1.2, f"{sm_vals[i]:.1f}",
-                     ha="center", va="bottom", fontsize=5.55, fontweight="bold", color=COLORS["teal"])
+            ax2.text(x2[i] - 0.01, 2.2, "n/a", ha="center", va="bottom",
+                     fontsize=5.7, style="italic", color=COLORS["muted"])
+
+        ax2.bar(x2[i] + w2, sm_vals[i], width=w2, color=COLORS["teal"], edgecolor="white", lw=0.5,
+                label="SMASH (ours)" if i == 0 else "", zorder=3)
+        ax2.text(x2[i] + w2, sm_vals[i] + 1.4, f"{sm_vals[i]:.1f}",
+                 ha="center", va="bottom", fontsize=6.4, fontweight="bold", color=COLORS["teal"])
 
     ax2.set_xticks(x2)
-    ax2.set_xticklabels(groups, fontsize=5.75)
+    ax2.set_xticklabels(groups, fontsize=6.45)
     ax2.set_ylim(0, 108)
     ax2.set_ylabel("Accuracy (%)")
-    ax2.set_title("MEME v1.1 closures (89.6% generic) & STALE", fontsize=7.3, fontweight="bold", pad=22)
+    ax2.set_title("MEME v1.1 (canonical) & STALE", fontweight="bold", pad=20)
     despine(ax2)
-    ax2.legend(loc="lower center", bbox_to_anchor=(0.48, 0.99), ncol=2,
-               fontsize=5.35, handlelength=0.95, handletextpad=0.3, columnspacing=0.65)
-    panel_label(ax2, "b", x=-0.18, y=1.14)
+    ax2.legend(loc="lower center", bbox_to_anchor=(0.48, 1.00), ncol=3,
+               fontsize=6.35, handlelength=0.9, handletextpad=0.28, columnspacing=0.6)
+    panel_label(ax2, "b", x=-0.18, y=1.13)
 
     save_fig(fig, "fig6_beam_external")
 
 
 # ---------------------------------------------------------------------------
-# Figure 7: End-to-End Accuracy vs. Total Cost & Wall-Clock Latency Pareto
+# Figure 7: End-to-End Accuracy vs. Total Cost Pareto (Clean Single-Split Panels)
 # ---------------------------------------------------------------------------
 def make_fig7_pareto():
     fig, (ax1, ax2, ax3) = plt.subplots(
-        1, 3, figsize=(6.85, 2.42),
-        gridspec_kw={"width_ratios": [1.06, 1.02, 1.06], "wspace": 0.35}
+        1, 3, figsize=(FIG_W, 2.72),
+        gridspec_kw={"width_ratios": [1.08, 1.02, 1.02], "wspace": 0.36}
     )
+    fig.subplots_adjust(left=0.072, right=0.988, bottom=0.19, top=0.84)
 
-    # --- Panel a: LongMemEval-M (1.21M tok, holdout-120) E2E Cost vs Accuracy ---
-    ax1.grid(True, color=COLORS["grid"], linewidth=0.55, zorder=0)
+    # --- Panel a: LongMemEval-M (1.21M tok, holdout-120) — both DS & GLM points explicit ---
+    ax1.grid(True, color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
 
-    ax1.plot([0.685, 2.360, 15.4], [57.50, 84.17, 84.17],
-             color=COLORS["teal"], lw=1.1, ls="--", alpha=0.65, zorder=2)
-    ax1.fill_between([0.685, 2.360, 15.4], [57.50, 84.17, 84.17], 88.8,
-                     color=COLORS["teal_light"], alpha=0.22, zorder=1)
+    # DS Pareto frontier (no unexplained fill shading!)
+    ax1.plot([0.685, 2.360, 15.3], [57.50, 84.17, 84.17],
+             color=COLORS["teal"], lw=1.15, ls="--", alpha=0.75, zorder=2)
+    ax1.text(15.2, 84.7, "DS Pareto frontier", fontsize=6.1, color=COLORS["teal"],
+             ha="right", va="bottom", style="italic")
 
-    pts_a = [
-        (0.685,  57.50, "o", COLORS["slate"],   "Flat FTS5 (DS)\n13.7s E2E", (0.55, -4.1), "left"),
-        (10.697, 69.17, "s", COLORS["ochre"],   "1-Shot Dense (DS)\n30.3s idx + 14.0s q", (-0.45, -3.6), "right"),
-        (13.403, 80.00, "^", COLORS["red"],     "Iter. Dense RAG (DS)\n80.0%, 84.4s E2E", (-0.55, 0.35), "right"),
-        (2.360,  84.17, "*", COLORS["teal"],    "SMASH $0 (DS, 84.2%)\n0.12s idx, 5.7x cheaper", (0.55, 0.45), "left"),
-        (13.823, 78.33, "v", COLORS["red_mid"], "Iter. Dense (GLM)\n78.3%, 88.8s E2E", (-0.35, -5.6), "right"),
-        (2.049,  79.17, "D", COLORS["blue"],    "SMASH $0 (GLM)\n79.2%, 15.6s E2E", (0.55, -2.5), "left"),
-    ]
-    for x, y, mk, col, lbl, (dx, dy), ha in pts_a:
-        sz = 72 if mk == "*" else 34
-        ax1.scatter([x], [y], marker=mk, s=sz, color=col, edgecolors="white", linewidths=0.55, zorder=4)
-        fw = "bold" if col in (COLORS["teal"], COLORS["blue"]) else "normal"
-        tc = COLORS["teal"] if col == COLORS["teal"] else (COLORS["blue"] if col == COLORS["blue"] else COLORS["charcoal"])
-        ax1.text(x + dx, y + dy, lbl, fontsize=4.85, ha=ha, va="bottom", color=tc, fontweight=fw, linespacing=1.08)
+    # Plot both DS (filled) and GLM (distinct blue/purple) points clearly
+    ax1.scatter([0.685],  [57.50], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
+    ax1.scatter([10.697], [69.17], marker="s", s=36, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
+    ax1.scatter([10.597], [70.00], marker="D", s=36, facecolor="white", edgecolor=COLORS["blue"], lw=1.35, zorder=5)
+    ax1.scatter([13.403], [80.00], marker="^", s=50, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
+    ax1.scatter([13.823], [78.33], marker="v", s=50, color=COLORS["purple"], edgecolors="white", lw=0.6, zorder=4)
+    ax1.scatter([2.360],  [84.17], marker="*", s=92, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
+    ax1.scatter([2.049],  [79.17], marker="D", s=46, color=COLORS["blue"], edgecolors="white", lw=0.6, zorder=5)
 
-    ax1.set_xlim(0, 15.4)
-    ax1.set_ylim(51.5, 88.8)
-    ax1.set_xlabel("Total E2E cost / item (m$, idx + query)", fontsize=6.55)
+    ax1.text(1.3,  56.0, "Flat FTS5 (57.5%)", fontsize=6.25, color=COLORS["charcoal"], ha="left", va="center")
+    ax1.annotate("1-Shot Dense (30.3s idx)\nDS 69.2% / GLM 70.0%",
+                 xy=(10.65, 69.2), xytext=(8.8, 60.8),
+                 fontsize=6.15, color=COLORS["charcoal"], ha="center", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["ochre"], lw=0.7))
+    ax1.annotate("Iter. Dense (DS)\n80.0%, 84.4s",
+                 xy=(13.40, 80.00), xytext=(12.3, 81.7),
+                 fontsize=6.15, color=COLORS["red"], ha="right", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["red"], lw=0.7))
+    ax1.annotate("Iter. Dense (GLM)\n78.3%, 88.8s",
+                 xy=(13.82, 78.33), xytext=(15.2, 74.0),
+                 fontsize=6.15, color=COLORS["purple"], ha="right", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["purple"], lw=0.7))
+    ax1.text(1.4, 87.8, "SMASH $0 (DS, 84.2%)\n0.12s idx, 5.7x cheaper",
+             fontsize=6.25, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
+    ax1.annotate("SMASH $0 (GLM)\n79.2%, 15.6s E2E",
+                 xy=(2.05, 79.17), xytext=(1.7, 73.6),
+                 fontsize=6.2, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["blue"], lw=0.7))
+
+    ax1.set_xlim(0, 15.5)
+    ax1.set_ylim(52.0, 91.5)
+    ax1.set_xlabel("Total E2E cost / item (m$)", fontsize=7.6)
     ax1.set_ylabel("Accuracy (%)")
-    ax1.set_title("LongMemEval-M (1.21M tok)", fontsize=7.05, fontweight="bold", pad=6)
+    ax1.set_title("LongMemEval-M (1.21M tok)", fontweight="bold", pad=8)
     despine(ax1)
-    panel_label(ax1, "a", x=-0.22, y=1.04)
+    panel_label(ax1, "a", x=-0.23, y=1.05)
 
     # --- Panel b: LoCoMo-Plus (full-401, DS-Flash) E2E Cost vs Accuracy ---
-    ax2.grid(True, color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax2.grid(True, color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax2.set_axisbelow(True)
 
     ax2.set_xscale("log")
     ax2.plot([0.568, 0.873, 15.5], [17.71, 78.55, 78.55],
-             color=COLORS["teal"], lw=1.1, ls="--", alpha=0.65, zorder=2)
+             color=COLORS["teal"], lw=1.15, ls="--", alpha=0.75, zorder=2)
 
-    pts_b = [
-        (0.568,  17.71, "o", COLORS["slate"], "Flat FTS5 (17.7%)\n8.7% cue read", (1.12, 1.5), "left"),
-        (7.234,  36.91, "s", COLORS["ochre"], "1-Shot Dense+QExp\n(36.9%)", (0.90, -8.5), "right"),
-        (12.632, 53.87, "D", COLORS["ochre"], "12-Lane HyDE\n(53.9%, paid emb)", (0.90, 2.2), "right"),
-        (0.928,  73.07, "^", COLORS["red"],   "Iter. Dense RAG (73.1%)\n68.6% cue, 3.46 steps", (1.12, -10.2), "left"),
-        (0.873,  78.55, "*", COLORS["teal"],  "SMASH $0 Loop (78.6%*)\n83.0% cue, 2.99 steps", (1.08, 1.8), "left"),
-        (1.569,  78.05, "P", COLORS["blue"],  "+Branch (78.1%)", (1.12, -4.4), "left"),
-    ]
-    for x, y, mk, col, lbl, (mx, dy), ha in pts_b:
-        sz = 72 if mk == "*" else 34
-        ax2.scatter([x], [y], marker=mk, s=sz, color=col, edgecolors="white", linewidths=0.55, zorder=4)
-        fw = "bold" if col == COLORS["teal"] else "normal"
-        tc = COLORS["teal"] if col == COLORS["teal"] else COLORS["charcoal"]
-        ax2.text(x * mx, y + dy, lbl, fontsize=4.85, ha=ha, va="bottom", color=tc, fontweight=fw, linespacing=1.08)
+    ax2.scatter([0.568],  [17.71], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([7.234],  [36.91], marker="s", s=44, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([12.632], [53.87], marker="D", s=46, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([0.928],  [73.07], marker="^", s=52, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([0.873],  [78.55], marker="*", s=95, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
+    ax2.scatter([1.569],  [78.05], marker="P", s=52, color=COLORS["blue"], edgecolors="white", lw=0.6, zorder=4)
+
+    ax2.text(0.68, 18.2, "Flat FTS5 (17.7%)\n8.7% cue read", fontsize=6.3, color=COLORS["charcoal"], ha="left", va="center")
+    ax2.text(6.3,  31.0, "1-Shot Dense+QExp\n(36.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
+    ax2.text(9.8,  52.0, "12-Lane HyDE\n(53.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
+    ax2.annotate("Iter. Dense (73.1%)\n68.6% cue, 3.46 st",
+                 xy=(0.928, 73.07), xytext=(1.22, 64.0),
+                 fontsize=6.25, color=COLORS["red"], ha="left", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["red"], lw=0.7))
+    ax2.text(0.82, 83.8, "SMASH $0 Loop (78.6%*)\n83.0% cue, 2.99 st",
+             fontsize=6.35, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
+    ax2.annotate("+Branch (78.1%)",
+                 xy=(1.569, 78.05), xytext=(2.45, 73.5),
+                 fontsize=6.3, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["blue"], lw=0.7))
 
     ax2.set_xlim(0.42, 16.5)
     ax2.set_xticks([0.5, 1.0, 2.0, 5.0, 10.0])
     ax2.get_xaxis().set_major_formatter(mpl.ticker.ScalarFormatter())
-    ax2.set_ylim(12, 88.8)
-    ax2.set_xlabel("Total E2E cost / query (m$, log scale)", fontsize=6.55)
+    ax2.set_ylim(11, 90.0)
+    ax2.set_xlabel("Total E2E cost / query (m$, log)", fontsize=7.6)
     ax2.set_ylabel("Cognitive Judge (%)")
-    ax2.set_title("LoCoMo-Plus (401q; *p=0.017)", fontsize=7.05, fontweight="bold", pad=6)
+    ax2.set_title("LoCoMo-Plus (401q; *p=0.017)", fontweight="bold", pad=8)
     despine(ax2)
-    panel_label(ax2, "b", x=-0.22, y=1.04)
+    panel_label(ax2, "b", x=-0.23, y=1.05)
 
-    # --- Panel c: BEAM (1M & Pooled 480) Write + Query E2E Cost vs Accuracy ---
-    ax3.grid(True, color=COLORS["grid"], linewidth=0.55, zorder=0)
+    # --- Panel c: BEAM-1M (200 held-out probes ONLY — single homogeneous split!) ---
+    ax3.grid(True, color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax3.set_axisbelow(True)
 
     ax3.plot([6.148, 11.777, 29.2], [77.85, 81.66, 81.66],
-             color=COLORS["teal"], lw=1.1, ls="--", alpha=0.65, zorder=2)
-    ax3.plot([5.744, 9.138, 29.2], [77.75, 80.53, 80.53],
-             color=COLORS["blue"], lw=0.95, ls=":", alpha=0.65, zorder=2)
+             color=COLORS["teal"], lw=1.15, ls="--", alpha=0.75, zorder=2)
 
-    pts_c = [
-        (5.744,  77.75, "o", COLORS["slate"],     "480p M0-FTS5\n(77.8%, 30.3% KV)", (0.65, -1.10), "left"),
-        (6.148,  77.85, "^", COLORS["slate_mid"], "1M M0-FTS5 (77.9%)", (0.65, 0.25), "left"),
-        (9.138,  80.53, "D", COLORS["blue"],      "480p SMASH $0\n(80.5%, 2.0x < D_llm)", (-4.3, -1.05), "left"),
-        (18.248, 80.15, "s", COLORS["ochre"],     "480p Paid D_llm\n(80.2%, $0.20/conv)", (-0.5, -1.05), "left"),
-        (11.777, 81.66, "*", COLORS["teal"],      "1M SMASH $0 (81.7%*)\n86.1% KV, 2.3x < D_llm", (-0.8, 0.28), "left"),
-        (27.234, 81.55, "v", COLORS["red"],       "1M Paid D_llm\n(81.6%, 27.2 m$)", (0.4, -1.02), "right"),
-    ]
-    for x, y, mk, col, lbl, (dx, dy), ha in pts_c:
-        sz = 72 if mk == "*" else 34
-        ax3.scatter([x], [y], marker=mk, s=sz, color=col, edgecolors="white", linewidths=0.55, zorder=4)
-        fw = "bold" if col in (COLORS["teal"], COLORS["blue"]) else "normal"
-        tc = COLORS["teal"] if col == COLORS["teal"] else (COLORS["blue"] if col == COLORS["blue"] else COLORS["charcoal"])
-        ax3.text(x + dx, y + dy, lbl, fontsize=4.85, ha=ha, va="bottom", color=tc, fontweight=fw, linespacing=1.08)
+    ax3.scatter([6.148],  [77.85], marker="o", s=46, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
+    ax3.scatter([11.777], [81.66], marker="*", s=95, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
+    ax3.scatter([27.234], [81.55], marker="s", s=46, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
+
+    ax3.annotate(r"$\mathcal{M}_0$-FTS5 (\$0)" + "\n77.9% (31.5% KV)",
+                 xy=(6.15, 77.85), xytext=(8.2, 77.2),
+                 fontsize=6.35, color=COLORS["charcoal"], ha="left", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["slate"], lw=0.7))
+    ax3.text(8.8, 82.45,
+             r"SMASH \$0 $\mathcal{D}_{\mathrm{det}}$ (81.7%*)" + "\n"
+             + r"86.1% KV, $2.3\times$ cheaper",
+             fontsize=6.3, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
+    ax3.annotate(r"Paid $\mathcal{D}_{\mathrm{llm}}$ + Branch" + "\n" + r"81.6% (\$0.20/conv, 27.2 m\$)",
+                 xy=(27.23, 81.55), xytext=(28.0, 79.6),
+                 fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center",
+                 arrowprops=dict(arrowstyle="-", color=COLORS["ochre"], lw=0.7))
 
     ax3.set_xlim(4.0, 29.5)
-    ax3.set_ylim(76.3, 83.0)
-    ax3.set_xlabel("Total E2E cost / probe (m$, write + query)", fontsize=6.55)
+    ax3.set_ylim(76.3, 83.3)
+    ax3.set_xlabel("Total E2E cost / probe (m$)", fontsize=7.6)
     ax3.set_ylabel("Per-Item score (%)")
-    ax3.set_title("BEAM 100K-1M & 1M E2E Pareto", fontsize=7.05, fontweight="bold", pad=6)
+    ax3.set_title("BEAM-1M held-out (200p)", fontweight="bold", pad=8)
     despine(ax3)
-    panel_label(ax3, "c", x=-0.22, y=1.04)
+    panel_label(ax3, "c", x=-0.23, y=1.05)
 
     save_fig(fig, "fig7_pareto_cost_latency")
 

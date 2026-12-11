@@ -102,11 +102,18 @@
 
 设想运维智能体收到一条指令：将数据库 \texttt{inventory-db-us} 恢复到最近一个正常快照。按内容检索工作历史，系统顺利命中一条旧日记——此前在 \texttt{inventory-db-us} 上执行 \texttt{restore\_snapshot} 曾经成功。然而照搬这条记录并不安全：在那次旧会话的更早步骤（甚至可能已被中途上下文压缩收拢成摘要之前），一次 \texttt{describe\_cluster(inventory-db-us)} 调用曾返回告警 \texttt{WAL archiving: frozen on replica-b}，而这段工具返回与“恢复快照”在措辞上几乎没有重合。因此，找到一条“上次这样做成功了”的记录只是复用经验的一半；在决定是否重试之前，智能体还需要弄清：\emph{上次操作时有哪些前提需要核查？根据后续记录，哪些已经失效，哪些还需要在执行前重新确认？}
 
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_overview.pdf}
+\caption{\textbf{基于共享来源锚点的会话超图回溯发现与依赖闭包扣留。} \textbf{a}，从日记条目 $d$ 的来源锚点（\texttt{source\_anchor}）进入 $\Egraph$ 中产生该输出的多路执行超边 $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$，排除同一步并发的其他输出 $o'\in\mathsf{Out}(m)$，找回措辞不相似的前置条件 $r\in\mathsf{Vis}(m)$。 \textbf{b}，在上下文交付与工具执行边界，$\mathsf{Visible}_T$ 对照 $\Mgraph_0$ 核验来源链接，将存在失效节点的必披露闭包 $\Cl_T(S)$ 整组拦在披露与统计门控之外（$W^{\uparrow}_T$），并由任务级写守卫 $W^*_T \supseteq W^{\uparrow}_T$ 阻断失去前提支撑的写操作。}
+\label{fig:overview}
+\end{figure*}
+
 围绕这次决定的两部分追问对应着记忆系统的两项耦合职责。要找出上次操作时有哪些前提值得核查，检索命中的记忆应成为回查产生它的那次模型调用的入口——穿过中途的上下文压缩摘要查看当时提示窗口内实际出现过的输入（如那条冻结告警），同时排除同一步无关的并发工具调用，并顺着后续会话的修订还原早期安排如何被改动。要根据后续记录判断哪些前提已经失效、阻止基于失效依据的盲目复用，逐条记录过滤 \citep{doyle1979tms,rasmussen2025zep,revoked2026authoritative} 并不够用：只删去被撤销或覆盖的检查项本身，仍会把依赖它的恢复手册送进上下文，甚至放行失去已记录前提支撑的副作用写操作。
 
 现有智能体记忆与图检索工作分别触及了其中部分环节，但尚未将锚定原始日志的执行溯源与失败即整组拦截的边界检查结合起来。经验提炼方法从记忆流检索观察并归纳反思 \citep{park2023generative}、保留成功轨迹与经验供相似任务参考 \citep{zhao2024expel}，或在写入时随新观察改写旧笔记 \citep{xu2025amem}，容易在写时压缩中漏掉深藏于工具返回里的低显著性前置条件。在查询阶段，文本关联图通过相关性传播为段落排序 \citep{gutierrez2025hipporag2}，检索智能体按需规划对原始会话的多步搜索 \citep{yan2025gam}，多路召回框架也将图检索与词法及向量通道结合 \citep{latimer2025hindsight}；但纯文本关系既不保留跨越上下文压缩的单次调用可见域，也无法在共享前提失效时将受牵连的派生结论与工具写操作一并拦下。
 
-本文提出 \sysname，在不改写原始会话日志的前提下直接从日志提取会话内的执行关系，并维护跨会话的分层记忆目录、类型化依赖关系及其指向原始记录字节区间的不可变来源链接。在 ReAct 循环 \citep{yao2023react} 中，主智能体无需外部向量模型即可浏览结构目录并按需读取原始会话片段。当遇到未核实前提或有副作用的操作时，默认静默的异步召回分支从固定来源链接出发，结合提炼目录与执行记录搜集补充证据、核对原文引文与依赖前提，再将精简核查结果交回主智能体。在上下文交付与工具调用边界，确定性检查核验来源可见性与已编码依赖闭包，一旦底层前提失效便将相关结论与写操作整组扣留。
+本文提出 \sysname（图~\ref{fig:overview}），在不改写原始会话日志的前提下直接从日志提取会话内的执行关系，并维护跨会话的分层记忆目录、类型化依赖关系及其指向原始记录字节区间的不可变来源链接。在 ReAct 循环 \citep{yao2023react} 中，主智能体无需外部向量模型即可浏览结构目录并按需读取原始会话片段。当遇到未核实前提或有副作用的操作时，默认静默的异步召回分支从固定来源链接出发，结合提炼目录与执行记录搜集补充证据、核对原文引文与依赖前提，再将精简核查结果交回主智能体。在上下文交付与工具调用边界，确定性检查核验来源可见性与已编码依赖闭包，一旦底层前提失效便将相关结论与写操作整组扣留。
 
 \paragraph{主要贡献。}
 本文围绕这一会话超图记忆框架展开三方面工作：
@@ -130,13 +137,6 @@
     \item \textbf{隐藏在执行历史中的前置条件（图~\ref{fig:overview}a）：} 按内容搜索能够找到一条历史日记，记录着此前在 \texttt{inventory-db-us} 上执行 \texttt{restore\_snapshot} 曾经成功，却找不到更早一步调用 \texttt{describe\_cluster(inventory-db-us)} 返回的状态信息（\texttt{WAL archiving: frozen on replica-b}），因为这段返回与“恢复快照”在措辞上几乎没有重合。然而，只要这条日记保留了指向当时原始输出的来源链接，系统就可以顺着产生该输出的那次模型调用回查其提示窗口内实际可见的输入，在排除同一步无关并发调用的同时找回这条冻结告警。
     \item \textbf{底层前提失效时的残缺上下文交付（图~\ref{fig:overview}b）：} 假设检索找回了一组彼此关联的记录——一份要求先做复制延迟检查的恢复手册，以及一条已被新快照编号替代的旧快照记录——但其中前置检查所依据的原始来源后来已被撤销或发生变更。若系统只按单条记录逐一过滤，便只会删去那条失效的前置检查，照常把恢复手册与快照编号送进上下文，反而诱导智能体跳过检查直接执行恢复。要避免以残缺依据驱动操作，必须将相互依赖的一组记录作为整体一并扣留。
 \end{itemize}
-
-\begin{figure*}[tbp]
-\centering
-\includegraphics[width=\textwidth]{figures/fig1_overview.pdf}
-\caption{\textbf{基于共享来源锚点的会话超图回溯发现与依赖闭包扣留。} \textbf{a}，从日记条目 $d$ 的来源锚点（\texttt{source\_anchor}）进入 $\Egraph$ 中产生该输出的多路执行超边 $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$，排除同一步并发的其他输出 $o'\in\mathsf{Out}(m)$，找回措辞不相似的前置条件 $r\in\mathsf{Vis}(m)$。 \textbf{b}，在上下文交付与工具执行边界，$\mathsf{Visible}_T$ 对照 $\Mgraph_0$ 核验来源链接，将存在失效节点的必披露闭包 $\Cl_T(S)$ 整组拦在披露与统计门控之外（$W^{\uparrow}_T$），并由任务级写守卫 $W^*_T \supseteq W^{\uparrow}_T$ 阻断失去前提支撑的写操作。}
-\label{fig:overview}
-\end{figure*}
 
 \subsection{形式化结构定义}
 \label{sec:cost_frame}
@@ -316,7 +316,7 @@ $\Dgraph = (V_\Dgraph, E_\Dgraph)$ 将跨会话提炼出的记录（带稳定实
 \begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_appworld.pdf}
-\caption{\textbf{执行超图（$\Egraph$）与异步分支对比提示评测。} \textbf{a}，预注册 417 题 \texttt{AppWorld} \texttt{Test-Challenge}（\texttt{DeepSeek-V4.1-Flash}，官方评测器）：\$0 写时 \sysname-Exec 将 TGC/SGC 从 83.7/69.1（\texttt{No-Mem}）提升至 \textbf{89.5/80.6}（$p{=}0.00094$），显著优于在线 \texttt{BM25+dense} 与 \texttt{WikiTrace}。 \textbf{b}，在 \texttt{Compacted-SWE}（11 个 GitHub 仓库共 100 次未见多 PR 评测）上，$\Egraph$ 检查点回溯 + 兄弟隔离取得 \textbf{63.59\%} File F1 与 \textbf{49.28\%} 综合定位 F1（较压缩摘要 $+9.32$\,pp）；在 24 题 \texttt{AppWorld-24} 机制消融中，$<$400\,B 异步分支对比提示将 TGC 从 58.33\% 提至 \textbf{83.33\%}（高难陷阱由 16.67\% 提至 \textbf{83.33\%}，$p{=}0.0215$，0/24 过度模仿）。}
+\caption{\textbf{执行超图（$\Egraph$）与异步分支对比提示评测。} \textbf{a}，预注册 417 题 \texttt{AppWorld} \texttt{Test-Challenge}（\texttt{DeepSeek-V4.1-Flash}，官方评测器，零基线纵轴）：\$0 写时 \sysname-Exec 将 TGC/SGC 从 83.7/69.1（\texttt{No-Mem}）提升至 \textbf{89.5/80.6}（$p{=}0.00094$），显著优于在线 \texttt{BM25+dense} 与 \texttt{WikiTrace}。 \textbf{b}，在 \texttt{Compacted-SWE}（11 个 GitHub 仓库共 100 次未见多 PR 评测）上，$\Egraph$ 检查点回溯 + 兄弟隔离取得 \textbf{63.59\%} File F1 与 \textbf{49.28\%} 综合定位 F1（较压缩摘要 $+9.32$\,pp）。 \textbf{c}，在 24 题 \texttt{AppWorld-24} 机制消融中，$<$400\,B 异步分支对比提示将高难陷阱（\texttt{Fail-12}）从 16.67\% 提至 \textbf{83.33\%}（$p{=}0.0215$），全 24 题（\texttt{All-24}）从 58.33\% 提至 \textbf{83.33\%}（0/24 过度模仿）。}
 \label{fig:appworld}
 \end{figure*}
 
@@ -456,7 +456,7 @@ Strong Raw-RAG（逐记录过滤） & 43/48 & -- & \multicolumn{4}{l}{\emph{规�
 \begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig7_pareto_cost_latency.pdf}
-\caption{\textbf{端到端准确率对比总成本（$\mathbf{C}_{\text{index}} + \mathbf{C}_{\text{retrieve}}$）与墙钟耗时 Pareto 前沿}（\texttt{pareto\_cost\_latency\_report.json}；不含外部裁判开销）。 \textbf{a}，在 1.21M token \texttt{LongMemEval-M}（\texttt{holdout-120}）上，\$0 写时零向量 \sysname（\texttt{DS} \textbf{84.17\%}、总成本 2.36\,m\$、建索引 115.4\,ms；\texttt{GLM} \textbf{79.17\%}、2.05\,m\$、端到端总耗时 15.6\,s）对单轮付费稠密 $\Mgraph_0$（69.17\%/70.00\%，10.6--10.7\,m\$，建索引 30.3\,s）及 4 轮多步付费稠密 Agentic RAG（80.00\%/78.33\%，13.4--13.8\,m\$，端到端 84.4--88.8\,s）准确率持平或更高（对多步稠密 RAG 的准确率差异不显著，$p{=}0.38$），实现\textbf{端到端总成本低 $5.7\times$--$6.8\times$}、\textbf{建索引快 $262.6\times$}。 \textbf{b}，在 \texttt{LoCoMo-Plus}（401 题，\texttt{DS-Flash}）上，\sysname\ 主循环（\textbf{78.55\%}，0.87\,m\$，2.99 步，线索轮读取 83.0\%）严格占优于 4 轮多步付费稠密 RAG（73.07\%，0.93\,m\$，3.46 步，线索轮读取 68.6\%，$p{=}0.0169$）与 12 路 HyDE（53.87\%，12.6\,m\$）。 \textbf{c}，在 \texttt{BEAM}（\texttt{GLM-5.3-Flash (max)}）上，\$0 $\Dgraph_{\text{det}}$（合并 \textbf{80.53\%} / 9.14\,m\$，\texttt{1M} \textbf{81.66\%} / 11.78\,m\$，81.6--86.1\% KV 缓存）较 \$0.20/会话 $\Dgraph_{\text{llm}}$（18.25--27.23\,m\$）将端到端总成本降低 \textbf{$2.0\times$--$2.3\times$}。}
+\caption{\textbf{端到端准确率对比总成本（$\mathbf{C}_{\text{index}} + \mathbf{C}_{\text{retrieve}}$）与墙钟耗时 Pareto 前沿}（\texttt{pareto\_cost\_latency\_report.json}；不含外部裁判开销）。 \textbf{a}，在 1.21M token \texttt{LongMemEval-M}（\texttt{holdout-120}）上，\$0 写时零向量 \sysname（\texttt{DS} \textbf{84.17\%}、总成本 2.36\,m\$、建索引 115.4\,ms；\texttt{GLM} \textbf{79.17\%}、2.05\,m\$、端到端总耗时 15.6\,s）对单轮付费稠密 $\Mgraph_0$（\texttt{DS} 69.17\% / \texttt{GLM} 70.00\%，10.6--10.7\,m\$，建索引 30.3\,s）及 4 轮多步付费稠密 Agentic RAG（80.00\%/78.33\%，13.4--13.8\,m\$，端到端 84.4--88.8\,s）准确率持平或更高（对多步稠密 RAG 的准确率差异不显著，$p{=}0.38$），实现\textbf{端到端总成本低 $5.7\times$--$6.8\times$}、\textbf{建索引快 $262.6\times$}。 \textbf{b}，在 \texttt{LoCoMo-Plus}（401 题，\texttt{DS-Flash}）上，\sysname\ 主循环（\textbf{78.55\%}，0.87\,m\$，2.99 步，线索轮读取 83.0\%）严格占优于 4 轮多步付费稠密 RAG（73.07\%，0.93\,m\$，3.46 步，线索轮读取 68.6\%，$p{=}0.0169$）与 12 路 HyDE（53.87\%，12.6\,m\$）。 \textbf{c}，在 \texttt{BEAM-1M}（200 道留出题，\texttt{GLM-5.3-Flash (max)}）上，\$0 $\Dgraph_{\text{det}}$（\textbf{81.66\%} / 11.78\,m\$，86.1\% KV 缓存）较 \$0.20/会话 $\Dgraph_{\text{llm}}$（81.55\% / 27.23\,m\$）将端到端总成本降低 \textbf{$2.3\times$}（480 题合并 \textbf{80.53\%} / 9.14\,m\$ 对 18.25\,m\$，省 \textbf{$2.0\times$--$2.3\times$}，见表~\ref{tab:cost_matrix}）。}
 \label{fig:pareto_cost_latency}
 \end{figure*}
 
