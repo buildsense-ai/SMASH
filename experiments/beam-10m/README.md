@@ -53,6 +53,7 @@ Instead, `experiments/beam-10m/` constructs $\mathcal{H} = (\mathcal{M}_0, \math
 - [run_m0_fts5_baseline.py](./run_m0_fts5_baseline.py) & [reports/beam_10m_m0_fts5_summary.json](./reports/beam_10m_m0_fts5_summary.json) — Same-backbone multi-step `M0-FTS5` baseline (`--dry-check` / `--live`)
 - [reports/beam_10m_summary.json](./reports/beam_10m_summary.json) — Full summary report (`dev_40`, `heldout_160`, `full_200`, telemetry, spend)
 - [reports/per_item_grades.json](./reports/per_item_grades.json) — Sanitized `smash.per_item_grades.v1` file for all 200 probes
+- [remedy_sql_aggregate.py](./remedy_sql_aggregate.py), [test_sql_remedy.py](./test_sql_remedy.py) & [reports/beam_10m_sql_remedy_summary.json](./reports/beam_10m_sql_remedy_summary.json) — Post-hoc Section 6 boundary-remedy ablation (`MSR` + `KU`, 40 probes across `dev_40` + `heldout_160`, `$0.3619` spend): adding `$0` deterministic SQLite exhaustive scan (`aggregate_m0_turns` + `AggregateReceipt`) lifts `KU` via `latest_first` ordering (`full_200` `82.50% -> 88.75%`, `+6.25 pp`; `dev_40` `62.50% -> 87.50%`; `heldout_160` `87.50% -> 89.06%`), whereas flat lexical scanning without $\mathcal{D}$ sub-plan/`corrects` filtering over-sums homonymous drafts on `MSR` (`heldout_160` `28.12% -> 24.17%`), empirically confirming why `CountClosureAware` must aggregate over $\mathcal{H} \setminus W^*_T$ rather than raw lexical hits
 
 ```bash
 # Offline $0 verification & unit tests

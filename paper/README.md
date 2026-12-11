@@ -6,11 +6,11 @@
 
 | file | content |
 |---|---|
-| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English (23 pages incl. bibliography & Appendix A) |
-| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (18 pages incl. bibliography & Appendix A) |
+| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English (25 pages incl. bibliography & Appendix A) |
+| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (19 pages incl. bibliography & Appendix A) |
 | [`references.bib`](references.bib) | Bibliography |
-| [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig6_beam_external`) and [`generate_figures.py`](figures/generate_figures.py) |
-| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | Zero-API verifier checking all **56/56** session-hypergraph manuscript tables, p-values, Lean 4 invariants, and EN/ZH citation parity |
+| [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig7_pareto_cost_latency`) and [`generate_figures.py`](figures/generate_figures.py) |
+| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | Zero-API verifier checking all **63/63** session-hypergraph manuscript tables, p-values, Lean 4 invariants, Iterative Dense Agentic RAG & independent $\mathcal{D}_{\text{det}}$ ablations, E2E Pareto frontiers (`pareto_cost_latency_report.json`), §6 post-hoc boundary-remedy ablations, and EN/ZH citation parity |
 | [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | Zero-API item-level recomputation verifier checking sanitized `reports/per_item_grades.json` across all **17/17** experiment suites (**80/80** checks) |
 | [`reproducibility/verify_closed_loop_mechanisms.py`](reproducibility/verify_closed_loop_mechanisms.py) | Zero-API deterministic verification of **124/124** hypergraph & provenance invariants (`closed_loop_verification_report.json`) |
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | Zero-API verifier checking **60/60** archived conformance (`SMASH-Conformance`) and edge-discovery analyses (`verification_report.json`) |

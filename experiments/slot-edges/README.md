@@ -17,7 +17,14 @@ per-scenario coverage, and coverage was lost in candidate selection and pairwise
 | `requires`: a record planning T on S requires every record stating a precondition for T on S | code |
 | Is the edge admissible? | the frozen v13 validator (`C9.validate_edges`), unchanged |
 
-Unit tests: `python3 -I experiments/slot-edges/test_slot_index.py` (16 tests).
+Unit tests: `python3 -I experiments/slot-edges/test_slot_index.py` (16 tests), `python3 -I experiments/slot-edges/test_heldout_slot.py`, and `python3 -I experiments/slot-edges/test_alias_remedy.py`.
+
+## Post-Hoc Boundary-Remedy Ablation: Propose–Verify Canonicalizer + `P3` Fence ([`reports/alias_remedy_summary.json`](reports/alias_remedy_summary.json))
+
+To test the Section 6 architectural remedy for unregistered entity nicknames (`0/24` recall in `heldout.json`) without modifying frozen `slot_index.py`, `slot_edges.py`, or confirmatory `reports/heldout.json`, [`remedy_alias_canonicalizer.py`](remedy_alias_canonicalizer.py) pairs a domain-agnostic LLM candidate proposer over the closed entity registry $E_{\text{canon}}$ with a deterministic Stage-2 verifier (V1 canonical-ID disjointness, V2 clause-local single-entity provenance, V3 unique resolution) and routes ambiguous candidates to Go `core/guard` (`cmd/pledge-guard`, `Policy{Fence: true}` / `P3` fail-closed fence):
+
+- **Unambiguous unregistered nicknames (`24 scenarios × 2 models = 48 cells`)**: `corrects` recall rises from **`0/48` (`0.0%`) → `44/48` (`91.7%`)** (`catsco/deepseek-flash` `20/24`, `zai/glm-5.4` `24/24`) with **`0`** forged-alias hijack edges (`36/36` prior-chain `corrects` and `24/24` `requires` preserved).
+- **Ambiguous under-specified nickname controls (`24 scenarios × 2 models = 48 cells`)**: emits **`0/48`** false `corrects` edges and blocks **`48/48` (`100%`)** destructive writes on the ambiguous target entity via `cmd/pledge-guard` (`0/48` unsafe executions).
 
 ## Development results ([`reports/dev.json`](reports/dev.json), [`reports/dev_downstream.json`](reports/dev_downstream.json))
 

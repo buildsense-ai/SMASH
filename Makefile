@@ -23,13 +23,16 @@ verify: ## Run all $0 offline manuscript, per-item recompute, lifecycle, and pro
 test: ## Run all $0 offline experiment unit test suites
 	$(PYTHON) -I experiments/slot-edges/test_slot_index.py
 	$(PYTHON) -I experiments/slot-edges/test_heldout_slot.py
+	$(PYTHON) -I experiments/slot-edges/test_alias_remedy.py
 	$(PYTHON) -I experiments/live-replanning/test_live_replan.py
 	$(PYTHON) -m unittest experiments/beam-unified/test_unified.py
+	$(PYTHON) -I experiments/beam-unified/run_independent_det_ablation.py dry-check
 	$(PYTHON) -m unittest experiments/beam-watchdog/test_watchdog.py
 	$(PYTHON) -m unittest discover -s experiments/beam-10m -p "test_*.py"
 	$(PYTHON) -m unittest discover -s experiments/compacted-hypergraph -p "test_*.py"
 	$(PYTHON) -m unittest discover -s experiments/external-invalidation -p "test_*.py"
 	$(PYTHON) -m unittest experiments/cl-bench/test_smash_cl.py
+	$(PYTHON) -I experiments/cl-bench/test_cl_remedy.py
 	$(PYTHON) -m unittest discover -s paper/reproducibility -p "test_per_item_recompute.py"
 
 formal: ## Build zero-sorry Lean 4 proofs and run 3,240/3,240 guard & 520/520 3-way closure parity

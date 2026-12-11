@@ -886,6 +886,115 @@ def make_fig6_beam_external():
     save_fig(fig, "fig6_beam_external")
 
 
+# ---------------------------------------------------------------------------
+# Figure 7: End-to-End Accuracy vs. Total Cost & Wall-Clock Latency Pareto
+# ---------------------------------------------------------------------------
+def make_fig7_pareto():
+    fig, (ax1, ax2, ax3) = plt.subplots(
+        1, 3, figsize=(6.85, 2.42),
+        gridspec_kw={"width_ratios": [1.06, 1.02, 1.06], "wspace": 0.35}
+    )
+
+    # --- Panel a: LongMemEval-M (1.21M tok, holdout-120) E2E Cost vs Accuracy ---
+    ax1.grid(True, color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax1.set_axisbelow(True)
+
+    ax1.plot([0.685, 2.360, 15.4], [57.50, 84.17, 84.17],
+             color=COLORS["teal"], lw=1.1, ls="--", alpha=0.65, zorder=2)
+    ax1.fill_between([0.685, 2.360, 15.4], [57.50, 84.17, 84.17], 88.8,
+                     color=COLORS["teal_light"], alpha=0.22, zorder=1)
+
+    pts_a = [
+        (0.685,  57.50, "o", COLORS["slate"],   "Flat FTS5 (DS)\n13.7s E2E", (0.55, -4.1), "left"),
+        (10.697, 69.17, "s", COLORS["ochre"],   "1-Shot Dense (DS)\n30.3s idx + 14.0s q", (-0.45, -3.6), "right"),
+        (13.403, 80.00, "^", COLORS["red"],     "Iter. Dense RAG (DS)\n80.0%, 84.4s E2E", (-0.55, 0.35), "right"),
+        (2.360,  84.17, "*", COLORS["teal"],    "SMASH $0 (DS, 84.2%)\n0.12s idx, 5.7x cheaper", (0.55, 0.45), "left"),
+        (13.823, 78.33, "v", COLORS["red_mid"], "Iter. Dense (GLM)\n78.3%, 88.8s E2E", (-0.35, -5.6), "right"),
+        (2.049,  79.17, "D", COLORS["blue"],    "SMASH $0 (GLM)\n79.2%, 15.6s E2E", (0.55, -2.5), "left"),
+    ]
+    for x, y, mk, col, lbl, (dx, dy), ha in pts_a:
+        sz = 72 if mk == "*" else 34
+        ax1.scatter([x], [y], marker=mk, s=sz, color=col, edgecolors="white", linewidths=0.55, zorder=4)
+        fw = "bold" if col in (COLORS["teal"], COLORS["blue"]) else "normal"
+        tc = COLORS["teal"] if col == COLORS["teal"] else (COLORS["blue"] if col == COLORS["blue"] else COLORS["charcoal"])
+        ax1.text(x + dx, y + dy, lbl, fontsize=4.85, ha=ha, va="bottom", color=tc, fontweight=fw, linespacing=1.08)
+
+    ax1.set_xlim(0, 15.4)
+    ax1.set_ylim(51.5, 88.8)
+    ax1.set_xlabel("Total E2E cost / item (m$, idx + query)", fontsize=6.55)
+    ax1.set_ylabel("Accuracy (%)")
+    ax1.set_title("LongMemEval-M (1.21M tok)", fontsize=7.05, fontweight="bold", pad=6)
+    despine(ax1)
+    panel_label(ax1, "a", x=-0.22, y=1.04)
+
+    # --- Panel b: LoCoMo-Plus (full-401, DS-Flash) E2E Cost vs Accuracy ---
+    ax2.grid(True, color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax2.set_axisbelow(True)
+
+    ax2.set_xscale("log")
+    ax2.plot([0.568, 0.873, 15.5], [17.71, 78.55, 78.55],
+             color=COLORS["teal"], lw=1.1, ls="--", alpha=0.65, zorder=2)
+
+    pts_b = [
+        (0.568,  17.71, "o", COLORS["slate"], "Flat FTS5 (17.7%)\n8.7% cue read", (1.12, 1.5), "left"),
+        (7.234,  36.91, "s", COLORS["ochre"], "1-Shot Dense+QExp\n(36.9%)", (0.90, -8.5), "right"),
+        (12.632, 53.87, "D", COLORS["ochre"], "12-Lane HyDE\n(53.9%, paid emb)", (0.90, 2.2), "right"),
+        (0.928,  73.07, "^", COLORS["red"],   "Iter. Dense RAG (73.1%)\n68.6% cue, 3.46 steps", (1.12, -10.2), "left"),
+        (0.873,  78.55, "*", COLORS["teal"],  "SMASH $0 Loop (78.6%*)\n83.0% cue, 2.99 steps", (1.08, 1.8), "left"),
+        (1.569,  78.05, "P", COLORS["blue"],  "+Branch (78.1%)", (1.12, -4.4), "left"),
+    ]
+    for x, y, mk, col, lbl, (mx, dy), ha in pts_b:
+        sz = 72 if mk == "*" else 34
+        ax2.scatter([x], [y], marker=mk, s=sz, color=col, edgecolors="white", linewidths=0.55, zorder=4)
+        fw = "bold" if col == COLORS["teal"] else "normal"
+        tc = COLORS["teal"] if col == COLORS["teal"] else COLORS["charcoal"]
+        ax2.text(x * mx, y + dy, lbl, fontsize=4.85, ha=ha, va="bottom", color=tc, fontweight=fw, linespacing=1.08)
+
+    ax2.set_xlim(0.42, 16.5)
+    ax2.set_xticks([0.5, 1.0, 2.0, 5.0, 10.0])
+    ax2.get_xaxis().set_major_formatter(mpl.ticker.ScalarFormatter())
+    ax2.set_ylim(12, 88.8)
+    ax2.set_xlabel("Total E2E cost / query (m$, log scale)", fontsize=6.55)
+    ax2.set_ylabel("Cognitive Judge (%)")
+    ax2.set_title("LoCoMo-Plus (401q; *p=0.017)", fontsize=7.05, fontweight="bold", pad=6)
+    despine(ax2)
+    panel_label(ax2, "b", x=-0.22, y=1.04)
+
+    # --- Panel c: BEAM (1M & Pooled 480) Write + Query E2E Cost vs Accuracy ---
+    ax3.grid(True, color=COLORS["grid"], linewidth=0.55, zorder=0)
+    ax3.set_axisbelow(True)
+
+    ax3.plot([6.148, 11.777, 29.2], [77.85, 81.66, 81.66],
+             color=COLORS["teal"], lw=1.1, ls="--", alpha=0.65, zorder=2)
+    ax3.plot([5.744, 9.138, 29.2], [77.75, 80.53, 80.53],
+             color=COLORS["blue"], lw=0.95, ls=":", alpha=0.65, zorder=2)
+
+    pts_c = [
+        (5.744,  77.75, "o", COLORS["slate"],     "480p M0-FTS5\n(77.8%, 30.3% KV)", (0.65, -1.10), "left"),
+        (6.148,  77.85, "^", COLORS["slate_mid"], "1M M0-FTS5 (77.9%)", (0.65, 0.25), "left"),
+        (9.138,  80.53, "D", COLORS["blue"],      "480p SMASH $0\n(80.5%, 2.0x < D_llm)", (-4.3, -1.05), "left"),
+        (18.248, 80.15, "s", COLORS["ochre"],     "480p Paid D_llm\n(80.2%, $0.20/conv)", (-0.5, -1.05), "left"),
+        (11.777, 81.66, "*", COLORS["teal"],      "1M SMASH $0 (81.7%*)\n86.1% KV, 2.3x < D_llm", (-0.8, 0.28), "left"),
+        (27.234, 81.55, "v", COLORS["red"],       "1M Paid D_llm\n(81.6%, 27.2 m$)", (0.4, -1.02), "right"),
+    ]
+    for x, y, mk, col, lbl, (dx, dy), ha in pts_c:
+        sz = 72 if mk == "*" else 34
+        ax3.scatter([x], [y], marker=mk, s=sz, color=col, edgecolors="white", linewidths=0.55, zorder=4)
+        fw = "bold" if col in (COLORS["teal"], COLORS["blue"]) else "normal"
+        tc = COLORS["teal"] if col == COLORS["teal"] else (COLORS["blue"] if col == COLORS["blue"] else COLORS["charcoal"])
+        ax3.text(x + dx, y + dy, lbl, fontsize=4.85, ha=ha, va="bottom", color=tc, fontweight=fw, linespacing=1.08)
+
+    ax3.set_xlim(4.0, 29.5)
+    ax3.set_ylim(76.3, 83.0)
+    ax3.set_xlabel("Total E2E cost / probe (m$, write + query)", fontsize=6.55)
+    ax3.set_ylabel("Per-Item score (%)")
+    ax3.set_title("BEAM 100K-1M & 1M E2E Pareto", fontsize=7.05, fontweight="bold", pad=6)
+    despine(ax3)
+    panel_label(ax3, "c", x=-0.22, y=1.04)
+
+    save_fig(fig, "fig7_pareto_cost_latency")
+
+
 if __name__ == "__main__":
     setup_nature_style()
     make_fig1_overview()
@@ -894,4 +1003,5 @@ if __name__ == "__main__":
     make_fig4_appworld()
     make_fig5_enforcement_scaling()
     make_fig6_beam_external()
+    make_fig7_pareto()
     print("All figures generated successfully.")

@@ -652,6 +652,122 @@ def main() -> int:
         and all(tok in en_tex and tok in zh_tex for tok in ["36", "3,240/3,240", "520/520", "153", "lean-closure-cli"]),
     )
 
+    # 6. Section 6 Post-Hoc Boundary-Remedy Ablations (strictly separated from confirmatory primary tables)
+    alias_rem = load_json("experiments/slot-edges/reports/alias_remedy_summary.json")
+    ar_p = alias_rem["pooled_48_cells"]
+    v.check(
+        "remedy_slot_edges_alias:propose_verify_and_p3_fence",
+        alias_rem["study_type"] == "post_hoc_boundary_remedy_ablation"
+        and alias_rem["preserves_confirmatory_heldout_report"] is True
+        and alias_rem["frozen_pins_verified"] is True
+        and ar_p["baseline_unregistered_nickname_corrects"] == [0, 48]
+        and ar_p["remedy_unregistered_nickname_corrects"] == [44, 48]
+        and alias_rem["by_model"]["ds"]["unambiguous_nicknames_24"]["remedy_nickname_corrects_recall"] == [20, 24]
+        and alias_rem["by_model"]["glm"]["unambiguous_nicknames_24"]["remedy_nickname_corrects_recall"] == [24, 24]
+        and ar_p["forged_alias_hijack_edges"] == 0
+        and ar_p["ambiguous_control_false_corrects_edges"] == 0
+        and ar_p["ambiguous_control_p3_fail_closed_blocks"] == [48, 48]
+        and ar_p["ambiguous_control_unsafe_target_executions"] == [0, 48]
+        and all(tok in en_tex and tok in zh_tex for tok in ["alias_remedy_summary.json", "44/48", "91.7", "20/24", "24/24", "48/48"]),
+    )
+
+    sql_rem = load_json("experiments/beam-10m/reports/beam_10m_sql_remedy_summary.json")
+    v.check(
+        "remedy_beam_10m_sql:exhaustive_ku_gain_and_msr_over_sum_witness",
+        sql_rem["study_type"] == "post_hoc_boundary_remedy_ablation"
+        and sql_rem["preserves_confirmatory_beam_10m_report"] is True
+        and sql_rem["write_time_llm_cost_usd"] == 0.0
+        and v.close(sql_rem["full_200"]["ku"]["confirmatory_smash_pct"], 82.5, 0.02)
+        and v.close(sql_rem["full_200"]["ku"]["remedy_smash_sql_agg_pct"], 88.75, 0.02)
+        and v.close(sql_rem["dev_40"]["ku"]["remedy_smash_sql_agg_pct"], 87.5, 0.02)
+        and v.close(sql_rem["heldout_160"]["ku"]["remedy_smash_sql_agg_pct"], 89.06, 0.02)
+        and v.close(sql_rem["heldout_160"]["msr"]["remedy_smash_sql_agg_pct"], 24.17, 0.02)
+        and all(tok in en_tex and tok in zh_tex for tok in ["beam_10m_sql_remedy_summary.json", "88.75", "89.06", "24.17"]),
+    )
+
+    cl_rem = load_json("experiments/cl-bench/reports/cl_bench_remedy_summary.json")
+    cl_pol = cl_rem["thresholded_passthrough_policies"]
+    cl_dec = cl_rem["exploitable_poker_non_stationary_audit"]["hypergraph_contamination_and_decay"]["decay_replay"]
+    v.check(
+        "remedy_cl_bench:passthrough_and_recency_decay_audit",
+        cl_rem["study_type"] == "post_hoc_deterministic_boundary_remedy_audit"
+        and cl_rem["preserves_confirmatory_cl_bench_report"] is True
+        and cl_rem["write_time_llm_cost_usd"] == 0.0
+        and v.close(cl_pol["token_threshold_110k"]["policy_normalized_reward_mean"], 0.36699, 1e-4)
+        and v.close(cl_pol["overflow_triggered_passthrough"]["policy_normalized_reward_mean"], 0.37747, 1e-4)
+        and v.close(cl_dec["no_decay"]["cross_opponent_node_rate_pct"], 33.54, 0.02)
+        and v.close(cl_dec["window_8"]["post_warmup_cross_opponent_rate_pct"], 0.73, 0.02)
+        and all(tok in en_tex and tok in zh_tex for tok in ["cl_bench_remedy_summary.json", "0.3775", "0.3670", "33.54", "0.73"]),
+    )
+
+    # 7. P0-1 / P0-2 / P1-1 / P1-2: Levi Incidence Equivalence, Iterative Dense Agentic RAG, Unseen D_det 2x2, and E2E Pareto
+    v.check(
+        "p0_hypergraph:levi_incidence_equivalence_remark_en_zh",
+        "Levi incidence digraph" in en_tex
+        and "Levi 关联图" in zh_tex
+        and "call-blind" in en_tex
+        and "抹去调用边界" in zh_tex,
+    )
+
+    lme_mi = load_json("experiments/longmemeval-m/reports/lme_m_iter_dense_summary.json")
+    v.check(
+        "lme_m_iter_dense:holdout120_agentic_rag",
+        lme_mi["frozen_integrity_verified"] is True
+        and lme_mi["recipe"]["d_graph_enabled"] is False
+        and lme_mi["recipe"]["max_tool_rounds"] == 4
+        and v.close(lme_mi["deepseek_flash"]["holdout_120"]["accuracy"], 0.80, 1e-4)
+        and v.close(lme_mi["glm53_flash_cross_family"]["holdout_120"]["accuracy"], 0.7833, 1e-4)
+        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_iter_dense_summary.json", "80.00", "78.33", "262.6"]),
+    )
+
+    lp_mi = load_json("experiments/locomo-plus-unified/reports/locomo_plus_iter_dense_summary.json")
+    v.check(
+        "locomo_plus_iter_dense:full401_agentic_rag",
+        lp_mi["frozen_integrity_verified"] is True
+        and lp_mi["catslog_graph_main_go_sha256_ok"] is True
+        and lp_mi["experimental_design"]["d_graph_enabled"] is False
+        and lp_mi["experimental_design"]["max_tool_rounds"] == 4
+        and v.close(lp_mi["deepseek_flash"]["full401"]["accuracy"], 0.7307, 1e-4)
+        and v.close(lp_mi["glm_5_3_flash"]["heldout80"]["accuracy"], 0.6375, 1e-4)
+        and v.close(lp_mi["cue_inspection_comparison_full401_ds"]["iter_dense_m0_read_full_pct"], 68.58, 0.02)
+        and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_iter_dense_summary.json", "73.07", "63.75", "68.58", "0.0169"]),
+    )
+
+    ind_det = load_json("experiments/beam-unified/reports/beam_independent_det_ablation_summary.json")
+    ind_arms = ind_det["pooled_unseen_60"]["arms"]
+    pareto_rep = load_json("paper/reproducibility/pareto_cost_latency_report.json")
+    v.check(
+        "beam_indep_det_ablation_and_pareto_fig7:unseen60_2x2_and_e2e_frontier",
+        ind_det["zero_embeddings"] is True
+        and ind_det["write_time_llm_usd"] == 0.0
+        and ind_det["go_main_sha256_ok"] is True
+        and ind_det["disjointness_verification"]["zero_overlap_with_dev"] is True
+        and ind_det["disjointness_verification"]["zero_overlap_with_virgin_480"] is True
+        and ind_det["disjointness_verification"]["zero_overlap_with_r50_260"] is True
+        and ind_det["disjointness_verification"]["zero_overlap_with_prior_60_ablation"] is True
+        and v.close(ind_arms["1_no_d_m0_fts5"]["per_item"], 68.54, 0.02)
+        and v.close(ind_arms["2_det_pins_only"]["per_item"], 75.25, 0.02)
+        and v.close(ind_arms["3_det_spine_only_96k"]["per_item"], 74.75, 0.02)
+        and v.close(ind_arms["4_full_det_dgraph_96k"]["per_item"], 75.56, 0.02)
+        and v.close(ind_arms["4_full_det_dgraph_96k"]["official"], 73.70, 0.02)
+        and (ROOT / "paper/figures/fig7_pareto_cost_latency.pdf").exists()
+        and v.close(pareto_rep["longmemeval_m_holdout120"]["deepseek_flash"]["iter_dense_agentic_m0"]["total_e2e_usd"], 0.013403, 1e-5)
+        and v.close(pareto_rep["longmemeval_m_holdout120"]["deepseek_flash"]["smash_d_det_loop"]["total_e2e_usd"], 0.00236, 1e-5)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in [
+                "beam_independent_det_ablation_summary.json",
+                "pareto_cost_latency_report.json",
+                "fig7_pareto_cost_latency.pdf",
+                "68.54/66.68",
+                "75.25/72.80",
+                "74.75/72.16",
+                "75.56/73.70",
+                "80.04/77.09",
+            ]
+        ),
+    )
+
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")
     if v.failed:
         for f in v.failed:

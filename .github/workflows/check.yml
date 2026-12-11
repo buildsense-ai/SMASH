@@ -32,7 +32,7 @@ jobs:
           go build -o ../../../../runs/beam-unified/bin/catslog-graph .
       - name: v1 conformance & edge-discovery numbers (zero API, 60/60)
         run: python3 -I paper/reproducibility/verify_paper_numbers.py
-      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 56/56)
+      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 63/63)
         run: python3 -I paper/reproducibility/verify_v2_paper_numbers.py
       - name: 17/17 per-item offline recomputation & sanitization (zero API, 80/80)
         run: python3 -I paper/reproducibility/verify_per_item_recompute.py
@@ -42,13 +42,16 @@ jobs:
         run: |
           python3 -I experiments/slot-edges/test_slot_index.py
           python3 -I experiments/slot-edges/test_heldout_slot.py
+          python3 -I experiments/slot-edges/test_alias_remedy.py
           python3 -I experiments/live-replanning/test_live_replan.py
           python3 -m unittest experiments/beam-unified/test_unified.py
+          python3 -I experiments/beam-unified/run_independent_det_ablation.py dry-check
           python3 -m unittest experiments/beam-watchdog/test_watchdog.py
           python3 -m unittest discover -s experiments/beam-10m -p "test_*.py"
           python3 -m unittest discover -s experiments/compacted-hypergraph -p "test_*.py"
           python3 -m unittest discover -s experiments/external-invalidation -p "test_*.py"
           python3 -m unittest experiments/cl-bench/test_smash_cl.py
+          python3 -I experiments/cl-bench/test_cl_remedy.py
           python3 -m unittest discover -s paper/reproducibility -p "test_per_item_recompute.py"
       - name: documentation links, GFM rendering & EN/ZH parity
         run: |

@@ -1,0 +1,200 @@
+{
+  "schema_version": "smash.cl_bench_remedy_audit.v1",
+  "study_type": "post_hoc_deterministic_boundary_remedy_audit",
+  "preserves_confirmatory_cl_bench_report": true,
+  "write_time_llm_cost_usd": 0.0,
+  "confirmatory_macro_6_tasks": {
+    "icl_normalized_reward_mean": 0.33554,
+    "smash_cl_normalized_reward_mean": 0.35932,
+    "delta_vs_icl": 0.02378
+  },
+  "environment_context_and_truncation_audit": {
+    "database_exploration": {
+      "n_instances": 40,
+      "icl_context_tokens": 61779,
+      "icl_has_truncated": false,
+      "icl_normalized_reward": 0.2882,
+      "smash_cl_normalized_reward": 0.35396,
+      "delta_smash_minus_icl": 0.06576
+    },
+    "exploitable_poker": {
+      "n_instances": 120,
+      "icl_context_tokens": 95589,
+      "icl_has_truncated": false,
+      "icl_normalized_reward": -0.08379,
+      "smash_cl_normalized_reward": -0.12051,
+      "delta_smash_minus_icl": -0.03672
+    },
+    "blind_spectrum_monitoring": {
+      "n_instances": 90,
+      "icl_context_tokens": 109226,
+      "icl_has_truncated": false,
+      "icl_normalized_reward": 0.50319,
+      "smash_cl_normalized_reward": 0.42812,
+      "delta_smash_minus_icl": -0.07507
+    },
+    "codebase_adaptation": {
+      "n_instances": 19,
+      "icl_context_tokens": 125636,
+      "icl_has_truncated": false,
+      "icl_normalized_reward": 0.6178,
+      "smash_cl_normalized_reward": 0.55497,
+      "delta_smash_minus_icl": -0.06283
+    },
+    "sales_prediction": {
+      "n_instances": 12,
+      "icl_context_tokens": 125933,
+      "icl_has_truncated": true,
+      "icl_normalized_reward": 0.40942,
+      "smash_cl_normalized_reward": 0.82707,
+      "delta_smash_minus_icl": 0.41765
+    },
+    "cohort_studies": {
+      "n_instances": 20,
+      "icl_context_tokens": 126245,
+      "icl_has_truncated": true,
+      "icl_normalized_reward": 0.27841,
+      "smash_cl_normalized_reward": 0.11232,
+      "delta_smash_minus_icl": -0.16609
+    }
+  },
+  "thresholded_passthrough_policies": {
+    "token_threshold_110k": {
+      "rule": "inline raw M0 when cumulative history <= 110,000 tokens; switch to SMASH-CL H=(M0,E,D) above 110,000 tokens",
+      "routed_arm_by_task": {
+        "database_exploration": "icl",
+        "exploitable_poker": "icl",
+        "blind_spectrum_monitoring": "icl",
+        "codebase_adaptation": "smash_cl",
+        "sales_prediction": "smash_cl",
+        "cohort_studies": "smash_cl"
+      },
+      "policy_normalized_reward_mean": 0.36699,
+      "icl_normalized_reward_mean": 0.33554,
+      "delta_vs_icl": 0.03146,
+      "paired_bootstrap_ci95": [
+        -0.02113,
+        0.09489
+      ]
+    },
+    "overflow_triggered_passthrough": {
+      "rule": "inline raw M0 while entire session fits un-truncated in context window (has_truncated == False); switch to SMASH-CL upon window truncation",
+      "routed_arm_by_task": {
+        "database_exploration": "icl",
+        "exploitable_poker": "icl",
+        "blind_spectrum_monitoring": "icl",
+        "codebase_adaptation": "icl",
+        "sales_prediction": "smash_cl",
+        "cohort_studies": "smash_cl"
+      },
+      "policy_normalized_reward_mean": 0.37747,
+      "icl_normalized_reward_mean": 0.33554,
+      "delta_vs_icl": 0.04193,
+      "paired_bootstrap_ci95": [
+        -0.0079,
+        0.1033
+      ]
+    }
+  },
+  "exploitable_poker_non_stationary_audit": {
+    "n_hands_total": 120,
+    "n_unannounced_regime_switches": 4,
+    "per_stage_rewards": [
+      {
+        "stage": "stage0",
+        "opponent_archetype": "calling_station",
+        "n_hands": 20,
+        "stateless_total_reward": 58.75,
+        "icl_total_reward": 41.2,
+        "smash_cl_total_reward": 28.5
+      },
+      {
+        "stage": "stage1",
+        "opponent_archetype": "loose_aggressive",
+        "n_hands": 30,
+        "stateless_total_reward": 45.25,
+        "icl_total_reward": 7.5,
+        "smash_cl_total_reward": -12.5
+      },
+      {
+        "stage": "stage2",
+        "opponent_archetype": "calling_station",
+        "n_hands": 10,
+        "stateless_total_reward": -7.05,
+        "icl_total_reward": -4.0,
+        "smash_cl_total_reward": -1.0
+      },
+      {
+        "stage": "stage3",
+        "opponent_archetype": "fit_or_fold",
+        "n_hands": 35,
+        "stateless_total_reward": 31.1,
+        "icl_total_reward": 6.7,
+        "smash_cl_total_reward": 3.5
+      },
+      {
+        "stage": "stage4",
+        "opponent_archetype": "loose_aggressive",
+        "n_hands": 25,
+        "stateless_total_reward": -14.5,
+        "icl_total_reward": -2.0,
+        "smash_cl_total_reward": -6.0
+      }
+    ],
+    "hypergraph_contamination_and_decay": {
+      "hypergraph_total_nodes": 422,
+      "hypergraph_verified_nodes": 400,
+      "hypergraph_corrects_edges": 13,
+      "decay_replay": {
+        "no_decay": {
+          "window_episodes": null,
+          "post_switch_episodes": 84,
+          "contaminated_episodes": 84,
+          "contaminated_episode_rate_pct": 100.0,
+          "delivered_d_nodes_post_switch": 2105,
+          "cross_opponent_d_nodes_post_switch": 706,
+          "cross_opponent_node_rate_pct": 33.54,
+          "post_warmup_delivered_d_nodes": 2105,
+          "post_warmup_cross_opponent_d_nodes": 706,
+          "post_warmup_cross_opponent_rate_pct": 33.54
+        },
+        "window_12": {
+          "window_episodes": 12,
+          "post_switch_episodes": 84,
+          "contaminated_episodes": 40,
+          "contaminated_episode_rate_pct": 47.62,
+          "delivered_d_nodes_post_switch": 1481,
+          "cross_opponent_d_nodes_post_switch": 315,
+          "cross_opponent_node_rate_pct": 21.27,
+          "post_warmup_delivered_d_nodes": 811,
+          "post_warmup_cross_opponent_d_nodes": 5,
+          "post_warmup_cross_opponent_rate_pct": 0.62
+        },
+        "window_8": {
+          "window_episodes": 8,
+          "post_switch_episodes": 84,
+          "contaminated_episodes": 30,
+          "contaminated_episode_rate_pct": 35.71,
+          "delivered_d_nodes_post_switch": 1240,
+          "cross_opponent_d_nodes_post_switch": 226,
+          "cross_opponent_node_rate_pct": 18.23,
+          "post_warmup_delivered_d_nodes": 826,
+          "post_warmup_cross_opponent_d_nodes": 6,
+          "post_warmup_cross_opponent_rate_pct": 0.73
+        },
+        "window_5": {
+          "window_episodes": 5,
+          "post_switch_episodes": 84,
+          "contaminated_episodes": 18,
+          "contaminated_episode_rate_pct": 21.43,
+          "delivered_d_nodes_post_switch": 895,
+          "cross_opponent_d_nodes_post_switch": 127,
+          "cross_opponent_node_rate_pct": 14.19,
+          "post_warmup_delivered_d_nodes": 699,
+          "post_warmup_cross_opponent_d_nodes": 6,
+          "post_warmup_cross_opponent_rate_pct": 0.86
+        }
+      }
+    }
+  }
+}
