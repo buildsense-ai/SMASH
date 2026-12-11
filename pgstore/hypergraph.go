@@ -146,10 +146,13 @@ func (s *Store) AppendCheckpoint(ctx context.Context, scope, session string, cp 
 	if len(cp.SummarySHA256) != 32 || len(cp.CoveredSubgraphHash) != 32 {
 		return errors.New("pgstore: checkpoint hashes must be 32-byte SHA-256 digests")
 	}
-	var sumBody string
-	if err := s.db.QueryRow(ctx, `SELECT body FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
-		scope, session, cp.SummaryArtifactID).Scan(&sumBody); err != nil {
+	var sumKind, sumBody string
+	if err := s.db.QueryRow(ctx, `SELECT kind, body FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
+		scope, session, cp.SummaryArtifactID).Scan(&sumKind, &sumBody); err != nil {
 		return fmt.Errorf("pgstore: checkpoint summary artifact %s: %w", cp.SummaryArtifactID, err)
+	}
+	if HGKind(sumKind) != HGCheckpoint {
+		return fmt.Errorf("pgstore: checkpoint summary artifact %s has kind %q, want %q", cp.SummaryArtifactID, sumKind, HGCheckpoint)
 	}
 	want := sha256.Sum256([]byte(sumBody))
 	if !bytes.Equal(want[:], cp.SummarySHA256) {
@@ -304,8 +307,13 @@ func (s *Store) BacktraceFromEntry(ctx context.Context, scope string, entry Anch
 			return err
 		}
 
+		candCount := 0
 		memo := map[Anchor]bool{}
 		extraGate := func(a HGArtifact) (bool, error) {
+			candCount++
+			if candCount > lim.MaxCandidates {
+				return false, fmt.Errorf("%w: %d candidates", ErrGateCap, candCount)
+			}
 			return projectionAdmitted(ctx, tx, scope, a.ProjectionID, GateEntryAware, lim, memo)
 		}
 		for _, t := range targets {
@@ -466,6 +474,55 @@ func backtraceTx(ctx context.Context, tx pgx.Tx, scope, session, outputArtifactI
 		return nil
 	}
 
+	expandedCheckpoints := map[string]bool{}
+	var expandCheckpoint func(cpID string) error
+	expandCheckpoint = func(cpID string) error {
+		if expandedCheckpoints[cpID] {
+			return nil
+		}
+		expandedCheckpoints[cpID] = true
+		a, err := loadArtifact(cpID)
+		if err != nil {
+			return err
+		}
+		if a.Kind != HGCheckpoint {
+			return nil
+		}
+		var sumHash []byte
+		var lastRef string
+		var frontier []string
+		err = tx.QueryRow(ctx, `SELECT summary_sha256, last_message_ref, frontier_refs FROM pm_hg_checkpoints
+			WHERE scope = $1 AND session_id = $2 AND summary_artifact_id = $3
+			ORDER BY revision DESC LIMIT 1`, scope, session, cpID).Scan(&sumHash, &lastRef, &frontier)
+		if err != nil {
+			return fmt.Errorf("pgstore: checkpoint metadata for %s: %w", cpID, err)
+		}
+		gotHash := sha256.Sum256([]byte(a.Body))
+		if !bytes.Equal(gotHash[:], sumHash) {
+			return ErrCheckpointIntegrity
+		}
+		anchors := append([]string{lastRef}, frontier...)
+		for _, ref := range anchors {
+			if ref == "" || excluded[ref] {
+				continue
+			}
+			refArt, err := loadArtifact(ref)
+			if err != nil {
+				return err
+			}
+			if refArt.Kind == HGCheckpoint {
+				if err := expandCheckpoint(ref); err != nil {
+					return err
+				}
+			} else {
+				if err := enqueueArtifactProducer(ref); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+
 	for len(edgeQueue) > 0 {
 		curEdge := edgeQueue[0]
 		edgeQueue = edgeQueue[1:]
@@ -498,30 +555,8 @@ func backtraceTx(ctx context.Context, tx pgx.Tx, scope, session, outputArtifactI
 				return BacktraceResult{}, err
 			}
 			if a.Kind == HGCheckpoint {
-				var sumHash []byte
-				var lastRef string
-				var frontier []string
-				err := tx.QueryRow(ctx, `SELECT summary_sha256, last_message_ref, frontier_refs FROM pm_hg_checkpoints
-					WHERE scope = $1 AND session_id = $2 AND summary_artifact_id = $3
-					ORDER BY revision DESC LIMIT 1`, scope, session, vid).Scan(&sumHash, &lastRef, &frontier)
-				if err != nil {
-					return BacktraceResult{}, fmt.Errorf("pgstore: checkpoint metadata for %s: %w", vid, err)
-				}
-				gotHash := sha256.Sum256([]byte(a.Body))
-				if !bytes.Equal(gotHash[:], sumHash) {
-					return BacktraceResult{}, ErrCheckpointIntegrity
-				}
-				anchors := append([]string{lastRef}, frontier...)
-				for _, ref := range anchors {
-					if ref == "" || excluded[ref] {
-						continue
-					}
-					if _, err := loadArtifact(ref); err != nil {
-						return BacktraceResult{}, err
-					}
-					if err := enqueueArtifactProducer(ref); err != nil {
-						return BacktraceResult{}, err
-					}
+				if err := expandCheckpoint(vid); err != nil {
+					return BacktraceResult{}, err
 				}
 			} else {
 				if err := enqueueArtifactProducer(vid); err != nil {
@@ -538,25 +573,33 @@ func backtraceTx(ctx context.Context, tx pgx.Tx, scope, session, outputArtifactI
 		overlap int
 		isRet   int
 	}
+	var visitedIDs []string
+	for id := range visitedArtifacts {
+		visitedIDs = append(visitedIDs, id)
+	}
+	sort.Strings(visitedIDs)
+
 	var cands []scored
-	for id, a := range visitedArtifacts {
+	for _, id := range visitedIDs {
+		a := visitedArtifacts[id]
 		if excluded[id] || (a.Kind != HGToolReturn && a.Kind != HGMessage) {
 			continue
 		}
 		if a.ProjectionID != "" {
-			ok, _, err := projVisible(a.ProjectionID)
-			if err != nil {
-				return BacktraceResult{}, err
-			}
-			if !ok {
-				continue
-			}
 			if extraGate != nil {
 				admitted, err := extraGate(a)
 				if err != nil {
 					return BacktraceResult{}, err
 				}
 				if !admitted {
+					continue
+				}
+			} else {
+				ok, _, err := projVisible(a.ProjectionID)
+				if err != nil {
+					return BacktraceResult{}, err
+				}
+				if !ok {
 					continue
 				}
 			}

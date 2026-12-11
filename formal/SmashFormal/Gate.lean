@@ -2,7 +2,7 @@
   SmashFormal.Gate
   ================
   Formalization of Invariant 2(b) (Paginated Search Non-Leakage & No False Empty Pages,
-  `pgstore/search.go`) and Invariant 2(c) (Cross-Track Closure-Aware Branch Gate `W*_T`
+  `pgstore/search.go`) and Invariant 2(c) (Cross-Track Closure-Aware Branch Gate `W^\uparrow_T`
   & Union Fast-Path Fallback, `pgstore/gate.go`).
 -/
 
@@ -180,7 +180,7 @@ def gateEval (snap : Snapshot) (cands : List Candidate) (mode : GateMode)
     2. Whenever `gateEval snap cands .closureAware lim = .ok mask`, for every candidate `c` and
        its verdict `allow` (`(c, allow) ∈ cands.zip mask`):
        `allow = true ↔ (projectionVisible snap c.projectionId = true ∧ ¬ inWithheldStar snap lim.closure c)`.
-       Thus **zero** candidates in `W*_T` leak through the Branch, and **zero** healthy candidates
+       Thus **zero** candidates in `W^\uparrow_T` leak through the Branch, and **zero** healthy candidates
        are falsely dropped within gate caps (modulo document-revision manifest granularity). -/
 theorem gateClosureAware_sound_and_complete (snap : Snapshot) (cands : List Candidate)
     (lim : GateLimits) {mask : List Bool}

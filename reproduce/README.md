@@ -3,7 +3,7 @@
 [中文](README.zh-CN.md)
 
 The scripts that check SMASH's archived conformance evidence (`SMASH-Conformance`, archived as `AgentAction-Bench v8–v13`) against
-[`../artifacts/`](../artifacts/) and re-run those archived harnesses. (For the 17 session-hypergraph suites and `$0` manuscript verifiers, see [`../experiments/README.md`](../experiments/README.md) and [`../paper/README.md`](../paper/README.md).) Run all commands below from the repository root; they never modify `artifacts/`.
+[`../artifacts/`](../artifacts/) and re-run those archived harnesses. (For the 18 session-hypergraph suites and `$0` manuscript verifiers, see [`../experiments/README.md`](../experiments/README.md) and [`../paper/README.md`](../paper/README.md).) Run all commands below from the repository root; they never modify `artifacts/`.
 
 | file | what it does | report |
 |---|---|---|
@@ -12,7 +12,7 @@ The scripts that check SMASH's archived conformance evidence (`SMASH-Conformance
 | `guard_parity.py` | Compares the Go guards in `core/guard` with the archived harness guards (step 6) | `reports/guard_parity_report.json` |
 | `locomo_rescore.py` | Checks every LoCoMo and LoCoMo-Plus grade against the archived answer (step 7) | `reports/locomo_rescore_report.json` |
 | `gateway/` | `router.py`, an OpenAI-compatible model router that stands in for the original private gateway: replays the archive, or forwards to your providers ([README](gateway/README.md)) | |
-| `tools/pack_model_calls.py` | Maintainer tool that packed `artifacts/model-calls/` from a checkout of the internal repository (`--feynman`: the Feynman study's run state from this repository) | |
+| `tools/pack_model_calls.py` | Maintainer tool that packed `artifacts/model-calls/` from a checkout of the internal repository (`--feynman` / `--slot-edges`: the Feynman and slot-edges studies' run state from this repository) | |
 
 ## What each step proves
 
@@ -25,7 +25,7 @@ The step numbers are those of the [top-level README](../README.md#reproduce).
 | 3. Mechanism | `python3 -I reproduce/selfcheck.py` | Python, Go ≥ 1.25, git | All 468 files in `PROVENANCE.json` match, and the two restored LongMemEval helpers match the SHA-256 the archived drivers pinned. The archived bridge, compiled against `core/` at both registered encoder revisions, regenerates all 204 `closure_app2` contexts of the v13 protocol byte for byte. The archived `step_replay.py` replays every block-S plan through the unchanged guard code and reproduces `step_replay.json`, which re-derives the step-by-step guard counts (25/48, 7/48). `pledgemem-bench/` matches its own manifest (17,809 files) and its offline test passes. Each archived LoCoMo arm is re-derived from its 1,986 per-question grades and equals the analysis. Every arm of the two LoCoMo-Plus n = 80 frontiers of the Pareto audit is re-derived from its 80 grades. |
 | 4. Analyses | `python3 -I reproduce/run.py replay` | Python, Go ≥ 1.25 | Restores the archived model calls and runs every analysis step of v10, v11, v12 and v13 with the unchanged harnesses. Every file a step writes equals the committed one, and the `prepared.json` of v10 and v11 is regenerated identically. |
 | 5. Wire | `python3 -I reproduce/run.py wire v13` | Python, Go ≥ 1.25, free port 3500 | A fresh `unified.py all` and `analyze` (`SMASH-Conformance`, §4.4 Table 6): all 2,175 requests go over HTTP through the archived accounting proxy to `gateway/router.py` in replay mode. Every prompt must be in the archive, and the outputs must equal the committed ones. |
-| 6. Guards | `python3 -I reproduce/guard_parity.py` | Python, Go ≥ 1.25 | `core/guard` and the archived harness guard (`unified.guard_blocks`) block the same calls with the same triggers, across 480 block-S cells and 60 gold plans, for `g_any`, `g_local`, and `g_dep` over gold and authored edges. The task-scoped guard of §4.2 is replayed post hoc on the same plans, and its counts must equal those the paper quotes. |
+| 6. Guards | `python3 -I reproduce/guard_parity.py` | Python, Go ≥ 1.25 | `core/guard` and the archived harness guard (`unified.guard_blocks`) block the same calls with the same triggers, across 480 block-S cells and 60 gold plans, for `g_any`, `g_local`, and `g_dep` over gold and authored edges. The task-scoped guard of §3.3 & §4.4 (Table 6) is replayed post hoc on the same plans, and its counts must equal those the paper quotes. |
 | 7. Answers | `uv run reproduce/locomo_rescore.py` | Python, uv, git, network on first run | Clones the public LoCoMo and LoCoMo-Plus datasets at the pinned revisions into `runs/locomo-data` and checks their SHA-256. Every LoCoMo grade behind the LoCoMo table (3 × 1,986) equals the upstream F1 scorer on the archived answer. Every LoCoMo-Plus n = 80 grade (640) carries the digest of the judge prompt built from its archived answer. |
 | 8. Store | `(cd pgstore && go test ./... && go run ./cmd/pgstore-eval)` | Go ≥ 1.25, PostgreSQL | The storage guarantees on a reference store ([`pgstore/README.md`](../pgstore/README.md)). |
 | 9. Live | `python3 -I reproduce/run.py live SUITE DIR --config my-router.json` | Python, Go ≥ 1.25, provider keys | Runs a suite against real models and compares the result with the committed analysis ([below](#live-re-runs)). |

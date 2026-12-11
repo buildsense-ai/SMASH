@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Zero-API deterministic mechanism verification for the complete SMASH / CatsLog
+Zero-API deterministic mechanism verification for the complete SMASH
 closed-loop architecture (paper/smash.tex & paper/smash_zh.tex, Sections 2, 3, 6).
 
 Verifies four deterministic mechanism contracts at $0 LLM cost without mutating
@@ -13,11 +13,11 @@ the frozen Go package tree in core/knowledge/ (pinned by PROVENANCE.json):
      compactions while excluding co-emitted parallel siblings Out(m).
 
   2. M2 — Middle Cleaned Memory Graph (M) Subgraph Contraction, Three-Hop
-     Provenance (Diary -> Memory -> Session), and Diary/Wiki Dual Views:
+     Provenance (Diary -> Memory -> Session), and Diary & Topic-Scoped Views (M2 mechanism check):
      Validates contiguous path contraction over noisy execution hypergraphs
      (exact_cut_only, N:M node mappings, assertion/condition/omission qualifiers,
      zero sibling-as-cause fabrication), 3-hop byte-pinned resolution, and
-     single-edge Diary/Wiki inbound backlinks with scope-filtered visibility
+     single-edge Diary & topic-scoped inbound backlinks with scope-filtered visibility
      and zero target-revision mutation (aligned with core/knowledge/okf*.go and
      core/knowledge/source_projection_v3.go).
 

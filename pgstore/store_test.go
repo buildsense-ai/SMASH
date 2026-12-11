@@ -205,6 +205,21 @@ func TestFaultClasses(t *testing.T) {
 	if _, err := s.ReadClosure(ctx, "", []Anchor{at("W", "w")}, DefaultBudgets()); !errors.Is(err, ErrScope) {
 		t.Fatal(err)
 	}
+	if err := s.PutSource(ctx, "", "s", []byte("x")); !errors.Is(err, ErrScope) {
+		t.Fatalf("PutSource empty scope: %v", err)
+	}
+	if err := s.WithdrawSource(ctx, "", "s"); !errors.Is(err, ErrScope) {
+		t.Fatalf("WithdrawSource empty scope: %v", err)
+	}
+	if err := s.DeleteSource(ctx, "", "s"); !errors.Is(err, ErrScope) {
+		t.Fatalf("DeleteSource empty scope: %v", err)
+	}
+	if err := s.PutProjection(ctx, "", Projection{ID: "p", Source: "s", End: 1}); !errors.Is(err, ErrScope) {
+		t.Fatalf("PutProjection empty scope: %v", err)
+	}
+	if _, err := s.Commit(ctx, "", "d", []Entry{{EID: "e", Body: "b"}}, nil, []string{"p"}); !errors.Is(err, ErrScope) {
+		t.Fatalf("Commit empty scope: %v", err)
+	}
 }
 
 func TestHeadStatus(t *testing.T) {
@@ -274,6 +289,10 @@ func TestAppendOnly(t *testing.T) {
 	}
 	if _, err := s.Commit(ctx, scope, "A", []Entry{{EID: "a", Body: "b"}}, []Link{{Src: "a", Kind: Requires, Dst: Anchor{Doc: "Z", EID: "z"}}}, []string{"p-A-0"}); err == nil {
 		t.Error("unpinned link accepted")
+	}
+	// Duplicate projection IDs in manifest are deduplicated.
+	if rev, err := s.Commit(ctx, scope, "A", []Entry{{EID: "a", Body: "b2"}}, nil, []string{"p-A-0", "p-A-0"}); err != nil || rev != 2 {
+		t.Fatalf("Commit with duplicate manifest failed: rev=%d err=%v", rev, err)
 	}
 }
 
@@ -381,6 +400,17 @@ func TestSearchVisibleBeforeLimit(t *testing.T) {
 	}
 	if p, err := s.Search(ctx, scope, "100%_", 4, "", FilterBeforeLimit); err != nil || len(p.Hits) != 0 {
 		t.Fatalf("LIKE metacharacters not escaped: %+v %v", p, err)
+	}
+	// Cross-primitive cursor replay rejection (even with crafted "fts\x00" prefix).
+	if _, err := s.SearchFTS(ctx, scope, "entry", 4, p.Next, FilterBeforeLimit); !errors.Is(err, ErrCursor) {
+		t.Fatalf("Search cursor replayed into SearchFTS: %v", err)
+	}
+	ftsPage, err := s.SearchFTS(ctx, scope, "entry", 4, "", FilterBeforeLimit)
+	if err != nil || ftsPage.Next == "" {
+		t.Fatalf("SearchFTS first page: %+v err=%v", ftsPage, err)
+	}
+	if _, err := s.Search(ctx, scope, "fts\x00entry", 4, ftsPage.Next, FilterBeforeLimit); !errors.Is(err, ErrCursor) {
+		t.Fatalf("SearchFTS cursor replayed into Search with fts\\x00 prefix: %v", err)
 	}
 }
 

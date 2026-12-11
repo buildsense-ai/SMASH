@@ -962,7 +962,7 @@ def verify_cl_bench(v: Verifier, doc: dict, cl_rep: dict) -> None:
 
 
 def verify_additional_suite_self_consistency(v: Verifier, suite: str, doc: dict) -> None:
-    """Generic self-consistency check for any extra suite beyond the core 17."""
+    """Generic self-consistency check for any extra suite beyond the core 18."""
     ok = True
     for sp_name, sp in doc["splits"].items():
         items = sp["items"]

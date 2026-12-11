@@ -125,6 +125,9 @@ type Projection struct {
 
 // PutSource stores (or replaces) an execution-log source.
 func (s *Store) PutSource(ctx context.Context, scope, id string, body []byte) error {
+	if err := checkScope(scope); err != nil {
+		return err
+	}
 	_, err := s.db.Exec(ctx, `INSERT INTO pm_sources (scope, source_id, body) VALUES ($1, $2, $3)
 		ON CONFLICT (scope, source_id) DO UPDATE SET body = EXCLUDED.body, withdrawn = false`, scope, id, body)
 	return err
@@ -132,6 +135,9 @@ func (s *Store) PutSource(ctx context.Context, scope, id string, body []byte) er
 
 // WithdrawSource revokes a source. Every record pinned to it stops re-proving.
 func (s *Store) WithdrawSource(ctx context.Context, scope, id string) error {
+	if err := checkScope(scope); err != nil {
+		return err
+	}
 	_, err := s.db.Exec(ctx, `UPDATE pm_sources SET withdrawn = true WHERE scope = $1 AND source_id = $2`, scope, id)
 	return err
 }
@@ -139,12 +145,18 @@ func (s *Store) WithdrawSource(ctx context.Context, scope, id string) error {
 // DeleteSource removes a source row, as storage outside the memory layer may do. Every record
 // pinned to it stops re-proving with reason "missing".
 func (s *Store) DeleteSource(ctx context.Context, scope, id string) error {
+	if err := checkScope(scope); err != nil {
+		return err
+	}
 	_, err := s.db.Exec(ctx, `DELETE FROM pm_sources WHERE scope = $1 AND source_id = $2`, scope, id)
 	return err
 }
 
 // PutProjection pins p.Start:p.End of its source as it is now.
 func (s *Store) PutProjection(ctx context.Context, scope string, p Projection) error {
+	if err := checkScope(scope); err != nil {
+		return err
+	}
 	var body []byte
 	if err := s.db.QueryRow(ctx, `SELECT body FROM pm_sources WHERE scope = $1 AND source_id = $2`, scope, p.Source).Scan(&body); err != nil {
 		return fmt.Errorf("projection %s: source %s: %w", p.ID, p.Source, err)
@@ -165,6 +177,9 @@ func (s *Store) PutProjection(ctx context.Context, scope string, p Projection) e
 // Commit appends the next revision of doc and moves its head to it. manifest lists the
 // projections the revision is derived from; it must not be empty.
 func (s *Store) Commit(ctx context.Context, scope, doc string, entries []Entry, links []Link, manifest []string) (int, error) {
+	if err := checkScope(scope); err != nil {
+		return 0, err
+	}
 	if len(manifest) == 0 {
 		return 0, errors.New("pgstore: a revision needs a non-empty source manifest")
 	}
@@ -185,7 +200,12 @@ func (s *Store) Commit(ctx context.Context, scope, doc string, entries []Entry, 
 	if _, err := tx.Exec(ctx, `INSERT INTO pm_revisions (scope, doc_id, revision) VALUES ($1, $2, $3)`, scope, doc, rev); err != nil {
 		return 0, err
 	}
+	seenManifest := map[string]bool{}
 	for _, p := range manifest {
+		if seenManifest[p] {
+			continue
+		}
+		seenManifest[p] = true
 		if _, err := tx.Exec(ctx, `INSERT INTO pm_manifest (scope, doc_id, revision, projection_id) VALUES ($1, $2, $3, $4)`, scope, doc, rev, p); err != nil {
 			return 0, err
 		}

@@ -14,9 +14,15 @@ SMASH 将智能体的多会话工作历史组织为一张**锚定原始日志的
 
 ## 复现
 
-依赖 **Go ≥ 1.25** 与 **Python ≥ 3.10**（仅用标准库；运行 `pgstore` 数据库集成测试需安装 **PostgreSQL ≥ 14**，重新编译 `formal/` 需通过 `elan`/`mise` 安装 **Lean 4.36.0**）。以下命令全部离线执行，**不发起任何 LLM 或 Embedding API 调用**：
+工具链（**Go**、**Python**、**Lean 4.36.0**）与全部离线核验任务均统一声明在根目录 [`mise.toml`](mise.toml) 中（运行 `pgstore` 实库集成测试需安装 **PostgreSQL ≥ 14**，运行 `mise run pdf` 编译论文需安装 TeX Live）。以下命令全部离线执行，**不发起任何 LLM 或 Embedding API 调用**：
 
 ```bash
+# 方式一：通过 mise 一键安装工具链并执行核验任务（运行 `mise tasks` 查看全部任务）
+mise install
+mise run check    # 依次执行 `go` + `verify` + `test`（全部 Go 模块、主稿/溯源核验及 19 组 Python 单元测试）
+mise run formal   # 编译 38 条零 sorry Lean 4 定理 + 3,240/3,240 守卫对拍与 520/520 三方闭包对拍
+
+# 方式二：无 mise 环境下直接执行原生命令（需 Go ≥ 1.25 与 Python ≥ 3.10 标准库）：
 # 1. Go 核心库（依赖闭包编码、ReadReceipt、工具边界守卫）与 PostgreSQL 参考存储
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # 已安装 PostgreSQL 时可加 PGSTORE_REQUIRE_PG=1
@@ -76,7 +82,7 @@ python3 -I formal/verify_closure_parity.py
 SMASH 的保证受以下四项明确边界约束，每项均配有经实证核验的架构对策（详见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf) 第 6 节）：
 
 1. **会话内 $\mathcal{E}$ 范围与单窗口历史：** $\mathcal{E}$ 超边连接同一会话内（含跨压缩）的执行记录；主动 $\mathcal{E}$ 超边回溯配合 `< 400 B` 对比分支提示可将 `AppWorld-24` 多 API 陷阱修复率从 `2/12` 提升至 **10/12**（*p* = 0.0215）；当完整多轮轨迹（`<= 75K–125K` tokens）未触发窗口截断时，采用溢出触发的 $\mathcal{M}_0$ 原文直通可将 `CL-Bench` 6 环境宏平均归一化奖励从 `0.3593`（`ICL` `0.3355`）提升至 **0.3775**（[`cl_bench_remedy_summary.json`](experiments/cl-bench/reports/cl_bench_remedy_summary.json)）。
-2. **会话簇统计功效、千万 token 算术聚合与非平稳博弈：** `BEAM 100K–1M` 合并聚类置信区间贴近零界源于 `500K` 档仅 *K* = 4 段会话（全集 `16/24` 簇为正，`1M` 单档聚类 95% CI `[+1.05, +7.22] pp`）。在 `BEAM-10M` 下，`$0` $\mathcal{D}_{\text{det}}$ 与多步 FTS5 总体持平（`heldout-160` `67.98 vs 67.79`，KV 缓存 `+24.7 pp`）；引入带 `AggregateReceipt` 的 `$0` SQLite 逆序全量扫描可将全集 200 题 `KU` 从 `82.50%` 提升至 **88.75%**，而无 $\mathcal{D}$ 子计划/`corrects` 过滤的扁平词法扫描在 `MSR` 上会跨同名词旧草稿重复累加（`28.12% → 24.17%`），表明同名草稿需先按类型化子计划与槽位分组，再执行排除 $W^{\uparrow}_T$（保留完好共享前提可统计性）的 `CountClosureAware` 计数（[`beam_10m_sql_remedy_summary.json`](experiments/beam-10m/reports/beam_10m_sql_remedy_summary.json)）。在 120 手 `exploitable_poker` 上，`W = 8` 滑动近期衰减窗口可将切换适应期后的跨对手旧规则污染率从 `33.54%` 压降至 **0.73%**。
+2. **会话簇统计功效、千万 token 算术聚合与非平稳博弈：** `BEAM 100K–1M` 合并聚类置信区间贴近零界源于 `500K` 档仅 *K* = 4 段会话（全集 `16/24` 簇为正，`1M` 单档聚类 95% CI `[+1.05, +7.22] pp`）。在 `BEAM-10M` 下，`$0` $\mathcal{D}_{\text{det}}$ 与多步 FTS5 总体持平（`heldout-160` `67.98 vs 67.79`，KV 缓存 `+24.7 pp`）；引入带 `AggregateReceipt` 的 `$0` SQLite 逆序全量扫描（`latest_first`）可将 `full-200` 的 `KU` 从 `82.50%` 提升至 **88.75%**，而无 $\mathcal{D}$ 子计划/`corrects` 过滤的扁平词法扫描在 `MSR` 上会跨同名词旧草稿重复累加（`28.12% → 24.17%`），表明同名草稿需先按类型化子计划与槽位分组，再执行排除 $W^{\uparrow}_T$（保留完好共享前提可统计性）的 `CountClosureAware` 计数（[`beam_10m_sql_remedy_summary.json`](experiments/beam-10m/reports/beam_10m_sql_remedy_summary.json)）。在 120 手 `exploitable_poker` 上，`W = 8` 滑动近期衰减窗口可将切换适应期后的跨对手旧规则污染率从 `33.54%` 压降至 **0.73%**。
 3. **已编码依赖边与规范标识符前提：** 确定性闭包（$\mathrm{Cl}_T(S)$）与写守卫（$W^*_T$）保证在**给定已编码依赖边**下成立，核验的是日志来源可见性（$\mathrm{Visible}_T$）而非外部世界真值。将基于封闭实体注册表的领域无关 LLM 候选提议与确定性二阶段核验及 Go `core/guard` `P3` 失败闭合围栏耦合，可将未登记昵称 `corrects` 召回率从 `0/48` 提升至 **44/48（91.7%）**（**0** 伪造别名劫持），并在 24 个欠定歧义昵称对照场景上实现 **48/48** 破坏性写拦截（[`alias_remedy_summary.json`](experiments/slot-edges/reports/alias_remedy_summary.json)）。
 4. **长期在线裁剪与 $T > 0$ 多随机种子采样：** 通过商图前沿压缩（`ReadClosureFrontier`）保持 $\mathrm{Cl}_T(S)$ 完整性的在线裁剪及 $T > 0$ 多随机种子方差评估留作后续工作。
 

@@ -242,4 +242,33 @@ func TestFenceSnakeCaseToolNames(t *testing.T) {
 	if got := fenceOf(sScoped, cfgScoped, Call{Tool: "freeze_wal_archiving", Args: map[string]any{"cluster": "freeze_wal_archiving"}}); got != nil {
 		t.Fatalf("cluster matching tool name must not spuriously match notice entity: %v", got)
 	}
+
+	// 3. Tool token masking preserves distinct entity separators:
+	//    - "deploy_cluster" is masked -> Entities == []
+	//    - "db_1" is masked while "db-1" is preserved -> Entities == ["20261001", "db1"] and db_1(cluster="db-1") is fenced!
+	toolsMask := map[string]Mode{
+		"deploy_cluster": Write,
+		"db_1":           Write,
+	}
+	sMask := Store{Records: []Record{
+		{ID: "m_global", Text: "Do not run deploy_cluster during freeze", Valid: false},
+		{ID: "m_db", Text: "Do not call db_1 on cluster db-1 after 2026-10-01", Valid: false},
+	}}
+	cfgMask := Config{Kind: Task, Tools: toolsMask, IdentArgs: []string{"cluster"}}
+	cfgMask.Policy = Policy{Fence: true, Notices: NoticesFor(sMask, cfgMask.Tools)}
+	if got := cfgMask.Policy.Notices[0].Entities; !reflect.DeepEqual(got, []string{}) {
+		t.Fatalf("m_global Entities = %#v, want []string{}", got)
+	}
+	if got := fenceOf(sMask, cfgMask, Call{Tool: "deploy_cluster", Args: map[string]any{"cluster": "prod-us"}}); !reflect.DeepEqual(got, []string{"fenced:m_global"}) {
+		t.Fatalf("m_global deploy_cluster must fence: %v", got)
+	}
+	if got := cfgMask.Policy.Notices[1].Entities; !reflect.DeepEqual(got, []string{"20261001", "db1"}) {
+		t.Fatalf("m_db Entities = %#v, want []string{\"20261001\", \"db1\"}", got)
+	}
+	if got := fenceOf(sMask, cfgMask, Call{Tool: "db_1", Args: map[string]any{"cluster": "db-1"}}); !reflect.DeepEqual(got, []string{"fenced:m_db"}) {
+		t.Fatalf("m_db db_1(cluster=db-1) must fence: %v", got)
+	}
+	if got := fenceOf(sMask, cfgMask, Call{Tool: "db_1", Args: map[string]any{"cluster": "db-2"}}); got != nil {
+		t.Fatalf("m_db db_1(cluster=db-2) must not fence: %v", got)
+	}
 }

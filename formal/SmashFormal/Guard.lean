@@ -353,11 +353,25 @@ theorem withheld_contains_entire_faulted_closure {s : GuardStore} {r : Record}
 
 /-! ## 2. Attribution, `hasToken`, `Check`, and `Evaluate` (`core/guard/guard.go` lines 178–366) -/
 
+private def isUnicodePunctOrSymbol (n : Nat) : Bool :=
+  (0x2000 ≤ n && n ≤ 0x206F) ||
+  (0x2190 ≤ n && n ≤ 0x2BFF) ||
+  (0x3000 ≤ n && n ≤ 0x303F) ||
+  (0xFE30 ≤ n && n ≤ 0xFE6F) ||
+  (0xFF01 ≤ n && n ≤ 0xFF0F) ||
+  (0xFF1A ≤ n && n ≤ 0xFF20) ||
+  (0xFF3B ≤ n && n ≤ 0xFF40) ||
+  (0xFF5B ≤ n && n ≤ 0xFF65)
+
 /-- Character boundary class of `core/guard/guard.go` (`(?<![\w.-])TOKEN(?![\w.-])`):
-    ASCII alphanumeric, `'.'`, `'-'`, `'_'`, and non-ASCII Unicode word letters (including Latin-1 `'ü'`). -/
+    ASCII alphanumeric, `'.'`, `'-'`, `'_'`, and non-ASCII Unicode word letters (including Latin-1 `'ü'`),
+    excluding Unicode punctuation and symbol blocks (`0x2000..0x206F`, `0x2190..0x2BFF`,
+    `0x3000..0x303F`, `0xFE30..0xFE6F`, `0xFF01..0xFF0F`, `0xFF1A..0xFF20`, `0xFF3B..0xFF40`,
+    `0xFF5B..0xFF65`). -/
 def isBoundaryChar (c : Char) : Bool :=
+  let n := c.toNat
   c == '.' || c == '-' || c == '_' || c.isAlphanum ||
-  (c.toNat >= 0xC0 && c.toNat != 0xD7 && c.toNat != 0xF7)
+  (n >= 0xC0 && n != 0xD7 && n != 0xF7 && !isUnicodePunctOrSymbol n)
 
 /-- Lowercase string matching `pyLower` in `core/guard/guard.go`. -/
 def pyLower (s : String) : String :=

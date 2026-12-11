@@ -14,9 +14,15 @@ SMASH organizes agent work history as a **raw-log-anchored session hypergraph** 
 
 ## Reproduce
 
-Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only; optional **PostgreSQL ≥ 14** for `pgstore` integration tests and **Lean 4.36.0** via `elan`/`mise` to recompile `formal/`). Every command below runs offline with **zero LLM or embedding API calls**:
+Toolchains (**Go**, **Python**, **Lean 4.36.0**) and all offline verification tasks are pinned in [`mise.toml`](mise.toml) (optional **PostgreSQL ≥ 14** for live `pgstore` integration tests, and TeX Live for `mise run pdf`). Every command below runs offline with **zero LLM or embedding API calls**:
 
 ```bash
+# With mise (one-command toolchain & offline suite runner; `mise tasks` lists all targets)
+mise install
+mise run check    # runs `go` + `verify` + `test` (all Go modules, manuscript/provenance checks, & 19 Python unit suites)
+mise run formal   # builds 38 zero-sorry Lean 4 theorems + 3,240/3,240 guard & 520/520 3-way closure parity
+
+# Or run the underlying commands directly (Go ≥ 1.25, Python ≥ 3.10 stdlib):
 # 1. Go core kernel (closures, ReadReceipt, tool-boundary guards) & PostgreSQL reference store
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # set PGSTORE_REQUIRE_PG=1 when PostgreSQL is installed

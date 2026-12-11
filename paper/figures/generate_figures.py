@@ -371,7 +371,7 @@ def make_fig2_architecture():
     ax.text(50.7, 24.3, "Off-Loop: Async Recall Branch", ha="center", va="center",
             fontsize=6.95, fontweight="bold", color=COLORS["blue"], zorder=4)
     ax.text(50.7, 16.9,
-            "Silent on 68–99% of steps; triggers on:\n"
+            "Silent on 68–99% of gated steps; triggers on:\n"
             + r"1) $\mathcal{E}$ checkpoint & sibling backtracking" + "\n"
             + "2) Unverified premise / unread update\n"
             + "3) <400 B contrastive note (do-not-copy)",
@@ -399,7 +399,7 @@ def make_fig2_architecture():
 
     box(71.6, 10.7, 30.8, 8.9,
         r"3. Task Write Guard ($W^*_T$)",
-        "Order-independent live replanning\nEntity-scoped fence (Lean/Go parity)",
+        "Order-independent guard (Lean/Go parity)\nEntity-scoped notice fence (P0–P3: 0/48)",
         fc=COLORS["teal_light"], ec=COLORS["teal"], lw=0.9, title_color=COLORS["teal"])
 
     arrow(87.0, 35.7, 87.0, 32.3, color=COLORS["red"], lw=0.85)
@@ -1025,7 +1025,7 @@ def make_fig7_pareto():
 
     ax2.text(0.68, 18.2, "Flat FTS5 (17.7%)\n8.7% cue read", fontsize=6.3, color=COLORS["charcoal"], ha="left", va="center")
     ax2.text(6.3,  31.0, "1-Shot Dense+QExp\n(36.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
-    ax2.text(9.8,  52.0, "12-Lane HyDE\n(53.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
+    ax2.text(9.8,  52.0, "12-Lane HyDE (gpt-4o)\n(53.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
     ax2.annotate("Iter. Dense (73.1%)\n68.6% cue, 3.46 steps",
                  xy=(0.928, 73.07), xytext=(1.18, 63.8),
                  fontsize=6.2, color=COLORS["red"], ha="left", va="center",

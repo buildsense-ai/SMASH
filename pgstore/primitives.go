@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -266,6 +267,7 @@ func (s *Store) SearchProjectionsFTS(ctx context.Context, scope, query string, l
 // websearch query (all active head entries when ftsQuery is empty), in (doc, eid) order, at the
 // transaction's snapshot. It is the shared candidate enumerator of the aggregation primitives.
 func headAnchors(ctx context.Context, tx pgx.Tx, scope, ftsQuery string) ([]Anchor, error) {
+	ftsQuery = strings.TrimSpace(ftsQuery)
 	rows, err := tx.Query(ctx, `SELECT e.doc_id, e.revision, e.eid FROM pm_documents d
 		JOIN pm_entries e ON e.scope = d.scope AND e.doc_id = d.doc_id AND e.revision = d.head_revision
 		WHERE d.scope = $1 AND e.status = 'active'

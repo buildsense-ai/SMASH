@@ -29,7 +29,7 @@ run.py run --arm nomem --split dev --tag rep2 --workers 8          # noise-floor
 run.py eval --arm <arm> --split dev [--tag rep2];  analyze.py
 ```
 
-## Stage 1b (PledgeMem v2: completion_convention + stricter source verification)
+## Stage 1b (SMASH Stage 1b: completion_convention + stricter source verification)
 
 Separate ledger `runs/appworld-stage1/ledger_iter1b.jsonl` with a `$2.50` hard cap (refuses new calls at `$2.18`; the Stage 1
 ledger is also counted toward the global `$10`). New files: `dryrun_v2.py` (`$0` replay), `stress_verify.py` (`$0` drift stress

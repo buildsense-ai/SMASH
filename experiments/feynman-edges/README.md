@@ -1,6 +1,6 @@
 # Feynman edge discovery on unmarked revision
 
-Pre-registered study behind §5.3 of the paper. Protocol, thresholds and deviations:
+Pre-registered study behind §4.1 of the paper. Protocol, thresholds and deviations:
 [`PREREGISTRATION.md`](PREREGISTRATION.md). Results: [`reports/authoring.json`](reports/authoring.json)
 (recall, precision, P1, G1–G4) and [`reports/final.json`](reports/final.json) (downstream P2).
 Outcome: arm A (production prompt) 0/168 → KILL; arm B 84/168 → GO on recall, every guardrail fails,

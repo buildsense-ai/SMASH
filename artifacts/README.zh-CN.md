@@ -2,14 +2,14 @@
 
 [English](README.md)
 
-论文 `SMASH-Conformance`（§4.1、§4.4 表 6；归档目录保留早期套件名 `AgentAction-Bench v8–v13`）及早期 `LoCoMo`/`LongMemEval` 对照的只读归档证据：测试数据、运行脚本、逐次调用日志、分析结果与运行状态，保持原始执行形态且从不在此修改。（当前会话超图架构的全部 17 组实验套件及脱敏 `per_item_grades.json` 位于 [`../experiments/`](../experiments/README.zh-CN.md)。）与内部源仓库相比，唯一的改动记录在 [`../PROVENANCE.json`](../PROVENANCE.json)（共锁定 468 个文件的 SHA-256）。许多脚本在运行前会自检 SHA-256；校验或重放请使用 [`../reproduce/`](../reproduce/README.zh-CN.md)。
+论文 `SMASH-Conformance`（§4.1、§4.4 表 6；归档目录保留早期套件名 `AgentAction-Bench v8–v13`）及早期 `LoCoMo`/`LongMemEval` 对照的只读归档证据：测试数据、运行脚本、逐次调用日志、分析结果与运行状态，保持原始执行形态且从不在此修改。（当前会话超图架构的全部 18 组实验套件及脱敏 `per_item_grades.json` 位于 [`../experiments/`](../experiments/README.zh-CN.md)。）与内部源仓库相比，唯一的改动记录在 [`../PROVENANCE.json`](../PROVENANCE.json)（共锁定 468 个文件的 SHA-256）。许多脚本在运行前会自检 SHA-256；校验或重放请使用 [`../reproduce/`](../reproduce/README.zh-CN.md)。
 
 文件中引用的是作者内部仓库中的路径：那边的 `acceptance-artifacts/` 即这里的 `artifacts/`，那边的 `docs/paper/` 即这里的 `paper/`。
 
 ## 内容
 
 > [!NOTE]
-> 下表“**归档协议位置**”列标注的是 [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) 所索引的早期 `PledgeMem v9` 一致性归档协议图表号（由 `verify_paper_numbers.py` 完成 `60/60` 项校验）。在当前 **SMASH** 论文主稿（[`../paper/smash_zh.pdf`](../paper/smash_zh.pdf)）中，这些归档数据支撑 `SMASH-Conformance`（§4.1 与 §4.4 表 6）。
+> 下表“**归档协议位置**”列标注的是由 [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py) 完成 `60/60` 项校验的原始一致性协议图表号；各归档目录与当前 **SMASH** 论文主稿（[`../paper/smash_zh.pdf`](../paper/smash_zh.pdf)）`SMASH-Conformance`（§4.1 与 §4.4 表 6）的完整对应关系见 [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md)（§2.2）。
 
 | 路径 | 是什么 | 归档协议位置 |
 |---|---|---|
@@ -36,7 +36,7 @@
 | `p1-live-eval/internal/` | 因果 2×2 各单元的输入 | |
 | `arch-hardening/closure-aware-branch/` | 内部服务上 PostgreSQL 闭包门控测试的报告（90 个单元中泄漏 64 → 0） | §4.4，附录 B.5 |
 | `pledgemem-bench/` | 内部基准仓库 `8500fb8` 版本的归档：Pi 智能体运行框架，以及 LoCoMo 表每一行和 Pareto 审计中 LoCoMo-Plus 各行背后的逐题输出（[ARCHIVE.md](pledgemem-bench/ARCHIVE.md)） | LoCoMo 表（附录 D），图 3a |
-| `model-calls/` | v10–v13 的运行状态，上游从未提交：每次模型调用一条记录、计费账本和 `prepared.json`，打包为确定性归档，每个成员的 SHA-256 记录在 `MANIFEST.json` 中；另含 `feynman-edges.tar.gz`，即 Feynman 边发现实验（§5.3，见[其 README](../experiments/feynman-edges/README.md)）的运行状态 | 第 4–5 步的输入 |
+| `model-calls/` | v10–v13 的运行状态，上游从未提交：每次模型调用一条记录、计费账本和 `prepared.json`，打包为确定性归档，每个成员的 SHA-256 记录在 `MANIFEST.json` 中；另含 `feynman-edges.tar.gz`，即 Feynman 边发现实验（§4.1，见[其 README](../experiments/feynman-edges/README.md)）的运行状态 | 第 4–5 步的输入 |
 | `encoders/` | 从 `core/knowledge`（内部版本 `606bd87`）到 block S 所用 `d8613e7` 编码器的补丁，附每个文件的 SHA-256 | 第 3 步的输入 |
 
 各套件的数据划分、对照和评分细节见 [`paper/reproducibility/README.md`](../paper/reproducibility/README.md)。

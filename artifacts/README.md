@@ -3,7 +3,7 @@
 [中文](README.zh-CN.md)
 
 Immutable archived evidence behind `SMASH-Conformance` (§4.1, §4.4 Table 6; archived under its pre-publication suite name `AgentAction-Bench v8–v13`) and the earlier `LoCoMo`/`LongMemEval` baselines: fixtures, harnesses, per-call logs, analyses, and run
-state, kept exactly as executed and never edited here. (All 17 current session-hypergraph experiment suites and their sanitized `per_item_grades.json` reports live in [`../experiments/`](../experiments/README.md).) The only change from the internal source repository is the naming
+state, kept exactly as executed and never edited here. (All 18 current session-hypergraph experiment suites and their sanitized `per_item_grades.json` reports live in [`../experiments/`](../experiments/README.md).) The only change from the internal source repository is the naming
 transform recorded in [`../PROVENANCE.json`](../PROVENANCE.json) (468 SHA-256-locked files). Many harnesses verify their
 own SHA-256 before running; to check or replay them, use [`../reproduce/`](../reproduce/README.md).
 
@@ -13,7 +13,7 @@ The files cite paths in the authors' internal repository: `acceptance-artifacts/
 ## Contents
 
 > [!NOTE]
-> The **Archived Protocol Ref** column below cites the table/appendix numbers of the archived `PledgeMem v9` conformance protocol indexed in [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) (checked by `verify_paper_numbers.py`, `60/60`). In the current **SMASH** manuscript ([`../paper/smash.pdf`](../paper/smash.pdf)), these archived suites back `SMASH-Conformance` (§4.1 & §4.4 Table 6).
+> The **Archived Protocol Ref** column below cites the table/appendix numbers of the original conformance protocol checked by [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py) (`60/60`); see [`../paper/reproducibility/README.md`](../paper/reproducibility/README.md) (§2.2) for the complete mapping to `SMASH-Conformance` (§4.1 & §4.4 Table 6) in the current **SMASH** manuscript ([`../paper/smash.pdf`](../paper/smash.pdf)).
 
 | path | what it is | Archived Protocol Ref |
 |---|---|---|
@@ -40,7 +40,7 @@ The files cite paths in the authors' internal repository: `acceptance-artifacts/
 | `p1-live-eval/internal/` | Inputs of the causal 2×2 cells | |
 | `arch-hardening/closure-aware-branch/` | Report of the PostgreSQL closure-gate test on the internal service (64 → 0 leaks over 90 cells) | §4.4, App. B.5 |
 | `pledgemem-bench/` | The internal benchmark repository at `8500fb8`: the Pi-agent harness, and per-question outputs behind every row of the LoCoMo table and the Pareto audit's LoCoMo-Plus rows ([ARCHIVE.md](pledgemem-bench/ARCHIVE.md)) | LoCoMo table (App. D), Fig. 3a |
-| `model-calls/` | The run state of v10–v13, never committed upstream: one record per model call, accounting ledgers and `prepared.json`, in deterministic archives with every member's SHA-256 in `MANIFEST.json`; also `feynman-edges.tar.gz`, the run state of the Feynman edge-discovery study (§5.3, see [its README](../experiments/feynman-edges/README.md)) | inputs of steps 4–5 |
+| `model-calls/` | The run state of v10–v13, never committed upstream: one record per model call, accounting ledgers and `prepared.json`, in deterministic archives with every member's SHA-256 in `MANIFEST.json`; also `feynman-edges.tar.gz`, the run state of the Feynman edge-discovery study (§4.1, see [its README](../experiments/feynman-edges/README.md)) | inputs of steps 4–5 |
 | `encoders/` | Patch from `core/knowledge` (internal revision `606bd87`) to the `d8613e7` encoder behind block S, with per-file SHA-256 | input of step 3 |
 
 [`paper/reproducibility/README.md`](../paper/reproducibility/README.md) gives each suite's split,

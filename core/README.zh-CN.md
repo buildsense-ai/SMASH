@@ -29,7 +29,7 @@ go run ./cmd/pledge-guard --help
 | `graph_delivery.go` | `EncodeGraphDeliveryView`：全有或全无原子闭包交付（任一预算超限或溯源失败即整体扣留）。`MergeWithheld` 与 `DeriveWitnessLineage` 生成 `withheld-reasons/1` 与 `witness-lineage/1`。 |
 | `applicability.go` | `EncodeApplicabilityCompact`（`applicability/2`）：驻留二元组紧凑无损编码（§3.3、图 5b）；`EncodeApplicabilityInterned`（`applicability/3`）提供按闭包驻留变体。 |
 | `withheld.go` | 零内容泄漏的封闭扣留原因码（仅返回原因码、所需补充证据与标识符）。 |
-| `read_receipt.go` | `PageTurns`、`RenderReadPage`、`VerifyReadReceipt`：$\mathcal{M}_0$ 轮次原子化分页（§3.2），无静默截断，恢复游标绑定请求哈希。 |
+| `read_receipt.go` | `PageTurns`、`RenderReadPage`、`VerifyReadReceipt`：$\mathcal{M}_0$ 轮次原子化分页（§3.2），无静默截断，恢复游标绑定请求 SHA-256 哈希。 |
 | `closure_receipt.go` | `ClosureReceipt`：多种子闭包组装分类收据（`admitted`、`dropped_budget`、`withheld`、`top5_dropped`；§3.3）。 |
 | `corrects_gate.go` | `EvaluateCorrectsGate`：对自动抽取 `corrects` 边执行确定性声明式取代核验（§4.1 脚注）。 |
 | `validate.go`, `types.go`, `ids.go`, `daykey.go`, `okf*.go`, `vocab/` | 文档、边与字节区间锚点校验；类型化边词表（`requires`、`corrects`、`supplements`、`continues`、`related`）。 |

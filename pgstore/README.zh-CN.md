@@ -53,4 +53,4 @@ go run ./cmd/pgstore-eval -out eval_report.json
 
 ## 与作者内部在线服务的范围边界
 
-论文主稿报告的在线服务端到端数据（3 个 HTTP 注入点共 90 单元泄漏 `64/90 → 0/90`，P50 `4.4 ms`；报告归档于 [`../artifacts/arch-hardening/closure-aware-branch/`](../artifacts/README.zh-CN.md)）测自未公开的内部服务。本模块（`github.com/buildsense-ai/pledge-mem/pgstore`，约 1.2k 行核心代码）在独立测试集上复现相同的 SQL/Go 核心算法与不变量，不包含外部 HTTP/鉴权包装层，闭包直接输出排序 JSON（紧凑 `applicability/2` 编码位于 [`../core/`](../core/README.zh-CN.md)）。
+论文主稿报告的在线服务端到端数据（3 个 HTTP 注入点共 90 单元泄漏 `64/90 → 0/90`，P50 `4.4 ms`；报告归档于 [`../artifacts/arch-hardening/closure-aware-branch/`](../artifacts/README.zh-CN.md)）测自未公开的内部服务。本模块（`github.com/buildsense-ai/pledge-mem/pgstore`，约 3.2k 行核心代码）在独立测试集上复现相同的 SQL/Go 核心算法与不变量，不包含外部 HTTP/鉴权包装层，闭包直接输出排序 JSON（紧凑 `applicability/2` 编码位于 [`../core/`](../core/README.zh-CN.md)）。

@@ -49,7 +49,8 @@ type cursor struct {
 // (case-insensitive), ordered by (doc, eid), at one snapshot. Only entries whose head revision
 // re-proves are returned, so a stale or revoked entry never shows up and never leaves a false
 // empty page. The cursor is a keyset position authenticated with HMAC-SHA-256 over
-// (scope, query, position), so a cursor cannot be replayed against another scope or query.
+// (scope, "search\x00"+query, position), so a cursor cannot be replayed against another scope,
+// query, or primitive.
 func (s *Store) Search(ctx context.Context, scope, query string, limit int, after string, f SearchFilter) (Page, error) {
 	if err := checkScope(scope); err != nil {
 		return Page{}, err
@@ -57,10 +58,11 @@ func (s *Store) Search(ctx context.Context, scope, query string, limit int, afte
 	if limit < 1 || limit > 1000 {
 		return Page{}, fmt.Errorf("pgstore: search limit %d out of range 1..1000", limit)
 	}
+	domain := "search\x00" + query
 	pos := cursor{}
 	if after != "" {
 		var err error
-		if pos, err = s.openCursor(scope, query, after); err != nil {
+		if pos, err = s.openCursor(scope, domain, after); err != nil {
 			return Page{}, err
 		}
 	}
@@ -102,7 +104,7 @@ func (s *Store) Search(ctx context.Context, scope, query string, limit int, afte
 		return Page{}, err
 	}
 	if n > limit && len(out.Hits) > 0 {
-		out.Next = s.sealCursor(scope, query, last)
+		out.Next = s.sealCursor(scope, domain, last)
 	}
 	return out, nil
 }

@@ -172,6 +172,14 @@ def main : IO Unit := do
     , hasToken "üdb-1" "db-1"
     ]
     [true, false, false, false, true, false, true, false, true, false]
+  assertEq "hasToken CJK & curly-quote punctuation boundary parity"
+    [ hasToken "“db-1”" "db-1"
+    , hasToken "执行—db-1…后" "db-1"
+    , hasToken "部署→db-1。" "db-1"
+    , hasToken "集群、db-1（测试）" "db-1"
+    , hasToken "注意db-1。" "db-1"
+    ]
+    [true, true, true, true, false]
   IO.println "Token boundary tests passed."
 
   -- 7. Structured Primitives checks (pgstore/primitives.go parity)

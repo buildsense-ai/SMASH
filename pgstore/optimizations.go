@@ -20,6 +20,9 @@ type EntrySpec struct {
 // CommitEntries appends the next revision of doc with per-entry manifests in pm_entry_manifest,
 // while also writing the union manifest to pm_manifest for backward compatibility.
 func (s *Store) CommitEntries(ctx context.Context, scope, doc string, entries []EntrySpec, links []Link) (int, error) {
+	if err := checkScope(scope); err != nil {
+		return 0, err
+	}
 	if len(entries) == 0 {
 		return 0, errors.New("pgstore: CommitEntries needs at least one entry")
 	}
@@ -393,8 +396,10 @@ func stagePolarized(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor
 		}
 
 		// 2. Head incoming modifiers targeting any revision of eid(u) (-> polModifier).
-		rows, err = tx.Query(ctx, `SELECT l.doc_id, l.revision, l.src_eid, l.kind, l.dst_revision FROM pm_links l
+		rows, err = tx.Query(ctx, `SELECT l.doc_id, l.revision, l.src_eid, l.kind, l.dst_revision, (dst_e.eid IS NOT NULL)
+			FROM pm_links l
 			JOIN pm_documents d ON d.scope = l.scope AND d.doc_id = l.doc_id AND d.head_revision = l.revision
+			LEFT JOIN pm_entries dst_e ON dst_e.scope = l.scope AND dst_e.doc_id = l.dst_doc AND dst_e.revision = l.dst_revision AND dst_e.eid = l.dst_eid
 			WHERE l.scope = $1 AND l.kind IN ('corrects', 'supplements', 'supersedes') AND l.dst_doc = $2 AND l.dst_eid = $3
 			ORDER BY l.doc_id, l.revision, l.src_eid, l.kind, l.dst_revision`, scope, u.Doc, u.EID)
 		if err != nil {
@@ -404,9 +409,14 @@ func stagePolarized(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor
 			var w Anchor
 			var kind string
 			var dstRev int
-			if err := rows.Scan(&w.Doc, &w.Revision, &w.EID, &kind, &dstRev); err != nil {
+			var dstExists bool
+			if err := rows.Scan(&w.Doc, &w.Revision, &w.EID, &kind, &dstRev, &dstExists); err != nil {
 				rows.Close()
 				return nil, err
+			}
+			if !dstExists {
+				rows.Close()
+				return nil, &WithheldError{Withheld: []Withheld{{Doc: u.Doc, Revision: dstRev, EID: u.EID, Reason: ReasonMissing}}}
 			}
 			// Bind the edge onto u's staged anchor when targeting u's stable EID so closure endpoints stay self-contained.
 			// Record any pinned older dstRev so provenance reproof checks it too.
@@ -447,11 +457,12 @@ func (s *Store) ReadClosureFrontier(ctx context.Context, scope string, seeds []A
 	}
 	var out Closure
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		frontierSeeds, err := resolveSupersedesFrontier(ctx, tx, scope, seeds)
+		supMemo := map[Anchor][]Anchor{}
+		frontierSeeds, err := resolveSupersedesFrontier(ctx, tx, scope, seeds, supMemo)
 		if err != nil {
 			return err
 		}
-		st, err := stageFrontier(ctx, tx, scope, frontierSeeds, b)
+		st, err := stageFrontier(ctx, tx, scope, frontierSeeds, b, supMemo)
 		if err != nil {
 			return err
 		}
@@ -473,127 +484,175 @@ func (s *Store) ReadClosureFrontier(ctx context.Context, scope string, seeds []A
 // ErrSupersedesCycle is returned when ReadClosureFrontier encounters a cycle in active supersedes links.
 var ErrSupersedesCycle = errors.New("pgstore: supersedes cycle")
 
-func resolveSupersedesFrontier(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor) ([]Anchor, error) {
+func resolveSupersedesFrontier(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor, memo map[Anchor][]Anchor) ([]Anchor, error) {
 	seen := map[Anchor]bool{}
 	var frontier []Anchor
 	for _, sd := range seeds {
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (
-				SELECT 1 FROM pm_entries WHERE scope = $1 AND doc_id = $2 AND revision = $3 AND eid = $4
-			)`, scope, sd.Doc, sd.Revision, sd.EID).Scan(&exists); err != nil {
-			return nil, err
+		var resolved []Anchor
+		if memo != nil {
+			resolved = memo[sd]
 		}
-		if !exists {
-			return nil, &WithheldError{Withheld: []Withheld{{Doc: sd.Doc, Revision: sd.Revision, EID: sd.EID, Reason: ReasonMissing}}}
-		}
-		rows, err := tx.Query(ctx, `
-			WITH RECURSIVE
-			sup_cand(doc_id, revision, eid) AS (
-				SELECT $2::text, $3::int, $4::text
-				UNION
-				SELECT l.doc_id, l.revision, l.src_eid
-				FROM sup_cand s
-				JOIN pm_links l
-				  ON l.scope = $1
-				 AND l.kind = 'supersedes'
-				 AND l.dst_doc = s.doc_id
-				 AND l.dst_revision = s.revision
-				 AND l.dst_eid = s.eid
-				JOIN pm_entries e
-				  ON e.scope = l.scope AND e.doc_id = l.doc_id AND e.revision = l.revision AND e.eid = l.src_eid AND e.status = 'active'
-				JOIN pm_documents d
-				  ON d.scope = l.scope AND d.doc_id = l.doc_id
-				WHERE d.head_revision = l.revision OR l.doc_id = s.doc_id
-			),
-			valid_same_doc(doc_id, revision, eid) AS (
-				SELECT c.doc_id, c.revision, c.eid
-				FROM sup_cand c
-				JOIN pm_documents d
-				  ON d.scope = $1 AND d.doc_id = c.doc_id AND d.head_revision = c.revision
-				UNION
-				SELECT l.dst_doc, l.dst_revision, l.dst_eid
-				FROM valid_same_doc v
-				JOIN pm_links l
-				  ON l.scope = $1
-				 AND l.doc_id = v.doc_id
-				 AND l.revision = v.revision
-				 AND l.src_eid = v.eid
-				 AND l.kind = 'supersedes'
-				 AND l.dst_doc = l.doc_id
-				JOIN sup_cand c
-				  ON c.doc_id = l.dst_doc AND c.revision = l.dst_revision AND c.eid = l.dst_eid
-			),
-			sup(doc_id, revision, eid) AS (
-				SELECT $2::text, $3::int, $4::text
-				UNION
-				SELECT l.doc_id, l.revision, l.src_eid
-				FROM sup s
-				JOIN pm_links l
-				  ON l.scope = $1
-				 AND l.kind = 'supersedes'
-				 AND l.dst_doc = s.doc_id
-				 AND l.dst_revision = s.revision
-				 AND l.dst_eid = s.eid
-				JOIN pm_entries e
-				  ON e.scope = l.scope AND e.doc_id = l.doc_id AND e.revision = l.revision AND e.eid = l.src_eid AND e.status = 'active'
-				JOIN pm_documents d
-				  ON d.scope = l.scope AND d.doc_id = l.doc_id
-				WHERE d.head_revision = l.revision
-				   OR (l.doc_id = s.doc_id AND EXISTS (
-				       SELECT 1 FROM valid_same_doc v
-				       WHERE v.doc_id = l.doc_id AND v.revision = l.revision AND v.eid = l.src_eid
-				   ))
-			)
-			SELECT s.doc_id, s.revision, s.eid
-			FROM sup s
-			WHERE NOT EXISTS (
-				SELECT 1 FROM pm_links l2
-				JOIN pm_entries e2
-				  ON e2.scope = l2.scope AND e2.doc_id = l2.doc_id AND e2.revision = l2.revision AND e2.eid = l2.src_eid AND e2.status = 'active'
-				JOIN pm_documents d2
-				  ON d2.scope = l2.scope AND d2.doc_id = l2.doc_id
-				WHERE l2.scope = $1
-				  AND l2.kind = 'supersedes'
-				  AND l2.dst_doc = s.doc_id
-				  AND l2.dst_revision = s.revision
-				  AND l2.dst_eid = s.eid
-				  AND (d2.head_revision = l2.revision
-				    OR (l2.doc_id = s.doc_id AND EXISTS (
-				        SELECT 1 FROM valid_same_doc v2
-				        WHERE v2.doc_id = l2.doc_id AND v2.revision = l2.revision AND v2.eid = l2.src_eid
-				    )))
-			)
-			ORDER BY 1, 2, 3`, scope, sd.Doc, sd.Revision, sd.EID)
-		if err != nil {
-			return nil, err
-		}
-		seedFrontierCount := 0
-		for rows.Next() {
-			var a Anchor
-			if err := rows.Scan(&a.Doc, &a.Revision, &a.EID); err != nil {
-				rows.Close()
+		if resolved == nil {
+			var err error
+			resolved, err = resolveOneSupersedesFrontier(ctx, tx, scope, sd)
+			if err != nil {
 				return nil, err
 			}
-			seedFrontierCount++
+			if memo != nil {
+				memo[sd] = resolved
+			}
+		}
+		for _, a := range resolved {
 			if !seen[a] {
 				seen[a] = true
 				frontier = append(frontier, a)
 			}
 		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
+	}
+	return frontier, nil
+}
+
+func resolveOneSupersedesFrontier(ctx context.Context, tx pgx.Tx, scope string, sd Anchor) ([]Anchor, error) {
+	var exists bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM pm_entries WHERE scope = $1 AND doc_id = $2 AND revision = $3 AND eid = $4
+		)`, scope, sd.Doc, sd.Revision, sd.EID).Scan(&exists); err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, &WithheldError{Withheld: []Withheld{{Doc: sd.Doc, Revision: sd.Revision, EID: sd.EID, Reason: ReasonMissing}}}
+	}
+	rows, err := tx.Query(ctx, `
+		WITH RECURSIVE sup_cand(doc_id, revision, eid) AS (
+			SELECT $2::text, $3::int, $4::text
+			UNION
+			SELECT l.doc_id, l.revision, l.src_eid
+			FROM sup_cand s
+			JOIN pm_links l
+			  ON l.scope = $1
+			 AND l.kind = 'supersedes'
+			 AND l.dst_doc = s.doc_id
+			 AND l.dst_revision = s.revision
+			 AND l.dst_eid = s.eid
+			JOIN pm_entries e
+			  ON e.scope = l.scope AND e.doc_id = l.doc_id AND e.revision = l.revision AND e.eid = l.src_eid AND e.status = 'active'
+			JOIN pm_documents d
+			  ON d.scope = l.scope AND d.doc_id = l.doc_id
+			WHERE d.head_revision = l.revision OR l.doc_id = s.doc_id
+		)
+		SELECT DISTINCT l.doc_id, l.revision, l.src_eid,
+		       l.dst_doc, l.dst_revision, l.dst_eid,
+		       (d.head_revision = l.revision) AS src_is_head
+		FROM sup_cand s
+		JOIN pm_links l
+		  ON l.scope = $1
+		 AND l.kind = 'supersedes'
+		 AND l.dst_doc = s.doc_id
+		 AND l.dst_revision = s.revision
+		 AND l.dst_eid = s.eid
+		JOIN pm_entries e
+		  ON e.scope = l.scope AND e.doc_id = l.doc_id AND e.revision = l.revision AND e.eid = l.src_eid AND e.status = 'active'
+		JOIN pm_documents d
+		  ON d.scope = l.scope AND d.doc_id = l.doc_id
+		WHERE d.head_revision = l.revision OR l.doc_id = s.doc_id`, scope, sd.Doc, sd.Revision, sd.EID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	type supEdge struct {
+		src Anchor
+		dst Anchor
+	}
+	var edges []supEdge
+	isHead := map[Anchor]bool{}
+	revAdj := map[Anchor][]Anchor{}
+	for rows.Next() {
+		var src, dst Anchor
+		var srcIsHead bool
+		if err := rows.Scan(&src.Doc, &src.Revision, &src.EID, &dst.Doc, &dst.Revision, &dst.EID, &srcIsHead); err != nil {
 			return nil, err
 		}
-		if seedFrontierCount == 0 {
-			return nil, fmt.Errorf("%w: %s", ErrSupersedesCycle, sd)
+		edges = append(edges, supEdge{src: src, dst: dst})
+		if srcIsHead {
+			isHead[src] = true
+		}
+		revAdj[src] = append(revAdj[src], dst)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// Prune non-head same-doc dead-ends that cannot reach any active head revision
+	// (either in the same document or via a cross-document head superseder).
+	canReachHead := map[Anchor]bool{}
+	var revQueue []Anchor
+	for h := range isHead {
+		canReachHead[h] = true
+		revQueue = append(revQueue, h)
+	}
+	for len(revQueue) > 0 {
+		cur := revQueue[0]
+		revQueue = revQueue[1:]
+		for _, prev := range revAdj[cur] {
+			if !canReachHead[prev] {
+				canReachHead[prev] = true
+				revQueue = append(revQueue, prev)
+			}
 		}
 	}
+
+	fwd := map[Anchor][]Anchor{}
+	for _, e := range edges {
+		if !canReachHead[e.src] {
+			continue
+		}
+		fwd[e.dst] = append(fwd[e.dst], e.src)
+	}
+	for k, nexts := range fwd {
+		sort.Slice(nexts, func(i, j int) bool { return less(nexts[i], nexts[j]) })
+		fwd[k] = nexts
+	}
+
+	// 3-color DFS across all valid reachable supersedes edges detects any reachable cycle
+	// (including Y-shaped branches alongside healthy terminals) and collects maximal frontiers.
+	const (
+		unvisited uint8 = 0
+		visiting  uint8 = 1
+		done      uint8 = 2
+	)
+	color := map[Anchor]uint8{}
+	var frontier []Anchor
+	var dfs func(u Anchor) error
+	dfs = func(u Anchor) error {
+		color[u] = visiting
+		nexts := fwd[u]
+		if len(nexts) == 0 {
+			frontier = append(frontier, u)
+		}
+		for _, v := range nexts {
+			switch color[v] {
+			case visiting:
+				return fmt.Errorf("%w: %s", ErrSupersedesCycle, sd)
+			case unvisited:
+				if err := dfs(v); err != nil {
+					return err
+				}
+			}
+		}
+		color[u] = done
+		return nil
+	}
+	if err := dfs(sd); err != nil {
+		return nil, err
+	}
+	sort.Slice(frontier, func(i, j int) bool { return less(frontier[i], frontier[j]) })
 	return frontier, nil
 }
 
 // stageFrontier stages requires/corrects/supplements from maximal active frontier anchors without
 // dragging superseded historical ancestors back into the delivered payload.
-func stageFrontier(ctx context.Context, tx pgx.Tx, scope string, frontierSeeds []Anchor, b Budgets) (*staging, error) {
+func stageFrontier(ctx context.Context, tx pgx.Tx, scope string, frontierSeeds []Anchor, b Budgets, supMemo map[Anchor][]Anchor) (*staging, error) {
 	st := newStaging()
 	queued := map[Anchor]bool{}
 	var queue []Anchor
@@ -698,11 +757,11 @@ func stageFrontier(ctx context.Context, tx pgx.Tx, scope string, frontierSeeds [
 			return nil, err
 		}
 		for _, e := range local {
-			srcResolved, err := resolveSupersedesFrontier(ctx, tx, scope, []Anchor{e.Src})
+			srcResolved, err := resolveSupersedesFrontier(ctx, tx, scope, []Anchor{e.Src}, supMemo)
 			if err != nil {
 				return nil, err
 			}
-			dstResolved, err := resolveSupersedesFrontier(ctx, tx, scope, []Anchor{e.Dst})
+			dstResolved, err := resolveSupersedesFrontier(ctx, tx, scope, []Anchor{e.Dst}, supMemo)
 			if err != nil {
 				return nil, err
 			}
@@ -718,7 +777,7 @@ func stageFrontier(ctx context.Context, tx pgx.Tx, scope string, frontierSeeds [
 			}
 			for _, src := range srcResolved {
 				for _, dst := range dstResolved {
-					if src == dst {
+					if src == dst && e.Src != e.Dst {
 						continue
 					}
 					if err := addEdge(Edge{Kind: e.Kind, Src: src, Dst: dst}); err != nil {

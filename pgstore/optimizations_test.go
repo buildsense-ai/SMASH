@@ -366,3 +366,111 @@ func TestReadPolarizedClosureProvesPinnedDstRev(t *testing.T) {
 		t.Fatalf("ReadPolarizedClosure must fail closed on drifted pinned dstRev: got reasons=%v err=%v", r, err)
 	}
 }
+
+func TestReadPolarizedClosureMissingEntryAtPinnedDstRev(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	// targetE@1 has only entry "other" (healthy source), while targetE@2 introduces entry "e".
+	doc(t, s, "targetE", []string{"other"}, nil)
+	b2 := []byte(`{"session":"targetE-r2"}`)
+	if err := s.PutSource(ctx, scope, "s-targetE-2", b2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutProjection(ctx, scope, Projection{ID: "p-targetE-2", Source: "s-targetE-2", End: len(b2), Body: string(b2)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "targetE", []Entry{{EID: "other", Body: "other v2"}, {EID: "e", Body: "e v2"}}, nil, []string{"p-targetE-2"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Head modifier mistakenly pins targetE@1#e (revision 1 exists and is provenance-healthy, but eid "e" did not exist in rev 1!).
+	doc(t, s, "modMissing", []string{"m"}, []Link{
+		{Src: "m", Kind: Corrects, Dst: Anchor{Doc: "targetE", Revision: 1, EID: "e"}},
+	})
+
+	_, err := s.ReadPolarizedClosure(ctx, scope, []Anchor{{Doc: "targetE", Revision: 2, EID: "e"}}, DefaultBudgets())
+	if r := withheldReasons(t, err); len(r) != 1 || r[0] != "targetE:"+ReasonMissing {
+		t.Fatalf("ReadPolarizedClosure must fail closed when pinned dstRev lacks eid: got reasons=%v err=%v", r, err)
+	}
+}
+
+func TestReadClosureFrontierYShapedCycleAndCrossDocChain(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	// (a) Y-shaped cycle: ySeed@1 is superseded by BOTH healthy terminal yTerm@1 AND cycle yCycB@1 <-> yCycC@1.
+	doc(t, s, "ySeed", []string{"s"}, nil)
+	doc(t, s, "yTerm", []string{"d"}, []Link{
+		{Src: "d", Kind: Supersedes, Dst: at("ySeed", "s")},
+	})
+	for _, name := range []string{"yCycB", "yCycC"} {
+		body := []byte(`{"session":"` + name + `"}`)
+		if err := s.PutSource(ctx, scope, "s-"+name, body); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PutProjection(ctx, scope, Projection{ID: "p-" + name, Source: "s-" + name, End: len(body), Body: string(body)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Commit(ctx, scope, "yCycB", []Entry{{EID: "b", Body: "B"}}, []Link{
+		{Src: "b", Kind: Supersedes, Dst: at("ySeed", "s")},
+		{Src: "b", Kind: Supersedes, Dst: at("yCycC", "c")},
+	}, []string{"p-yCycB"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "yCycC", []Entry{{EID: "c", Body: "C"}}, []Link{
+		{Src: "c", Kind: Supersedes, Dst: at("yCycB", "b")},
+	}, []string{"p-yCycC"}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("ySeed", "s")}, DefaultBudgets())
+	if !errors.Is(err, ErrSupersedesCycle) {
+		t.Fatalf("Y-shaped supersedes cycle must fail closed with ErrSupersedesCycle, got closure=%+v err=%v", c, err)
+	}
+	if len(c.Nodes) != 0 || len(c.Edges) != 0 {
+		t.Fatalf("failed Y-shaped ReadClosureFrontier returned non-empty closure: %+v", c)
+	}
+
+	// (b) Cross-doc -> same-doc non-head chain:
+	// docA@2 (non-head, because docA@3 removes supersedes) supersedes docA@1;
+	// docB@1 (head(docB)=1, active) supersedes docA@2.
+	// docA@2 CAN reach active head docB@1, so ReadClosureFrontier(docA@1) must resolve to [docB@1].
+	doc(t, s, "chainA", []string{"a"}, nil)
+	if _, err := s.Commit(ctx, scope, "chainA", []Entry{{EID: "a", Body: "chainA v2 supersedes v1"}}, []Link{
+		{Src: "a", Kind: Supersedes, Dst: at("chainA", "a")},
+	}, []string{"p-chainA-0"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "chainA", []Entry{{EID: "a", Body: "chainA v3 without supersedes"}}, nil, []string{"p-chainA-0"}); err != nil {
+		t.Fatal(err)
+	}
+	doc(t, s, "chainB", []string{"b"}, []Link{
+		{Src: "b", Kind: Supersedes, Dst: Anchor{Doc: "chainA", Revision: 2, EID: "a"}},
+	})
+	fc, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("chainA", "a")}, DefaultBudgets())
+	if err != nil {
+		t.Fatalf("cross-doc -> same-doc non-head chain failed: %v", err)
+	}
+	if len(fc.Nodes) != 1 || fc.Nodes[0].Anchor != at("chainB", "b") {
+		t.Fatalf("cross-doc -> same-doc non-head chain nodes = %+v, want [chainB@1#b]", fc.Nodes)
+	}
+
+	// (c) Genuine non-supersedes self-loop (e.Src == e.Dst) is preserved in stageFrontier.
+	doc(t, s, "genuineSelf", []string{"x"}, []Link{
+		{Src: "x", Kind: Corrects, Dst: at("genuineSelf", "x")},
+	})
+	sc, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("genuineSelf", "x")}, DefaultBudgets())
+	if err != nil {
+		t.Fatalf("genuine self-loop failed: %v", err)
+	}
+	wantEdge := Edge{Kind: Corrects, Src: at("genuineSelf", "x"), Dst: at("genuineSelf", "x")}
+	if len(sc.Edges) != 1 || sc.Edges[0] != wantEdge {
+		t.Fatalf("genuine self-loop edges = %+v, want [%+v]", sc.Edges, wantEdge)
+	}
+
+	// Empty scope fails closed on CommitEntries.
+	if _, err := s.CommitEntries(ctx, "", "d", []EntrySpec{{EID: "e", Body: "b", Manifest: []string{"p"}}}, nil); !errors.Is(err, ErrScope) {
+		t.Fatalf("CommitEntries empty scope err = %v, want ErrScope", err)
+	}
+}

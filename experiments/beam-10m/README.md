@@ -60,7 +60,7 @@ Instead, `experiments/beam-10m/` constructs $\mathcal{H} = (\mathcal{M}_0, \math
 python3 -m unittest discover -s experiments/beam-10m -p "test_*.py" -v
 python3 -I experiments/beam-10m/run_beam10m.py verify-spine
 
-# Live evaluation (requires Magpie at 127.0.0.1:3425)
+# Live evaluation (requires an OpenAI-compatible gateway such as reproduce/gateway/router.py)
 python3 -I experiments/beam-10m/run_beam10m.py dev-40 --live
 python3 -I experiments/beam-10m/run_beam10m.py freeze
 python3 -I experiments/beam-10m/run_beam10m.py heldout-160 --live

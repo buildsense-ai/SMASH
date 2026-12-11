@@ -360,4 +360,144 @@ func TestBacktraceFromEntryEndToEnd(t *testing.T) {
 	if len(results[1].Selected) != 1 || results[1].Selected[0].ID != "u_b" {
 		t.Fatalf("sess-b selected = %+v, want [u_b]", results[1].Selected)
 	}
+
+	// 3. GateLimits.MaxCandidates must fail closed with ErrGateCap when projection-backed candidates exceed the cap.
+	tinyLim := DefaultGateLimits()
+	tinyLim.MaxCandidates = 1
+	if _, err := s.BacktraceFromEntry(ctx, scope, at("daily", "e_ok"), 4096, tinyLim); !errors.Is(err, ErrGateCap) {
+		t.Fatalf("BacktraceFromEntry with MaxCandidates=1 err = %v, want ErrGateCap", err)
+	}
+}
+
+func TestNestedCompactionCheckpoints(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	const sess = "sess-nested-cp"
+
+	bCp1 := putAnchoredProjection(t, s, "src-cp1", "proj-cp1", "wave 1 compaction summary")
+
+	for _, a := range []HGArtifact{
+		{ID: "u1", Kind: HGMessage, Step: 0, Body: "user asks to check prod-db", Entities: []string{"prod-db"}},
+		{ID: "c1", Kind: HGToolCall, Step: 1, Body: "inspect(prod-db)", Entities: []string{"prod-db"}},
+		{ID: "r1", Kind: HGToolReturn, Step: 1, Body: "prod-db snapshot verified", Entities: []string{"prod-db"}},
+		{ID: "cp1_sum", Kind: HGCheckpoint, Step: 2, Body: "wave 1 compaction summary", ProjectionID: "proj-cp1"},
+		{ID: "m2", Kind: HGMessage, Step: 3, Body: "wave 2 follow-up", Entities: []string{"staging"}},
+		{ID: "c2", Kind: HGToolCall, Step: 4, Body: "check_quota(staging)", Entities: []string{"staging"}},
+		{ID: "r2", Kind: HGToolReturn, Step: 4, Body: "staging quota ok", Entities: []string{"staging"}},
+		{ID: "cp2_sum", Kind: HGCheckpoint, Step: 5, Body: "wave 2 compaction summary"},
+		{ID: "c3", Kind: HGToolCall, Step: 6, Body: "restore(prod-db)", Entities: []string{"prod-db"}},
+	} {
+		if err := s.PutArtifact(ctx, scope, sess, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Wave 1: e1 produces c1 -> r1.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:      "e1",
+		Step:    1,
+		Vis:     []string{"u1"},
+		Out:     []string{"c1"},
+		FnEdges: []FnEdge{{CallID: "c1", ReturnID: "r1"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cov1 := sha256.Sum256([]byte("e1"))
+	sum1 := sha256.Sum256(bCp1)
+
+	// Non-checkpoint SummaryArtifactID must be rejected by AppendCheckpoint.
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp_bad_kind",
+		Revision:            1,
+		SummaryArtifactID:   "r1",
+		SummarySHA256:       sum1[:],
+		CoveredSubgraphHash: cov1[:],
+		LastMessageRef:      "u1",
+	}); err == nil {
+		t.Fatal("AppendCheckpoint must reject non-checkpoint SummaryArtifactID")
+	}
+
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp1",
+		Revision:            1,
+		SummaryArtifactID:   "cp1_sum",
+		SummarySHA256:       sum1[:],
+		CoveredSubgraphHash: cov1[:],
+		LastMessageRef:      "r1",
+		FrontierRefs:        []string{"u1", "r1"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Wave 2: e2 does NOT put cp1_sum in Vis(e2), so cp1_sum is only reachable through cp2.FrontierRefs.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:      "e2",
+		Step:    4,
+		Vis:     []string{"m2"},
+		Out:     []string{"c2"},
+		FnEdges: []FnEdge{{CallID: "c2", ReturnID: "r2"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cov2 := sha256.Sum256([]byte("e2"))
+	sum2 := sha256.Sum256([]byte("wave 2 compaction summary"))
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp2",
+		Revision:            1,
+		PrevCheckpointID:    "cp1",
+		SummaryArtifactID:   "cp2_sum",
+		SummarySHA256:       sum2[:],
+		CoveredSubgraphHash: cov2[:],
+		LastMessageRef:      "r2",
+		FrontierRefs:        []string{"cp1_sum", "r2"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Post-wave-2: e3 sees only cp2_sum and emits c3.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "e3",
+		Step: 6,
+		Vis:  []string{"cp2_sum"},
+		Out:  []string{"c3"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Healthy cross-2-compaction recall reaches r1 and u1 via cp2 -> cp1 -> e1.
+	bt, err := s.Backtrace(ctx, scope, sess, "c3", 4096)
+	if err != nil {
+		t.Fatalf("healthy nested Backtrace failed: %v", err)
+	}
+	gotIDs := make([]string, len(bt.Selected))
+	for i, a := range bt.Selected {
+		gotIDs[i] = a.ID
+	}
+	if want := []string{"r1", "u1", "r2", "m2"}; !reflect.DeepEqual(gotIDs, want) {
+		t.Fatalf("nested Backtrace selected = %v, want %v", gotIDs, want)
+	}
+
+	// 2. Withdrawing nested checkpoint cp1's backing source fails closed with *WithheldError.
+	if err := s.WithdrawSource(ctx, scope, "src-cp1"); err != nil {
+		t.Fatal(err)
+	}
+	var we *WithheldError
+	if _, err := s.Backtrace(ctx, scope, sess, "c3", 4096); !errors.As(err, &we) || we.Withheld[0].Reason != ReasonWithdrawn {
+		t.Fatalf("withdrawn nested checkpoint must fail closed with *WithheldError(withdrawn), got %v", err)
+	}
+	if err := s.PutSource(ctx, scope, "src-cp1", bCp1); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3. Tampered nested checkpoint cp1 digest fails closed with ErrCheckpointIntegrity.
+	badDigest := make([]byte, 32)
+	if _, err := s.db.Exec(ctx, `INSERT INTO pm_hg_checkpoints
+		(scope, session_id, checkpoint_id, revision, summary_artifact_id, summary_sha256, covered_subgraph_sha256, last_message_ref, frontier_refs)
+		VALUES ($1, $2, 'cp1_tampered', 2, 'cp1_sum', $3, $4, 'r1', $5)`,
+		scope, sess, badDigest, cov1[:], []string{"u1", "r1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Backtrace(ctx, scope, sess, "c3", 4096); !errors.Is(err, ErrCheckpointIntegrity) {
+		t.Fatalf("tampered nested checkpoint must fail closed with ErrCheckpointIntegrity, got %v", err)
+	}
 }

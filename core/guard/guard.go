@@ -1,4 +1,4 @@
-// Package guard implements the deterministic tool-boundary guards of the PledgeMem paper
+// Package guard implements the deterministic tool-boundary guards of the SMASH paper
 // (Section 3.3 and Table 1): checks that run before a write call executes and block it when the
 // memory the call rests on has failed verification.
 //
@@ -162,19 +162,19 @@ const (
 
 // NoticesFor returns one notice per record of W*, in store order. A notice governs every
 // registered non-read tool whose name occurs as a token in the record text, and lists the
-// canonical entities of that text excluding registered tool names. A record naming no such tool
-// governs no tool.
+// canonical entities of that text after masking exact token occurrences of registered tool names.
+// A record naming no non-read tool governs no tool.
 func NoticesFor(s Store, tools map[string]Mode) []Notice {
 	w := Withheld(s)
 	valid := validity(s)
 	names := make([]string, 0, len(tools))
-	toolIdents := make(map[string]bool, len(tools))
+	toolTokens := make([][]rune, 0, len(tools))
 	for t, m := range tools {
 		if m != Read {
 			names = append(names, t)
 		}
-		if c, ok := canonIdent(t); ok {
-			toolIdents[c] = true
+		if lt := pyLower(t); lt != "" {
+			toolTokens = append(toolTokens, []rune(lt))
 		}
 	}
 	sort.Strings(names)
@@ -195,12 +195,9 @@ func NoticesFor(s Store, tools map[string]Mode) []Notice {
 		if gov == nil {
 			gov = []string{}
 		}
-		rawEnts := textEntities(r.Text)
-		ents := make([]string, 0, len(rawEnts))
-		for _, e := range rawEnts {
-			if !toolIdents[e] {
-				ents = append(ents, e)
-			}
+		ents := textEntities(maskToolTokens(text, toolTokens))
+		if ents == nil {
+			ents = []string{}
 		}
 		reason := NoticeClosureWithheld
 		if !valid[r.ID] {
@@ -209,6 +206,61 @@ func NoticesFor(s Store, tools map[string]Mode) []Notice {
 		out = append(out, Notice{RecordID: r.ID, Reason: reason, Governs: gov, Entities: ents})
 	}
 	return out
+}
+
+func maskToolTokens(text string, toolTokens [][]rune) string {
+	if len(toolTokens) == 0 || text == "" {
+		return text
+	}
+	rs := []rune(text)
+	masked := make([]bool, len(rs))
+	for _, pat := range toolTokens {
+		n := len(pat)
+		if n == 0 || n > len(rs) {
+			continue
+		}
+		for i := 0; i <= len(rs)-n; i++ {
+			if rs[i] != pat[0] {
+				continue
+			}
+			before := i == 0 || !boundary(rs[i-1])
+			after := i+n == len(rs) || !boundary(rs[i+n])
+			if !before || !after {
+				continue
+			}
+			match := true
+			for j := 1; j < n; j++ {
+				if rs[i+j] != pat[j] {
+					match = false
+					break
+				}
+			}
+			if match {
+				for j := 0; j < n; j++ {
+					masked[i+j] = true
+				}
+			}
+		}
+	}
+	changed := false
+	for _, m := range masked {
+		if m {
+			changed = true
+			break
+		}
+	}
+	if !changed {
+		return text
+	}
+	out := make([]rune, len(rs))
+	for i, r := range rs {
+		if masked[i] {
+			out[i] = ' '
+		} else {
+			out[i] = r
+		}
+	}
+	return string(out)
 }
 
 // fenceTriggers returns fenced:<record_id> for every notice that governs the call's tool and

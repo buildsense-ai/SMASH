@@ -55,6 +55,10 @@ jobs:
           python3 -I experiments/cl-bench/test_cl_remedy.py
           python3 -m unittest experiments/appworld-stage2/test_glm_cross_family.py
           python3 -m unittest discover -s paper/reproducibility -p "test_per_item_recompute.py"
+          python3 -m unittest experiments/longmemeval-unified/test_lme_unified.py
+          python3 -m unittest experiments/longmemeval-m/test_lme_m.py
+          python3 -m unittest experiments/locomo-plus-unified/test_lp_unified.py
+          python3 -m unittest experiments/locomo-unified/test_locomo_unified.py
       - name: documentation links, GFM rendering & EN/ZH parity
         run: |
           python3 -I - <<'PY'
@@ -136,8 +140,28 @@ jobs:
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: zero sorry / custom axiom gate
         run: |
-          ! grep -rnE '\b(sorry|admit|axiom)\b' formal/SmashFormal formal/SmashFormal.lean formal/Tests.lean formal/LeanGuardCli.lean
-      - name: lake build & test (36 theorems + axiom audit)
+          python3 -I - <<'PY'
+          import pathlib, re, sys
+          files = sorted(pathlib.Path('formal/SmashFormal').glob('*.lean')) + [
+              pathlib.Path(p) for p in (
+                  'formal/SmashFormal.lean',
+                  'formal/Tests.lean',
+                  'formal/LeanGuardCli.lean',
+                  'formal/LeanClosureCli.lean',
+              )
+          ]
+          bad = []
+          for p in files:
+              txt = re.sub(r'/-.*?-/', '', p.read_text(encoding='utf-8'), flags=re.S)
+              for idx, line in enumerate(txt.splitlines(), 1):
+                  code = line.split('--', 1)[0]
+                  if re.search(r'\b(sorry|admit|axiom)\b', code):
+                      bad.append(f'{p}:{idx}: {line.strip()}')
+          if bad:
+              sys.exit('\n'.join(bad))
+          print(f'OK: 0 sorry/admit/axiom across {len(files)} Lean files')
+          PY
+      - name: lake build & test (38 theorems + axiom audit)
         working-directory: formal
         run: lake build && lake test
       - name: Go vs Lean differential parity (3,240 archived v13 checks)

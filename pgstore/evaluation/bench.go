@@ -19,6 +19,9 @@ type Latency struct {
 }
 
 func summarise(d []time.Duration) Latency {
+	if len(d) == 0 {
+		return Latency{}
+	}
 	ms := make([]float64, len(d))
 	for i, x := range d {
 		ms[i] = float64(x.Microseconds()) / 1000
