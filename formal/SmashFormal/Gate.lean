@@ -118,14 +118,35 @@ def closureHealthy (snap : Snapshot) (e : Anchor) (b : Budgets) : Bool :=
   | .ok _ => true
   | _     => false
 
-/-- Withheld set predicate `c ∈ W*_T(sigma)` (Invariant 2c):
+/-- Withheld set predicate `c ∈ W^\uparrow_T(sigma)` for cross-track candidate gating (Invariant 2c):
     `c` backs at least one active head entry whose required-disclosure closure fails staging,
     budget, or provenance re-proof.
-    Note: this is the *own-closure* set (`W_up`: entries `e` with `Cl({e})` failing). It is not
-    the task guard's `withheldSet` (`SmashFormal/Guard.lean`, `core/guard` `Withheld`), which is
-    the union of every failing closure (`W_union`). `W_up ⊆ W_union`; no bridging theorem yet. -/
+    Note: this is the *own-closure* set (`W^\uparrow_T`, defined at entry level by `inWithheldUp`),
+    distinct from the task guard's failing-closure union `W*_T` (`inWithheldUnion` below and
+    `SmashFormal.Guard.withheldSet`). The two-set inclusion `W^\uparrow_T ⊆ W*_T` and strict
+    proper inclusion `W^\uparrow_T ⊊ W*_T` on shared prerequisites are mechanized in
+    `withheldUp_subset_withheldUnion` and `withheldUp_strict_subset_withheldUnion`. -/
 def inWithheldStar (snap : Snapshot) (b : Budgets) (c : Candidate) : Prop :=
   ∃ e ∈ citingEntries snap c, closureHealthy snap e b = false
+
+/-- Entry-level upward invalidation set `W^\uparrow_T`:
+    stored entries `u ∈ snap.entries` whose own required-disclosure closure `readClosure snap [u] b`
+    fails staging, budget, or provenance verification (`closureHealthy snap u b = false`). -/
+def inWithheldUp (snap : Snapshot) (b : Budgets) (u : Anchor) : Prop :=
+  (∃ se ∈ snap.entries, se.anchor = u) ∧ closureHealthy snap u b = false
+
+/-- Entry-level failing-closure union `W*_T` (matching `Guard.withheldSet`):
+    anchors lying inside `Cl_T({e})` for at least one entry `e ∈ W^\uparrow_T`. -/
+def inWithheldUnion (snap : Snapshot) (b : Budgets) (u : Anchor) : Prop :=
+  ∃ e : Anchor, inWithheldUp snap b e ∧ InClosureNodes snap [e] u
+
+/-- **Two-Set Inclusion (`withheldUp_subset_withheldUnion`)**:
+    For every snapshot `snap`, budget `b`, and anchor `u`,
+    `W^\uparrow_T ⊆ W^*_T`: every entry whose own closure fails lies inside the failing-closure union. -/
+theorem withheldUp_subset_withheldUnion (snap : Snapshot) (b : Budgets) (u : Anchor)
+    (hu : inWithheldUp snap b u) :
+    inWithheldUnion snap b u :=
+  ⟨u, hu, InClosureNodes.seed (List.mem_singleton.mpr rfl)⟩
 
 /-- Error returned when gate caps (`MaxCandidates` or `MaxEntries`) are exceeded; caller admits nothing. -/
 inductive GateError where
@@ -312,5 +333,66 @@ theorem rowLevel_leaks_while_closureAware_blocks :
     gateEval mkGateSnapshot [{ projectionId := "p_ok" }, { projectionId := "p_unrel" }]
       .closureAware defaultGateLimits = .ok [false, true] := by
   decide
+
+/-! ## 5. Two-Set Strict Separation Fixture (`W^\uparrow_T ⊊ W^*_T` on Shared Prerequisites) -/
+
+def sharedRuleAnchor : Anchor := { doc := "d_bad", rev := 1, eid := "e_rule" }
+def sharedPrereqAnchor : Anchor := { doc := "d_ok", rev := 1, eid := "e_prereq" }
+
+/-- Minimal 2-entry snapshot demonstrating strict separation `W^\uparrow_T ⊊ W^*_T`:
+    active rule `e_rule` (`d_bad@1`, drifted source `s_bad`) requires intact prerequisite
+    `e_prereq` (`d_ok@1`, valid source `s_ok`). -/
+def mkSharedPrereqSnapshot : Snapshot :=
+  { sources :=
+      [ { sourceId := "s_bad", content := "tampered-bad-bytes" }
+      , { sourceId := "s_ok", content := "valid-prereq-bytes" }
+      ]
+  , projections :=
+      [ { projectionId := "p_rule", sourceId := "s_bad", sliceText := "rule-slice", digest := "H:rule-slice" }
+      , { projectionId := "p_prereq", sourceId := "s_ok", sliceText := "valid-prereq", digest := "H:valid-prereq" }
+      ]
+  , manifests :=
+      [ { doc := "d_bad", rev := 1, projectionId := "p_rule" }
+      , { doc := "d_ok", rev := 1, projectionId := "p_prereq" }
+      ]
+  , heads :=
+      [ { doc := "d_bad", headRev := 1 }
+      , { doc := "d_ok", headRev := 1 }
+      ]
+  , entries :=
+      [ { anchor := sharedRuleAnchor, bodyBytes := 60, status := .active }
+      , { anchor := sharedPrereqAnchor, bodyBytes := 40, status := .active }
+      ]
+  , links :=
+      [ { kind := .requires, src := sharedRuleAnchor, dst := sharedPrereqAnchor } ]
+  , hashFn := fun s => "H:" ++ s
+  }
+
+/-- **Constructive Strict Separation (`withheldUp_strict_subset_withheldUnion`)**:
+    On `mkSharedPrereqSnapshot`, the shared prerequisite `e_prereq` is live and active,
+    individually healthy (`¬ inWithheldUp`, hence readable & gate-admitted outside `W^\uparrow_T`),
+    yet belongs to the failing-closure union `W^*_T` (`inWithheldUnion`) via faulted `e_rule`,
+    establishing `W^\uparrow_T ⊊ W^*_T`. -/
+theorem withheldUp_strict_subset_withheldUnion :
+    entryLiveActive mkSharedPrereqSnapshot sharedPrereqAnchor = true ∧
+    ¬ inWithheldUp mkSharedPrereqSnapshot defaultTestBudgets sharedPrereqAnchor ∧
+    inWithheldUnion mkSharedPrereqSnapshot defaultTestBudgets sharedPrereqAnchor := by
+  refine ⟨?_, ?_, ?_⟩
+  · decide
+  · intro hUp
+    have hHealthy : closureHealthy mkSharedPrereqSnapshot sharedPrereqAnchor defaultTestBudgets = true := by
+      decide
+    rw [hUp.2] at hHealthy
+    nomatch hHealthy
+  · refine ⟨sharedRuleAnchor, ⟨⟨{ anchor := sharedRuleAnchor, bodyBytes := 60, status := .active }, ?_, ?_⟩, ?_⟩, ?_⟩
+    · simp [mkSharedPrereqSnapshot]
+    · rfl
+    · decide
+    · let edgeReq : Edge := { kind := .requires, src := sharedRuleAnchor, dst := sharedPrereqAnchor }
+      have hSeed : InClosureNodes mkSharedPrereqSnapshot [sharedRuleAnchor] sharedRuleAnchor :=
+        InClosureNodes.seed (List.mem_singleton.mpr rfl)
+      have hEdge : edgeReq ∈ incidentDisclosureEdges mkSharedPrereqSnapshot sharedRuleAnchor := by
+        decide
+      exact InClosureNodes.edgeDst hSeed hEdge
 
 end SmashFormal.Gate

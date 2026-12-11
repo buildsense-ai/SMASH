@@ -25,11 +25,12 @@ const (
 
 // HGArtifact is one vertex v in V_E.
 type HGArtifact struct {
-	ID       string   `json:"id"`
-	Kind     HGKind   `json:"kind"`
-	Step     int      `json:"step"`
-	Body     string   `json:"body"`
-	Entities []string `json:"entities,omitempty"`
+	ID           string   `json:"id"`
+	Kind         HGKind   `json:"kind"`
+	Step         int      `json:"step"`
+	Body         string   `json:"body"`
+	Entities     []string `json:"entities,omitempty"`
+	ProjectionID string   `json:"projection_id,omitempty"`
 }
 
 // FnEdge is a paired function edge (c -> r_c) in F_E.
@@ -79,9 +80,13 @@ func (s *Store) PutArtifact(ctx context.Context, scope, session string, a HGArti
 		return errors.New("pgstore: empty session or artifact id")
 	}
 	ents := normalizeEntities(a.Entities)
-	_, err := s.db.Exec(ctx, `INSERT INTO pm_hg_artifacts (scope, session_id, artifact_id, kind, step_idx, body, entities)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		scope, session, a.ID, string(a.Kind), a.Step, a.Body, ents)
+	var projID any
+	if a.ProjectionID != "" {
+		projID = a.ProjectionID
+	}
+	_, err := s.db.Exec(ctx, `INSERT INTO pm_hg_artifacts (scope, session_id, artifact_id, kind, step_idx, body, entities, projection_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		scope, session, a.ID, string(a.Kind), a.Step, a.Body, ents, projID)
 	return err
 }
 
@@ -185,242 +190,418 @@ func (s *Store) Backtrace(ctx context.Context, scope, session, outputArtifactID 
 	}
 	var res BacktraceResult
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		// Resolve outputArtifactID: if it is a tool_return paired to a call c, find the edge producing c.
-		seedArtifact := outputArtifactID
-		var pairedCall string
-		err := tx.QueryRow(ctx, `SELECT call_id FROM pm_hg_fn_edges WHERE scope = $1 AND session_id = $2 AND return_id = $3`,
-			scope, session, outputArtifactID).Scan(&pairedCall)
-		if err == nil && pairedCall != "" {
-			seedArtifact = pairedCall
-		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-
-		var edgeID string
-		if err := tx.QueryRow(ctx, `SELECT edge_id FROM pm_hg_out WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
-			scope, session, seedArtifact).Scan(&edgeID); err != nil {
-			return fmt.Errorf("pgstore: producing hyperedge for %s: %w", seedArtifact, err)
-		}
-
-		// Collect target entities from outputArtifactID and seedArtifact.
-		targetEnts := map[string]bool{}
-		entRows, err := tx.Query(ctx, `SELECT entities FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2 AND artifact_id = ANY($3)`,
-			scope, session, []string{outputArtifactID, seedArtifact})
-		if err != nil {
-			return err
-		}
-		for entRows.Next() {
-			var es []string
-			if err := entRows.Scan(&es); err != nil {
-				entRows.Close()
-				return err
-			}
-			for _, e := range es {
-				targetEnts[strings.ToLower(strings.TrimSpace(e))] = true
-			}
-		}
-		entRows.Close()
-		if err := entRows.Err(); err != nil {
-			return err
-		}
-
-		// Signal 2: compute excluded parallel siblings in Out(edgeID) and their paired returns.
-		excluded := map[string]bool{outputArtifactID: true, seedArtifact: true}
-		sibRows, err := tx.Query(ctx, `
-			SELECT o.artifact_id, f.return_id
-			FROM pm_hg_out o
-			LEFT JOIN pm_hg_fn_edges f ON f.scope = o.scope AND f.session_id = o.session_id AND f.call_id = o.artifact_id
-			WHERE o.scope = $1 AND o.session_id = $2 AND o.edge_id = $3`, scope, session, edgeID)
-		if err != nil {
-			return err
-		}
-		for sibRows.Next() {
-			var outID string
-			var retID *string
-			if err := sibRows.Scan(&outID, &retID); err != nil {
-				sibRows.Close()
-				return err
-			}
-			excluded[outID] = true
-			if retID != nil {
-				excluded[*retID] = true
-			}
-		}
-		sibRows.Close()
-		if err := sibRows.Err(); err != nil {
-			return err
-		}
-
-		// Signal 3: BFS backward over Vis(edge) + paired FnEdges + checkpoint frontier_refs.
-		visitedArtifacts := map[string]HGArtifact{}
-		visitedEdges := map[string]bool{}
-		edgeQueue := []string{edgeID}
-		visitedEdges[edgeID] = true
-
-		enqueueArtifactProducer := func(aid string) error {
-			// If aid is a tool_return, trace through its paired call_id to the producing hyperedge.
-			lookup := aid
-			var cid string
-			err := tx.QueryRow(ctx, `SELECT call_id FROM pm_hg_fn_edges WHERE scope = $1 AND session_id = $2 AND return_id = $3`,
-				scope, session, aid).Scan(&cid)
-			if err == nil && cid != "" {
-				lookup = cid
-			} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return err
-			}
-			var prodEdge string
-			err = tx.QueryRow(ctx, `SELECT edge_id FROM pm_hg_out WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
-				scope, session, lookup).Scan(&prodEdge)
-			if err == nil && prodEdge != "" && !visitedEdges[prodEdge] {
-				visitedEdges[prodEdge] = true
-				edgeQueue = append(edgeQueue, prodEdge)
-			} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return err
-			}
-			return nil
-		}
-
-		loadArtifact := func(aid string) (HGArtifact, error) {
-			if a, ok := visitedArtifacts[aid]; ok {
-				return a, nil
-			}
-			var a HGArtifact
-			var kind string
-			if err := tx.QueryRow(ctx, `SELECT artifact_id, kind, step_idx, body, entities FROM pm_hg_artifacts
-				WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`, scope, session, aid).
-				Scan(&a.ID, &kind, &a.Step, &a.Body, &a.Entities); err != nil {
-				return HGArtifact{}, err
-			}
-			a.Kind = HGKind(kind)
-			visitedArtifacts[aid] = a
-			return a, nil
-		}
-
-		for len(edgeQueue) > 0 {
-			curEdge := edgeQueue[0]
-			edgeQueue = edgeQueue[1:]
-
-			visRows, err := tx.Query(ctx, `SELECT artifact_id FROM pm_hg_vis WHERE scope = $1 AND session_id = $2 AND edge_id = $3 ORDER BY artifact_id`,
-				scope, session, curEdge)
-			if err != nil {
-				return err
-			}
-			var visIDs []string
-			for visRows.Next() {
-				var vid string
-				if err := visRows.Scan(&vid); err != nil {
-					visRows.Close()
-					return err
-				}
-				visIDs = append(visIDs, vid)
-			}
-			visRows.Close()
-			if err := visRows.Err(); err != nil {
-				return err
-			}
-
-			for _, vid := range visIDs {
-				if excluded[vid] {
-					continue
-				}
-				a, err := loadArtifact(vid)
-				if err != nil {
-					return err
-				}
-				if a.Kind == HGCheckpoint {
-					// Verify checkpoint summary digest and expand last_message_ref + frontier_refs!
-					var sumHash []byte
-					var lastRef string
-					var frontier []string
-					err := tx.QueryRow(ctx, `SELECT summary_sha256, last_message_ref, frontier_refs FROM pm_hg_checkpoints
-						WHERE scope = $1 AND session_id = $2 AND summary_artifact_id = $3
-						ORDER BY revision DESC LIMIT 1`, scope, session, vid).Scan(&sumHash, &lastRef, &frontier)
-					if err != nil {
-						return fmt.Errorf("pgstore: checkpoint metadata for %s: %w", vid, err)
-					}
-					gotHash := sha256.Sum256([]byte(a.Body))
-					if !bytes.Equal(gotHash[:], sumHash) {
-						return ErrCheckpointIntegrity
-					}
-					anchors := append([]string{lastRef}, frontier...)
-					for _, ref := range anchors {
-						if ref == "" || excluded[ref] {
-							continue
-						}
-						if _, err := loadArtifact(ref); err != nil {
-							return err
-						}
-						if err := enqueueArtifactProducer(ref); err != nil {
-							return err
-						}
-					}
-				} else {
-					if err := enqueueArtifactProducer(vid); err != nil {
-						return err
-					}
-				}
-			}
-		}
-
-		// Signal 1: select visible tool_return and message artifacts (excluding checkpoints and parallel siblings),
-		// ranked by (shared entity count DESC, tool_return before message, step_idx DESC, id ASC).
-		type scored struct {
-			art     HGArtifact
-			overlap int
-			isRet   int
-		}
-		var cands []scored
-		for id, a := range visitedArtifacts {
-			if excluded[id] || (a.Kind != HGToolReturn && a.Kind != HGMessage) {
-				continue
-			}
-			ov := 0
-			for _, e := range a.Entities {
-				if targetEnts[strings.ToLower(strings.TrimSpace(e))] {
-					ov++
-				}
-			}
-			isRet := 0
-			if a.Kind == HGToolReturn {
-				isRet = 1
-			}
-			cands = append(cands, scored{art: a, overlap: ov, isRet: isRet})
-		}
-		sort.Slice(cands, func(i, j int) bool {
-			if cands[i].overlap != cands[j].overlap {
-				return cands[i].overlap > cands[j].overlap
-			}
-			if cands[i].isRet != cands[j].isRet {
-				return cands[i].isRet > cands[j].isRet
-			}
-			if cands[i].art.Step != cands[j].art.Step {
-				return cands[i].art.Step > cands[j].art.Step
-			}
-			return cands[i].art.ID < cands[j].art.ID
-		})
-
-		used := 0
-		var sel []HGArtifact
-		for _, c := range cands {
-			cost := len(c.art.Body)
-			if used+cost > byteBudget {
-				continue
-			}
-			sel = append(sel, c.art)
-			used += cost
-		}
-		res = BacktraceResult{
-			OutputArtifactID: outputArtifactID,
-			ProducingEdgeID:  edgeID,
-			Selected:         sel,
-			TotalBytes:       used,
-		}
-		return nil
+		var err error
+		res, err = backtraceTx(ctx, tx, scope, session, outputArtifactID, byteBudget, nil)
+		return err
 	})
 	if err != nil {
 		return BacktraceResult{}, err
 	}
 	return res, nil
+}
+
+// BacktraceFromEntry implements the end-to-end three-layer bridge (D -> E -> M_0):
+//   1. Inside one read-only REPEATABLE READ snapshot, verify entry's mandatory-disclosure closure
+//      succeeds within lim.Closure (failing closed with *WithheldError or ErrBudget otherwise).
+//   2. Resolve entry's backing projection IDs (from pm_entry_manifest when present, else pm_manifest).
+//   3. Locate produced outputs (pm_hg_out) and paired tool returns (pm_hg_fn_edges) anchored to
+//      those projections, ordered by (session_id, step_idx, artifact_id).
+//   4. Backtrace from each located artifact and filter selected M_0-anchored candidates through the
+//      closure-aware cross-track gate (W^up_T) so zero faulted-closure siblings leak across tracks.
+func (s *Store) BacktraceFromEntry(ctx context.Context, scope string, entry Anchor, byteBudget int, lim GateLimits) ([]BacktraceResult, error) {
+	if err := checkScope(scope); err != nil {
+		return nil, err
+	}
+	if entry.Doc == "" || entry.EID == "" || entry.Revision < 1 {
+		return nil, fmt.Errorf("pgstore: entry %s is not pinned", entry)
+	}
+	if byteBudget <= 0 {
+		return nil, errors.New("pgstore: non-positive byte budget")
+	}
+	var results []BacktraceResult
+	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		st, err := stage(ctx, tx, scope, []Anchor{entry}, lim.Closure)
+		if err != nil {
+			return err
+		}
+		var anchors []Anchor
+		for a := range st.nodes {
+			anchors = append(anchors, a)
+		}
+		sort.Slice(anchors, func(i, j int) bool { return less(anchors[i], anchors[j]) })
+		if w, err := proveEntries(ctx, tx, scope, anchors); err != nil {
+			return err
+		} else if len(w) > 0 {
+			return &WithheldError{Withheld: w}
+		}
+		if _, err := st.closure([]Anchor{entry}, lim.Closure); err != nil {
+			return err
+		}
+
+		var hasEntryManifest bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pm_entry_manifest WHERE scope = $1 AND doc_id = $2 AND revision = $3)`,
+			scope, entry.Doc, entry.Revision).Scan(&hasEntryManifest); err != nil {
+			return err
+		}
+		var projRows pgx.Rows
+		if hasEntryManifest {
+			projRows, err = tx.Query(ctx, `SELECT projection_id FROM pm_entry_manifest
+				WHERE scope = $1 AND doc_id = $2 AND revision = $3 AND eid = $4
+				ORDER BY projection_id`, scope, entry.Doc, entry.Revision, entry.EID)
+		} else {
+			projRows, err = tx.Query(ctx, `SELECT projection_id FROM pm_manifest
+				WHERE scope = $1 AND doc_id = $2 AND revision = $3
+				ORDER BY projection_id`, scope, entry.Doc, entry.Revision)
+		}
+		if err != nil {
+			return err
+		}
+		var projIDs []string
+		for projRows.Next() {
+			var pid string
+			if err := projRows.Scan(&pid); err != nil {
+				projRows.Close()
+				return err
+			}
+			projIDs = append(projIDs, pid)
+		}
+		projRows.Close()
+		if err := projRows.Err(); err != nil {
+			return err
+		}
+		if len(projIDs) == 0 {
+			return nil
+		}
+
+		artRows, err := tx.Query(ctx, `SELECT DISTINCT a.session_id, a.artifact_id, a.step_idx
+			FROM pm_hg_artifacts a
+			WHERE a.scope = $1
+			  AND a.projection_id = ANY($2)
+			  AND (
+			      EXISTS (SELECT 1 FROM pm_hg_out o WHERE o.scope = a.scope AND o.session_id = a.session_id AND o.artifact_id = a.artifact_id)
+			      OR EXISTS (SELECT 1 FROM pm_hg_fn_edges f WHERE f.scope = a.scope AND f.session_id = a.session_id AND f.return_id = a.artifact_id)
+			  )
+			ORDER BY a.session_id, a.step_idx, a.artifact_id`, scope, projIDs)
+		if err != nil {
+			return err
+		}
+		type targetArt struct {
+			session    string
+			artifactID string
+		}
+		var targets []targetArt
+		for artRows.Next() {
+			var t targetArt
+			var step int
+			if err := artRows.Scan(&t.session, &t.artifactID, &step); err != nil {
+				artRows.Close()
+				return err
+			}
+			targets = append(targets, t)
+		}
+		artRows.Close()
+		if err := artRows.Err(); err != nil {
+			return err
+		}
+
+		memo := map[Anchor]bool{}
+		extraGate := func(a HGArtifact) (bool, error) {
+			return projectionAdmitted(ctx, tx, scope, a.ProjectionID, GateEntryAware, lim, memo)
+		}
+		for _, t := range targets {
+			bt, err := backtraceTx(ctx, tx, scope, t.session, t.artifactID, byteBudget, extraGate)
+			if err != nil {
+				return err
+			}
+			results = append(results, bt)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+func backtraceTx(ctx context.Context, tx pgx.Tx, scope, session, outputArtifactID string, byteBudget int, extraGate func(HGArtifact) (bool, error)) (BacktraceResult, error) {
+	// Resolve outputArtifactID: if it is a tool_return paired to a call c, find the edge producing c.
+	seedArtifact := outputArtifactID
+	var pairedCall string
+	err := tx.QueryRow(ctx, `SELECT call_id FROM pm_hg_fn_edges WHERE scope = $1 AND session_id = $2 AND return_id = $3`,
+		scope, session, outputArtifactID).Scan(&pairedCall)
+	if err == nil && pairedCall != "" {
+		seedArtifact = pairedCall
+	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return BacktraceResult{}, err
+	}
+
+	var edgeID string
+	if err := tx.QueryRow(ctx, `SELECT edge_id FROM pm_hg_out WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
+		scope, session, seedArtifact).Scan(&edgeID); err != nil {
+		return BacktraceResult{}, fmt.Errorf("pgstore: producing hyperedge for %s: %w", seedArtifact, err)
+	}
+
+	projReasons := map[string]string{}
+	projVisible := func(projID string) (bool, string, error) {
+		if projID == "" {
+			return true, "", nil
+		}
+		if r, ok := projReasons[projID]; ok {
+			return r == "", r, nil
+		}
+		var reason *string
+		if err := tx.QueryRow(ctx, `SELECT pm_projection_reason($1, $2)`, scope, projID).Scan(&reason); err != nil {
+			return false, "", err
+		}
+		r := ""
+		if reason != nil {
+			r = *reason
+		}
+		projReasons[projID] = r
+		return r == "", r, nil
+	}
+
+	visitedArtifacts := map[string]HGArtifact{}
+	loadArtifact := func(aid string) (HGArtifact, error) {
+		if a, ok := visitedArtifacts[aid]; ok {
+			return a, nil
+		}
+		var a HGArtifact
+		var kind string
+		if err := tx.QueryRow(ctx, `SELECT artifact_id, kind, step_idx, body, entities, COALESCE(projection_id, '') FROM pm_hg_artifacts
+			WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`, scope, session, aid).
+			Scan(&a.ID, &kind, &a.Step, &a.Body, &a.Entities, &a.ProjectionID); err != nil {
+			return HGArtifact{}, err
+		}
+		a.Kind = HGKind(kind)
+		if a.Kind == HGCheckpoint && a.ProjectionID != "" {
+			ok, reason, err := projVisible(a.ProjectionID)
+			if err != nil {
+				return HGArtifact{}, err
+			}
+			if !ok {
+				return HGArtifact{}, &WithheldError{Withheld: []Withheld{{Doc: session, Revision: 1, EID: a.ID, Reason: reason}}}
+			}
+		}
+		visitedArtifacts[aid] = a
+		return a, nil
+	}
+
+	// Verify seed output artifact (and paired call if distinct) against Visible_T and collect target entities.
+	targetEnts := map[string]bool{}
+	seedIDs := []string{outputArtifactID}
+	if seedArtifact != outputArtifactID {
+		seedIDs = append(seedIDs, seedArtifact)
+	}
+	for _, sid := range seedIDs {
+		a, err := loadArtifact(sid)
+		if err != nil {
+			return BacktraceResult{}, err
+		}
+		if a.ProjectionID != "" {
+			ok, reason, err := projVisible(a.ProjectionID)
+			if err != nil {
+				return BacktraceResult{}, err
+			}
+			if !ok {
+				return BacktraceResult{}, &WithheldError{Withheld: []Withheld{{Doc: session, Revision: 1, EID: a.ID, Reason: reason}}}
+			}
+		}
+		for _, e := range a.Entities {
+			targetEnts[strings.ToLower(strings.TrimSpace(e))] = true
+		}
+	}
+
+	// Signal 2: compute excluded parallel siblings in Out(edgeID) and their paired returns.
+	excluded := map[string]bool{outputArtifactID: true, seedArtifact: true}
+	sibRows, err := tx.Query(ctx, `
+		SELECT o.artifact_id, f.return_id
+		FROM pm_hg_out o
+		LEFT JOIN pm_hg_fn_edges f ON f.scope = o.scope AND f.session_id = o.session_id AND f.call_id = o.artifact_id
+		WHERE o.scope = $1 AND o.session_id = $2 AND o.edge_id = $3`, scope, session, edgeID)
+	if err != nil {
+		return BacktraceResult{}, err
+	}
+	for sibRows.Next() {
+		var outID string
+		var retID *string
+		if err := sibRows.Scan(&outID, &retID); err != nil {
+			sibRows.Close()
+			return BacktraceResult{}, err
+		}
+		excluded[outID] = true
+		if retID != nil {
+			excluded[*retID] = true
+		}
+	}
+	sibRows.Close()
+	if err := sibRows.Err(); err != nil {
+		return BacktraceResult{}, err
+	}
+
+	// Signal 3: BFS backward over Vis(edge) + paired FnEdges + checkpoint frontier_refs.
+	visitedEdges := map[string]bool{}
+	edgeQueue := []string{edgeID}
+	visitedEdges[edgeID] = true
+
+	enqueueArtifactProducer := func(aid string) error {
+		lookup := aid
+		var cid string
+		err := tx.QueryRow(ctx, `SELECT call_id FROM pm_hg_fn_edges WHERE scope = $1 AND session_id = $2 AND return_id = $3`,
+			scope, session, aid).Scan(&cid)
+		if err == nil && cid != "" {
+			lookup = cid
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		var prodEdge string
+		err = tx.QueryRow(ctx, `SELECT edge_id FROM pm_hg_out WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
+			scope, session, lookup).Scan(&prodEdge)
+		if err == nil && prodEdge != "" && !visitedEdges[prodEdge] {
+			visitedEdges[prodEdge] = true
+			edgeQueue = append(edgeQueue, prodEdge)
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		return nil
+	}
+
+	for len(edgeQueue) > 0 {
+		curEdge := edgeQueue[0]
+		edgeQueue = edgeQueue[1:]
+
+		visRows, err := tx.Query(ctx, `SELECT artifact_id FROM pm_hg_vis WHERE scope = $1 AND session_id = $2 AND edge_id = $3 ORDER BY artifact_id`,
+			scope, session, curEdge)
+		if err != nil {
+			return BacktraceResult{}, err
+		}
+		var visIDs []string
+		for visRows.Next() {
+			var vid string
+			if err := visRows.Scan(&vid); err != nil {
+				visRows.Close()
+				return BacktraceResult{}, err
+			}
+			visIDs = append(visIDs, vid)
+		}
+		visRows.Close()
+		if err := visRows.Err(); err != nil {
+			return BacktraceResult{}, err
+		}
+
+		for _, vid := range visIDs {
+			if excluded[vid] {
+				continue
+			}
+			a, err := loadArtifact(vid)
+			if err != nil {
+				return BacktraceResult{}, err
+			}
+			if a.Kind == HGCheckpoint {
+				var sumHash []byte
+				var lastRef string
+				var frontier []string
+				err := tx.QueryRow(ctx, `SELECT summary_sha256, last_message_ref, frontier_refs FROM pm_hg_checkpoints
+					WHERE scope = $1 AND session_id = $2 AND summary_artifact_id = $3
+					ORDER BY revision DESC LIMIT 1`, scope, session, vid).Scan(&sumHash, &lastRef, &frontier)
+				if err != nil {
+					return BacktraceResult{}, fmt.Errorf("pgstore: checkpoint metadata for %s: %w", vid, err)
+				}
+				gotHash := sha256.Sum256([]byte(a.Body))
+				if !bytes.Equal(gotHash[:], sumHash) {
+					return BacktraceResult{}, ErrCheckpointIntegrity
+				}
+				anchors := append([]string{lastRef}, frontier...)
+				for _, ref := range anchors {
+					if ref == "" || excluded[ref] {
+						continue
+					}
+					if _, err := loadArtifact(ref); err != nil {
+						return BacktraceResult{}, err
+					}
+					if err := enqueueArtifactProducer(ref); err != nil {
+						return BacktraceResult{}, err
+					}
+				}
+			} else {
+				if err := enqueueArtifactProducer(vid); err != nil {
+					return BacktraceResult{}, err
+				}
+			}
+		}
+	}
+
+	// Signal 1: select visible tool_return and message artifacts (excluding checkpoints, parallel siblings,
+	// and M_0-anchored candidates failing Visible_T or optional cross-track gate).
+	type scored struct {
+		art     HGArtifact
+		overlap int
+		isRet   int
+	}
+	var cands []scored
+	for id, a := range visitedArtifacts {
+		if excluded[id] || (a.Kind != HGToolReturn && a.Kind != HGMessage) {
+			continue
+		}
+		if a.ProjectionID != "" {
+			ok, _, err := projVisible(a.ProjectionID)
+			if err != nil {
+				return BacktraceResult{}, err
+			}
+			if !ok {
+				continue
+			}
+			if extraGate != nil {
+				admitted, err := extraGate(a)
+				if err != nil {
+					return BacktraceResult{}, err
+				}
+				if !admitted {
+					continue
+				}
+			}
+		}
+		ov := 0
+		for _, e := range a.Entities {
+			if targetEnts[strings.ToLower(strings.TrimSpace(e))] {
+				ov++
+			}
+		}
+		isRet := 0
+		if a.Kind == HGToolReturn {
+			isRet = 1
+		}
+		cands = append(cands, scored{art: a, overlap: ov, isRet: isRet})
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].overlap != cands[j].overlap {
+			return cands[i].overlap > cands[j].overlap
+		}
+		if cands[i].isRet != cands[j].isRet {
+			return cands[i].isRet > cands[j].isRet
+		}
+		if cands[i].art.Step != cands[j].art.Step {
+			return cands[i].art.Step > cands[j].art.Step
+		}
+		return cands[i].art.ID < cands[j].art.ID
+	})
+
+	used := 0
+	var sel []HGArtifact
+	for _, c := range cands {
+		cost := len(c.art.Body)
+		if used+cost > byteBudget {
+			continue
+		}
+		sel = append(sel, c.art)
+		used += cost
+	}
+	return BacktraceResult{
+		OutputArtifactID: outputArtifactID,
+		ProducingEdgeID:  edgeID,
+		Selected:         sel,
+		TotalBytes:       used,
+	}, nil
 }
 
 func normalizeEntities(in []string) []string {

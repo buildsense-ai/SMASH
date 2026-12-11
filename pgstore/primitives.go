@@ -196,6 +196,72 @@ func (s *Store) ScanProjectionsTimeline(ctx context.Context, scope string, fromS
 	return out, nil
 }
 
+type projCursor struct {
+	Seq int64 `json:"s"`
+}
+
+// ProjectionPage is one page of M-layer projection search results. Next is empty on the last page.
+type ProjectionPage struct {
+	Hits []ProjectionHit `json:"hits"`
+	Next string          `json:"next,omitempty"`
+}
+
+// SearchProjectionsFTS returns the next page of M-layer projections whose body matches query as a
+// PostgreSQL websearch query (exact "phrase", OR, and -negation), ordered by seq ASC, at one
+// snapshot. Visible_T (pm_projection_reason IS NULL) is applied strictly before LIMIT (Invariant 2b)
+// using the pm_projections_body_tsv GIN index and domain-separated HMAC keyset cursors.
+func (s *Store) SearchProjectionsFTS(ctx context.Context, scope, query string, limit int, after string) (ProjectionPage, error) {
+	if err := checkScope(scope); err != nil {
+		return ProjectionPage{}, err
+	}
+	if limit < 1 || limit > 1000 {
+		return ProjectionPage{}, fmt.Errorf("pgstore: search limit %d out of range 1..1000", limit)
+	}
+	domain := "proj_fts\x00" + query
+	var pos projCursor
+	if after != "" {
+		if err := s.openToken(scope, domain, after, &pos); err != nil {
+			return ProjectionPage{}, err
+		}
+	}
+	var out ProjectionPage
+	var last projCursor
+	n := 0
+	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body
+			FROM pm_projections p
+			WHERE p.scope = $1
+			  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+			  AND p.seq > $3
+			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
+			ORDER BY p.seq ASC
+			LIMIT $4`, scope, query, pos.Seq, limit+1)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var h ProjectionHit
+			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body); err != nil {
+				return err
+			}
+			n++
+			if len(out.Hits) < limit {
+				out.Hits = append(out.Hits, h)
+				last = projCursor{Seq: h.Seq}
+			}
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return ProjectionPage{}, err
+	}
+	if n > limit && len(out.Hits) > 0 {
+		out.Next = s.sealToken(scope, domain, last)
+	}
+	return out, nil
+}
+
 // headAnchors returns the active entries of current head revisions matching ftsQuery as a
 // websearch query (all active head entries when ftsQuery is empty), in (doc, eid) order, at the
 // transaction's snapshot. It is the shared candidate enumerator of the aggregation primitives.
@@ -237,7 +303,7 @@ func (s *Store) CountRowLevel(ctx context.Context, scope, ftsQuery string) (int,
 		}
 		for _, a := range entries {
 			var reason *string
-			if err := tx.QueryRow(ctx, `SELECT pm_revision_reason($1, $2, $3)`, scope, a.Doc, a.Revision).Scan(&reason); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT pm_entry_reason($1, $2, $3, $4)`, scope, a.Doc, a.Revision, a.EID).Scan(&reason); err != nil {
 				return err
 			}
 			if reason == nil {

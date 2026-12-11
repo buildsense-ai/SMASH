@@ -409,21 +409,15 @@ func stagePolarized(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor
 				return nil, err
 			}
 			// Bind the edge onto u's staged anchor when targeting u's stable EID so closure endpoints stay self-contained.
-			targetAnc := Anchor{Doc: u.Doc, Revision: dstRev, EID: u.EID}
-			if targetAnc == u {
-				steps = append(steps, stepItem{
-					edge:    Edge{Kind: kind, Src: w, Dst: u},
-					nextPol: polModifier,
-					nextAnc: w,
-				})
-			} else {
-				// Even if the head modifier pinned an older revision of u.EID, record w as a modifier of u.
-				steps = append(steps, stepItem{
-					edge:    Edge{Kind: kind, Src: w, Dst: u},
-					nextPol: polModifier,
-					nextAnc: w,
-				})
+			// Record any pinned older dstRev so provenance reproof checks it too.
+			if dstRev != u.Revision {
+				st.extraRevs[revKey{Doc: u.Doc, Rev: dstRev}] = true
 			}
+			steps = append(steps, stepItem{
+				edge:    Edge{Kind: kind, Src: w, Dst: u},
+				nextPol: polModifier,
+				nextAnc: w,
+			})
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -476,15 +470,63 @@ func (s *Store) ReadClosureFrontier(ctx context.Context, scope string, seeds []A
 	return out, nil
 }
 
+// ErrSupersedesCycle is returned when ReadClosureFrontier encounters a cycle in active supersedes links.
+var ErrSupersedesCycle = errors.New("pgstore: supersedes cycle")
+
 func resolveSupersedesFrontier(ctx context.Context, tx pgx.Tx, scope string, seeds []Anchor) ([]Anchor, error) {
 	seen := map[Anchor]bool{}
 	var frontier []Anchor
 	for _, sd := range seeds {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (
+				SELECT 1 FROM pm_entries WHERE scope = $1 AND doc_id = $2 AND revision = $3 AND eid = $4
+			)`, scope, sd.Doc, sd.Revision, sd.EID).Scan(&exists); err != nil {
+			return nil, err
+		}
+		if !exists {
+			return nil, &WithheldError{Withheld: []Withheld{{Doc: sd.Doc, Revision: sd.Revision, EID: sd.EID, Reason: ReasonMissing}}}
+		}
 		rows, err := tx.Query(ctx, `
-			WITH RECURSIVE sup(doc_id, revision, eid, depth) AS (
-				SELECT $2::text, $3::int, $4::text, 0
+			WITH RECURSIVE
+			sup_cand(doc_id, revision, eid) AS (
+				SELECT $2::text, $3::int, $4::text
 				UNION
-				SELECT l.doc_id, l.revision, l.src_eid, s.depth + 1
+				SELECT l.doc_id, l.revision, l.src_eid
+				FROM sup_cand s
+				JOIN pm_links l
+				  ON l.scope = $1
+				 AND l.kind = 'supersedes'
+				 AND l.dst_doc = s.doc_id
+				 AND l.dst_revision = s.revision
+				 AND l.dst_eid = s.eid
+				JOIN pm_entries e
+				  ON e.scope = l.scope AND e.doc_id = l.doc_id AND e.revision = l.revision AND e.eid = l.src_eid AND e.status = 'active'
+				JOIN pm_documents d
+				  ON d.scope = l.scope AND d.doc_id = l.doc_id
+				WHERE d.head_revision = l.revision OR l.doc_id = s.doc_id
+			),
+			valid_same_doc(doc_id, revision, eid) AS (
+				SELECT c.doc_id, c.revision, c.eid
+				FROM sup_cand c
+				JOIN pm_documents d
+				  ON d.scope = $1 AND d.doc_id = c.doc_id AND d.head_revision = c.revision
+				UNION
+				SELECT l.dst_doc, l.dst_revision, l.dst_eid
+				FROM valid_same_doc v
+				JOIN pm_links l
+				  ON l.scope = $1
+				 AND l.doc_id = v.doc_id
+				 AND l.revision = v.revision
+				 AND l.src_eid = v.eid
+				 AND l.kind = 'supersedes'
+				 AND l.dst_doc = l.doc_id
+				JOIN sup_cand c
+				  ON c.doc_id = l.dst_doc AND c.revision = l.dst_revision AND c.eid = l.dst_eid
+			),
+			sup(doc_id, revision, eid) AS (
+				SELECT $2::text, $3::int, $4::text
+				UNION
+				SELECT l.doc_id, l.revision, l.src_eid
 				FROM sup s
 				JOIN pm_links l
 				  ON l.scope = $1
@@ -494,7 +536,13 @@ func resolveSupersedesFrontier(ctx context.Context, tx pgx.Tx, scope string, see
 				 AND l.dst_eid = s.eid
 				JOIN pm_entries e
 				  ON e.scope = l.scope AND e.doc_id = l.doc_id AND e.revision = l.revision AND e.eid = l.src_eid AND e.status = 'active'
-				WHERE s.depth < 4096
+				JOIN pm_documents d
+				  ON d.scope = l.scope AND d.doc_id = l.doc_id
+				WHERE d.head_revision = l.revision
+				   OR (l.doc_id = s.doc_id AND EXISTS (
+				       SELECT 1 FROM valid_same_doc v
+				       WHERE v.doc_id = l.doc_id AND v.revision = l.revision AND v.eid = l.src_eid
+				   ))
 			)
 			SELECT s.doc_id, s.revision, s.eid
 			FROM sup s
@@ -502,22 +550,31 @@ func resolveSupersedesFrontier(ctx context.Context, tx pgx.Tx, scope string, see
 				SELECT 1 FROM pm_links l2
 				JOIN pm_entries e2
 				  ON e2.scope = l2.scope AND e2.doc_id = l2.doc_id AND e2.revision = l2.revision AND e2.eid = l2.src_eid AND e2.status = 'active'
+				JOIN pm_documents d2
+				  ON d2.scope = l2.scope AND d2.doc_id = l2.doc_id
 				WHERE l2.scope = $1
 				  AND l2.kind = 'supersedes'
 				  AND l2.dst_doc = s.doc_id
 				  AND l2.dst_revision = s.revision
 				  AND l2.dst_eid = s.eid
+				  AND (d2.head_revision = l2.revision
+				    OR (l2.doc_id = s.doc_id AND EXISTS (
+				        SELECT 1 FROM valid_same_doc v2
+				        WHERE v2.doc_id = l2.doc_id AND v2.revision = l2.revision AND v2.eid = l2.src_eid
+				    )))
 			)
 			ORDER BY 1, 2, 3`, scope, sd.Doc, sd.Revision, sd.EID)
 		if err != nil {
 			return nil, err
 		}
+		seedFrontierCount := 0
 		for rows.Next() {
 			var a Anchor
 			if err := rows.Scan(&a.Doc, &a.Revision, &a.EID); err != nil {
 				rows.Close()
 				return nil, err
 			}
+			seedFrontierCount++
 			if !seen[a] {
 				seen[a] = true
 				frontier = append(frontier, a)
@@ -526,6 +583,9 @@ func resolveSupersedesFrontier(ctx context.Context, tx pgx.Tx, scope string, see
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return nil, err
+		}
+		if seedFrontierCount == 0 {
+			return nil, fmt.Errorf("%w: %s", ErrSupersedesCycle, sd)
 		}
 	}
 	return frontier, nil
@@ -638,16 +698,30 @@ func stageFrontier(ctx context.Context, tx pgx.Tx, scope string, frontierSeeds [
 			return nil, err
 		}
 		for _, e := range local {
-			if err := addEdge(e); err != nil {
+			srcResolved, err := resolveSupersedesFrontier(ctx, tx, scope, []Anchor{e.Src})
+			if err != nil {
 				return nil, err
 			}
-			for _, a := range []Anchor{e.Src, e.Dst} {
-				resolved, err := resolveSupersedesFrontier(ctx, tx, scope, []Anchor{a})
-				if err != nil {
+			dstResolved, err := resolveSupersedesFrontier(ctx, tx, scope, []Anchor{e.Dst})
+			if err != nil {
+				return nil, err
+			}
+			for _, r := range srcResolved {
+				if err := enqueue(r); err != nil {
 					return nil, err
 				}
-				for _, r := range resolved {
-					if err := enqueue(r); err != nil {
+			}
+			for _, r := range dstResolved {
+				if err := enqueue(r); err != nil {
+					return nil, err
+				}
+			}
+			for _, src := range srcResolved {
+				for _, dst := range dstResolved {
+					if src == dst {
+						continue
+					}
+					if err := addEdge(Edge{Kind: e.Kind, Src: src, Dst: dst}); err != nil {
 						return nil, err
 					}
 				}

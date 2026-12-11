@@ -11,7 +11,7 @@
 ```bash
 cd pgstore
 go vet ./...
-PGSTORE_REQUIRE_PG=1 go test ./...          # 21 项数据库集成测试（未安装 PostgreSQL 且未设该变量时自动跳过）
+PGSTORE_REQUIRE_PG=1 go test ./...          # 数据库集成测试（未安装 PostgreSQL 且未设该变量时自动跳过）
 go run ./cmd/pgstore-eval -out eval_report.json
 ```
 
@@ -25,12 +25,12 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | SMASH 论文契约 | PostgreSQL / Go 实现 |
 |---|---|
 | **只追加 $\mathcal{M}_0$ 与 $\mathcal{D}$ 存储**（§2.2 定义 1 & 3） | `schema.sql`：底层源可发生漂移或撤回；投影以 SHA-256 锁定精确字节区间；修订、条目、边与清单通过触发器拒绝 `UPDATE`/`DELETE`。 |
-| **执行超图 $\mathcal{E}$ 与 `Backtrace`**（§2.2 定义 2、§3.2） | `hypergraph.go`（`PutArtifact`、`AppendHyperedge`、`AppendCheckpoint`、`Backtrace`）+ `pm_hg_*` 表：多路超边 $\mathrm{Vis}(m) \to \mathrm{Out}(m)$、配对 $F_{\mathcal{E}}$ 边、SHA-256 压缩检查点、并行兄弟隔离与 `frontier_refs` 跨压缩回溯。 |
+| **执行超图 $\mathcal{E}$ 与 `Backtrace` / `BacktraceFromEntry`**（§2.2 定义 2、§3.2、图 1a） | `hypergraph.go`（支持可选 `ProjectionID` 锚定的 `PutArtifact`、`AppendHyperedge`、`AppendCheckpoint`、`Backtrace`、`BacktraceFromEntry`）+ `pm_hg_*` 表：多路超边 $\mathrm{Vis}(m) \to \mathrm{Out}(m)$、配对 $F_{\mathcal{E}}$ 边、SHA-256 压缩检查点、并行兄弟隔离、$\mathcal{M}_0$ 锚定构件的 $\mathrm{Visible}_T$ 核验，以及经 $W^{\uparrow}_T$ 门控的 $\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0$ 端到端回溯。 |
 | **读时来源核验 $\mathrm{Visible}_T$**（§3.3） | `schema.sql` 中的 `pm_projection_reason`、`pm_revision_reason`：重算每个字节窗口 SHA-256，核验严格深度 `< 16` 的父投影链，超界或撤回即失败关闭。 |
 | **全有或全无依赖闭包 $\mathrm{Cl}_T(S)$**（§2.2 定义 3、§3.3 系统不变量 1） | `closure.go` `ReadClosure`：在只读 `REPEATABLE READ` 事务内沿出向 `requires` 与当前头入向 `corrects`/`supplements` 执行有界去重 BFS，随后单条 SQL 批量重证清单并集；要么返回完整闭包，要么返回零残缺节点错误。 |
 | **多种子部分扣留交付**（§3.3、附录 A） | `closure.go` `ReadDelivery`：将故障种子的闭包整组扣留（仅返回标识符与封闭原因码），同时完整交付健康种子的闭包并集。 |
 | **跨轨披露门控 $W^{\uparrow}_T$**（§3.3） | `gate.go` `Gate`：次级通道候选仅在自身满足 $\mathrm{Visible}_T$ 且不支撑任何处于 $W^{\uparrow}_T$ 中的活跃头条目时放行（`GateRowLevel` 为单行消融对照；`GateEntryAware` 细化至条目级清单）。 |
-| **零向量 FTS 与 `LIMIT` 前置过滤**（§3.2、附录 A） | `search.go` `Search` 与 `primitives.go` `SearchFTS`：基于 GIN `tsvector` 与 `websearch_to_tsquery`（精确 `"短语"`、`OR`、`-否定`），在 `LIMIT` 之前强制执行 $\mathrm{Visible}_T$，游标采用域分离 HMAC 认证（`FilterAfterLimit` 为消融对照）。 |
+| **零向量 FTS 与 `LIMIT` 前置过滤**（§3.2、附录 A） | `search.go` `Search`、`primitives.go` `SearchFTS`（$\mathcal{D}$ 层）与 `SearchProjectionsFTS`（$\mathcal{M}_0$ 层）：基于 GIN `tsvector` 与 `websearch_to_tsquery`（精确 `"短语"`、`OR`、`-否定`），在 `LIMIT` 之前强制执行 $\mathrm{Visible}_T$，游标采用域分离 HMAC 认证（`FilterAfterLimit` 为消融对照）。 |
 | **单调时间线与范围扫描**（§3.2、附录 A） | `primitives.go` `ScanEntriesRange` 与 `ScanProjectionsTimeline`：基于 `seq bigserial` 的严格单调扫描，在 `ORDER BY seq ASC LIMIT` 之前剔除漂移或撤回记录。 |
 | **闭包感知 SQL 聚合统计**（§3.3、附录 A） | `primitives.go` `CountClosureAware` 与 `GroupCountByDocClosureAware`：在单一快照内仅统计满足 $\mathrm{Visible}_T$ 且位于 $W^{\uparrow}_T$ 之外的活跃头条目（`CountRowLevel` 为泄漏兄弟条目的消融对照）。 |
 | **Lean 证明的结构优化**（§4.4、附录 A 表 8） | `optimizations.go`：`ReadPolarizedClosure`（消除共享修饰节点引发的跨规则传染）、`CommitEntries` / `ReadEntryClosure`（消除同日修订共驻误删）与 `ReadClosureFrontier`（365 天覆盖链压缩至 `< 1 kB` 的 $O(1)$ 活跃前沿）。 |

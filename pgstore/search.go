@@ -122,24 +122,35 @@ func (s *Store) mac(scope, query string, payload []byte) []byte {
 }
 
 func (s *Store) sealCursor(scope, query string, c cursor) string {
-	payload, _ := json.Marshal(c)
-	return base64.RawURLEncoding.EncodeToString(append(s.mac(scope, query, payload), payload...))
+	return s.sealToken(scope, query, c)
 }
 
 func (s *Store) openCursor(scope, query, tok string) (cursor, error) {
-	raw, err := base64.RawURLEncoding.DecodeString(tok)
-	if err != nil || len(raw) <= sha256.Size {
-		return cursor{}, ErrCursor
-	}
-	tag, payload := raw[:sha256.Size], raw[sha256.Size:]
-	if !hmac.Equal(tag, s.mac(scope, query, payload)) {
-		return cursor{}, ErrCursor
-	}
 	var c cursor
-	if json.Unmarshal(payload, &c) != nil {
-		return cursor{}, ErrCursor
+	if err := s.openToken(scope, query, tok, &c); err != nil {
+		return cursor{}, err
 	}
 	return c, nil
+}
+
+func (s *Store) sealToken(scope, domain string, v any) string {
+	payload, _ := json.Marshal(v)
+	return base64.RawURLEncoding.EncodeToString(append(s.mac(scope, domain, payload), payload...))
+}
+
+func (s *Store) openToken(scope, domain, tok string, dst any) error {
+	raw, err := base64.RawURLEncoding.DecodeString(tok)
+	if err != nil || len(raw) <= sha256.Size {
+		return ErrCursor
+	}
+	tag, payload := raw[:sha256.Size], raw[sha256.Size:]
+	if !hmac.Equal(tag, s.mac(scope, domain, payload)) {
+		return ErrCursor
+	}
+	if json.Unmarshal(payload, dst) != nil {
+		return ErrCursor
+	}
+	return nil
 }
 
 func likeEscape(s string) string {

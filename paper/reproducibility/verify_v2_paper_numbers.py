@@ -693,12 +693,12 @@ def main() -> int:
 
     lean_files = sorted((ROOT / "formal/SmashFormal").glob("*.lean"))
     v.check(
-        "formal_lean4:36_theorems_zero_sorry_and_3way_parity",
+        "formal_lean4:38_theorems_zero_sorry_and_3way_parity",
         {"Hypergraph.lean", "Closure.lean", "Gate.lean", "Guard.lean", "Optimizations.lean", "Primitives.lean"} == {lf.name for lf in lean_files}
         and all(re.search(r"\bsorry\b", lf.read_text(encoding="utf-8")) is None for lf in lean_files)
         and (ROOT / "formal/LeanClosureCli.lean").exists()
         and (ROOT / "formal/verify_closure_parity.py").exists()
-        and all(tok in en_tex and tok in zh_tex for tok in ["36", "3,240/3,240", "520/520", "153", "lean-closure-cli"]),
+        and all(tok in en_tex and tok in zh_tex for tok in ["38", "3,240/3,240", "520/520", "153", "lean-closure-cli"]),
     )
 
     # 6. Section 6 Post-Hoc Boundary-Remedy Ablations (strictly separated from confirmatory primary tables)

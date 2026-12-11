@@ -177,3 +177,192 @@ func TestSupersessionQuotient365DayConstantSize(t *testing.T) {
 		t.Fatal("ReadClosureFrontier must fail closed when maximal frontier revision drifts")
 	}
 }
+
+func TestReadClosureFrontierNoDanglingEdges(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	// prereq@1 is required by root@1, and superseded by prereq@2.
+	doc(t, s, "prereq", []string{"p"}, nil)
+	bPrereq2 := []byte(`{"session":"prereq-r2","turns":[{"role":"tool","text":"v2"}]}`)
+	if err := s.PutSource(ctx, scope, "s-prereq-2", bPrereq2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutProjection(ctx, scope, Projection{ID: "p-prereq-2", Source: "s-prereq-2", End: len(bPrereq2), Body: string(bPrereq2)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "prereq", []Entry{{EID: "p", Body: "prereq v2"}}, []Link{
+		{Src: "p", Kind: Supersedes, Dst: at("prereq", "p")},
+	}, []string{"p-prereq-2"}); err != nil {
+		t.Fatal(err)
+	}
+	doc(t, s, "root", []string{"r"}, []Link{
+		{Src: "r", Kind: Requires, Dst: at("prereq", "p")},
+	})
+
+	// Also add a self-supersession + corrects pair to ensure self-loops are suppressed.
+	doc(t, s, "selfdoc", []string{"s"}, nil)
+	bSelf2 := []byte(`{"session":"self-r2"}`)
+	if err := s.PutSource(ctx, scope, "s-self-2", bSelf2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutProjection(ctx, scope, Projection{ID: "p-self-2", Source: "s-self-2", End: len(bSelf2), Body: string(bSelf2)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "selfdoc", []Entry{{EID: "s", Body: "self v2"}}, []Link{
+		{Src: "s", Kind: Supersedes, Dst: at("selfdoc", "s")},
+		{Src: "s", Kind: Corrects, Dst: at("selfdoc", "s")},
+	}, []string{"p-self-2"}); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("root", "r")}, DefaultBudgets())
+	if err != nil {
+		t.Fatalf("ReadClosureFrontier(root) failed: %v", err)
+	}
+	nodeSet := map[Anchor]bool{}
+	for _, n := range c.Nodes {
+		nodeSet[n.Anchor] = true
+	}
+	wantPrereq2 := Anchor{Doc: "prereq", Revision: 2, EID: "p"}
+	if !nodeSet[at("root", "r")] || !nodeSet[wantPrereq2] || nodeSet[at("prereq", "p")] {
+		t.Fatalf("unexpected frontier nodes: %+v", c.Nodes)
+	}
+	if len(c.Edges) != 1 || c.Edges[0] != (Edge{Kind: Requires, Src: at("root", "r"), Dst: wantPrereq2}) {
+		t.Fatalf("unexpected frontier edges (want retargeted to prereq@2): %+v", c.Edges)
+	}
+	for _, e := range c.Edges {
+		if !nodeSet[e.Src] || !nodeSet[e.Dst] {
+			t.Fatalf("dangling edge %+v not in nodes %+v", e, c.Nodes)
+		}
+	}
+
+	// Self-loop check on selfdoc@1 -> resolves to selfdoc@2 with 0 self-loop edges.
+	sc, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("selfdoc", "s")}, DefaultBudgets())
+	if err != nil {
+		t.Fatalf("ReadClosureFrontier(selfdoc) failed: %v", err)
+	}
+	if len(sc.Nodes) != 1 || sc.Nodes[0].Anchor != (Anchor{Doc: "selfdoc", Revision: 2, EID: "s"}) || len(sc.Edges) != 0 {
+		t.Fatalf("selfdoc frontier = %+v, want single node @2 and 0 edges", sc)
+	}
+
+	// If prereq@2 drifts, ReadClosureFrontier(root@1) must fail closed.
+	drift(t, s, "prereq-2", bPrereq2)
+	if _, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("root", "r")}, DefaultBudgets()); err == nil {
+		t.Fatal("ReadClosureFrontier must fail closed when retargeted frontier node drifts")
+	}
+}
+
+func TestReadClosureFrontierSupersedesCycleFailsClosed(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	// Commit A@1 and B@1 with mutual supersedes cycle (A@1 supersedes B@1, B@1 supersedes A@1).
+	for _, name := range []string{"cycA", "cycB"} {
+		body := []byte(`{"session":"` + name + `"}`)
+		if err := s.PutSource(ctx, scope, "s-"+name, body); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PutProjection(ctx, scope, Projection{ID: "p-" + name, Source: "s-" + name, End: len(body), Body: string(body)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Commit(ctx, scope, "cycA", []Entry{{EID: "e", Body: "A"}}, []Link{
+		{Src: "e", Kind: Supersedes, Dst: at("cycB", "e")},
+	}, []string{"p-cycA"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "cycB", []Entry{{EID: "e", Body: "B"}}, []Link{
+		{Src: "e", Kind: Supersedes, Dst: at("cycA", "e")},
+	}, []string{"p-cycB"}); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("cycA", "e")}, DefaultBudgets())
+	if err == nil {
+		t.Fatalf("ReadClosureFrontier on supersedes cycle must fail closed, got %+v, nil", c)
+	}
+	if len(c.Nodes) != 0 || len(c.Edges) != 0 {
+		t.Fatalf("failed ReadClosureFrontier returned non-empty closure: %+v", c)
+	}
+
+	// Missing seed must also fail closed with *WithheldError{Reason: ReasonMissing} even if superseded.
+	if _, err := s.Commit(ctx, scope, "cycC", []Entry{{EID: "e", Body: "C"}}, []Link{
+		{Src: "e", Kind: Supersedes, Dst: at("ghost", "e")},
+	}, []string{"p-cycA"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.ReadClosureFrontier(ctx, scope, []Anchor{at("ghost", "e")}, DefaultBudgets())
+	if r := withheldReasons(t, err); len(r) != 1 || r[0] != "ghost:"+ReasonMissing {
+		t.Fatalf("missing seed reasons = %v, want [ghost:missing] (err=%v)", r, err)
+	}
+}
+
+func TestReadClosureFrontierIgnoresRemovedNonHeadSupersedes(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	// Cross-doc case: docB@1 supersedes docA@1, then docB@2 removes the supersedes link.
+	doc(t, s, "docA", []string{"a"}, nil)
+	doc(t, s, "docB", []string{"b"}, []Link{{Src: "b", Kind: Supersedes, Dst: at("docA", "a")}})
+	if _, err := s.Commit(ctx, scope, "docB", []Entry{{EID: "b", Body: "docB v2 without supersedes"}}, nil, []string{"p-docB-1"}); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("docA", "a")}, DefaultBudgets())
+	if err != nil {
+		t.Fatalf("ReadClosureFrontier(docA) failed: %v", err)
+	}
+	if len(c.Nodes) != 1 || c.Nodes[0].Anchor != at("docA", "a") {
+		t.Fatalf("cross-doc removed supersedes traversed non-head link: got %+v", c.Nodes)
+	}
+
+	// Same-doc case: docC@2 supersedes docC@1, then docC@3 removes all supersedes links.
+	doc(t, s, "docC", []string{"c"}, nil)
+	if _, err := s.Commit(ctx, scope, "docC", []Entry{{EID: "c", Body: "docC v2 supersedes v1"}}, []Link{
+		{Src: "c", Kind: Supersedes, Dst: at("docC", "c")},
+	}, []string{"p-docC-0"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "docC", []Entry{{EID: "c", Body: "docC v3 removes supersedes"}}, nil, []string{"p-docC-0"}); err != nil {
+		t.Fatal(err)
+	}
+
+	c2, err := s.ReadClosureFrontier(ctx, scope, []Anchor{at("docC", "c")}, DefaultBudgets())
+	if err != nil {
+		t.Fatalf("ReadClosureFrontier(docC) failed: %v", err)
+	}
+	if len(c2.Nodes) != 1 || c2.Nodes[0].Anchor != at("docC", "c") {
+		t.Fatalf("same-doc removed supersedes traversed non-head link: got %+v", c2.Nodes)
+	}
+}
+
+func TestReadPolarizedClosureProvesPinnedDstRev(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	b1 := doc(t, s, "targetD", []string{"e"}, nil)
+	b2 := []byte(`{"session":"targetD-r2"}`)
+	if err := s.PutSource(ctx, scope, "s-targetD-2", b2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutProjection(ctx, scope, Projection{ID: "p-targetD-2", Source: "s-targetD-2", End: len(b2), Body: string(b2)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Commit(ctx, scope, "targetD", []Entry{{EID: "e", Body: "targetD v2"}}, nil, []string{"p-targetD-2"}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Modifier pins targetD@1#e (dstRev = 1), while caller queries targetD@2#e.
+	doc(t, s, "modM", []string{"m"}, []Link{
+		{Src: "m", Kind: Corrects, Dst: Anchor{Doc: "targetD", Revision: 1, EID: "e"}},
+	})
+
+	// Drift targetD@1's source while targetD@2 and modM@1 remain intact.
+	drift(t, s, "targetD", b1)
+
+	_, err := s.ReadPolarizedClosure(ctx, scope, []Anchor{{Doc: "targetD", Revision: 2, EID: "e"}}, DefaultBudgets())
+	if r := withheldReasons(t, err); len(r) != 1 || r[0] != "targetD:"+ReasonDrift {
+		t.Fatalf("ReadPolarizedClosure must fail closed on drifted pinned dstRev: got reasons=%v err=%v", r, err)
+	}
+}

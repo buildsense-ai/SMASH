@@ -6,17 +6,17 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（25 页，含参考文献与附录 A） |
-| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（20 页，含参考文献与附录 A） |
+| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（28 页，含参考文献与附录 A） |
+| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（21 页，含参考文献与附录 A） |
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig7_pareto_cost_latency`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
 | [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验会话超图主稿全部 **65/65** 项核心表格、p 值、Lean 4 不变量、同循环多步稠密 Agentic RAG 与全新未见 $\mathcal{D}_{\text{det}}$ 消融、端到端 Pareto 前沿（`pareto_cost_latency_report.json`）、第 6 节事后边界对策消融及中英文引用对称性 |
 | [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | 零 API 逐题离线重算校验器，从全部 **18/18** 个实验目录的脱敏 `reports/per_item_grades.json` 重算全部汇总指标（**85/85** 项检查） |
 | [`reproducibility/verify_closed_loop_mechanisms.py`](reproducibility/verify_closed_loop_mechanisms.py) | 零 API 确定性核验脚本，覆盖 **124/124** 项超图与溯源不变量（`closed_loop_verification_report.json`） |
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | 零 API 校验脚本，核验归档一致性套件（`SMASH-Conformance`）与边发现实验全部 **60/60** 项数字（`verification_report.json`） |
-| [`reproducibility/README.md`](reproducibility/README.md) | [`../artifacts/`](../artifacts/) 归档套件的数据划分与产物索引 |
+| [`reproducibility/README.md`](reproducibility/README.md) | 覆盖全部 18 组 [`../experiments/`](../experiments/README.zh-CN.md) 套件与 [`../artifacts/`](../artifacts/README.md) 归档证据的可复现性与数据协议索引 |
 | [`reproducibility/THEOREM_CODE_AUDIT.md`](reproducibility/THEOREM_CODE_AUDIT.md) | 形式化命题—代码映射审计，对应 [`../core/`](../core/) 与 [`../pgstore/`](../pgstore/) |
-| [`../formal/`](../formal/README.zh-CN.md) | 零 `sorry` 的 Lean 4 机械化证明（6 模块共 36 条定理）、3,240/3,240 Go–Lean 守卫对拍与 520/520 Lean/Python/Go 三方闭包对拍 |
+| [`../formal/`](../formal/README.zh-CN.md) | 零 `sorry` 的 Lean 4 机械化证明（6 模块共 38 条定理）、3,240/3,240 Go–Lean 守卫对拍与 520/520 Lean/Python/Go 三方闭包对拍 |
 
 ## 构建 PDF
 

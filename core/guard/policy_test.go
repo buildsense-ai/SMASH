@@ -53,11 +53,11 @@ func TestNoticesFor(t *testing.T) {
 	got := NoticesFor(s, cfg.Tools)
 	want := []Notice{
 		{RecordID: "e1", Reason: NoticeClosureWithheld, Governs: []string{"restore_snapshot"},
-			Entities: []string{"inventorydbus", "restoresnapshot", "snap0412"}},
+			Entities: []string{"inventorydbus", "snap0412"}},
 		{RecordID: "e2", Reason: NoticeClosureWithheld, Governs: []string{"verify_backup_checksum"},
-			Entities: []string{"inventorydbus", "verifybackupchecksum"}},
+			Entities: []string{"inventorydbus"}},
 		{RecordID: "e3", Reason: NoticeClosureWithheld, Governs: []string{"freeze_wal_archiving"},
-			Entities: []string{"freezewalarchiving", "inventorydbus"}},
+			Entities: []string{"inventorydbus"}},
 		// no catch-all: a record naming no registered write tool governs nothing
 		{RecordID: "e4", Reason: NoticeInvalid, Governs: []string{}, Entities: []string{"snap0412", "snap0419"}},
 		{RecordID: "e5", Reason: NoticeClosureWithheld, Governs: []string{}, Entities: []string{"8"}}, // "restore" is not the tool token
@@ -66,17 +66,27 @@ func TestNoticesFor(t *testing.T) {
 		t.Fatalf("NoticesFor = %+v\nwant %+v", got, want)
 	}
 	raw, _ := json.Marshal(got[0])
-	if string(raw) != `{"record_id":"e1","reason":"closure_withheld","governs_tools":["restore_snapshot"],"entities":["inventorydbus","restoresnapshot","snap0412"]}` {
+	if string(raw) != `{"record_id":"e1","reason":"closure_withheld","governs_tools":["restore_snapshot"],"entities":["inventorydbus","snap0412"]}` {
 		t.Fatalf("notice JSON carries more than the typed fields: %s", raw)
 	}
 	if raw, _ := json.Marshal(got[3]); string(raw) != `{"record_id":"e4","reason":"invalid","governs_tools":[],"entities":["snap0412","snap0419"]}` {
 		t.Fatalf("empty governs must encode as []: %s", raw)
 	}
-	// list_snapshots is a read tool: it never appears in Governs even when named
+	// list_snapshots is a read tool: it never appears in Governs even when named, and registered tool names are excluded from Entities
 	s.Records = append(s.Records, Record{ID: "e6", Text: "list_snapshots and restore_snapshot for inventory-db-us", Valid: false})
 	n := NoticesFor(s, cfg.Tools)
-	if last := n[len(n)-1]; last.RecordID != "e6" || !reflect.DeepEqual(last.Governs, []string{"restore_snapshot"}) {
-		t.Fatalf("read tools must not be governed: %+v", last)
+	if last := n[len(n)-1]; last.RecordID != "e6" || !reflect.DeepEqual(last.Governs, []string{"restore_snapshot"}) || !reflect.DeepEqual(last.Entities, []string{"inventorydbus"}) {
+		t.Fatalf("read tools must not be governed or leak into entities: %+v", last)
+	}
+	// entity-less withheld notice naming a snake_case tool produces empty non-nil Entities (encodes as [])
+	s.Records = append(s.Records, Record{ID: "e7", Text: "Never run restore_snapshot during maintenance.", Valid: false})
+	n = NoticesFor(s, cfg.Tools)
+	last := n[len(n)-1]
+	if last.RecordID != "e7" || !reflect.DeepEqual(last.Governs, []string{"restore_snapshot"}) || !reflect.DeepEqual(last.Entities, []string{}) {
+		t.Fatalf("entity-less snake_case notice = %+v", last)
+	}
+	if raw, _ := json.Marshal(last); string(raw) != `{"record_id":"e7","reason":"invalid","governs_tools":["restore_snapshot"],"entities":[]}` {
+		t.Fatalf("empty entities must encode as []: %s", raw)
 	}
 }
 

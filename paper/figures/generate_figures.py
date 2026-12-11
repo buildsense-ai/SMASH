@@ -326,7 +326,7 @@ def make_fig2_architecture():
     # --- Stage 1: Session Hypergraph H = (M0, E, D) ---
     box(1.4, 36.0, 28.6, 9.0,
         r"Cross-Session Graph $\mathcal{D}$",
-        "Diary & Wiki Index (L2 / L1)\n"
+        "Hierarchical Session Index (L2 / L1)\n"
         + r"Links: $L_{\mathrm{req}}, L_{\mathrm{corr}}, L_{\mathrm{supp}}$",
         fc=COLORS["ochre_light"], ec=COLORS["ochre"], title_color="#8C5311")
 

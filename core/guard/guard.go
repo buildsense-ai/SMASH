@@ -162,14 +162,19 @@ const (
 
 // NoticesFor returns one notice per record of W*, in store order. A notice governs every
 // registered non-read tool whose name occurs as a token in the record text, and lists the
-// canonical entities of that text. A record naming no such tool governs no tool.
+// canonical entities of that text excluding registered tool names. A record naming no such tool
+// governs no tool.
 func NoticesFor(s Store, tools map[string]Mode) []Notice {
 	w := Withheld(s)
 	valid := validity(s)
 	names := make([]string, 0, len(tools))
+	toolIdents := make(map[string]bool, len(tools))
 	for t, m := range tools {
 		if m != Read {
 			names = append(names, t)
+		}
+		if c, ok := canonIdent(t); ok {
+			toolIdents[c] = true
 		}
 	}
 	sort.Strings(names)
@@ -190,9 +195,12 @@ func NoticesFor(s Store, tools map[string]Mode) []Notice {
 		if gov == nil {
 			gov = []string{}
 		}
-		ents := textEntities(r.Text)
-		if ents == nil {
-			ents = []string{}
+		rawEnts := textEntities(r.Text)
+		ents := make([]string, 0, len(rawEnts))
+		for _, e := range rawEnts {
+			if !toolIdents[e] {
+				ents = append(ents, e)
+			}
 		}
 		reason := NoticeClosureWithheld
 		if !valid[r.ID] {

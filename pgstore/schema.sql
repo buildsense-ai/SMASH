@@ -189,15 +189,18 @@ END $$;
 
 -- Session Execution Hypergraph E = (V_E, H_E, F_E) with compaction checkpoints (Section 2.1, Def. 1).
 CREATE TABLE pm_hg_artifacts (
-    scope       text   NOT NULL,
-    session_id  text   NOT NULL,
-    artifact_id text   NOT NULL,
-    kind        text   NOT NULL CHECK (kind IN ('message', 'tool_call', 'tool_return', 'checkpoint', 'tool_schema')),
-    step_idx    int    NOT NULL CHECK (step_idx >= 0),
-    body        text   NOT NULL,
-    entities    text[] NOT NULL DEFAULT '{}',
-    PRIMARY KEY (scope, session_id, artifact_id)
+    scope         text   NOT NULL,
+    session_id    text   NOT NULL,
+    artifact_id   text   NOT NULL,
+    kind          text   NOT NULL CHECK (kind IN ('message', 'tool_call', 'tool_return', 'checkpoint', 'tool_schema')),
+    step_idx      int    NOT NULL CHECK (step_idx >= 0),
+    body          text   NOT NULL,
+    entities      text[] NOT NULL DEFAULT '{}',
+    projection_id text,
+    PRIMARY KEY (scope, session_id, artifact_id),
+    FOREIGN KEY (scope, projection_id) REFERENCES pm_projections
 );
+CREATE INDEX pm_hg_artifacts_projection ON pm_hg_artifacts (scope, projection_id) WHERE projection_id IS NOT NULL;
 
 CREATE TABLE pm_hg_hyperedges (
     scope      text NOT NULL,

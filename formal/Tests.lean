@@ -31,6 +31,8 @@ open SmashFormal.Primitives
 #check @gateClosureAware_sound_and_complete
 #check @union_fast_path_sound
 #check @rowLevel_leaks_while_closureAware_blocks
+#check @withheldUp_subset_withheldUnion
+#check @withheldUp_strict_subset_withheldUnion
 
 -- 4. Tool-Boundary Guard theorems (§3.3 & core/guard parity)
 #check @withheld_contains_entire_faulted_closure
@@ -75,6 +77,8 @@ open SmashFormal.Primitives
 #print axioms gateClosureAware_sound_and_complete
 #print axioms union_fast_path_sound
 #print axioms rowLevel_leaks_while_closureAware_blocks
+#print axioms withheldUp_subset_withheldUnion
+#print axioms withheldUp_strict_subset_withheldUnion
 #print axioms withheld_contains_entire_faulted_closure
 #print axioms dependency_guard_order_dependent
 #print axioms task_guard_step_blocks_any_order
@@ -126,6 +130,10 @@ def main : IO Unit := do
     (sampleGateRowVsClosureAware) ([true, true], [false, true])
   assertEq "gate cap overflow fails closed"
     (sampleGateCapOverflowRejected) true
+  assertEq "shared prerequisite is healthy outside W_up while faulted rule is inside W_up"
+    ( closureHealthy mkSharedPrereqSnapshot sharedPrereqAnchor defaultTestBudgets
+    , closureHealthy mkSharedPrereqSnapshot sharedRuleAnchor defaultTestBudgets )
+    (true, false)
   IO.println "Gate tests passed."
 
   -- 4. Guard checks (exact parity with TestScopeDualityOnRunningExample in core/guard/guard_test.go)

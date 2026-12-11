@@ -81,48 +81,9 @@ func (s *Store) Gate(ctx context.Context, scope string, cands []Candidate, mode 
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
 		memo := map[Anchor]bool{} // entry -> closure healthy
 		for i, c := range cands {
-			var reason *string
-			if err := tx.QueryRow(ctx, `SELECT pm_projection_reason($1, $2)`, scope, c.Projection).Scan(&reason); err != nil {
-				return err
-			}
-			if reason != nil {
-				continue
-			}
-			if mode == GateRowLevel {
-				out[i] = true
-				continue
-			}
-			var entries []Anchor
-			var err error
-			if mode == GateEntryAware {
-				entries, err = entryCitingEntries(ctx, tx, scope, c.Projection)
-			} else {
-				entries, err = citingEntries(ctx, tx, scope, c.Projection)
-			}
+			ok, err := projectionAdmitted(ctx, tx, scope, c.Projection, mode, lim, memo)
 			if err != nil {
 				return err
-			}
-			ok := true
-			for _, e := range entries {
-				healthy, seen := memo[e]
-				if !seen {
-					if len(memo) >= lim.MaxEntries {
-						return fmt.Errorf("%w: %d backed entries", ErrGateCap, len(memo)+1)
-					}
-					if mode == GateEntryAware {
-						healthy, err = entryClosureHealthy(ctx, tx, scope, e, lim.Closure)
-					} else {
-						healthy, err = closureHealthy(ctx, tx, scope, e, lim.Closure)
-					}
-					if err != nil {
-						return err
-					}
-					memo[e] = healthy
-				}
-				if !healthy {
-					ok = false
-					break
-				}
 			}
 			out[i] = ok
 		}
@@ -132,6 +93,52 @@ func (s *Store) Gate(ctx context.Context, scope string, cands []Candidate, mode 
 		return nil, err
 	}
 	return out, nil
+}
+
+// projectionAdmitted evaluates Visible_T and (outside GateRowLevel) W^up_T for one projection ID
+// inside the caller's read-only snapshot, caching backed-entry closure checks in memo.
+func projectionAdmitted(ctx context.Context, tx pgx.Tx, scope, projID string, mode GateMode, lim GateLimits, memo map[Anchor]bool) (bool, error) {
+	var reason *string
+	if err := tx.QueryRow(ctx, `SELECT pm_projection_reason($1, $2)`, scope, projID).Scan(&reason); err != nil {
+		return false, err
+	}
+	if reason != nil {
+		return false, nil
+	}
+	if mode == GateRowLevel {
+		return true, nil
+	}
+	var entries []Anchor
+	var err error
+	if mode == GateEntryAware {
+		entries, err = entryCitingEntries(ctx, tx, scope, projID)
+	} else {
+		entries, err = citingEntries(ctx, tx, scope, projID)
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		healthy, seen := memo[e]
+		if !seen {
+			if len(memo) >= lim.MaxEntries {
+				return false, fmt.Errorf("%w: %d backed entries", ErrGateCap, len(memo)+1)
+			}
+			if mode == GateEntryAware {
+				healthy, err = entryClosureHealthy(ctx, tx, scope, e, lim.Closure)
+			} else {
+				healthy, err = closureHealthy(ctx, tx, scope, e, lim.Closure)
+			}
+			if err != nil {
+				return false, err
+			}
+			memo[e] = healthy
+		}
+		if !healthy {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // citingEntries returns A_T(sigma, c): the active entries of current head revisions whose source

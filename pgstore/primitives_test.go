@@ -385,9 +385,139 @@ func TestClosureAwareAggregation(t *testing.T) {
 		func() error { _, err := s.ScanProjectionsTimeline(ctx, "", 0, 0, 1); return err }(),
 		func() error { _, err := s.ScanEntriesRange(ctx, "", "", "", 1, ""); return err }(),
 		func() error { _, err := s.SearchFTS(ctx, "", "x", 1, "", FilterBeforeLimit); return err }(),
+		func() error { _, err := s.SearchProjectionsFTS(ctx, "", "x", 1, ""); return err }(),
 	} {
 		if !errors.Is(err, ErrScope) {
 			t.Errorf("empty scope: %v", err)
 		}
+	}
+}
+
+func TestCountRowLevelEntryManifestNoInversion(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	bodyOK := []byte(`{"session":"s-ok","turn":"intact"}`)
+	bodyBad := []byte(`{"session":"s-bad","turn":"will-drift"}`)
+	if err := s.PutSource(ctx, scope, "s-ok", bodyOK); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutSource(ctx, scope, "s-bad", bodyBad); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutProjection(ctx, scope, Projection{ID: "p-ok", Source: "s-ok", End: len(bodyOK), Body: string(bodyOK)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutProjection(ctx, scope, Projection{ID: "p-bad", Source: "s-bad", End: len(bodyBad), Body: string(bodyBad)}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.CommitEntries(ctx, scope, "daily-1", []EntrySpec{
+		{EID: "e_ok", Body: "sharedtoken healthy entry", Manifest: []string{"p-ok"}},
+		{EID: "e_bad", Body: "sharedtoken faulted entry", Manifest: []string{"p-bad"}},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	primDoc(t, s, "dep-1", []Entry{{EID: "e_dep", Body: "sharedtoken depends on fault"}}, []Link{
+		{Src: "e_dep", Kind: Requires, Dst: Anchor{Doc: "daily-1", Revision: 1, EID: "e_bad"}},
+	})
+
+	// Drift s-bad only:
+	// - e_ok still re-proves at entry granularity; e_dep still re-proves its own row -> CountRowLevel = 2.
+	// - e_dep's closure fails because it requires e_bad -> CountClosureAware = 1 (e_ok only).
+	tampered := append([]byte(nil), bodyBad...)
+	tampered[len(tampered)-2] ^= 1
+	if err := s.PutSource(ctx, scope, "s-bad", tampered); err != nil {
+		t.Fatal(err)
+	}
+
+	row, err := s.CountRowLevel(ctx, scope, "sharedtoken")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca, err := s.CountClosureAware(ctx, scope, "sharedtoken")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if row != 2 || ca != 1 || ca > row {
+		t.Fatalf("CountRowLevel=%d (want 2), CountClosureAware=%d (want 1); CountClosureAware <= CountRowLevel must hold", row, ca)
+	}
+}
+
+func TestSearchProjectionsFTS(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	sources := []struct {
+		sid, pid, body string
+		drift, revoke  bool
+	}{
+		{"sp-0", "pp-0", "wal archiving corrupted tape segment zero", true, false},
+		{"sp-1", "pp-1", "wal archiving withdrawn tape segment one", false, true},
+		{"sp-2", "pp-2", "wal archiving keeps write ahead log durable", false, false},
+		{"sp-3", "pp-3", "streaming replicas serve read traffic", false, false},
+		{"sp-4", "pp-4", "archiving older wal segments safely", false, false},
+	}
+	raw := map[string][]byte{}
+	for _, x := range sources {
+		b := []byte(x.body)
+		raw[x.sid] = b
+		if err := s.PutSource(ctx, scope, x.sid, b); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PutProjection(ctx, scope, Projection{ID: x.pid, Source: x.sid, End: len(b), Body: x.body}); err != nil {
+			t.Fatal(err)
+		}
+		if x.drift {
+			tampered := append([]byte(nil), b...)
+			tampered[0] ^= 1
+			if err := s.PutSource(ctx, scope, x.sid, tampered); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if x.revoke {
+			if err := s.WithdrawSource(ctx, scope, x.sid); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	// Exact phrase + pre-LIMIT filtering: pp-0 (drifted) and pp-1 (withdrawn) are excluded before LIMIT=1.
+	p1, err := s.SearchProjectionsFTS(ctx, scope, `"wal archiving"`, 1, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p1.Hits) != 1 || p1.Hits[0].ProjectionID != "pp-2" || p1.Next != "" {
+		t.Fatalf("phrase page = %+v, want single hit pp-2 with empty Next", p1)
+	}
+
+	// Negation + keyset pagination across all pages.
+	p1, err = s.SearchProjectionsFTS(ctx, scope, `wal -corrupted`, 1, "")
+	if err != nil || len(p1.Hits) != 1 || p1.Hits[0].ProjectionID != "pp-2" || p1.Next == "" {
+		t.Fatalf("negation page 1 = %+v, err=%v", p1, err)
+	}
+	p2, err := s.SearchProjectionsFTS(ctx, scope, `wal -corrupted`, 1, p1.Next)
+	if err != nil || len(p2.Hits) != 1 || p2.Hits[0].ProjectionID != "pp-4" || p2.Next != "" {
+		t.Fatalf("negation page 2 = %+v, err=%v", p2, err)
+	}
+
+	// OR query.
+	pOr, err := s.SearchProjectionsFTS(ctx, scope, `replicas OR durable`, 10, "")
+	if err != nil || len(pOr.Hits) != 2 || pOr.Hits[0].ProjectionID != "pp-2" || pOr.Hits[1].ProjectionID != "pp-3" {
+		t.Fatalf("OR page = %+v, err=%v", pOr, err)
+	}
+
+	// Cursor domain separation: SearchProjectionsFTS cursor cannot be replayed across queries, scopes, or SearchFTS.
+	if _, err := s.SearchProjectionsFTS(ctx, scope, "wal", 1, p1.Next); !errors.Is(err, ErrCursor) {
+		t.Errorf("wrong query replay: %v", err)
+	}
+	if _, err := s.SearchProjectionsFTS(ctx, "other", `wal -corrupted`, 1, p1.Next); !errors.Is(err, ErrCursor) {
+		t.Errorf("wrong scope replay: %v", err)
+	}
+	if _, err := s.SearchFTS(ctx, scope, `wal -corrupted`, 1, p1.Next, FilterBeforeLimit); !errors.Is(err, ErrCursor) {
+		t.Errorf("replay into SearchFTS: %v", err)
+	}
+	if _, err := s.SearchProjectionsFTS(ctx, scope, `wal -corrupted`, 1, "!!"); !errors.Is(err, ErrCursor) {
+		t.Errorf("malformed cursor: %v", err)
 	}
 }

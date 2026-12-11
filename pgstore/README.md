@@ -11,7 +11,7 @@ Requires **Go ≥ 1.25** (sole dependency: [`pgx`](https://github.com/jackc/pgx)
 ```bash
 cd pgstore
 go vet ./...
-PGSTORE_REQUIRE_PG=1 go test ./...          # 21 integration tests (skipped without PostgreSQL unless PGSTORE_REQUIRE_PG=1)
+PGSTORE_REQUIRE_PG=1 go test ./...          # integration tests (skipped without PostgreSQL unless PGSTORE_REQUIRE_PG=1)
 go run ./cmd/pgstore-eval -out eval_report.json
 ```
 
@@ -25,12 +25,12 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | SMASH Manuscript Contract | PostgreSQL / Go Implementation |
 |---|---|
 | **Append-only $\mathcal{M}_0$ & $\mathcal{D}$ store** (§2.2 Def. 1 & 3) | `schema.sql`: raw sources may drift or be withdrawn; projections pin exact byte spans by SHA-256; revisions, entries, links, and manifests reject `UPDATE`/`DELETE` via triggers. |
-| **Execution hypergraph $\mathcal{E}$ & `Backtrace`** (§2.2 Def. 2, §3.2) | `hypergraph.go` (`PutArtifact`, `AppendHyperedge`, `AppendCheckpoint`, `Backtrace`) + `pm_hg_*` tables: multi-way hyperedges $\mathrm{Vis}(m) \to \mathrm{Out}(m)$, paired $F_{\mathcal{E}}$ edges, SHA-256 compaction checkpoints, sibling isolation, and `frontier_refs` backtracking. |
+| **Execution hypergraph $\mathcal{E}$ & `Backtrace` / `BacktraceFromEntry`** (§2.2 Def. 2, §3.2, Fig. 1a) | `hypergraph.go` (`PutArtifact` with optional `ProjectionID`, `AppendHyperedge`, `AppendCheckpoint`, `Backtrace`, `BacktraceFromEntry`) + `pm_hg_*` tables: multi-way hyperedges $\mathrm{Vis}(m) \to \mathrm{Out}(m)$, paired $F_{\mathcal{E}}$ edges, SHA-256 compaction checkpoints, sibling isolation, `Visible_T` verification of `M_0`-anchored artifacts, and end-to-end $\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0$ backtracking gated by $W^{\uparrow}_T$. |
 | **Source-link verification $\mathrm{Visible}_T$** (§3.3) | `pm_projection_reason`, `pm_revision_reason` in `schema.sql`: re-hash every pinned byte window, verify parent-projection chains up to strict depth `< 16`, and fail closed on overflow or withdrawal. |
 | **All-or-nothing closure $\mathrm{Cl}_T(S)$** (§2.2 Def. 3, §3.3 Sys. Invariant 1) | `closure.go` `ReadClosure`: bounded deduplicating BFS inside one read-only `REPEATABLE READ` transaction over outgoing `requires` and incoming head `corrects`/`supplements`, followed by batched union reproof. Returns the complete closure or zero partial nodes. |
 | **Multi-seed partial withholding** (§3.3, App. A) | `closure.go` `ReadDelivery`: withholds each faulted seed's closure whole (returning only identifiers and closed reason codes) while delivering the closed union of healthy seeds. |
 | **Cross-track disclosure gate $W^{\uparrow}_T$** (§3.3) | `gate.go` `Gate`: admits a secondary-track candidate iff it satisfies $\mathrm{Visible}_T$ and backs no active head entry in $W^{\uparrow}_T$ (`GateRowLevel` is the leaking ablation; `GateEntryAware` refines to entry-level manifests). |
-| **Zero-embedding FTS & pre-`LIMIT` filtering** (§3.2, App. A) | `search.go` `Search` & `primitives.go` `SearchFTS`: GIN-indexed `tsvector` + `websearch_to_tsquery` (`"phrase"`, `OR`, `-negation`) applying $\mathrm{Visible}_T$ strictly before `LIMIT`, with domain-separated HMAC keyset cursors (`FilterAfterLimit` is the ablation). |
+| **Zero-embedding FTS & pre-`LIMIT` filtering** (§3.2, App. A) | `search.go` `Search`, `primitives.go` `SearchFTS` ($\mathcal{D}$), & `SearchProjectionsFTS` ($\mathcal{M}_0$): GIN-indexed `tsvector` + `websearch_to_tsquery` (`"phrase"`, `OR`, `-negation`) applying $\mathrm{Visible}_T$ strictly before `LIMIT`, with domain-separated HMAC keyset cursors (`FilterAfterLimit` is the ablation). |
 | **Monotonic timeline & range scans** (§3.2, App. A) | `primitives.go` `ScanEntriesRange` & `ScanProjectionsTimeline`: strict monotonic `seq bigserial` scans excluding drifted or withdrawn rows before `ORDER BY seq ASC LIMIT`. |
 | **Closure-aware SQL aggregation** (§3.3, App. A) | `primitives.go` `CountClosureAware` & `GroupCountByDocClosureAware`: count only $\mathrm{Visible}_T$ active head entries outside $W^{\uparrow}_T$ inside one snapshot (`CountRowLevel` is the sibling-leaking ablation). |
 | **Lean-verified structural optimizations** (§4.4, App. A Table 8) | `optimizations.go`: `ReadPolarizedClosure` (eliminates shared-modifier bridge contagion), `CommitEntries` / `ReadEntryClosure` (eliminates same-day co-tenancy drops), and `ReadClosureFrontier` ($O(1)$ `< 1 kB` active frontier across 365-day supersession chains). |

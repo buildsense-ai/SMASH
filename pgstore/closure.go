@@ -210,17 +210,27 @@ type revKey struct {
 }
 
 type staging struct {
-	nodes    map[Anchor]Node
-	edges    map[Edge]bool
-	docBytes int
+	nodes     map[Anchor]Node
+	edges     map[Edge]bool
+	extraRevs map[revKey]bool
+	docBytes  int
 }
 
-func newStaging() *staging { return &staging{nodes: map[Anchor]Node{}, edges: map[Edge]bool{}} }
+func newStaging() *staging {
+	return &staging{
+		nodes:     map[Anchor]Node{},
+		edges:     map[Edge]bool{},
+		extraRevs: map[revKey]bool{},
+	}
+}
 
 func (st *staging) revisions() []revKey {
 	var r []revKey
 	for a := range st.nodes {
 		r = append(r, revKey{a.Doc, a.Revision})
+	}
+	for rv := range st.extraRevs {
+		r = append(r, rv)
 	}
 	return dedupRevs(r)
 }

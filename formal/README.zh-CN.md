@@ -4,7 +4,7 @@
 
 基于 **Lean 4（`v4.36.0`）** 对 **SMASH** 会话超图回溯、必披露依赖闭包、快照溯源核验、双集合扣留门控（$W^{\uparrow}_T \subseteq W^*_T$）、任务级工具边界写守卫及四项结构优化的零外部依赖机械化证明（对应 [`paper/smash_zh.tex`](../paper/smash_zh.tex) 第 2–3 节、附录 A 表 8 与 [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。
 
-全部 6 个模块共 **36 条机器检验定理**仅依赖 Lean 4 标准库（无需 `mathlib`，**`0` `sorry`**，**`0` 自定义 `axiom`**）：其中 **30 条为全称量化的一般性定律**，**6 条为固定实例上的构造性见证**（`searchPostLimit_can_false_empty`、`rowLevel_leaks_while_closureAware_blocks`、`rowLevelCount_leaks_faulted_closure_siblings`、`dependency_guard_order_dependent`、`polarized_eliminates_bridge_contagion`、`entryManifest_eliminates_same_day_false_drop`）。
+全部 6 个模块共 **38 条机器检验定理**仅依赖 Lean 4 标准库（无需 `mathlib`，**`0` `sorry`**，**`0` 自定义 `axiom`**）：其中 **31 条为全称量化的一般性定律**，**7 条为固定实例上的构造性见证**（`searchPostLimit_can_false_empty`、`rowLevel_leaks_while_closureAware_blocks`、`withheldUp_strict_subset_withheldUnion`、`rowLevelCount_leaks_faulted_closure_siblings`、`dependency_guard_order_dependent`、`polarized_eliminates_bridge_contagion`、`entryManifest_eliminates_same_day_false_drop`）。
 
 ## 快速验证（安装工具链后完全离线）
 
@@ -14,7 +14,7 @@
 cd formal
 mise install                            # 首次获取 Lean 4.36.0 工具链
 mise exec -- lake build                 # 编译全部 6 个证明模块及 `lean-guard` 与 `lean-closure-cli`
-mise exec -- lake test                  # 核验全部 36 条定理签名、#print axioms 公理审计与内置测试
+mise exec -- lake test                  # 核验全部 38 条定理签名、#print axioms 公理审计与内置测试
 python3 -I verify_guard_parity.py       # 3,240/3,240 归档用例 Lean `lean-guard` vs Go `pledge-guard` 差分对拍
 python3 -I verify_closure_parity.py     # 520/520 图实例 Lean vs Python vs Go 三方闭包与 W_up <= W_star 对拍
 ```
@@ -31,7 +31,7 @@ python3 -I verify_closure_parity.py     # 520/520 图实例 Lean vs Python vs Go
 | **§3.3（`Visible_T`）**：快照字节区间溯源重证与深度 16 血缘上界 | [`pgstore/schema.sql`](../pgstore/schema.sql) `pm_projection_reason`、`pm_revision_reason` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean)：`checkProjectionChain_isNone_iff`、`projectionVisible_depth16_rejected` |
 | **§3.3 系统不变量 1**：含环/菱形图 $B_V$ 步终止、全有或全无交付、无误拒充要条件（`iff`）、多种子 `partial_withheld` | [`pgstore/closure.go`](../pgstore/closure.go) `ReadClosure`、`ReadDelivery` | [`SmashFormal/Closure.lean`](SmashFormal/Closure.lean)：`bfsStageLoop_terminates_in_node_budget`、`readClosure_all_or_nothing`、`readClosure_complete`、`readClosure_ok_iff`、`readDelivery_sound_and_closed` |
 | **§3.2 & 附录 A**：`LIMIT` 前置溯源过滤（零过期泄漏、零虚假空页） | [`pgstore/search.go`](../pgstore/search.go) `Search` | [`SmashFormal/Gate.lean`](SmashFormal/Gate.lean)：`searchPreLimit_no_leak_and_nonempty`、`searchPostLimit_can_false_empty` |
-| **§3.3（$W^{\uparrow}_T \subseteq W^*_T$）**：跨轨闭包感知披露门控 $W^{\uparrow}_T$ 与并集快路径回退 | [`pgstore/gate.go`](../pgstore/gate.go) `Gate` + [`LeanClosureCli.lean`](LeanClosureCli.lean) | [`SmashFormal/Gate.lean`](SmashFormal/Gate.lean)：`gateClosureAware_sound_and_complete`、`union_fast_path_sound`、`rowLevel_leaks_while_closureAware_blocks` |
+| **§3.3（$W^{\uparrow}_T \subseteq W^*_T$）**：跨轨闭包感知披露门控 $W^{\uparrow}_T$、双集合包含与严格真包含分离 $W^{\uparrow}_T \subsetneq W^*_T$ 及并集快路径回退 | [`pgstore/gate.go`](../pgstore/gate.go) `Gate` + [`LeanClosureCli.lean`](LeanClosureCli.lean) | [`SmashFormal/Gate.lean`](SmashFormal/Gate.lean)：`gateClosureAware_sound_and_complete`、`withheldUp_subset_withheldUnion`、`withheldUp_strict_subset_withheldUnion`、`union_fast_path_sound`、`rowLevel_leaks_while_closureAware_blocks` |
 | **§3.3 & §4.4 表 6**：单调用 `Dependency` 顺序依赖反例 vs. 任务级 `Task`（$W^*_T$）任意顺序零不安全写入 | [`core/guard/guard.go`](../core/guard/guard.go) `Withheld`、`Check`、`Evaluate` + [`LeanGuardCli.lean`](LeanGuardCli.lean) | [`SmashFormal/Guard.lean`](SmashFormal/Guard.lean)：`withheld_contains_entire_faulted_closure`、`dependency_guard_order_dependent`、`task_guard_step_blocks_any_order`、`task_guard_preserves_healthy_writes` |
 
 ### 2. 结构化读取与聚合统计原语（[`SmashFormal/Primitives.lean`](SmashFormal/Primitives.lean)）

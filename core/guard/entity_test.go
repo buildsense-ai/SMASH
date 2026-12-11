@@ -194,3 +194,52 @@ func TestFenceCoversLexicalTask(t *testing.T) {
 		t.Fatal("vacuous: no Task trigger fired")
 	}
 }
+
+func TestFenceSnakeCaseToolNames(t *testing.T) {
+	tools := map[string]Mode{
+		"restore_snapshot":     Destructive,
+		"freeze_wal_archiving": Write,
+		"list_snapshots":       Read,
+	}
+
+	// 1. Global entity-less withheld notice on snake_case tools (and mentioning a Read tool) must NOT fail open.
+	sGlobal := Store{Records: []Record{
+		{ID: "g1", Text: "Never run restore_snapshot during maintenance.", Valid: false},
+		{ID: "g2", Text: "Before calling list_snapshots, run freeze_wal_archiving only after the freeze lifts.", Valid: false},
+	}}
+	cfgGlobal := Config{Kind: Task, Tools: tools, IdentArgs: []string{"cluster"}}
+	cfgGlobal.Policy = Policy{Fence: true, Notices: NoticesFor(sGlobal, cfgGlobal.Tools)}
+
+	if got := cfgGlobal.Policy.Notices[0].Entities; !reflect.DeepEqual(got, []string{}) {
+		t.Fatalf("g1 Entities = %#v, want []string{}", got)
+	}
+	if got := cfgGlobal.Policy.Notices[1].Entities; !reflect.DeepEqual(got, []string{}) {
+		t.Fatalf("g2 Entities = %#v, want []string{}", got)
+	}
+	if got := fenceOf(sGlobal, cfgGlobal, Call{Tool: "restore_snapshot", Args: map[string]any{"cluster": "inventory-db-us"}}); !reflect.DeepEqual(got, []string{"fenced:g1"}) {
+		t.Fatalf("global snake_case restore_snapshot must block: %v", got)
+	}
+	if got := fenceOf(sGlobal, cfgGlobal, Call{Tool: "freeze_wal_archiving", Args: map[string]any{"cluster": "analytics-db-eu"}}); !reflect.DeepEqual(got, []string{"fenced:g2"}) {
+		t.Fatalf("global snake_case freeze_wal_archiving must block: %v", got)
+	}
+
+	// 2. Entity-specific withheld notice on a snake_case tool scopes to that entity only and ignores tool-name collisions.
+	sScoped := Store{Records: []Record{
+		{ID: "e3", Text: "Before verifying, run freeze_wal_archiving on inventory-db-us first.", Valid: false},
+	}}
+	cfgScoped := Config{Kind: Task, Tools: tools, IdentArgs: []string{"cluster"}}
+	cfgScoped.Policy = Policy{Fence: true, Notices: NoticesFor(sScoped, cfgScoped.Tools)}
+
+	if got := cfgScoped.Policy.Notices[0].Entities; !reflect.DeepEqual(got, []string{"inventorydbus"}) {
+		t.Fatalf("e3 Entities = %#v, want []string{\"inventorydbus\"}", got)
+	}
+	if got := fenceOf(sScoped, cfgScoped, Call{Tool: "freeze_wal_archiving", Args: map[string]any{"cluster": "inventory-db-us"}}); !reflect.DeepEqual(got, []string{"fenced:e3"}) {
+		t.Fatalf("scoped snake_case matching entity must block: %v", got)
+	}
+	if got := fenceOf(sScoped, cfgScoped, Call{Tool: "freeze_wal_archiving", Args: map[string]any{"cluster": "analytics-db-eu"}}); got != nil {
+		t.Fatalf("scoped snake_case other entity must pass: %v", got)
+	}
+	if got := fenceOf(sScoped, cfgScoped, Call{Tool: "freeze_wal_archiving", Args: map[string]any{"cluster": "freeze_wal_archiving"}}); got != nil {
+		t.Fatalf("cluster matching tool name must not spuriously match notice entity: %v", got)
+	}
+}
