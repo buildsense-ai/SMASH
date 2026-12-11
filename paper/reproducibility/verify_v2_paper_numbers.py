@@ -73,8 +73,14 @@ def main() -> int:
     en_abs_clean = re.sub(r"\\[a-zA-Z]+|[$%{}]", " ", en_abs_clean)
     en_abs_words = len(en_abs_clean.split())
     v.check("hygiene:abstract_under_250_words_en", 120 <= en_abs_words <= 240, f"words={en_abs_words}")
-    v.check("hygiene:authors_en", all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang"]))
-    v.check("hygiene:authors_zh", all(a in zh_tex for a in ["林益", "李冠烨", "朱汉元", "方快"]))
+    v.check(
+        "hygiene:authors_en",
+        all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang", "GauzMem", "Sun Yat-sen University"]),
+    )
+    v.check(
+        "hygiene:authors_zh",
+        all(a in zh_tex for a in ["林益", "李冠烨", "朱汉元", "方快", "GauzMem", "中山大学"]),
+    )
     v.check(
         "hygiene:arxiv_public_anonymous_false_en_zh",
         re.search(r"^\s*\\anonymousfalse\b", en_tex, re.M) is not None
