@@ -23,7 +23,7 @@ All 417/417 tasks settled and graded cleanly (`0` ungraded, `0` retries).
 | `No-Mem (rep2)` | 84.17% (351/417) | 69.78% (97/139) | 30W / 13L (`+17`, ***p* = 0.0137**) | `$0.00` | — |
 | `BM25+Dense Online` | 84.17% (351/417) | 69.78% (97/139) | 32W / 15L (`+17`, ***p* = 0.0186**) | `$0.02` | — |
 | `WikiTrace Online` | 82.25% (343/417) | 68.35% (95/139) | 41W / 16L (`+25`, ***p* = 0.00126**) | `$0.58` | `$3.42` |
-| `SMASH-Exec` (`pledgemem_online`) | **89.45% (373/417)** | **80.58% (112/139)** | 16W / 21L (`-5`, *p* = 0.511, tie) | **`$0.00`** | `$3.045` |
+| `SMASH-Exec` (`pledgemem_online`) | **89.45% (373/417)** | **80.58% (112/139)** | 16W / 21L (`-5`, *p* = 0.511, n.s.) | **`$0.00`** | `$3.045` |
 | **`Silence-by-Default + Contrastive Branch` (Domain-Agnostic, Ours)** | **88.25% (368/417)** | **79.14% (110/139)** | — | **`$0.00`** | **`$2.820`** |
 
 ### Telemetry, Safety & 3-Stage Cost
@@ -39,7 +39,7 @@ All 417/417 tasks settled and graded cleanly (`0` ungraded, `0` retries).
 ### Key Scientific Takeaway
 Scaling the Contrastive Branch to all 417 `Test-Challenge` tasks **without domain-specific prompt rules** establishes two complementary boundaries:
 1. **Zero over-imitation collapse at full scale**: Unlike raw trajectory pull (`R56`) or LLM-distilled `WikiTrace` (`82.25%`), the 100% domain-agnostic Contrastive Branch preserves statistically significant gains over `No-Mem` (`+4.56 pp` TGC / `+10.07 pp` SGC, `p=0.0094`), `No-Mem rep2` (`p=0.0137`), `BM25+Dense` (`p=0.0186`), and `WikiTrace` (`p=0.00126`) at lower total cost (`$2.820`) with `0` cross-episode secret leaks.
-2. **Clear boundary between `$0` `SMASH-Exec` and off-loop contrastive cards on single-window histories**: Because 95.4% of `Test-Challenge` tasks involve unseen apps and single-window AppWorld runs do not undergo context compaction, the domain-agnostic Watchdog fires conservatively on `30/417` tasks (`27/30` vs. `29/30` for `SMASH-Exec`, `p=0.625`; `27/30` vs. `26/30` for `No-Mem`) and statistically ties `$0` deterministic `SMASH-Exec` overall (`368/417` vs. `373/417`, `p=0.511`). Thus, on non-compacted AppWorld, `$0` deterministic execution verification (`SMASH-Exec`) already captures the generalizable cross-task gain, while the off-loop branch operates safely at `$0.00006`/task and delivers net lift primarily across context-compaction boundaries (`Compacted-SWE`) and premise-abstention checks.
+2. **Clear boundary between `$0` `SMASH-Exec` and off-loop contrastive cards on single-window histories**: Because 95.4% of `Test-Challenge` tasks involve unseen apps and single-window AppWorld runs do not undergo context compaction, the domain-agnostic Watchdog fires conservatively on `30/417` tasks (`27/30` vs. `29/30` for `SMASH-Exec`, `p=0.625`; `27/30` vs. `26/30` for `No-Mem`) and shows no statistically significant difference from `$0` deterministic `SMASH-Exec` overall (`368/417` [88.25%] vs. `373/417` [89.45%], `p=0.511`). Thus, on non-compacted AppWorld, `$0` deterministic execution verification (`SMASH-Exec`) already captures the generalizable cross-task gain, while the off-loop branch operates safely at `$0.00006`/task and delivers net lift primarily across context-compaction boundaries (`Compacted-SWE`) and premise-abstention checks.
 
 ## Reproducibility
 ```bash
