@@ -27,7 +27,7 @@ class TestPerItemRecompute(unittest.TestCase):
     def test_full_repo_verification_passes(self) -> None:
         v = V.run_verification(ROOT)
         self.assertEqual(v.failed, [], f"Unexpected failures: {v.failed}")
-        self.assertGreaterEqual(v.passed, 80)
+        self.assertGreaterEqual(v.passed, 83)
 
     def test_exact_mcnemar_p(self) -> None:
         self.assertEqual(V.exact_mcnemar_p(0, 0), 1.0)

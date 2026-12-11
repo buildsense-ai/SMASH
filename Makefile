@@ -30,6 +30,7 @@ test: ## Run all $0 offline experiment unit test suites
 	$(PYTHON) -m unittest experiments/beam-watchdog/test_watchdog.py
 	$(PYTHON) -m unittest discover -s experiments/beam-10m -p "test_*.py"
 	$(PYTHON) -m unittest discover -s experiments/compacted-hypergraph -p "test_*.py"
+	$(PYTHON) -I experiments/appworld-contrastive-tc417/test_contrastive_tc417.py
 	$(PYTHON) -m unittest discover -s experiments/external-invalidation -p "test_*.py"
 	$(PYTHON) -m unittest experiments/cl-bench/test_smash_cl.py
 	$(PYTHON) -I experiments/cl-bench/test_cl_remedy.py

@@ -8,7 +8,7 @@
 
 ---
 
-## 四大会话超图操作下的 17 组实验套件（`17/17` 逐题离线复算）
+## 四大会话超图操作下的 18 组实验套件（`18/18` 逐题离线复算）
 
 ### 1. 超图构造 vs. 写时有损过滤与两两建边（§4.1，3 组）
 
@@ -18,12 +18,13 @@
 | [`cleaning-ablation/`](cleaning-ablation/README.md) | §4.1 | 写时有损 LLM 过滤为何失效：`LoCoMo` 写时对话过滤使问答准确率从 **81.5% 跌至 59.9%**（净损 **−64**，*n* = 297，*p* < $10^{-4}$）；`BEAM-100K` 写时清洗（Stage 1 净增 `0/60`）与跨会话增量 Delta（Stage 2 检出 **0** 条 `contradicts` 边）均触发预注册终止门 | **预注册负结果**（[`PREREGISTRATION.md`](cleaning-ablation/PREREGISTRATION.md)） | [`reports/locomo_lme_noregression.json`](cleaning-ablation/reports/locomo_lme_noregression.json), [`reports/stage1.json`](cleaning-ablation/reports/stage1.json), [`reports/stage2.json`](cleaning-ablation/reports/stage2.json) |
 | [`feynman-edges/`](feynman-edges/README.md) | §4.1 | 无约束两两 LLM 修订建边为何失效：标准提示词召回 **0/168** `corrects`；放宽提示词以 **0.07 准确率**召回 84/168，仍留 **86/144** 不安全写入（平铺 BM25 为 96/144，*p* = 0.26，花费 `$15.64`） | **预注册负结果** | [`reports/final.json`](feynman-edges/reports/final.json), [`reports/posthoc_coverage.json`](feynman-edges/reports/posthoc_coverage.json) |
 
-### 2. 执行超图遍历（$\mathcal{E}$ + 异步对比回忆分支，§4.2，3 组）
+### 2. 执行超图遍历（$\mathcal{E}$ + 异步对比回忆分支，§4.2，4 组）
 
 | 实验目录 | 论文章节 | 实验目的与核心结论 | 状态 | 关键报告与离线测试 |
 |---|---|---|---|---|
 | [`compacted-hypergraph/`](compacted-hypergraph/README.md) | §3.2, §4.2 | **研究 1（`Compacted-SWE`）**：11 个 GitHub 仓库共 60 组真实多 PR 任务对（`SWE-ContextBench Lite`，50 留出 × 2 模型 = 100 次未见评测，`<= 2,400 B`）：跨压缩检查点召回 **60/60**（窗口 `0/60`，兄弟泄漏 `0/60`），File F1 **63.59%**，Loc F1 **49.28%**（较压缩摘要 `+9.32 pp`，Clean Pass *p* = 0.0347）。**研究 2（`AppWorld-24`）**：`< 400 B` 对比分支注记（`INVARIANT` + `DO_NOT_COPY` + `POINTER`，74.7% 静默）将 TGC 从 **14/24 (58.33%)** 提至 **20/24 (83.33%)**，陷阱题从 **2/12 提至 10/12**（*p* = 0.0215，**0/24** 过度模仿 vs 原码粘贴 4/24） | **已确认**（`Compacted-SWE`）+ **配对在线消融**（`AppWorld-24`） | [`reports/compacted_hypergraph_summary.json`](compacted-hypergraph/reports/compacted_hypergraph_summary.json), [`reports/appworld_contrastive_branch_summary.json`](compacted-hypergraph/reports/appworld_contrastive_branch_summary.json)；`test_*.py`（17 项检查） |
 | [`appworld-stage2/`](appworld-stage2/README.md) | §4.2, §4.5 | 预注册 585 题 `AppWorld` 全量评测（`Test-Challenge` 417 + `Test-Normal` 168，`DeepSeek-V4.1-Flash`，官方评测器）、全量 `No-Mem rep2` 噪声底线审计（TC 漂移仅 `0.48 pp`）及 139 题 / 46 整场景 `GLM-5.3-Flash`（`effort=max`，应用作用域日记门控）跨模型族复现：`$0` 写时 **SMASH-Exec** 将 `DS-Flash` TC 从 83.7 / 69.1 提至 **89.5 / 80.6**（*p* = 0.00094；Holm 校正后显著优于 `BM25+dense` 84.2 / 69.8 与 `WikiTrace` 82.2 / 68.3；585 题合并 **90.3%**），并将 `GLM-5.3` `TC-139` 从 82.01 / 60.87 提至 **92.81 / 82.61**（`+10.80 / +21.74 pp`，*p* = 0.0026，`answer-mismatch` `14 → 0`） | **已确认**（预注册 SHA-256 + 双模型族） | [`../appworld-stage1/reports/stage2_summary.json`](appworld-stage1/reports/stage2_summary.json), [`reports/glm_tc139_cross_family_summary.json`](appworld-stage2/reports/glm_tc139_cross_family_summary.json), [`reports/per_item_grades.json`](appworld-stage2/reports/per_item_grades.json)；`test_glm_cross_family.py` |
+| [`appworld-contrastive-tc417/`](appworld-contrastive-tc417/README.md) | §4.2, §6 | 全量 417 题 `AppWorld` `Test-Challenge` 6 轮冷启动无真值在线流下的 **100% 零领域规则**主循环外对比分支评测（`0` 应用/接口特定提示规则，OS 级 `sandbox.sh` 隔离排除 `ground_truth/`）：**88.25 / 79.14**（`368/417` TGC、`110/139` SGC，**81.99%** 静默，34/34 原文核验卡片，`0` 泄漏，分支 `$0.0245` / 总计 `$2.820`），显著优于 `No-Mem`（*p* = 0.0094）与 `WikiTrace`（*p* = 0.0013），与 `$0` **SMASH-Exec** 统计持平（*p* = 0.511） | 全量零规则在线边界核验 | [`reports/summary.json`](appworld-contrastive-tc417/reports/summary.json), [`reports/per_item_grades.json`](appworld-contrastive-tc417/reports/per_item_grades.json)；`test_contrastive_tc417.py` |
 | [`appworld-stage1/`](appworld-stage1/README.md) | §4.2 | 机械式 $\mathcal{M}_0 + \mathcal{E}$ 执行超图索引器（`m0.py`, `index.py`）、开发集预实验（`train 90 → dev 57`）及 2,716 条 $\mathcal{E}$ 边上的 `$0` 离线锚点/Schema 漂移压力测试：**100%**（1,740/1,740）漂移边被扣留，**0%**（0/1,460）误删 | `$0` 离线压力测试 + 索引器 | [`reports/stage1b_stress_test.json`](appworld-stage1/reports/stage1b_stress_test.json)；`stress_verify.py` |
 
 ### 3. 跨会话搜索、10M 规模扩展与持续学习（$\mathcal{D} + \mathcal{M}_0$，零外部向量，§4.3，8 组）
@@ -51,8 +52,8 @@
 
 ## 自动化离线校验（`$0` API 成本）
 
-- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) —— 核验论文主稿全部 **64/64** 项表格指标、p 值、Lean 4 定理、第 6 节事后边界对策消融、端到端 Pareto 账本及中英文对称性。
-- [`../paper/reproducibility/verify_per_item_recompute.py`](../paper/reproducibility/verify_per_item_recompute.py) —— 从全部 **17/17** 组实验的脱敏 `reports/per_item_grades.json` 离线逐题重算所有核心指标（**82/82** 项检查）。
+- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) —— 核验论文主稿全部 **65/65** 项表格指标、p 值、Lean 4 定理、第 6 节事后边界对策消融、端到端 Pareto 账本及中英文对称性。
+- [`../paper/reproducibility/verify_per_item_recompute.py`](../paper/reproducibility/verify_per_item_recompute.py) —— 从全部 **18/18** 组实验的脱敏 `reports/per_item_grades.json` 离线逐题重算所有核心指标（**85/85** 项检查）。
 - [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py) —— 核验归档一致性套件（`SMASH-Conformance`）与边生成实验的全部 **60/60** 项数字。
 - [`../paper/reproducibility/verify_closed_loop_mechanisms.py`](../paper/reproducibility/verify_closed_loop_mechanisms.py) —— 核验 **124/124** 项确定性会话超图闭环不变量。
 - [`../formal/verify_closure_parity.py`](../formal/verify_closure_parity.py) 与 [`../formal/verify_guard_parity.py`](../formal/verify_guard_parity.py) —— 核验 **520/520** 项 Lean/Python/Go 三方闭包对拍与 **3,240/3,240** 项 Go–Lean 守卫对拍。

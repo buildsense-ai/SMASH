@@ -21,7 +21,7 @@ Requires **Go ≥ 1.25** and **Python ≥ 3.10** (standard library only; optiona
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # set PGSTORE_REQUIRE_PG=1 when PostgreSQL is installed
 
-# 2. Verify all 64/64 manuscript checks, 17/17 per-item recomputations (82/82), lifecycle invariants (124/124), & archived conformance numbers (60/60)
+# 2. Verify all 65/65 manuscript checks, 18/18 per-item recomputations (85/85), lifecycle invariants (124/124), & archived conformance numbers (60/60)
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -46,7 +46,7 @@ For full live benchmark re-runs with your own model keys, see [`experiments/READ
 | Embed or inspect the Go closure & guard kernel | [`core/`](core/README.md) (`applicability/2`, `ReadReceipt`, task-scoped `pledge-guard` & entity-scoped notice fence; `0` third-party deps) |
 | Run the PostgreSQL 17 session-hypergraph store | [`pgstore/`](pgstore/README.md) (`Backtrace`, `ReadClosure`, `ReadClosureFrontier`, `CountClosureAware`, `SearchFTS`) |
 | Check the 36 zero-`sorry` Lean 4 proofs | [`formal/`](formal/README.md) (`SmashFormal/*.lean` + `3,240/3,240` guard & `520/520` 3-way Lean/Python/Go parity) |
-| Explore all 17 experiment suites & archives | [`experiments/`](experiments/README.md) (`17/17` per-item offline recompute) · [`reproduce/`](reproduce/README.md) · [`artifacts/`](artifacts/README.md) |
+| Explore all 18 experiment suites & archives | [`experiments/`](experiments/README.md) (`18/18` per-item offline recompute) · [`reproduce/`](reproduce/README.md) · [`artifacts/`](artifacts/README.md) |
 
 ## How SMASH Operates
 
@@ -62,7 +62,7 @@ For full live benchmark re-runs with your own model keys, see [`experiments/READ
 
 ## Headline Results
 
-Every figure below is checked automatically against committed per-item JSON artifacts by [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (`64/64`) and [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py) (`82/82` across `17/17` suites). Full protocols and cost ledgers appear in [`paper/smash.pdf`](paper/smash.pdf) (§§4–6) and [`experiments/README.md`](experiments/README.md).
+Every figure below is checked automatically against committed per-item JSON artifacts by [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (`65/65`) and [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py) (`85/85` across `18/18` suites). Full protocols and cost ledgers appear in [`paper/smash.pdf`](paper/smash.pdf) (§§4–6) and [`experiments/README.md`](experiments/README.md).
 
 | Operation & Layer | Benchmarks & Splits | Key Empirical Findings | Verification |
 |---|---|---|---|

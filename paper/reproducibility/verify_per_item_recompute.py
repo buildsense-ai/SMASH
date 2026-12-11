@@ -574,6 +574,55 @@ def verify_appworld_stage2(v: Verifier, doc: dict, s2_rep: dict, glm_rep: dict |
         v.check("appworld-stage2:glm_tc139_cross_family", glm_ok)
 
 
+def verify_appworld_contrastive_tc417(v: Verifier, doc: dict, s2_doc: dict | None, summary: dict) -> None:
+    sp = doc["splits"]["test_challenge"]
+    items = sp["items"]
+    arm_meta = sp["arms"]["smash_contrastive_tc417"]
+    tgc_pass = sum(int(bool(it["grades"]["smash_contrastive_tc417"])) for it in items)
+    by_sc: dict[str, list[bool]] = defaultdict(list)
+    for it in items:
+        by_sc[it["scenario_id"]].append(bool(it["grades"]["smash_contrastive_tc417"]))
+    sgc_pass = sum(1 for vals in by_sc.values() if vals and all(vals))
+    tel = summary["telemetry"]
+    v.check(
+        "appworld-contrastive-tc417:tgc_sgc_and_telemetry",
+        len(items) == 417
+        and summary["n_tasks"] == 417
+        and tgc_pass == summary["tgc_pass"] == arm_meta["tgc_correct"] == 368
+        and len(by_sc) == summary["n_scenarios"] == arm_meta["n_scenarios"] == 139
+        and sgc_pass == summary["sgc_pass"] == arm_meta["sgc_correct"] == 110
+        and v.close(100.0 * tgc_pass / 417.0, summary["tgc_pct"], 1e-2)
+        and v.close(100.0 * sgc_pass / 139.0, summary["sgc_pct"], 1e-2)
+        and tel["quote_verified_pct"] == 100.0
+        and tel["cross_episode_secret_leaks_in_notes"] == 0
+        and tel["mask_placeholder_reuse"] == 0
+        and tel["card_bytes_max"] <= 400
+        and sum(r["n"] for r in summary["round_progression"]) == 417
+        and sum(r["tgc_pass"] for r in summary["round_progression"]) == tgc_pass,
+    )
+
+    paired_ok = s2_doc is not None
+    if s2_doc is not None:
+        ours_by_id = {it["id"]: bool(it["grades"]["smash_contrastive_tc417"]) for it in items}
+        s2_items = s2_doc["splits"]["test_challenge"]["items"]
+        ordered_ids = sorted(ours_by_id)
+        if ordered_ids != sorted(it["id"] for it in s2_items):
+            paired_ok = False
+        else:
+            s2_by_arm: dict[str, dict[str, bool]] = defaultdict(dict)
+            for it in s2_items:
+                for arm_name, val in it["grades"].items():
+                    s2_by_arm[arm_name][it["id"]] = bool(val)
+            for arm_name, rep in summary["paired_vs_stage2"].items():
+                w, l, p_val = mcnemar_vecs(
+                    [ours_by_id[tid] for tid in ordered_ids],
+                    [s2_by_arm[arm_name][tid] for tid in ordered_ids],
+                )
+                if not (w == rep["wins"] and l == rep["losses"] and v.close(p_val, rep["mcnemar_p"], 1e-5)):
+                    paired_ok = False
+    v.check("appworld-contrastive-tc417:paired_vs_stage2_mcnemar", paired_ok)
+
+
 def verify_compacted_hypergraph(v: Verifier, doc: dict, chg_rep: dict, awc_rep: dict) -> None:
     splits = doc["splits"]
     for sp_name, rep_sec in [
@@ -931,7 +980,7 @@ def verify_additional_suite_self_consistency(v: Verifier, suite: str, doc: dict)
 def run_verification(root: pathlib.Path = ROOT) -> Verifier:
     v = Verifier()
     per_item_paths = sorted((root / "experiments").glob("*/reports/per_item_grades.json"))
-    v.check("discovery:at_least_17_suites", len(per_item_paths) >= 17, f"found {len(per_item_paths)}")
+    v.check("discovery:at_least_18_suites", len(per_item_paths) >= 18, f"found {len(per_item_paths)}")
 
     beam_sum_path = root / "experiments/beam-unified/reports/beam_unified_summary.json"
     beam_det_480_path = root / "experiments/beam-unified/reports/beam_det_480_summary.json"
@@ -989,6 +1038,13 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
         else:
             glm_doc = None
         verify_appworld_stage2(v, docs["appworld-stage2"], load_json(root / "experiments/appworld-stage1/reports/stage2_summary.json"), glm_doc)
+    if "appworld-contrastive-tc417" in docs:
+        verify_appworld_contrastive_tc417(
+            v,
+            docs["appworld-contrastive-tc417"],
+            docs.get("appworld-stage2"),
+            load_json(root / "experiments/appworld-contrastive-tc417/reports/summary.json"),
+        )
     if "compacted-hypergraph" in docs:
         verify_compacted_hypergraph(
             v,
@@ -1031,7 +1087,8 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
     if "cl-bench" in docs:
         verify_cl_bench(v, docs["cl-bench"], load_json(root / "experiments/cl-bench/reports/cl_bench_summary.json"))
 
-    core_17 = {
+    core_18 = {
+        "appworld-contrastive-tc417",
         "appworld-stage1",
         "appworld-stage2",
         "beam-10m",
@@ -1050,7 +1107,7 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
         "longmemeval-unified",
         "slot-edges",
     }
-    for extra in sorted(set(docs) - core_17):
+    for extra in sorted(set(docs) - core_18):
         verify_additional_suite_self_consistency(v, extra, docs[extra])
 
     return v
