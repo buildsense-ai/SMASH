@@ -1028,36 +1028,110 @@ def compare_beam_arms(arm_rows: dict[str, dict], base_rows: dict[str, dict], see
     }
 
 
+def _make_synthetic_ci_conv() -> tuple[dict, dict]:
+    """Minimal zero-`runs/` conversation + probe fixture for clean-clone CI `dry-check`."""
+    chat = []
+    mid = 1
+    for b in range(1, 5):
+        batch_msgs = []
+        for k in range(4):
+            u_text = (
+                f"Batch {b} turn {k}: always prefer concise markdown tables; schedule latency target is 300ms."
+                if k == 0
+                else f"Batch {b} turn {k}: updated schedule milestone v{b}.{k} for service pipeline."
+            )
+            a_text = f"Recorded batch {b} turn {k} schedule milestone and latency target."
+            batch_msgs.append({"id": mid, "role": "user", "content": u_text, "time_anchor": f"March {b}, 2024"})
+            mid += 1
+            batch_msgs.append({"id": mid, "role": "assistant", "content": a_text, "time_anchor": f"March {b}, 2024"})
+            mid += 1
+        chat.append(batch_msgs)
+    conv = {
+        "conversation_id": "12",
+        "chat": chat,
+        "time_anchors": {str(b): f"March {b}, 2024" for b in range(1, 5)},
+        "probing_questions": {
+            "information_extraction": [
+                {
+                    "question": "What schedule latency target did I specify?",
+                    "rubric": ["300ms"],
+                    "ideal_answer": "300ms",
+                    "source_chat_ids": [1],
+                }
+            ]
+        },
+    }
+    probe = UC.extract_probes([conv])[0]
+    return conv, probe
+
+
 # --------------------------------------------------------------------------- $0 Offline Verification (`--dry-check`)
 def run_dry_check() -> dict:
     assert LEDGER.dry, "dry-check must run with LEDGER.dry = True ($0 offline safety)"
     assert UC.go_main_ok(), f"catslog-graph/main.go SHA-256 mismatch: {UC.go_main_sha()}"
     settled_before = LEDGER.settled()
 
-    selected_pids, disj = verify_disjointness_and_sample_probes(seed=SEED)
-    assert disj["zero_overlap_with_dev"] is True
-    assert disj["zero_overlap_with_virgin_480"] is True
-    assert disj["zero_overlap_with_r50_260"] is True
-    assert disj["zero_overlap_with_prior_60_ablation"] is True
-
-    probes_by_scale = ensure_cached_probe_nuggets_manifest(selected_pids)
-    geom = compute_unseen_det_geometry()
-    print("=== $0 Deterministic D_det Geometry on 12 Unseen Conversations ($0 Offline Audit) ===")
+    # Zero-`runs/` split disjointness check against committed reference JSON reports
+    assert set(BES.VIRGIN_SPLITS["100k"]) == {str(i) for i in range(11, 21)}
+    assert set(BES.VIRGIN_SPLITS["500k"]) == {"21", "30", "34", "35"}
+    assert set(BES.VIRGIN_SPLITS["1m"]) == {"11", "12", "16", "17", "18", "21", "22", "23", "25", "28"}
+    unified_ref = json.loads(UNIFIED_REF_JSON.read_text(encoding="utf-8"))
+    assert set(str(x) for x in unified_ref["scales"]["500k_13conv_pool_r50_260"]["cids"]) == set(R50_260_500K_POOL)
+    ablation_ref = json.loads(ABLATION_REF_JSON.read_text(encoding="utf-8"))
+    prior_60_pids_by_scale = ablation_ref["sampling_protocol"]["beam_heldout_slice"]["probe_ids_by_scale"]
+    prior_60_conv_pairs = {
+        (sc, pid.split("_", 1)[0].lstrip("c"))
+        for sc, pids in prior_60_pids_by_scale.items()
+        for pid in pids
+    }
     for sc in SCALES:
-        g = geom[f"beam_{sc}_unseen6"]
-        print(
-            f"  BEAM-{sc.upper():4s} unseen-6 | L1={g['l1_bytes']['min']:6,d}..{g['l1_bytes']['max']:6,d} B "
-            f"(med={g['l1_bytes']['median']:8,.1f} B, inline@96k={g['inline_at_96kb_pct']:5.1f}%) | "
-            f"L2_med={g['l2_bytes']['median']:6,.1f} B | Pins_med={g['pin_bytes']['median']:6,.1f} B | "
-            f"build={g['build_ms_mean']:.1f} ms ($0.00)"
-        )
-        assert g["inline_at_96kb_pct"] == 100.0, f"Expected 100% L1 inline <= 96 kB on unseen {sc}, got {g}"
+        assert not (set(UNSEEN_CIDS[sc]) & set(DEV_CIDS))
+        assert not (set(UNSEEN_CIDS[sc]) & set(BES.VIRGIN_SPLITS[sc]))
+    assert not (set(UNSEEN_CIDS["500k"]) & set(R50_260_500K_POOL))
+    assert not ({(sc, cid) for sc in SCALES for cid in UNSEEN_CIDS[sc]} & prior_60_conv_pairs)
+
+    raw_data_present = all(BES.BEAM_DATA_PATHS[sc].exists() for sc in SCALES)
+    if raw_data_present:
+        selected_pids, disj = verify_disjointness_and_sample_probes(seed=SEED)
+        assert disj["zero_overlap_with_dev"] is True
+        assert disj["zero_overlap_with_virgin_480"] is True
+        assert disj["zero_overlap_with_r50_260"] is True
+        assert disj["zero_overlap_with_prior_60_ablation"] is True
+
+        probes_by_scale = ensure_cached_probe_nuggets_manifest(selected_pids)
+        geom = compute_unseen_det_geometry()
+        print("=== $0 Deterministic D_det Geometry on 12 Unseen Conversations ($0 Offline Audit) ===")
+        for sc in SCALES:
+            g = geom[f"beam_{sc}_unseen6"]
+            print(
+                f"  BEAM-{sc.upper():4s} unseen-6 | L1={g['l1_bytes']['min']:6,d}..{g['l1_bytes']['max']:6,d} B "
+                f"(med={g['l1_bytes']['median']:8,.1f} B, inline@96k={g['inline_at_96kb_pct']:5.1f}%) | "
+                f"L2_med={g['l2_bytes']['median']:6,.1f} B | Pins_med={g['pin_bytes']['median']:6,.1f} B | "
+                f"build={g['build_ms_mean']:.1f} ms ($0.00)"
+            )
+            assert g["inline_at_96kb_pct"] == 100.0, f"Expected 100% L1 inline <= 96 kB on unseen {sc}, got {g}"
+        sample_pairs = [
+            (
+                load_beam_convs(sc, [probes_by_scale[sc][selected_pids[sc][0]]["conv_id"]])[0],
+                probes_by_scale[sc][selected_pids[sc][0]],
+            )
+            for sc in SCALES
+        ]
+    else:
+        assert SUMMARY_OUT.exists(), f"Missing committed summary report: {SUMMARY_OUT}"
+        committed = json.loads(SUMMARY_OUT.read_text(encoding="utf-8"))
+        disj = committed["disjointness_audit"]
+        assert disj["zero_overlap_with_dev"] is True
+        assert disj["zero_overlap_with_virgin_480"] is True
+        assert disj["zero_overlap_with_r50_260"] is True
+        assert disj["zero_overlap_with_prior_60_ablation"] is True
+        selected_pids = committed["sampling_protocol"]["probe_ids_by_scale"]
+        assert sum(len(v) for v in selected_pids.values()) == 60
+        geom = committed["deterministic_d_det_geometry_unseen_12convs"]
+        sample_pairs = [_make_synthetic_ci_conv()]
 
     # Verify Step-0 prompt assembly & in-loop tools across all 4 cells of the $0 D_det 2x2 factorial ($0)
-    for sc in SCALES:
-        sample_pid = selected_pids[sc][0]
-        sample_probe = probes_by_scale[sc][sample_pid]
-        sample_conv = load_beam_convs(sc, [sample_probe["conv_id"]])[0]
+    for sample_conv, sample_probe in sample_pairs:
         det_diary = DVL.build_deterministic_dgraph(sample_conv)
 
         # Cell 1 & Cell 2: M0-FTS5 & Det-Pins-Only
