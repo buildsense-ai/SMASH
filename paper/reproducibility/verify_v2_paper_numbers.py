@@ -92,6 +92,276 @@ def exact_en_zh_sites(
     return True
 
 
+def verify_pareto_traces_to_primary_ledgers(
+    v: Verifier,
+    pareto_rep: dict,
+    *,
+    lme_m_u: dict,
+    lme_md: dict,
+    lme_mi: dict,
+    lp_u: dict,
+    lp_mi: dict,
+    det_480: dict,
+    bw: dict,
+    b10: dict,
+    b10_fts: dict,
+    aw_s2: dict,
+    ch: dict,
+) -> bool:
+    """Re-derive and cross-verify pareto_cost_latency_report.json directly from committed primary ledgers."""
+    # 1. LongMemEval-M holdout-120: uniform settled spend_ledger.by_phase_model / 120 across all 3 reports
+    lme_sec = pareto_rep["longmemeval_m_holdout120"]
+    n_lme = lme_sec["n_items"]
+    if n_lme != 120:
+        return False
+    u_pm = lme_m_u["spend_ledger"]["by_phase_model"]
+    d_pm = lme_md["spend_ledger"]["by_phase_model"]
+    i_pm = lme_mi["spend_ledger"]["by_phase_model"]
+    idx_lme = (
+        d_pm["embed_units|openai/text-embedding-3-small"]["usd"]
+        + d_pm["embed_questions|openai/text-embedding-3-small"]["usd"]
+        + d_pm["probe_embeddings|openai/text-embedding-3-small"]["usd"]
+    ) / n_lme
+    ds_sec = lme_sec["deepseek_flash"]
+    glm_sec = lme_sec["glm53_flash"]
+    lme_ok = (
+        ds_sec["flat_fts5_16k"]["index_usd"] == 0.0
+        and v.close(ds_sec["flat_fts5_16k"]["query_usd"], u_pm["holdout120_flat_m0_fts5_16k_ds|catsco/deepseek-flash"][1] / n_lme, 1e-6)
+        and v.close(ds_sec["flat_fts5_16k"]["total_e2e_usd"], ds_sec["flat_fts5_16k"]["query_usd"], 1e-6)
+        and v.close(ds_sec["oneshot_dense_hybrid_m0_16k"]["index_usd"], idx_lme, 1e-6)
+        and v.close(ds_sec["oneshot_dense_hybrid_m0_16k"]["query_usd"], d_pm["reader_ds|catsco/deepseek-flash"]["usd"] / n_lme, 1e-6)
+        and v.close(
+            ds_sec["oneshot_dense_hybrid_m0_16k"]["total_e2e_usd"],
+            ds_sec["oneshot_dense_hybrid_m0_16k"]["index_usd"] + ds_sec["oneshot_dense_hybrid_m0_16k"]["query_usd"],
+            1e-6,
+        )
+        and v.close(ds_sec["iter_dense_agentic_m0"]["index_usd"], idx_lme, 1e-6)
+        and v.close(
+            ds_sec["iter_dense_agentic_m0"]["query_usd"],
+            (i_pm["reader_iter_ds|catsco/deepseek-flash"]["usd"] + i_pm["embed_query_ds|openai/text-embedding-3-small"]["usd"]) / n_lme,
+            1e-6,
+        )
+        and v.close(
+            ds_sec["iter_dense_agentic_m0"]["dedup_trajectory_query_usd"],
+            lme_mi["deepseek_flash"]["holdout_120"]["pareto_telemetry"]["total_query_usd_per_item"],
+            1e-6,
+        )
+        and v.close(
+            ds_sec["iter_dense_agentic_m0"]["total_e2e_usd"],
+            ds_sec["iter_dense_agentic_m0"]["index_usd"] + ds_sec["iter_dense_agentic_m0"]["query_usd"],
+            1e-6,
+        )
+        and ds_sec["smash_d_det_loop"]["index_usd"] == 0.0
+        and v.close(ds_sec["smash_d_det_loop"]["query_usd"], u_pm["holdout120_smash_pull_ds|catsco/deepseek-flash"][1] / n_lme, 1e-6)
+        and v.close(ds_sec["smash_d_det_loop"]["total_e2e_usd"], ds_sec["smash_d_det_loop"]["query_usd"], 1e-6)
+        and ds_sec["smash_d_det_plus_branch"]["index_usd"] == 0.0
+        and v.close(
+            ds_sec["smash_d_det_plus_branch"]["query_usd"],
+            (
+                u_pm["holdout120_smash_pull_ds|catsco/deepseek-flash"][1]
+                + u_pm["holdout120_smash_pull_watchdog_ds|catsco/deepseek-flash"][1]
+            )
+            / n_lme,
+            1e-6,
+        )
+        and v.close(ds_sec["smash_d_det_plus_branch"]["total_e2e_usd"], ds_sec["smash_d_det_plus_branch"]["query_usd"], 1e-6)
+        and glm_sec["flat_fts5_16k"]["index_usd"] == 0.0
+        and v.close(glm_sec["flat_fts5_16k"]["query_usd"], u_pm["holdout120_flat_m0_fts5_16k_glm|zai/glm-5.3-flash"][1] / n_lme, 1e-6)
+        and v.close(glm_sec["oneshot_dense_hybrid_m0_16k"]["index_usd"], idx_lme, 1e-6)
+        and v.close(glm_sec["oneshot_dense_hybrid_m0_16k"]["query_usd"], d_pm["reader_glm|zai/glm-5.3-flash"]["usd"] / n_lme, 1e-6)
+        and v.close(
+            glm_sec["oneshot_dense_hybrid_m0_16k"]["total_e2e_usd"],
+            glm_sec["oneshot_dense_hybrid_m0_16k"]["index_usd"] + glm_sec["oneshot_dense_hybrid_m0_16k"]["query_usd"],
+            1e-6,
+        )
+        and v.close(glm_sec["iter_dense_agentic_m0"]["index_usd"], idx_lme, 1e-6)
+        and v.close(
+            glm_sec["iter_dense_agentic_m0"]["query_usd"],
+            (i_pm["reader_iter_glm|zai/glm-5.3-flash"]["usd"] + i_pm["embed_query_glm|openai/text-embedding-3-small"]["usd"]) / n_lme,
+            1e-6,
+        )
+        and v.close(
+            glm_sec["iter_dense_agentic_m0"]["total_e2e_usd"],
+            glm_sec["iter_dense_agentic_m0"]["index_usd"] + glm_sec["iter_dense_agentic_m0"]["query_usd"],
+            1e-6,
+        )
+        and glm_sec["smash_d_det_loop"]["index_usd"] == 0.0
+        and v.close(glm_sec["smash_d_det_loop"]["query_usd"], u_pm["holdout120_smash_pull_glm|zai/glm-5.3-flash"][1] / n_lme, 1e-6)
+        and glm_sec["smash_d_det_plus_branch"]["index_usd"] == 0.0
+        and v.close(
+            glm_sec["smash_d_det_plus_branch"]["query_usd"],
+            (
+                u_pm["holdout120_smash_pull_glm|zai/glm-5.3-flash"][1]
+                + u_pm["holdout120_smash_pull_watchdog_glm|zai/glm-5.3-flash"][1]
+            )
+            / n_lme,
+            1e-6,
+        )
+    )
+
+    # 2. LoCoMo-Plus full-401 & GLM heldout-80
+    lp_sec = pareto_rep["locomo_plus_full401"]
+    lp_ds = lp_sec["deepseek_flash"]
+    lp_glm = lp_sec["glm53_flash_heldout80"]
+    lp_idx = lp_mi["embedding_index_telemetry"]["index_embed_usd_total"] / 401.0
+    lp_ok = (
+        v.close(lp_ds["flat_fts5_8k"]["total_e2e_usd"], lp_u["deepseek_flash"]["all401"]["flat_m0_fts5_8k"]["usd_gen"] / 401.0, 2e-6)
+        and v.close(lp_ds["smash_d_det_loop"]["total_e2e_usd"], lp_u["deepseek_flash"]["all401"]["smash_pull"]["usd_gen"] / 401.0, 2e-6)
+        and v.close(
+            lp_ds["smash_d_det_plus_branch"]["total_e2e_usd"],
+            lp_u["deepseek_flash"]["all401"]["smash_pull_watchdog"]["usd_gen"] / 401.0,
+            4e-6,
+        )
+        and v.close(lp_ds["iter_dense_agentic_m0"]["index_usd"], lp_idx, 1e-6)
+        and v.close(
+            lp_ds["iter_dense_agentic_m0"]["query_usd"],
+            lp_mi["pareto_telemetry_headline"]["deepseek_flash_full401"]["total_query_usd_per_item"],
+            1e-6,
+        )
+        and v.close(
+            lp_ds["iter_dense_agentic_m0"]["total_e2e_usd"],
+            lp_ds["iter_dense_agentic_m0"]["index_usd"] + lp_ds["iter_dense_agentic_m0"]["query_usd"],
+            1e-6,
+        )
+        and v.close(lp_glm["flat_fts5_8k"]["total_e2e_usd"], lp_u["glm_5_3_flash"]["heldout80"]["flat_m0_fts5_8k"]["usd_gen"] / 80.0, 2e-6)
+        and v.close(
+            lp_glm["smash_d_det_plus_branch"]["total_e2e_usd"],
+            lp_u["glm_5_3_flash"]["heldout80"]["smash_pull_watchdog"]["usd_gen"] / 80.0,
+            2e-6,
+        )
+        and v.close(
+            lp_glm["iter_dense_agentic_m0"]["total_e2e_usd"],
+            lp_idx + lp_mi["pareto_telemetry_headline"]["glm_5_3_flash_heldout80"]["total_query_usd_per_item"],
+            2e-6,
+        )
+    )
+
+    # 3. BEAM pooled-480, BEAM-1M (200p), and BEAM-10M (200p)
+    bm_sec = pareto_rep["beam_pooled_480_and_1m_200"]
+    p480 = bm_sec["pooled_480"]
+    b1m = bm_sec["beam_1m_200"]
+    b10_sec = bm_sec["beam_10m_full200"]
+    lw = det_480["spend_reconciliation"]["llm_diary_write_spend_by_scale"]
+    ds_price = pareto_rep["pricing_per_1m_tokens_usd"]["catsco/deepseek-flash"]
+    lw_rate_ok = all(
+        v.close(
+            ((lw[sc]["prompt_tokens"] - lw[sc]["cached_tokens"]) * ds_price["input_uncached"]
+             + lw[sc]["cached_tokens"] * ds_price["cache_read"]
+             + lw[sc]["completion_tokens"] * ds_price["output"])
+            / 1e6,
+            lw[sc]["write_usd_total"],
+            1e-5,
+        )
+        and v.close(lw[sc]["write_cost_per_conv_usd"], lw[sc]["write_usd_total"] / lw[sc]["n_conversations"], 1e-6)
+        and v.close(lw[sc]["write_usd_per_probe_k20"], lw[sc]["write_usd_total"] / lw[sc]["n_probes"], 1e-6)
+        for sc in ("100k", "500k", "1m", "pooled_480")
+    ) and v.close(
+        sum(lw[sc]["write_usd_total"] for sc in ("100k", "500k", "1m")),
+        lw["pooled_480"]["write_usd_total"],
+        1e-5,
+    )
+    det_br_480 = sum(
+        det_480["spend_reconciliation"]["by_scale"][sc]["by_phase_model"][f"det480_branch_{sc}|zai/glm-5.3-flash"]["usd"]
+        for sc in ("100k", "500k", "1m")
+    )
+    det_br_1m = det_480["spend_reconciliation"]["by_scale"]["1m"]["by_phase_model"]["det480_branch_1m|zai/glm-5.3-flash"]["usd"]
+    llm_br_480 = sum(bw["spend_and_ledger_reconciliation"]["by_phase_settled_usd"][f"virgin_wd_{sc}"] for sc in ("100k", "500k", "1m"))
+    llm_br_1m = bw["spend_and_ledger_reconciliation"]["by_phase_settled_usd"]["virgin_wd_1m"]
+    bm_ok = (
+        lw_rate_ok
+        and det_480["virgin_by_scale"]["1m"]["arms"]["ref_llm_diary_loop_glm"]["write_cost_per_conv_usd"] == lw["1m"]["write_cost_per_conv_usd"]
+        and det_480["virgin_480_pooled"]["arms"]["ref_llm_diary_loop_glm"]["write_cost_per_conv_usd"] == lw["pooled_480"]["write_cost_per_conv_usd"]
+        and v.close(
+            p480["multi_step_m0_fts5"]["query_usd_per_probe"],
+            det_480["virgin_480_pooled"]["arms"]["m0_fts5_pull_glm"]["telemetry"]["reader_usd_total"] / 480.0,
+            2e-6,
+        )
+        and v.close(
+            p480["smash_d_det_zero_write"]["query_usd_per_probe"],
+            (det_480["virgin_480_pooled"]["arms"]["smash_det_loop_glm"]["telemetry"]["reader_usd_total"] + det_br_480) / 480.0,
+            2e-6,
+        )
+        and v.close(p480["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_conv"], lw["pooled_480"]["write_cost_per_conv_usd"], 1e-6)
+        and v.close(p480["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_probe"], lw["pooled_480"]["write_usd_per_probe_k20"], 1e-6)
+        and v.close(
+            p480["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"],
+            (det_480["virgin_480_pooled"]["arms"]["ref_llm_diary_loop_glm"]["telemetry"]["reader_usd_total"] + llm_br_480) / 480.0,
+            2e-6,
+        )
+        and v.close(
+            p480["paid_llm_diary_d_llm_plus_branch"]["total_e2e_usd_per_probe"],
+            p480["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_probe"] + p480["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"],
+            1e-6,
+        )
+        and v.close(
+            b1m["multi_step_m0_fts5"]["query_usd_per_probe"],
+            det_480["virgin_by_scale"]["1m"]["arms"]["m0_fts5_pull_glm"]["telemetry"]["reader_usd_total"] / 200.0,
+            2e-6,
+        )
+        and v.close(
+            b1m["smash_d_det_zero_write"]["query_usd_per_probe"],
+            (det_480["virgin_by_scale"]["1m"]["arms"]["smash_det_loop_glm"]["telemetry"]["reader_usd_total"] + det_br_1m) / 200.0,
+            2e-6,
+        )
+        and v.close(b1m["smash_d_det_zero_write"]["total_e2e_usd_per_probe"], b1m["smash_d_det_zero_write"]["query_usd_per_probe"], 1e-6)
+        and v.close(b1m["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_conv"], lw["1m"]["write_cost_per_conv_usd"], 1e-6)
+        and v.close(b1m["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_probe"], lw["1m"]["write_usd_per_probe_k20"], 1e-6)
+        and v.close(
+            b1m["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"],
+            (det_480["virgin_by_scale"]["1m"]["arms"]["ref_llm_diary_loop_glm"]["telemetry"]["reader_usd_total"] + llm_br_1m) / 200.0,
+            2e-6,
+        )
+        and v.close(
+            b1m["paid_llm_diary_d_llm_plus_branch"]["total_e2e_usd_per_probe"],
+            b1m["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_probe"] + b1m["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"],
+            1e-6,
+        )
+        and v.close(
+            b10_sec["multi_step_m0_fts5"]["total_e2e_usd_per_probe"],
+            b10_fts["full_200"]["telemetry"]["m0_fts5_pull"]["reader_usd"] / 200.0,
+            2e-6,
+        )
+        and (
+            b10["full_200"]["telemetry"]["reader_usd"] / 200.0
+            <= b10_sec["smash_d_det_plus_branch"]["total_e2e_usd_per_probe"]
+            <= (
+                b10["full_200"]["telemetry"]["reader_usd"]
+                + b10["spend_and_ledger_reconciliation"]["by_phase_settled_usd"]["dev_40_wd"]
+                + b10["spend_and_ledger_reconciliation"]["by_phase_settled_usd"]["heldout_160_wd"]
+            )
+            / 200.0
+        )
+    )
+
+    # 4. AppWorld TC-417 & Compacted-SWE-100
+    aw_sec = pareto_rep["appworld_tc_417_and_compacted_swe_100"]["appworld_tc_417"]
+    swe_sec = pareto_rep["appworld_tc_417_and_compacted_swe_100"]["compacted_swe_100"]
+    aw_tc = aw_s2["splits"]["tc"]
+    aw_led = aw_s2["ledger"]["by_exp_or_phase"]
+    ch_arms = ch["heldout_50_pooled_both_models_100"]["arms"]
+    aw_swe_ok = (
+        v.close(aw_sec["no_mem_rep1"]["total_e2e_usd"], aw_tc["nomem"]["usd_agent_read"] / 417.0, 2e-6)
+        and v.close(aw_sec["online_bm25_dense"]["write_usd"], aw_led["s2_bm25_online_tc"]["usd_write"] / 417.0, 2e-6)
+        and v.close(
+            aw_sec["online_bm25_dense"]["total_e2e_usd"],
+            (aw_tc["bm25_online"]["usd_agent_read"] + aw_led["s2_bm25_online_tc"]["usd_write"]) / 417.0,
+            2e-6,
+        )
+        and v.close(aw_sec["online_wikitrace"]["write_usd"], aw_led["s2_wikitrace_online_tc"]["usd_write"] / 417.0, 2e-6)
+        and v.close(
+            aw_sec["online_wikitrace"]["total_e2e_usd"],
+            (aw_tc["wikitrace_online"]["usd_agent_read"] + aw_led["s2_wikitrace_online_tc"]["usd_write"]) / 417.0,
+            2e-6,
+        )
+        and v.close(aw_sec["smash_exec_zero_write"]["total_e2e_usd"], aw_tc["pledgemem_online"]["usd_agent_read"] / 417.0, 2e-6)
+        and v.close(swe_sec["compaction_summary"]["total_e2e_usd"], ch_arms["arm0_summary"]["total_cost_usd"] / 100.0, 2e-6)
+        and v.close(swe_sec["unisolated_window"]["total_e2e_usd"], ch_arms["arm1_unisolated_window"]["total_cost_usd"] / 100.0, 2e-6)
+        and v.close(swe_sec["in_loop_multi_turn"]["total_e2e_usd"], ch_arms["arm2_lexical_pull"]["total_cost_usd"] / 100.0, 2e-6)
+        and v.close(swe_sec["smash_e_plus_branch"]["total_e2e_usd"], ch_arms["arm3_smash_hypergraph_contrastive"]["total_cost_usd"] / 100.0, 2e-6)
+    )
+    return bool(lme_ok and lp_ok and bm_ok and aw_swe_ok)
+
+
 def main() -> int:
     v = Verifier()
 
@@ -1046,17 +1316,46 @@ def main() -> int:
     bm_p480 = pareto_rep["beam_pooled_480_and_1m_200"]["pooled_480"]
     bm_1m200 = pareto_rep["beam_pooled_480_and_1m_200"]["beam_1m_200"]
     ratio_ds_k1 = lme_ds_it["total_e2e_usd"] / lme_ds_sm["total_e2e_usd"]
+    ratio_ds_k5 = (lme_ds_it["index_usd"] / 5.0 + lme_ds_it["query_usd"]) / lme_ds_sm["query_usd"]
     ratio_ds_k20 = (lme_ds_it["index_usd"] / 20.0 + lme_ds_it["query_usd"]) / lme_ds_sm["query_usd"]
     ratio_ds_kinf = lme_ds_it["query_usd"] / lme_ds_sm["query_usd"]
     ratio_glm_k20 = (lme_glm_it["index_usd"] / 20.0 + lme_glm_it["query_usd"]) / lme_glm_sm["query_usd"]
     ratio_glm_kinf = lme_glm_it["query_usd"] / lme_glm_sm["query_usd"]
     bm_breakeven_k = round(
-        (bm_p480["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_probe"] * 20.0)
+        bm_p480["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_conv"]
         / (bm_p480["smash_d_det_zero_write"]["query_usd_per_probe"] - bm_p480["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"])
+    )
+    bm_1m_breakeven_k = round(
+        bm_1m200["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_conv"]
+        / (bm_1m200["smash_d_det_zero_write"]["query_usd_per_probe"] - bm_1m200["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"])
+    )
+    bm_1m_ratio_k1 = (
+        bm_1m200["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_conv"]
+        + bm_1m200["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"]
+    ) / bm_1m200["smash_d_det_zero_write"]["query_usd_per_probe"]
+    bm_1m_ratio_k20 = (
+        bm_1m200["paid_llm_diary_d_llm_plus_branch"]["total_e2e_usd_per_probe"]
+        / bm_1m200["smash_d_det_zero_write"]["total_e2e_usd_per_probe"]
+    )
+    pareto_trace_ok = verify_pareto_traces_to_primary_ledgers(
+        v,
+        pareto_rep,
+        lme_m_u=lme_m,
+        lme_md=lme_md,
+        lme_mi=lme_mi,
+        lp_u=lp_u,
+        lp_mi=lp_mi,
+        det_480=det_480,
+        bw=bw,
+        b10=b10,
+        b10_fts=b10_fts,
+        aw_s2=s2,
+        ch=chg,
     )
     v.check(
         "beam_indep_det_ablation_and_pareto_fig7:unseen60_2x2_and_e2e_frontier",
-        ind_det["zero_embeddings"] is True
+        pareto_trace_ok
+        and ind_det["zero_embeddings"] is True
         and ind_det["write_time_llm_usd"] == 0.0
         and ind_det["go_main_sha256_ok"] is True
         and ind_det["disjointness_verification"]["zero_overlap_with_dev"] is True
@@ -1069,20 +1368,24 @@ def main() -> int:
         and v.close(ind_arms["4_full_det_dgraph_96k"]["per_item"], 75.56, 0.02)
         and v.close(ind_arms["4_full_det_dgraph_96k"]["official"], 73.70, 0.02)
         and (ROOT / "paper/figures/fig7_pareto_cost_latency.pdf").exists()
-        and v.close(lme_ds_it["total_e2e_usd"], 0.013403, 1e-5)
+        and v.close(lme_ds_it["total_e2e_usd"], 0.013508, 1e-5)
         and v.close(lme_ds_sm["total_e2e_usd"], 0.00236, 1e-5)
-        and v.close(ratio_ds_k1, 5.68, 0.02)
-        and f"{ratio_ds_k20:.2f}" == "1.66"
-        and f"{ratio_ds_kinf:.2f}" == "1.45"
+        and v.close(ratio_ds_k1, 5.72, 0.02)
+        and f"{ratio_ds_k5:.2f}" == "2.34"
+        and f"{ratio_ds_k20:.2f}" == "1.70"
+        and f"{ratio_ds_kinf:.2f}" == "1.49"
         and f"{ratio_glm_k20:.2f}" == "2.11"
         and f"{ratio_glm_kinf:.2f}" == "1.87"
         and bm_breakeven_k == 232
-        and v.close(
-            (bm_1m200["paid_llm_diary_d_llm_plus_branch"]["total_e2e_usd_per_probe"] - 0.01)
-            / bm_1m200["smash_d_det_zero_write"]["total_e2e_usd_per_probe"],
-            1.46,
-            0.01,
-        )
+        and bm_1m_breakeven_k == 279
+        and f"{bm_1m_ratio_k1:.1f}" == "29.2"
+        and f"{bm_1m_ratio_k20:.1f}" == "2.3"
+        and bm_1m200["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"]
+        < bm_1m200["smash_d_det_zero_write"]["query_usd_per_probe"]
+        and "1.46\\times" not in en_clean
+        and "1.46\\times" not in zh_clean
+        and "1.45\\times" not in en_clean
+        and "1.45\\times" not in zh_clean
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
@@ -1100,8 +1403,12 @@ def main() -> int:
             [zh_tab_qa, zh_fig_pareto],
         )
         and exact_en_zh_sites(en_clean, zh_clean, f"{ratio_ds_k20:.2f}\\times", 2, [en_fig_pareto], [zh_fig_pareto])
-        and exact_en_zh_sites(en_clean, zh_clean, "1.46\\times", 2, [en_fig_pareto], [zh_fig_pareto])
-        and exact_en_zh_sites(en_clean, zh_clean, str(bm_breakeven_k), 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{ratio_ds_k5:.2f}\\times", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{bm_1m_ratio_k1:.1f}\\times", 2, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, str(bm_breakeven_k), 3, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, str(bm_1m_breakeven_k), 3, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.0135", 2, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.0035", 2, [en_tab_cost], [zh_tab_cost])
         and "\\mathbf{C}_{\\text{e2e}}(K)" in en_clean
         and "\\mathbf{C}_{\\text{e2e}}(K)" in zh_clean
         and "88.2/79.1" in en_clean

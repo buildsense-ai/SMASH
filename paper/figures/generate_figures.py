@@ -977,8 +977,8 @@ def make_fig7_pareto():
     # Plot both DS (filled) and GLM (distinct blue/purple) points clearly
     ax1.scatter([0.685],  [57.50], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
     ax1.scatter([10.697], [69.17], marker="s", s=28, color=COLORS["ochre"], edgecolors="white", lw=0.5, zorder=4)
-    ax1.scatter([10.597], [70.00], marker="D", s=56, facecolor="none", edgecolor=COLORS["blue"], lw=1.25, zorder=5)
-    ax1.scatter([13.403], [80.00], marker="^", s=50, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
+    ax1.scatter([10.596], [70.00], marker="D", s=56, facecolor="none", edgecolor=COLORS["blue"], lw=1.25, zorder=5)
+    ax1.scatter([13.508], [80.00], marker="^", s=50, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
     ax1.scatter([13.823], [78.33], marker="v", s=50, color=COLORS["purple"], edgecolors="white", lw=0.6, zorder=4)
     ax1.scatter([2.360],  [84.17], marker="*", s=92, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
     ax1.scatter([2.049],  [79.17], marker="D", s=46, color=COLORS["blue"], edgecolors="white", lw=0.6, zorder=5)
@@ -989,14 +989,14 @@ def make_fig7_pareto():
                  fontsize=6.15, color=COLORS["charcoal"], ha="center", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["ochre"], lw=0.7))
     ax1.annotate("Iter. Dense (DS)\n80.0%, 84.4s",
-                 xy=(13.40, 80.00), xytext=(12.3, 81.7),
+                 xy=(13.51, 80.00), xytext=(12.3, 81.7),
                  fontsize=6.15, color=COLORS["red"], ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["red"], lw=0.7))
     ax1.annotate("Iter. Dense (GLM)\n78.3%, 88.8s",
                  xy=(13.82, 78.33), xytext=(15.2, 74.0),
                  fontsize=6.15, color=COLORS["purple"], ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["purple"], lw=0.7))
-    ax1.text(1.1, 87.8, "SMASH $0 (DS, 84.2%)\n" + r"5.7× @ $K{=}1$ (1.45× $K{\to}\infty$)",
+    ax1.text(1.1, 87.8, "SMASH $0 (DS, 84.2%)\n" + r"5.7× @ $K{=}1$ (1.49× $K{\to}\infty$)",
              fontsize=6.15, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
     ax1.annotate("SMASH $0 (GLM)\n79.2%, 15.6s E2E",
                  xy=(2.05, 79.17), xytext=(2.5, 69.2),
@@ -1068,11 +1068,11 @@ def make_fig7_pareto():
                  arrowprops=dict(arrowstyle="-", color=COLORS["slate"], lw=0.7))
     ax3.text(5.2, 82.45,
              r"SMASH \$0 $\mathcal{D}_{\mathrm{det}}$ (81.7%*, 86.1% KV)" + "\n"
-             + r"2.3× @ $K{=}20$ (1.46× $K{\to}\infty$)",
+             + r"2.3× @ $K{=}20$ ($K^\star{\approx}279$)",
              fontsize=6.05, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
-    ax3.annotate(r"Paid $\mathcal{D}_{\mathrm{llm}}$ + Branch" + "\n" + r"81.6% (\$0.20/conv, 27.2 m\$)",
-                 xy=(27.23, 81.55), xytext=(28.0, 79.6),
-                 fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center",
+    ax3.annotate(r"Paid $\mathcal{D}_{\mathrm{llm}}$ + Branch" + "\n" + r"81.6% (\$0.33/conv, 27.2 m\$)",
+                 xy=(27.23, 81.55), xytext=(28.3, 79.55),
+                 fontsize=6.15, color=COLORS["charcoal"], ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["ochre"], lw=0.7))
 
     ax3.set_xlim(4.0, 29.5)

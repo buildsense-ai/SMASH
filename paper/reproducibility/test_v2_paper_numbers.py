@@ -8,7 +8,9 @@ paper/smash_zh.tex are caught immediately by verify_v2_paper_numbers.py.
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
+import json
 import pathlib
 import sys
 import unittest
@@ -104,10 +106,16 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
             ("en_first_0.0722_lp_nondev", self.en_tex.replace("0.0722", "0.0169", 1), self.zh_tex),
             ("zh_first_0.0722_lp_nondev", self.en_tex, self.zh_tex.replace("0.0722", "0.0169", 1)),
             ("en_first_78.12_lp_nondev", self.en_tex.replace("78.12", "78.55", 1), self.zh_tex),
-            # P1 cost-amortization & figure-caption parity mutations
-            ("en_first_1.45x_kinf", self.en_tex.replace("1.45\\times", "5.70\\times", 1), self.zh_tex),
-            ("zh_first_1.45x_kinf", self.en_tex, self.zh_tex.replace("1.45\\times", "5.70\\times", 1)),
+            # P1 cost-amortization, ledger-unification & figure-caption parity mutations
+            ("en_first_1.49x_kinf", self.en_tex.replace("1.49\\times", "5.70\\times", 1), self.zh_tex),
+            ("zh_first_1.49x_kinf", self.en_tex, self.zh_tex.replace("1.49\\times", "5.70\\times", 1)),
+            ("en_first_1.70x_k20", self.en_tex.replace("1.70\\times", "1.66\\times", 1), self.zh_tex),
             ("en_beam_breakeven_232", self.en_tex.replace("232", "999", 1), self.zh_tex),
+            ("en_beam_1m_breakeven_279", self.en_tex.replace("279", "999", 1), self.zh_tex),
+            ("zh_beam_1m_breakeven_279", self.en_tex, self.zh_tex.replace("279", "999", 1)),
+            ("en_beam_1m_29.2x_k1", self.en_tex.replace("29.2\\times", "99.9\\times", 1), self.zh_tex),
+            ("en_tab_cost_0.0135", self.en_tex.replace("0.0135", "0.0134", 1), self.zh_tex),
+            ("zh_tab_cost_0.0135", self.en_tex, self.zh_tex.replace("0.0135", "0.0134", 1)),
             ("zh_fig4a_88.2_79.1", self.en_tex, self.zh_tex.replace("88.2/79.1", "89.5/80.6", 1)),
         ]
         for label, en_m, zh_m in mutations:
@@ -152,6 +160,54 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
                         0,
                         f"Count-preserving table relocation ({lang} {tab_label} {tok}) slipped past!",
                     )
+
+    def test_pareto_report_ledger_drift_mutations_are_detected(self) -> None:
+        """Any drift between pareto_cost_latency_report.json and primary committed experiment ledgers must fail."""
+        pareto_path = (ROOT / "paper/reproducibility/pareto_cost_latency_report.json").resolve()
+        base_doc = json.loads(pareto_path.read_text(encoding="utf-8"))
+        orig_read_text = pathlib.Path.read_text
+
+        def run_with_pareto(mut_doc: dict) -> int:
+            payload = json.dumps(mut_doc)
+
+            def fake_read_text(p_self: pathlib.Path, *args, **kwargs) -> str:
+                if p_self.resolve() == pareto_path:
+                    return payload
+                return orig_read_text(p_self, *args, **kwargs)
+
+            buf = io.StringIO()
+            with (
+                mock.patch.object(pathlib.Path, "read_text", fake_read_text),
+                contextlib.redirect_stdout(buf),
+                contextlib.redirect_stderr(buf),
+            ):
+                return V2.main()
+
+        # 1. Reverting LongMemEval-M DS iter_dense query_usd from settled ledger (0.003518) to trajectory (0.003413)
+        m1 = copy.deepcopy(base_doc)
+        m1["longmemeval_m_holdout120"]["deepseek_flash"]["iter_dense_agentic_m0"]["query_usd"] = 0.003413
+        m1["longmemeval_m_holdout120"]["deepseek_flash"]["iter_dense_agentic_m0"]["total_e2e_usd"] = 0.013403
+        self.assertNotEqual(run_with_pareto(m1), 0)
+
+        # 2. Conflating BEAM-1M write_usd_per_conv (0.332975) with pooled 480 average (0.20)
+        m2 = copy.deepcopy(base_doc)
+        m2["beam_pooled_480_and_1m_200"]["beam_1m_200"]["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_conv"] = 0.20
+        m2["beam_pooled_480_and_1m_200"]["beam_1m_200"]["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_probe"] = 0.01
+        m2["beam_pooled_480_and_1m_200"]["beam_1m_200"]["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"] = 0.017234
+        self.assertNotEqual(run_with_pareto(m2), 0)
+
+        # 3. Drifting LoCoMo-Plus, AppWorld, or Compacted-SWE cost away from primary summary ledgers
+        m3 = copy.deepcopy(base_doc)
+        m3["locomo_plus_full401"]["deepseek_flash"]["smash_d_det_loop"]["total_e2e_usd"] = 0.000750
+        self.assertNotEqual(run_with_pareto(m3), 0)
+
+        m4 = copy.deepcopy(base_doc)
+        m4["appworld_tc_417_and_compacted_swe_100"]["appworld_tc_417"]["smash_exec_zero_write"]["total_e2e_usd"] = 0.006500
+        self.assertNotEqual(run_with_pareto(m4), 0)
+
+        m5 = copy.deepcopy(base_doc)
+        m5["appworld_tc_417_and_compacted_swe_100"]["compacted_swe_100"]["smash_e_plus_branch"]["total_e2e_usd"] = 0.001500
+        self.assertNotEqual(run_with_pareto(m5), 0)
 
 
 if __name__ == "__main__":

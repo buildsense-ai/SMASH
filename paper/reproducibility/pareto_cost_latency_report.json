@@ -10,6 +10,7 @@
   "longmemeval_m_holdout120": {
     "n_items": 120,
     "mean_corpus_tokens": 1213733,
+    "accounting_source": "Uniformly settled gateway spend_ledger.by_phase_model / 120 across lme_m_unified_summary.json, lme_m_dense_hybrid_summary.json, and lme_m_iter_dense_summary.json (judge calls excluded).",
     "deepseek_flash": {
       "flat_fts5_16k": {
         "accuracy_pct": 57.50,
@@ -43,8 +44,9 @@
         "accuracy_pct": 80.00,
         "index_usd": 0.009990,
         "index_wall_ms": 30302.8,
-        "query_usd": 0.003413,
-        "total_e2e_usd": 0.013403,
+        "query_usd": 0.003518,
+        "dedup_trajectory_query_usd": 0.003413,
+        "total_e2e_usd": 0.013508,
         "prompt_tokens": 52159.3,
         "cached_tokens": 33865.6,
         "completion_tokens": 944.3,
@@ -102,7 +104,7 @@
         "index_usd": 0.009990,
         "index_wall_ms": 30302.8,
         "query_usd": 0.000606,
-        "total_e2e_usd": 0.010597,
+        "total_e2e_usd": 0.010596,
         "prompt_tokens": 3708.2,
         "cached_tokens": 5.3,
         "completion_tokens": 101.7,
@@ -116,6 +118,7 @@
         "index_usd": 0.009990,
         "index_wall_ms": 30302.8,
         "query_usd": 0.003833,
+        "dedup_trajectory_query_usd": 0.003833,
         "total_e2e_usd": 0.013823,
         "prompt_tokens": 42332.6,
         "cached_tokens": 22579.2,
@@ -124,6 +127,18 @@
         "steps": 3.49,
         "query_wall_s": 58.54,
         "total_e2e_wall_s": 88.84
+      },
+      "smash_d_det_loop": {
+        "accuracy_pct": 77.50,
+        "index_usd": 0.0,
+        "index_wall_ms": 115.4,
+        "query_usd": 0.001940,
+        "total_e2e_usd": 0.001940,
+        "prompt_tokens": 13336.5,
+        "cached_tokens": 1708.8,
+        "completion_tokens": 279.2,
+        "kv_cache_pct": 12.81,
+        "steps": 2.39
       },
       "smash_d_det_plus_branch": {
         "accuracy_pct": 79.17,
@@ -255,6 +270,7 @@
       "multi_step_m0_fts5": {
         "per_item_pct": 77.75,
         "official_pct": 74.15,
+        "write_usd_per_conv": 0.0,
         "write_usd_per_probe": 0.0,
         "query_usd_per_probe": 0.005744,
         "total_e2e_usd_per_probe": 0.005744,
@@ -268,6 +284,7 @@
       "paid_llm_diary_d_llm_plus_branch": {
         "per_item_pct": 80.15,
         "official_pct": 76.59,
+        "write_usd_per_conv": 0.199409,
         "write_usd_per_probe": 0.009970,
         "query_usd_per_probe": 0.008278,
         "total_e2e_usd_per_probe": 0.018248,
@@ -281,6 +298,7 @@
       "smash_d_det_zero_write": {
         "per_item_pct": 80.53,
         "official_pct": 76.58,
+        "write_usd_per_conv": 0.0,
         "write_usd_per_probe": 0.0,
         "index_build_ms_per_conv": 104.25,
         "query_usd_per_probe": 0.009138,
@@ -294,9 +312,42 @@
       }
     },
     "beam_1m_200": {
-      "multi_step_m0_fts5": {"per_item_pct": 77.85, "total_e2e_usd_per_probe": 0.006148, "kv_cache_pct": 31.54, "steps": 4.19},
-      "paid_llm_diary_d_llm_plus_branch": {"per_item_pct": 81.55, "total_e2e_usd_per_probe": 0.027234, "kv_cache_pct": 78.30, "steps": 2.98},
-      "smash_d_det_zero_write": {"per_item_pct": 81.66, "total_e2e_usd_per_probe": 0.011777, "kv_cache_pct": 86.09, "steps": 3.77}
+      "multi_step_m0_fts5": {
+        "per_item_pct": 77.85,
+        "official_pct": 73.26,
+        "write_usd_per_conv": 0.0,
+        "write_usd_per_probe": 0.0,
+        "query_usd_per_probe": 0.006148,
+        "total_e2e_usd_per_probe": 0.006148,
+        "prompt_tokens": 33501.5,
+        "cached_tokens": 10565.1,
+        "completion_tokens": 4781.3,
+        "kv_cache_pct": 31.54,
+        "steps": 4.19
+      },
+      "paid_llm_diary_d_llm_plus_branch": {
+        "per_item_pct": 81.55,
+        "official_pct": 76.70,
+        "write_usd_per_conv": 0.332975,
+        "write_usd_per_probe": 0.016649,
+        "query_usd_per_probe": 0.010585,
+        "total_e2e_usd_per_probe": 0.027234,
+        "kv_cache_pct": 78.30,
+        "steps": 2.98
+      },
+      "smash_d_det_zero_write": {
+        "per_item_pct": 81.66,
+        "official_pct": 76.97,
+        "write_usd_per_conv": 0.0,
+        "write_usd_per_probe": 0.0,
+        "query_usd_per_probe": 0.011777,
+        "total_e2e_usd_per_probe": 0.011777,
+        "prompt_tokens": 163992.0,
+        "cached_tokens": 141216.6,
+        "completion_tokens": 8221.1,
+        "kv_cache_pct": 86.09,
+        "steps": 3.77
+      }
     },
     "beam_10m_full200": {
       "multi_step_m0_fts5": {"per_item_pct": 68.41, "total_e2e_usd_per_probe": 0.006958, "kv_cache_pct": 38.74, "steps": 4.47, "query_wall_s": 98.50},

@@ -513,21 +513,69 @@ def build_full_480_report() -> dict:
 
     b10_fts = json.loads(BEAM_10M_FTS5_JSON.read_text(encoding="utf-8"))
 
+    llm_write_by_scale = {
+        "100k": {
+            "n_conversations": 10,
+            "n_probes": 200,
+            "write_calls": 188,
+            "prompt_tokens": 1393432,
+            "cached_tokens": 20992,
+            "completion_tokens": 835662,
+            "write_usd_total": 0.707326,
+            "write_cost_per_conv_usd": 0.070733,
+            "write_usd_per_probe_k20": 0.003537,
+        },
+        "500k": {
+            "n_conversations": 4,
+            "n_probes": 80,
+            "write_calls": 171,
+            "prompt_tokens": 1205329,
+            "cached_tokens": 25600,
+            "completion_tokens": 952845,
+            "write_usd_total": 0.748743,
+            "write_cost_per_conv_usd": 0.187186,
+            "write_usd_per_probe_k20": 0.009359,
+        },
+        "1m": {
+            "n_conversations": 10,
+            "n_probes": 200,
+            "write_calls": 745,
+            "prompt_tokens": 5768065,
+            "cached_tokens": 254720,
+            "completion_tokens": 4169973,
+            "write_usd_total": 3.32975,
+            "write_cost_per_conv_usd": 0.332975,
+            "write_usd_per_probe_k20": 0.016649,
+        },
+        "pooled_480": {
+            "n_conversations": 24,
+            "n_probes": 480,
+            "write_calls": 1104,
+            "prompt_tokens": 8366826,
+            "cached_tokens": 301312,
+            "completion_tokens": 5958480,
+            "write_usd_total": 4.785819,
+            "write_cost_per_conv_usd": 0.199409,
+            "write_usd_per_probe_k20": 0.00997,
+        },
+    }
+
     by_scale_out: dict[str, dict] = {}
     for sc in ("100k", "500k", "1m"):
         sm0 = DVL.summarize_beam_rows(m0_by_scale[sc])
         sdl = DVL.summarize_beam_rows(det_loop_by_scale[sc])
         sdb = DVL.summarize_beam_rows(det_branch_by_scale[sc])
         sll = DVL.summarize_beam_rows(llm_loop_by_scale[sc])
+        sc_w_conv = llm_write_by_scale[sc]["write_cost_per_conv_usd"]
         by_scale_out[sc] = {
             "n_probes": len(all_pids[sc]),
             "arms": {
                 "m0_fts5_pull_glm": {"write_cost_per_conv_usd": 0.0, **sm0},
                 "smash_det_loop_glm": {"write_cost_per_conv_usd": 0.0, **sdl},
                 "smash_det_plus_branch_glm": {"write_cost_per_conv_usd": 0.0, **sdb},
-                "ref_llm_diary_loop_glm": {"write_cost_per_conv_usd": 0.20, **sll},
+                "ref_llm_diary_loop_glm": {"write_cost_per_conv_usd": sc_w_conv, **sll},
                 "ref_llm_diary_plus_branch_glm": {
-                    "write_cost_per_conv_usd": 0.20,
+                    "write_cost_per_conv_usd": sc_w_conv,
                     "per_item": bw_ref["virgin_by_scale"][sc]["arms"]["smash_pull_plus_watchdog_glm"]["per_item"],
                     "official": bw_ref["virgin_by_scale"][sc]["arms"]["smash_pull_plus_watchdog_glm"]["official"],
                 },
@@ -651,9 +699,12 @@ def build_full_480_report() -> dict:
                 "m0_fts5_pull_glm": {"write_cost_per_conv_usd": 0.0, **sm0_pool},
                 "smash_det_loop_glm": {"write_cost_per_conv_usd": 0.0, **sdl_pool},
                 "smash_det_plus_branch_glm": {"write_cost_per_conv_usd": 0.0, **sdb_pool},
-                "ref_llm_diary_loop_glm": {"write_cost_per_conv_usd": 0.20, **sll_pool},
+                "ref_llm_diary_loop_glm": {
+                    "write_cost_per_conv_usd": llm_write_by_scale["pooled_480"]["write_cost_per_conv_usd"],
+                    **sll_pool,
+                },
                 "ref_llm_diary_plus_branch_glm": {
-                    "write_cost_per_conv_usd": 0.20,
+                    "write_cost_per_conv_usd": llm_write_by_scale["pooled_480"]["write_cost_per_conv_usd"],
                     "per_item": bw_ref["virgin_480_pooled"]["arms"]["smash_pull_plus_watchdog_glm"]["per_item"],
                     "official": bw_ref["virgin_480_pooled"]["arms"]["smash_pull_plus_watchdog_glm"]["official"],
                 },
@@ -688,6 +739,7 @@ def build_full_480_report() -> dict:
             "new_420_plus_branch_settled_usd": total_new_settled,
             "reused_60_slice_settled_usd": 0.6897,
             "by_scale": spend_by_scale,
+            "llm_diary_write_spend_by_scale": llm_write_by_scale,
         },
     }
 
