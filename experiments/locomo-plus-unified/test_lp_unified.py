@@ -79,7 +79,20 @@ class TestLoCoMoPlusUnified(unittest.TestCase):
         self.assertFalse(s1 & s2)
         self.assertEqual(s0 | s1 | s2, set(range(401)))
 
+    @staticmethod
+    def _has_local_corpus() -> bool:
+        return (
+            C.DATA_ORIG.exists()
+            and C.DATA_PLUS.exists()
+            and (C.BUILD_CONV_DIR / "build_conv.py").exists()
+        )
+
+    def _require_local_corpus(self) -> None:
+        if not self._has_local_corpus():
+            self.skipTest("local LoCoMo-Plus corpus cache not present in CI")
+
     def test_06_zero_cue_date_format_leakage_and_query_excluded(self):
+        self._require_local_corpus()
         dt_pat = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
         for cid in (0, 7, 40, 150, 400):
             with C.CaseRuntime(cid) as rt:
@@ -99,6 +112,8 @@ class TestLoCoMoPlusUnified(unittest.TestCase):
                 self.assertNotIn("cue", rt.l2_spine.lower())
 
     def test_07_blip_caption_preserved_in_m0(self):
+        self._require_local_corpus()
+        self._require_local_corpus()
         with C.CaseRuntime(0) as rt:
             has_img = any("[Shared image:" in t["text"] for t in rt.turns)
             self.assertTrue(has_img)
@@ -109,12 +124,14 @@ class TestLoCoMoPlusUnified(unittest.TestCase):
         self.assertIn("ui", toks)
         self.assertIn("db", toks)
         self.assertIn("300", toks)
+        self._require_local_corpus()
         with C.CaseRuntime(0) as rt:
             # Porter stemming: "stressing" matches "stressed" in cue of case 0
             hits = rt.rank_m0("stressing saying protect time", limit=10)
             self.assertTrue(any(ti in rt.cue_turn_indices for ti in hits))
 
     def test_09_arm0_flat_8k_budget_and_chronology(self):
+        self._require_local_corpus()
         with C.CaseRuntime(0) as rt:
             ctx, delivered = rt.pack_flat_8k(rt.q_body_only, budget_bytes=C.FLAT_BUDGET_BYTES)
             self.assertLessEqual(C.nb(ctx), C.FLAT_BUDGET_BYTES)
@@ -122,6 +139,7 @@ class TestLoCoMoPlusUnified(unittest.TestCase):
             self.assertGreater(len(delivered), 0)
 
     def test_10_l2_macro_spine_contains_all_sessions(self):
+        self._require_local_corpus()
         with C.CaseRuntime(0) as rt:
             lines = rt.l2_spine.splitlines()
             self.assertEqual(len(lines), 1 + len(rt.sessions))
@@ -130,6 +148,7 @@ class TestLoCoMoPlusUnified(unittest.TestCase):
                 self.assertIn("] topics:", ln)
 
     def test_11_read_turns_atomicity_neighbors_and_pagination(self):
+        self._require_local_corpus()
         with C.CaseRuntime(0) as rt:
             # Read turn 1 with neighbor expansion -> includes 0, 1, 2 (same session)
             st: dict = {}
@@ -150,6 +169,7 @@ class TestLoCoMoPlusUnified(unittest.TestCase):
             self.assertFalse(set(s1) & set(s2))
 
     def test_12_no_step0_final_enforced_in_pull_loop(self):
+        self._require_local_corpus()
         with C.CaseRuntime(0) as rt:
             calls = []
 
@@ -169,6 +189,7 @@ class TestLoCoMoPlusUnified(unittest.TestCase):
             self.assertLessEqual(out["reply_words"], 60)
 
     def test_13_watchdog_silence_and_400b_verbatim_quote_verification(self):
+        self._require_local_corpus()
         with C.CaseRuntime(0) as rt:
             cue_ti = min(rt.cue_turn_indices)
             cue_txt = rt.turns[cue_ti]["text"]

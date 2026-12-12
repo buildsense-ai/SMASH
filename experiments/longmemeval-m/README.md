@@ -65,7 +65,7 @@ Official Judge: `openai/gpt-4o-2024-08-06` (`temperature=0, max_tokens=10`, mode
 
 ### 4.3 Same-Scale Paid Dense Hybrid $\mathcal{M}_0$ Baseline & Paired 10×-Scale Retention ([`reports/lme_m_dense_hybrid_summary.json`](reports/lme_m_dense_hybrid_summary.json))
 
-Evaluating a matched-budget (`16,384 B` cap) paid-embedding Dense Hybrid $\mathcal{M}_0$ baseline (`openai/text-embedding-3-small` + BM25 RRF, `$1.20` embedding spend, `30.3 s`/item indexing vs. `115.4 ms`/item `$0` local FTS5) directly on `holdout_120`:
+Evaluating a single-shot (`16,384 B` cap, matching `flat_m0_fts5_16k`) paid-embedding Dense Hybrid $\mathcal{M}_0$ baseline (`openai/text-embedding-3-small` + BM25 RRF, `$1.20` embedding spend, `30.3 s`/item indexing vs. `115.4 ms`/item `$0` local FTS5) directly on `holdout_120`:
 
 | System | Scale | Embeddings / Write Cost | `holdout_120` Acc | 10× Retention (`LongMemEval-S` → `-M`) | Paired on `holdout_120` (McNemar $p$) |
 | :--- | :--- | :--- | ---: | ---: | :--- |
@@ -83,5 +83,5 @@ Evaluating a matched-budget (`16,384 B` cap) paid-embedding Dense Hybrid $\mathc
   - `zai/glm-5.3-flash`: `449` calls = `$0.3194`
   - `openai/gpt-4o-2024-08-06` (Judge): `646` calls = `$0.3715`
 - **`catslog-graph/main.go` SHA-256**: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b` (intact).
-- **Evaluation Drivers**: [`lme_m_eval.py`](lme_m_eval.py) (zero-embedding SMASH evaluation), [`run_dense_hybrid_m0.py`](run_dense_hybrid_m0.py) (1-shot paid `text-embedding-3-small` Dense Hybrid $\mathcal{M}_0$ baseline: `69.17%` DS / `70.00%` GLM), and [`run_iter_dense_agentic.py`](run_iter_dense_agentic.py) ([`reports/lme_m_iter_dense_summary.json`](reports/lme_m_iter_dense_summary.json): matched 4-round Iterative Dense+BM25 Hybrid Agentic RAG baseline without $\mathcal{D}$, scoring `80.00%` DS / `78.33%` GLM vs. `$0`-write 0-embedding SMASH **84.17%** DS / **79.17%** GLM at `262.6×` faster indexing and `5.7×–6.8×` lower E2E cost).
+- **Evaluation Drivers**: [`lme_m_eval.py`](lme_m_eval.py) (zero-embedding SMASH evaluation, up to 6 rounds / `24 kB` per page), [`run_dense_hybrid_m0.py`](run_dense_hybrid_m0.py) (1-shot paid `text-embedding-3-small` Dense Hybrid $\mathcal{M}_0$ baseline: `69.17%` DS / `70.00%` GLM), and [`run_iter_dense_agentic.py`](run_iter_dense_agentic.py) ([`reports/lme_m_iter_dense_summary.json`](reports/lme_m_iter_dense_summary.json): same-backbone 4-round, `16 kB`/page Iterative Dense+BM25 Hybrid Agentic RAG baseline without $\mathcal{D}$, scoring `80.00%` DS / `78.33%` GLM vs. `$0`-write 0-embedding SMASH **84.17%** DS / **79.17%** GLM, `p = 0.38` on DS with `30.7%` fewer prompt tokens, `262.6×` faster indexing, and `5.7×–6.7×` lower E2E cost).
 - **Offline Unit Tests**: `python3 -m unittest -v experiments/longmemeval-m/test_lme_m.py` — 17/17 PASS (`$0` dry mode).

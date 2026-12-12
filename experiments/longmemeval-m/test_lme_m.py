@@ -199,6 +199,8 @@ class TestLmeMCoresAndGuards(unittest.TestCase):
             self.assertEqual(parsed, items, f"Mismatch at chunk size {step}")
 
     def test_splits_disjoint_and_stratified(self) -> None:
+        if not C.S_DATA_PATH.exists():
+            self.skipTest("local LongMemEval dataset cache not present in CI")
         splits = C.select_splits()
         dev15 = splits["dev_15"]
         h120 = splits["holdout_120"]

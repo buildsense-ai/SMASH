@@ -112,7 +112,10 @@ PROTECTED_SHA256: dict[Path, set[str]] = {
     HERE / "lp_eval.py": {"aec2441a6e90b74c4516f47ecf8dbf29920cf89401cc1c370439f5d2813c5d4d"},
     HERE / "freeze.json": {"32477424b0727983ebf7b79586ad37b8db22ef2b9310cd7b09251b8ee75c5325"},
     HERE / "plus_sota_split.json": {"f4488a89f6411745067dc4be99ec29c59ddaf60126ce5e4a53536e0b84974033"},
-    HERE / "test_lp_unified.py": {"b93bd50d0c3c90088e953cd7678ed7c9e1a139fa58fc2a1fda01ad8f8b569ac0"},
+    HERE / "test_lp_unified.py": {
+        "b93bd50d0c3c90088e953cd7678ed7c9e1a139fa58fc2a1fda01ad8f8b569ac0",
+        "127fb47c23b6011756123829b84360e8ba3777816cefa3b127ace480c935285c",  # clean-clone CI skip guard
+    },
     HERE / "reports" / "locomo_plus_unified_summary.json": {"b3824be99b5c02a79f1e025bee10ad96ebded6ab561f662a7cb7c2e90a7bc7aa"},
     HERE / "reports" / "per_item_grades.json": {"1d6062fd4bfb7d00f7f8b1719b0c3c416fb9dff89e84ba4fe73c8226de5d708b"},
     C.GO_MAIN: {C.GO_MAIN_SHA},

@@ -95,12 +95,58 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
             ("en_first_69.17_lme_m_dense", self.en_tex.replace("69.17", "99.99", 1), self.zh_tex),
             ("en_first_115.4_pareto_idx", self.en_tex.replace("115.4", "999.9", 1), self.zh_tex),
             ("en_first_262.6_pareto_speedup", self.en_tex.replace("262.6", "999.9", 1), self.zh_tex),
+            # P0 claim-accuracy mutations: LME-M budget wording, Gold vs LLM task_auth unsafe counts, LoCoMo-Plus 361 non-dev p=0.0722
+            ("zh_abstract_same_budget_regression", self.en_tex, self.zh_tex.replace("同基座 4 轮多步付费稠密混检", "同预算多步付费稠密混检", 1)),
+            ("en_abstract_matched_budget_regression", self.en_tex.replace("same-backbone 4-round iterative Dense RAG", "matched-budget iterative Dense RAG", 1), self.zh_tex),
+            ("en_first_18_48_task_auth", self.en_tex.replace("18/48", "0/48", 1), self.zh_tex),
+            ("zh_first_18_48_task_auth", self.en_tex, self.zh_tex.replace("18/48", "0/48", 1)),
+            ("en_first_30_48_task_auth", self.en_tex.replace("30/48", "0/48", 1), self.zh_tex),
+            ("en_first_0.0722_lp_nondev", self.en_tex.replace("0.0722", "0.0169", 1), self.zh_tex),
+            ("zh_first_0.0722_lp_nondev", self.en_tex, self.zh_tex.replace("0.0722", "0.0169", 1)),
+            ("en_first_78.12_lp_nondev", self.en_tex.replace("78.12", "78.55", 1), self.zh_tex),
         ]
         for label, en_m, zh_m in mutations:
             with self.subTest(mutation=label):
                 self.assertNotEqual(en_m + zh_m, self.en_tex + self.zh_tex)
                 rc = _run_with_mutated_tex(en_m, zh_m)
                 self.assertNotEqual(rc, 0, f"Mutation {label} slipped past verify_v2_paper_numbers.py (returned 0)!")
+
+    def test_count_preserving_table_relocations_are_detected(self) -> None:
+        """Even if a bug deletes a headline metric from Tables 2–6 / App. Table 10 and duplicates it
+        in body prose (keeping full-document occurrence count constant!), float-scope checks catch it.
+        """
+        relocations = [
+            ("tab:index_summary", "36/36", "99/99"),
+            ("tab:exec_hypergraph", "92.81", "99.99"),
+            ("tab:unified_qa_suite", "69.11", "99.99"),
+            ("tab:unified_qa_suite", "0.0722", "0.0169"),
+            ("tab:enforcement", "25/48", "99/99"),
+            ("tab:enforcement", "18/48--30/48", "00/48--00/48"),
+            ("tab:cl_bench", "0.3593", "0.9999"),
+        ]
+        for tab_label, tok, bad_tok in relocations:
+            for lang, orig in (("en", self.en_tex), ("zh", self.zh_tex)):
+                with self.subTest(table=tab_label, token=tok, lang=lang):
+                    blk = V2.extract_labeled_float(orig, tab_label)
+                    self.assertIn(tok, blk)
+                    k = blk.count(tok)
+                    mut_blk = blk.replace(tok, bad_tok)
+                    # Put all `k` removed copies into body prose before \end{document} so global count is unchanged!
+                    mut_tex = orig.replace(blk, mut_blk, 1).replace(
+                        "\\end{document}", (" " + tok) * k + "\n\\end{document}", 1
+                    )
+                    self.assertEqual(
+                        V2.strip_tex_comments(mut_tex).count(tok),
+                        V2.strip_tex_comments(orig).count(tok),
+                    )
+                    en_m = mut_tex if lang == "en" else self.en_tex
+                    zh_m = mut_tex if lang == "zh" else self.zh_tex
+                    rc = _run_with_mutated_tex(en_m, zh_m)
+                    self.assertNotEqual(
+                        rc,
+                        0,
+                        f"Count-preserving table relocation ({lang} {tab_label} {tok}) slipped past!",
+                    )
 
 
 if __name__ == "__main__":

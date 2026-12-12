@@ -4,7 +4,7 @@ Silence-by-Default Post-Pull Watchdog Branch (`SMASH Pull + Watchdog`).
 1. Gap 1 — `M0FTS5Runtime` + `answer_m0_fts5`:
    - Exact same `zai/glm-5.3-flash` (`effort="max"`) reader, C-native SQLite FTS5 `search_m0` (`_norm_u`,
      `_tiered_toks`, user-weighted `bm25(m0, 0, 0, 2.0, 1.0)` + per-term FTS5 IDF RRF), turn-atomic
-     `read_turns` (`24,000 B`/page, `48,000 B` UTF-8 chunking), `M0`-only batch-stratified user timeline
+     `read_turns` (strict `<= 24,000 B`/page including `ReadReceipt`, UTF-8 chunking), `M0`-only batch-stratified user timeline
      `scan_timeline`, `date_diff`, `No-Step-0-Final`, and `QUESTION FRAME` — WITHOUT any Layer `D`
      Diary/Wiki `D-Spine`, `O(active)` pins, `inspect_d_closure`, or `scan_d_all`.
 

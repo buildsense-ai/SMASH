@@ -95,6 +95,8 @@ class TestZeroEmbeddingAndIntegrity(unittest.TestCase):
 class TestLocomoSplitsAndM0(unittest.TestCase):
     def test_05_dev5_holdout5_all10_counts(self):
         self.assertEqual(len(U.DEV5_CONVS & U.HOLDOUT5_CONVS), 0)
+        if not U.LOCOMO_JSON.exists():
+            self.skipTest("local LoCoMo dataset cache not present in CI")
         dev_convs, dev_items = U.load_locomo(split="dev5")
         hold_convs, hold_items = U.load_locomo(split="holdout5")
         all_convs, all_items = U.load_locomo(split="all10")
@@ -263,6 +265,8 @@ class TestWatchdogAndPullLoop(unittest.TestCase):
         self.assertFalse(U.is_cat5_abstention("She went to the park."))
 
     def test_16_stratified_holdout_slice_counts(self):
+        if not U.LOCOMO_JSON.exists():
+            self.skipTest("local LoCoMo dataset cache not present in CI")
         _, hold_items = U.load_locomo(split="holdout5")
         sl = E.stratified_holdout_slice(hold_items, n_c14=150, n_c5=50)
         self.assertEqual(len(sl), 200)

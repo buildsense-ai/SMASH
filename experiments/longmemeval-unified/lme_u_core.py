@@ -5,7 +5,7 @@ Design invariants:
 - $0 write-time LLM cost: every haystack is indexed purely via deterministic Python + C-native SQLite FTS5.
 - Flock-safe pre-dispatch Spend Ledger (`runs/longmemeval-unified/ledger.jsonl`), defaulting to `dry=True`.
 - Hard `CODE_CAP = 3.50` USD enforced pre-dispatch under `fcntl.flock` via local Magpie gateway.
-- Turn-atomic `ReadReceipt` paging (`24,000 B`/page, `48,000 B` UTF-8 chunk threshold) so long assistant turns
+- Turn-atomic `ReadReceipt` paging (strict `<= 24,000 B`/page including receipt trailer, UTF-8 chunking on oversized turns) so long assistant turns
   are never truncated mid-turn.
 - Off-loop Silence-by-Default Watchdog emitting `<= 400 B` 100%-verbatim-quote-verified cards strictly over `M0`.
 """

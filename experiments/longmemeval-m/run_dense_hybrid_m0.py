@@ -154,7 +154,10 @@ def verify_frozen_files_untouched() -> dict:
             "a4b38e4ae9a86809703e517ba24005719f104174a0bde5112d3d6f931af18eae",  # post-audit ReadReceipt paging fix
         },
         HERE / "freeze.json": {"21b32534156e8293a8b65d3d22c1df4cb42988d9d877663cfbad566ab21a9a85"},
-        HERE / "test_lme_m.py": {"b3d23393c1ffe9784d6622f570f533ae9604fd3d0265814664cdff1951b0705a"},
+        HERE / "test_lme_m.py": {
+            "b3d23393c1ffe9784d6622f570f533ae9604fd3d0265814664cdff1951b0705a",
+            "573fc771b0d1d19fa05a280799186d3cec6ae9b01de3de489426ce9c467b50a9",  # clean-clone CI skip guard
+        },
         HERE / "reports" / "lme_m_unified_summary.json": {"9cbb8b223b4c8078c811dd08dc071dbe3301a87d97c709942c2eb9d63922bebb"},
         HERE / "reports" / "per_item_grades.json": {"7eec8b3a8dc01f17f9b83256981ead9d83113c48e3dd5f726c7d9095ababa790"},
     }

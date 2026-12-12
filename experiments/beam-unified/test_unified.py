@@ -681,34 +681,43 @@ class TestReadReceiptPagingBoundaries(unittest.TestCase):
         lp_core = self._load_module("locomo-plus-unified", "lp_core")
         for label, body in [("20KB_ascii", "P" * 20_000), ("35KB_utf8", "起" + ("文🚀é" * 3800) + "终")]:
             with self.subTest(payload=label):
-                with lp_core.CaseRuntime(0) as rt:
-                    rt.turns[0]["text"] = body
-                    st: dict = {}
-                    p1, w1 = rt.read_turns([0], cursor=None, st=st, include_neighbors=False)
-                    self.assertLessEqual(C.nb(p1), lp_core.PAGE_TURNS_BYTES)
-                    self.assertEqual(w1, [])
-                    self.assertIn("whole=0/1", p1)
-                    m_cur = re.search(r"cursor=(\"[^\"]+\"|null)\]", p1)
-                    assert m_cur is not None
-                    cur = json.loads(m_cur.group(1))
-                    self.assertIsNotNone(cur)
-                    pages = [p1]
-                    whole_seen: list[int] = []
-                    while cur is not None:
-                        pn, wn = rt.read_turns([], cursor=cur, st=st, include_neighbors=False)
-                        self.assertLessEqual(C.nb(pn), lp_core.PAGE_TURNS_BYTES)
-                        self.assertNotIn("\ufffd", pn)
-                        pages.append(pn)
-                        whole_seen.extend(wn)
-                        m_next = re.search(r"cursor=(\"[^\"]+\"|null)\]", pn)
-                        assert m_next is not None
-                        cur = json.loads(m_next.group(1))
-                    self.assertEqual(whole_seen, [0])
-                    reassembled = "".join(
-                        pg.split("\n\n[ReadReceipt ", 1)[0].split("\n", 1)[1]
-                        for pg in pages
-                    )
-                    self.assertIn(body, reassembled)
+                rt = lp_core.CaseRuntime.__new__(lp_core.CaseRuntime)
+                rt.turns = [
+                    {
+                        "tid": "m0",
+                        "batch_num": 1,
+                        "ndate": "2024-01-10 09:00",
+                        "speaker": "Alice",
+                        "text": body,
+                    }
+                ]
+                rt._chunks = {}
+                st: dict = {}
+                p1, w1 = rt.read_turns([0], cursor=None, st=st, include_neighbors=False)
+                self.assertLessEqual(C.nb(p1), lp_core.PAGE_TURNS_BYTES)
+                self.assertEqual(w1, [])
+                self.assertIn("whole=0/1", p1)
+                m_cur = re.search(r"cursor=(\"[^\"]+\"|null)\]", p1)
+                assert m_cur is not None
+                cur = json.loads(m_cur.group(1))
+                self.assertIsNotNone(cur)
+                pages = [p1]
+                whole_seen: list[int] = []
+                while cur is not None:
+                    pn, wn = rt.read_turns([], cursor=cur, st=st, include_neighbors=False)
+                    self.assertLessEqual(C.nb(pn), lp_core.PAGE_TURNS_BYTES)
+                    self.assertNotIn("\ufffd", pn)
+                    pages.append(pn)
+                    whole_seen.extend(wn)
+                    m_next = re.search(r"cursor=(\"[^\"]+\"|null)\]", pn)
+                    assert m_next is not None
+                    cur = json.loads(m_next.group(1))
+                self.assertEqual(whole_seen, [0])
+                reassembled = "".join(
+                    pg.split("\n\n[ReadReceipt ", 1)[0].split("\n", 1)[1]
+                    for pg in pages
+                )
+                self.assertIn(body, reassembled)
 
     def test_many_short_items_and_unprechunked_oversized_item_respect_exact_page_bytes(self) -> None:
         from experiments import read_receipt_paging as RRP

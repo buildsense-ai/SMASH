@@ -104,6 +104,8 @@ class TestLongMemEvalUnified(unittest.TestCase):
                 led.reserve(huge_body)
 
     def test_05_split_integrity_500(self) -> None:
+        if not C.DATA_PATH.exists():
+            self.skipTest("local LongMemEval dataset cache not present in CI")
         ds = C.load_dataset()
         seen, unseen = C.load_splits()
         self.assertEqual(len(seen), 254)
@@ -112,6 +114,8 @@ class TestLongMemEvalUnified(unittest.TestCase):
         self.assertEqual(set(seen) | set(unseen), set(ds.keys()))
 
     def test_06_group_of_mapping(self) -> None:
+        if not C.DATA_PATH.exists():
+            self.skipTest("local LongMemEval dataset cache not present in CI")
         ds = C.load_dataset()
         seen, unseen = C.load_splits()
         counts = {}
