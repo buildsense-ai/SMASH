@@ -215,10 +215,10 @@ def make_fig1_overview():
     arrow(32.3, 33.7, 35.2, 33.7, color=COLORS["teal"], lw=0.9, ls="--",
           label="anchor", lx=33.8, ly=38.8, lsize=6.1)
     arrow(48.6, 33.4, 51.7, 31.3, color=COLORS["blue"], lw=0.9, ls="--",
-          label=r"$\mathcal{E}$ trace", lx=50.3, ly=36.9, lsize=6.1)
+          label=r"$\mathcal{E}$ trace", lx=50.3, ly=38.8, lsize=6.1)
     arrow(51.7, 26.5, 48.6, 23.2, color=COLORS["slate_mid"], lw=0.8, ls="--")
     arrow(66.1, 31.5, 69.2, 33.7, color=COLORS["blue"], lw=0.95, ls="--",
-          label="select", lx=67.6, ly=36.9, lsize=6.1)
+          label="select", lx=67.6, ly=38.8, lsize=6.1)
     arrow(66.1, 26.8, 69.2, 23.2, color=COLORS["slate_mid"], lw=0.8, ls="--")
     arrow(86.2, 33.9, 88.7, 33.9, color=COLORS["teal"], lw=0.95)
 
@@ -556,10 +556,10 @@ def make_fig3_index_tradeoff():
 # ---------------------------------------------------------------------------
 def make_fig4_appworld():
     fig, (ax1, ax2, ax3) = plt.subplots(
-        1, 3, figsize=(FIG_W, 2.82),
-        gridspec_kw={"width_ratios": [1.18, 0.92, 0.96], "wspace": 0.42}
+        1, 3, figsize=(FIG_W, 2.86),
+        gridspec_kw={"width_ratios": [1.32, 0.88, 0.92], "wspace": 0.40}
     )
-    fig.subplots_adjust(left=0.072, right=0.988, bottom=0.20, top=0.79)
+    fig.subplots_adjust(left=0.068, right=0.988, bottom=0.21, top=0.79)
 
     # --- Panel a: AppWorld Test-Challenge (n = 417) — zero-anchored bar chart ---
     arms = [
@@ -567,44 +567,47 @@ def make_fig4_appworld():
         "BM25+\ndense",
         "Wiki-\nTrace",
         "SMASH-\nExec ($0)",
+        "+Contr.\nBr. ($0.02)",
     ]
-    tgc = [83.7, 84.2, 82.2, 89.5]
-    sgc = [69.1, 69.8, 68.3, 80.6]
+    tgc = [83.7, 84.2, 82.2, 89.5, 88.2]
+    sgc = [69.1, 69.8, 68.3, 80.6, 79.1]
     x = np.arange(len(arms))
-    w = 0.35
+    w = 0.36
 
     ax1.grid(axis="y", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
 
-    tgc_colors = [COLORS["slate"], COLORS["slate"], COLORS["ochre"], COLORS["teal"]]
-    sgc_colors = [COLORS["slate_mid"], COLORS["slate_mid"], "#E8BA7A", COLORS["teal_mid"]]
+    tgc_colors = [COLORS["slate"], COLORS["slate"], COLORS["ochre"], COLORS["teal"], COLORS["blue"]]
+    sgc_colors = [COLORS["slate_mid"], COLORS["slate_mid"], "#E8BA7A", COLORS["teal_mid"], COLORS["blue_mid"]]
 
     b1 = ax1.bar(x - w / 2, tgc, width=w, color=tgc_colors, edgecolor="white", linewidth=0.6, zorder=3)
     b2 = ax1.bar(x + w / 2, sgc, width=w, color=sgc_colors, edgecolor="white", linewidth=0.6, zorder=3)
 
-    for rect, val, is_smash in zip(b1, tgc, [False, False, False, True]):
+    for rect, val, col_tag in zip(b1, tgc, ["n", "n", "n", "teal", "blue"]):
         ax1.text(rect.get_x() + rect.get_width() / 2, val + 1.2, f"{val:.1f}",
-                 ha="center", va="bottom", fontsize=6.4,
-                 fontweight="bold" if is_smash else "normal",
-                 color=COLORS["teal"] if is_smash else COLORS["charcoal"])
-    for rect, val, is_smash in zip(b2, sgc, [False, False, False, True]):
+                 ha="center", va="bottom", fontsize=5.9,
+                 fontweight="bold" if col_tag != "n" else "normal",
+                 color=COLORS[col_tag] if col_tag != "n" else COLORS["charcoal"])
+    for rect, val, col_tag in zip(b2, sgc, ["n", "n", "n", "teal", "blue"]):
         ax1.text(rect.get_x() + rect.get_width() / 2, val + 1.2, f"{val:.1f}",
-                 ha="center", va="bottom", fontsize=6.3,
-                 fontweight="bold" if is_smash else "normal",
-                 color=COLORS["teal"] if is_smash else COLORS["muted"])
+                 ha="center", va="bottom", fontsize=5.8,
+                 fontweight="bold" if col_tag != "n" else "normal",
+                 color=COLORS[col_tag] if col_tag != "n" else COLORS["muted"])
 
     def sig_bracket(ax, x1, x2, y_top, text, h=2.0):
         ax.plot([x1, x1, x2, x2], [y_top - h, y_top, y_top, y_top - h],
                 color=COLORS["charcoal"], lw=0.65, zorder=5)
         ax.text((x1 + x2) / 2, y_top + 0.5, text, ha="center", va="bottom",
-                fontsize=6.3, color=COLORS["charcoal"])
+                fontsize=6.0, color=COLORS["charcoal"])
 
     sig_bracket(ax1, 2 - w / 2, 3 - w / 2, 102.5, r"$p_{\mathrm{Holm}}=0.00073$")
-    sig_bracket(ax1, 0 - w / 2, 3 - w / 2, 113.0, r"$p=0.00094$ (+5.8/+11.5)")
+    sig_bracket(ax1, 0 - w / 2, 3 - w / 2, 113.5, r"$p=0.00094$ (+5.8/+11.5)")
+    ax1.text(4.0, 99.5, r"$p=0.51$" + "\n(tie)", ha="center", va="bottom",
+             fontsize=5.7, color=COLORS["blue"])
 
     ax1.set_xticks(x)
-    ax1.set_xticklabels(arms, fontsize=6.5)
-    ax1.set_ylim(0, 123)
+    ax1.set_xticklabels(arms, fontsize=6.0)
+    ax1.set_ylim(0, 124)
     ax1.set_yticks([0, 20, 40, 60, 80, 100])
     ax1.set_ylabel("Completion rate (%)")
     ax1.set_title("AppWorld TC (n = 417)", fontweight="bold", pad=20)
@@ -693,8 +696,8 @@ def make_fig4_appworld():
         ax3.text(a_v + 2.0, yi - bh / 2, f"{a_v:.1f}%", va="center", ha="left",
                  fontsize=6.35, fontweight=fw, color=COLORS["muted"] if not is_top else tc)
 
-    ax3.text(52, y_aw[0] + 0.37, "0/24 copy (p=0.022)", ha="center", va="bottom",
-             fontsize=6.25, fontweight="bold", color=COLORS["teal"])
+    ax3.text(54, y_aw[0] + 0.37, "0/24 over-imitation (p=0.022)", ha="center", va="bottom",
+             fontsize=6.05, fontweight="bold", color=COLORS["teal"])
 
     ax3.set_yticks(y_aw)
     ax3.set_yticklabels(aw24_arms, fontsize=6.6)
@@ -757,7 +760,7 @@ def make_fig5_enforcement_scaling():
 
     for yi, un, pct in zip(ya, unsafe_n, unsafe_pct):
         if un == 0:
-            ax_a.text(3.5, yi, "0/48 | Readable: 63–65/72",
+            ax_a.text(5.2, yi, "0/48 | Readable: 63–65/72",
                       va="center", ha="left", fontsize=6.5, fontweight="bold", color=COLORS["teal"])
         elif un == 8:
             ax_a.text(pct + 2.0, yi, "8/48 | Read: 30/72 (42%)",
@@ -993,11 +996,12 @@ def make_fig7_pareto():
                  xy=(13.82, 78.33), xytext=(15.2, 74.0),
                  fontsize=6.15, color=COLORS["purple"], ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["purple"], lw=0.7))
-    ax1.text(1.4, 87.8, "SMASH $0 (DS, 84.2%)\n0.12s idx, 5.7x cheaper",
+    ax1.text(1.4, 87.8, "SMASH $0 (DS, 84.2%)\n0.12s idx, 5.7× cheaper",
              fontsize=6.25, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
     ax1.annotate("SMASH $0 (GLM)\n79.2%, 15.6s E2E",
-                 xy=(2.05, 79.17), xytext=(1.7, 73.6),
-                 fontsize=6.2, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+                 xy=(2.05, 79.17), xytext=(2.5, 69.2),
+                 fontsize=6.15, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+                 bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.92),
                  arrowprops=dict(arrowstyle="-", color=COLORS["blue"], lw=0.7))
 
     ax1.set_xlim(0, 15.5)
@@ -1064,7 +1068,7 @@ def make_fig7_pareto():
                  arrowprops=dict(arrowstyle="-", color=COLORS["slate"], lw=0.7))
     ax3.text(8.8, 82.45,
              r"SMASH \$0 $\mathcal{D}_{\mathrm{det}}$ (81.7%*)" + "\n"
-             + r"86.1% KV, $2.3\times$ cheaper",
+             + "86.1% KV, 2.3× cheaper",
              fontsize=6.3, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
     ax3.annotate(r"Paid $\mathcal{D}_{\mathrm{llm}}$ + Branch" + "\n" + r"81.6% (\$0.20/conv, 27.2 m\$)",
                  xy=(27.23, 81.55), xytext=(28.0, 79.6),
