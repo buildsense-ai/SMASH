@@ -43,6 +43,11 @@ except ImportError:  # pragma: no cover - direct CLI invocation
 
     C = importlib.import_module("experiments.longmemeval-m.lme_m_core")  # type: ignore[assignment]
 
+try:
+    from .. import read_receipt_paging as RRP
+except ImportError:  # pragma: no cover - direct CLI invocation
+    from experiments import read_receipt_paging as RRP  # type: ignore[no-redef]
+
 # --------------------------------------------------------------------------- Unified Budgets & Constants
 VERSION = "smash-lme-m-v1"
 FLAT_BUDGET_BYTES = 16_384
@@ -817,54 +822,17 @@ class LongMemEvalRuntime:
         ), hits
 
     def units(self, ti: int) -> list:
-        full = self.render_turn(self.turns[ti])
-        if C.nb(full) <= CHUNK_OVER:
-            return [ti]
-        ch = self._chunks.setdefault(ti, C.chunk_utf8(full, CHUNK_SIZE))
-        return [f"{ti}#{k + 1}/{len(ch)}" for k in range(len(ch))]
+        return RRP.turn_units(ti, self.render_turn(self.turns[ti]), self._chunks, PAGE_TURNS)
 
     def render_unit(self, u) -> str:
-        if isinstance(u, int):
-            return self.render_turn(self.turns[u])
-        ti_s, kk = u.split("#")
-        ti = int(ti_s)
-        k, n = map(int, kk.split("/"))
-        total_b = C.nb(self.render_turn(self.turns[ti]))
-        return f"[Turn {ti} chunk {k}/{n} (turn is {total_b:,} B; byte-exact)]\n{self._chunks[ti][k - 1]}"
+        return RRP.render_turn_unit(u, lambda idx: self.render_turn(self.turns[idx]), self._chunks)
 
     @staticmethod
     def whole_turns(shown: list) -> list[int]:
-        out: list[int] = []
-        for u in shown:
-            if isinstance(u, int):
-                out.append(u)
-            else:
-                ti_s, kk = u.split("#")
-                k, n = kk.split("/")
-                if k == n:
-                    out.append(int(ti_s))
-        return out
+        return RRP.whole_turns(shown)
 
     def page(self, kind: str, items: list, render: Callable, st: dict, page_bytes: int = PAGE_TURNS) -> tuple[str, list]:
-        blocks, shown, used = [], [], 0
-        for it in items:
-            b = render(it)
-            if blocks and used + C.nb(b) + 2 > page_bytes:
-                break
-            blocks.append(b)
-            shown.append(it)
-            used += C.nb(b) + 2
-        rest = items[len(shown) :]
-        cur = None
-        if rest:
-            st["n_cursor"] = st.get("n_cursor", 0) + 1
-            cur = f"{kind}{st['n_cursor']}"
-            st.setdefault("cursors", {})[cur] = (kind, rest)
-        receipt = (
-            f"[ReadReceipt delivered={json.dumps(shown)} whole={len(shown)}/{len(shown)} "
-            f"bytes={used} pending={len(rest)} cursor={json.dumps(cur)}]"
-        )
-        return "\n\n".join(blocks + [receipt]), shown
+        return RRP.paginate_with_receipt(kind, items, render, st, page_bytes=page_bytes)
 
     def read_turns(
         self,

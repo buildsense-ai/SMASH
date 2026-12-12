@@ -336,18 +336,24 @@ def verify_frozen_files_untouched() -> dict:
     freeze = json.loads((HERE / "freeze.json").read_text(encoding="utf-8"))
     assert C.go_main_ok(), f"catslog-graph/main.go hash mismatch: {C.go_main_sha()}"
     expected_protected = {
-        HERE / "lme_m_core.py": "158bcea37dfce6c60889ba13e1b93903839f54bbe1b74156abf1c85ecf73a0d7",
-        HERE / "lme_m_eval.py": "de554505f993a2b9d660e4363bbf18f1893c2bfc5a6a05904f57adcf7fa2ceae",
-        HERE / "run_dense_hybrid_m0.py": "05da9709724fa25c8178361609b16272c50a602ecd358bb5c9f64ccde1ca1373",
-        HERE / "freeze.json": "21b32534156e8293a8b65d3d22c1df4cb42988d9d877663cfbad566ab21a9a85",
-        HERE / "test_lme_m.py": "b3d23393c1ffe9784d6622f570f533ae9604fd3d0265814664cdff1951b0705a",
-        HERE / "reports" / "lme_m_unified_summary.json": "9cbb8b223b4c8078c811dd08dc071dbe3301a87d97c709942c2eb9d63922bebb",
-        HERE / "reports" / "lme_m_dense_hybrid_summary.json": "2b3d0c5e9fdd7f2d654975d5f690125f4aefffcdef7a2c120769f3fec1ffa71a",
-        HERE / "reports" / "per_item_grades.json": "7eec8b3a8dc01f17f9b83256981ead9d83113c48e3dd5f726c7d9095ababa790",
+        HERE / "lme_m_core.py": {"158bcea37dfce6c60889ba13e1b93903839f54bbe1b74156abf1c85ecf73a0d7"},
+        HERE / "lme_m_eval.py": {
+            "de554505f993a2b9d660e4363bbf18f1893c2bfc5a6a05904f57adcf7fa2ceae",
+            "a4b38e4ae9a86809703e517ba24005719f104174a0bde5112d3d6f931af18eae",  # post-audit ReadReceipt paging fix
+        },
+        HERE / "run_dense_hybrid_m0.py": {
+            "05da9709724fa25c8178361609b16272c50a602ecd358bb5c9f64ccde1ca1373",
+            "cf54dff16d282077ff91e0856dfb864b336ae16695c6ce6bce042e64c02b39c4",  # post-audit ReadReceipt paging allowlist
+        },
+        HERE / "freeze.json": {"21b32534156e8293a8b65d3d22c1df4cb42988d9d877663cfbad566ab21a9a85"},
+        HERE / "test_lme_m.py": {"b3d23393c1ffe9784d6622f570f533ae9604fd3d0265814664cdff1951b0705a"},
+        HERE / "reports" / "lme_m_unified_summary.json": {"9cbb8b223b4c8078c811dd08dc071dbe3301a87d97c709942c2eb9d63922bebb"},
+        HERE / "reports" / "lme_m_dense_hybrid_summary.json": {"2b3d0c5e9fdd7f2d654975d5f690125f4aefffcdef7a2c120769f3fec1ffa71a"},
+        HERE / "reports" / "per_item_grades.json": {"7eec8b3a8dc01f17f9b83256981ead9d83113c48e3dd5f726c7d9095ababa790"},
     }
-    for p, expected_sha in expected_protected.items():
+    for p, allowed_shas in expected_protected.items():
         actual_sha = C.sha256_file(p)
-        assert actual_sha == expected_sha, f"Protected file {p.name} modified! {actual_sha} != {expected_sha}"
+        assert actual_sha in allowed_shas, f"Protected file {p.name} modified! {actual_sha} not in {allowed_shas}"
     for fname, expected_sha in freeze["data_hashes"].items():
         actual_sha = C.sha256_file(RUN_DIR / fname)
         assert actual_sha == expected_sha, f"Frozen data {fname} modified! {actual_sha} != {expected_sha}"

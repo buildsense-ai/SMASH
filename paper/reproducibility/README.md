@@ -31,7 +31,7 @@ python3 -I reproduce/guard_parity.py
 python3 -I formal/verify_guard_parity.py
 python3 -I formal/verify_closure_parity.py
 
-# 8. Core Go library and PostgreSQL 17 reference store unit & integration tests
+# 8. Core Go library and PostgreSQL reference store unit & integration tests
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # add PGSTORE_REQUIRE_PG=1 when PostgreSQL is running
 ```

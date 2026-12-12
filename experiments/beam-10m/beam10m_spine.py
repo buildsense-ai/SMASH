@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import beam10m_core as BC
+from .. import read_receipt_paging as RRP
 
 SPINE_VERSION = "smash-beam10m-det-v2"
 
@@ -1066,55 +1067,17 @@ class Beam10MRuntime:
         return "\n".join(out)
 
     def units(self, ti: int) -> list:
-        full = render_turn(self.turns[ti])
-        if BC.nb(full) <= CHUNK_OVER:
-            return [ti]
-        ch = self._chunks.setdefault(ti, BC.chunk_utf8(full, CHUNK_SIZE))
-        return [f"{ti}#{k + 1}/{len(ch)}" for k in range(len(ch))]
+        return RRP.turn_units(ti, render_turn(self.turns[ti]), self._chunks, PAGE_TURNS)
 
     def render_unit(self, u) -> str:
-        if isinstance(u, int):
-            return render_turn(self.turns[u])
-        ti, kk = u.split("#")
-        k, n = map(int, kk.split("/"))
-        return (
-            f"[Turn {ti} chunk {k}/{n} (turn is {BC.nb(render_turn(self.turns[int(ti)])):,} B; byte-exact)]\n"
-            f"{self._chunks[int(ti)][k - 1]}"
-        )
+        return RRP.render_turn_unit(u, lambda idx: render_turn(self.turns[idx]), self._chunks)
 
     @staticmethod
     def whole_turns(shown: list) -> list[int]:
-        out: list[int] = []
-        for u in shown:
-            if isinstance(u, int):
-                out.append(u)
-            else:
-                ti, kk = u.split("#")
-                k, n = kk.split("/")
-                if k == n:
-                    out.append(int(ti))
-        return out
+        return RRP.whole_turns(shown)
 
     def page(self, kind: str, items: list, render, st: dict, page_bytes: int = PAGE_TURNS) -> tuple[str, list]:
-        blocks, shown, used = [], [], 0
-        for it in items:
-            b = render(it)
-            if blocks and used + BC.nb(b) + 2 > page_bytes:
-                break
-            blocks.append(b)
-            shown.append(it)
-            used += BC.nb(b) + 2
-        rest = items[len(shown) :]
-        cur = None
-        if rest:
-            st["n_cursor"] = st.get("n_cursor", 0) + 1
-            cur = f"{kind}{st['n_cursor']}"
-            st.setdefault("cursors", {})[cur] = (kind, rest)
-        receipt = (
-            f"[ReadReceipt delivered={json.dumps(shown)} whole={len(shown)}/{len(shown)} bytes={used} "
-            f"pending={len(rest)} cursor={json.dumps(cur)}]"
-        )
-        return "\n\n".join(blocks + [receipt]), shown
+        return RRP.paginate_with_receipt(kind, items, render, st, page_bytes=page_bytes)
 
     def read_turns(self, idxs, cursor, st: dict) -> tuple[str, list[int]]:
         if cursor and cursor in st.get("cursors", {}) and st["cursors"][cursor][0] == "t":

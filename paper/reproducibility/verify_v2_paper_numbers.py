@@ -53,12 +53,63 @@ def cited_keys(tex: str) -> set[str]:
     return out
 
 
+def strip_tex_comments(tex: str) -> str:
+    return "\n".join(re.sub(r"(?<!\\)%.*", "", ln) for ln in tex.splitlines())
+
+
+def extract_env_text(tex: str, env: str) -> str:
+    m = re.search(rf"\\begin\{{{re.escape(env)}\}}(.*?)\\end\{{{re.escape(env)}\}}", tex, re.S)
+    return m.group(1) if m else ""
+
+
+def extract_labeled_float(tex: str, label: str) -> str:
+    pat = re.compile(
+        r"\\begin\{(table\*?|figure\*?)\}.*?\\end\{\1\}",
+        re.S,
+    )
+    target = f"\\label{{{label}}}"
+    for m in pat.finditer(tex):
+        blk = m.group(0)
+        if target in blk:
+            return blk
+    return ""
+
+
+def exact_en_zh_sites(
+    en_clean: str,
+    zh_clean: str,
+    token: str,
+    expected_count: int,
+    en_scopes: list[str] | None = None,
+    zh_scopes: list[str] | None = None,
+) -> bool:
+    if en_clean.count(token) != expected_count or zh_clean.count(token) != expected_count:
+        return False
+    if en_scopes and not all(token in sc for sc in en_scopes):
+        return False
+    if zh_scopes and not all(token in sc for sc in zh_scopes):
+        return False
+    return True
+
+
 def main() -> int:
     v = Verifier()
 
     # 1. Manuscript hygiene & EN/ZH symmetry
     en_tex = (ROOT / "paper/smash.tex").read_text(encoding="utf-8")
     zh_tex = (ROOT / "paper/smash_zh.tex").read_text(encoding="utf-8")
+    en_clean = strip_tex_comments(en_tex)
+    zh_clean = strip_tex_comments(zh_tex)
+    en_abs_raw = extract_env_text(en_clean, "abstract")
+    zh_abs_raw = extract_env_text(zh_clean, "abstract")
+    en_tab_claims = extract_labeled_float(en_clean, "tab:claims_status")
+    zh_tab_claims = extract_labeled_float(zh_clean, "tab:claims_status")
+    en_tab_cost = extract_labeled_float(en_clean, "tab:cost_matrix")
+    zh_tab_cost = extract_labeled_float(zh_clean, "tab:cost_matrix")
+    en_tab_lean = extract_labeled_float(en_clean, "tab:lean_summary")
+    zh_tab_lean = extract_labeled_float(zh_clean, "tab:lean_summary")
+    en_fig_pareto = extract_labeled_float(en_clean, "fig:pareto_cost_latency")
+    zh_fig_pareto = extract_labeled_float(zh_clean, "fig:pareto_cost_latency")
     bib_tex = (ROOT / "paper/references.bib").read_text(encoding="utf-8")
     bib_keys = set(re.findall(r"@\w+\{([^,]+),", bib_tex))
 
@@ -194,7 +245,17 @@ def main() -> int:
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["Compacted-SWE", "60/60", "63.59", "49.28", "39.96", "0.0347", "60.3$\\to$\\textbf{66.9}", "54$\\to$\\textbf{62\\%}", "0$\\to$\\textbf{60/60}"]
-        ),
+        )
+        and exact_en_zh_sites(
+            en_clean,
+            zh_clean,
+            f"+{chg_ho['arms']['arm3_smash_hypergraph_contrastive']['combined_loc_f1_pct'] - chg_ho['arms']['arm0_summary']['combined_loc_f1_pct']:.2f}",
+            5,
+            [en_abs_raw, en_tab_claims],
+            [zh_abs_raw, zh_tab_claims],
+        )
+        and exact_en_zh_sites(en_clean, zh_clean, f"{chg_ho['arms']['arm3_smash_hypergraph_contrastive']['file_f1_pct']:.2f}", 4, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{chg_ho['arms']['arm3_smash_hypergraph_contrastive']['combined_loc_f1_pct']:.2f}", 4, [en_tab_claims], [zh_tab_claims]),
     )
 
     stress = load_json("experiments/appworld-stage1/reports/stage1b_stress_test.json")
@@ -213,7 +274,13 @@ def main() -> int:
     v.check("appworld_s2:tc_nomem", tc["nomem"]["TGC"] == 83.7 and tc["nomem"]["SGC"] == 69.1)
     v.check("appworld_s2:tc_bm25", tc["bm25_online"]["TGC"] == 84.2 and tc["bm25_online"]["SGC"] == 69.8)
     v.check("appworld_s2:tc_wikitrace", tc["wikitrace_online"]["TGC"] == 82.2 and tc["wikitrace_online"]["SGC"] == 68.3)
-    v.check("appworld_s2:tc_smash_exec", tc["pledgemem_online"]["TGC"] == 89.5 and tc["pledgemem_online"]["SGC"] == 80.6)
+    v.check(
+        "appworld_s2:tc_smash_exec",
+        tc["pledgemem_online"]["TGC"] == 89.5
+        and tc["pledgemem_online"]["SGC"] == 80.6
+        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['TGC']:.1f}", 8, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['SGC']:.1f}", 5, [en_tab_claims], [zh_tab_claims]),
+    )
     v.check("appworld_s2:tn_smash_exec", tn["pledgemem_online"]["TGC"] == 92.3 and tn["pledgemem_online"]["SGC"] == 87.5)
     v.check("appworld_s2:combined_585", s2["combined_585"]["pledgemem_online"]["TGC"] == 90.3)
     v.check(
@@ -268,18 +335,18 @@ def main() -> int:
         and ds_slice_pair["wins"] == 16
         and ds_slice_pair["losses"] == 1
         and v.close(ds_slice_pair["mcnemar_p_two_sided"], 0.000275, 1e-5)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{glm_arms['pledgemem_online']['TGC']:.2f}", 4)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{glm_arms['pledgemem_online']['SGC']:.2f}", 4)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{glm_arms['nomem']['TGC']:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{glm_arms['nomem']['SGC']:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{glm_pair['mcnemar_p_two_sided']:.4f}", 3)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{glm_pair['scenarios_complete']['mcnemar_p_two_sided']:.4f}", 2)
         and all(
             tok in en_tex and tok in zh_tex
             for tok in [
                 "glm_tc139_cross_family_summary.json",
-                "82.01",
-                "60.87",
-                "92.81",
-                "82.61",
                 "91.37",
                 "89.13",
-                "0.0026",
-                "0.0129",
                 "97.67",
             ]
         ),
@@ -351,9 +418,13 @@ def main() -> int:
         and v.close(b10["full_200"]["arms"]["smash_det_pull_plus_watchdog"]["per_item_mean"], 69.11, 0.02)
         and v.close(b10["full_200"]["arms"]["smash_det_pull_plus_watchdog"]["official_per_item_mean"], 65.65, 0.02)
         and b10["full_200"]["watchdog_stats"]["watchdog_induced_false_abstention_count"] == 0
+        and exact_en_zh_sites(en_clean, zh_clean, f"{b10['full_200']['arms']['smash_det_pull_plus_watchdog']['per_item_mean']:.2f}", 3)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{b10['full_200']['arms']['smash_det_pull_plus_watchdog']['official_per_item_mean']:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{b10['full_200']['arms']['smash_det_pull']['per_item_mean']:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{b10['dev_40']['arms']['smash_det_pull_plus_watchdog']['per_item_mean']:.2f}", 2)
         and all(
             tok in en_tex and tok in zh_tex
-            for tok in ["beam_10m_summary.json", "73.63", "70.34", "67.98", "68.24", "69.11", "65.65", "32.50"]
+            for tok in ["beam_10m_summary.json", "70.34", "67.98", "32.50"]
         ),
     )
 
@@ -371,9 +442,13 @@ def main() -> int:
         and v.close(clb_sys["smash_cl"]["per_task"]["sales_prediction"]["normalized_reward"], 0.82707, 1e-4)
         and v.close(clb_sys["smash_cl"]["per_task"]["database_exploration"]["mean_total_reward"], 17.7333, 1e-3)
         and v.close(clb_sys["smash_cl"]["per_task"]["codebase_adaptation"]["mean_total_reward"], 14.75, 1e-3)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['smash_cl']['normalized_reward_mean']:.4f}", 5, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['smash_cl']['normalized_gain_mean']:.4f}", 3)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['icl']['normalized_reward_mean']:.4f}", 5)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['icl']['normalized_gain_mean']:.4f}", 2)
         and all(
             tok in en_tex and tok in zh_tex
-            for tok in ["cl_bench_summary.json", "0.3593", "0.3298", "0.3355", "0.2896", "0.1960", "10.89", "17.73"]
+            for tok in ["cl_bench_summary.json", "0.1960", "10.89", "17.73"]
         ),
     )
 
@@ -404,9 +479,12 @@ def main() -> int:
         and v.close(bw_1m["m0_fts5_pull_glm"]["per_item"], 77.85, 0.01)
         and v.close(bw_1m["smash_pull_plus_watchdog_glm"]["per_item"], 81.55, 0.01)
         and v.close(bw_1m["smash_pull_plus_watchdog_glm"]["official"], 76.70, 0.01)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{bw_p['m0_fts5_pull_glm']['per_item']:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{bw_p['smash_pull_plus_watchdog_glm']['per_item']:.2f}", 4)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{bw_1m['smash_pull_plus_watchdog_glm']['per_item']:.2f}", 3, [en_fig_pareto], [zh_fig_pareto])
         and all(
             tok in en_tex and tok in zh_tex
-            for tok in ["beam_watchdog_summary.json", "77.75", "74.15", "80.15", "76.59", "81.55", "76.70", "94.58"]
+            for tok in ["beam_watchdog_summary.json", "74.15", "76.59", "76.70", "94.58"]
         ),
     )
 
@@ -432,7 +510,11 @@ def main() -> int:
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["lme_s_unified_summary.json", "93.20", "92.20", "91.87", "91.46", "29/30", "55/56", "89.0"]
-        ),
+        )
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_u_f500['smash_pull_watchdog']['accuracy'] * 100:.2f}", 4, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_u_f500['smash_pull']['accuracy'] * 100:.2f}", 3)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_u_u246['smash_pull']['accuracy'] * 100:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, lme_u["guardrails"]["full500"]["abstention_wd"], 2),
     )
 
     lme_m = load_json("experiments/longmemeval-m/reports/lme_m_unified_summary.json")
@@ -460,7 +542,17 @@ def main() -> int:
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["lme_m_unified_summary.json", "84.17", "57.50", "79.17", "87.00", "94.39", "95.60", "93.55"]
-        ),
+        )
+        and exact_en_zh_sites(
+            en_clean,
+            zh_clean,
+            f"{lme_m_ds['smash_pull']['accuracy'] * 100:.2f}",
+            9,
+            [en_abs_raw, en_tab_claims, en_fig_pareto],
+            [zh_abs_raw, zh_tab_claims, zh_fig_pareto],
+        )
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_glm['smash_pull_watchdog']['accuracy'] * 100:.2f}", 5, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_ds['flat_m0_fts5_16k']['accuracy'] * 100:.2f}", 2),
     )
 
     lp_u = load_json("experiments/locomo-plus-unified/reports/locomo_plus_unified_summary.json")
@@ -481,7 +573,10 @@ def main() -> int:
         and v.close(lp_ds401["paired_comparisons"]["watchdog_vs_12lane_hyde_plus_v2"]["bootstrap_95ci"]["diff_pp"], 24.19, 1e-2)
         and v.close(lp_glm80["flat_m0_fts5_8k"]["accuracy"], 0.20, 1e-4)
         and v.close(lp_glm80["smash_pull_watchdog"]["accuracy"], 0.725, 1e-4)
-        and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_unified_summary.json", "78.55", "78.05", "17.71", "33/40", "24.19", "72.50"]),
+        and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_unified_summary.json", "78.55", "78.05", "17.71", "33/40", "24.19", "72.50"])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull']['accuracy'] * 100:.2f}", 7, [en_tab_claims, en_fig_pareto], [zh_tab_claims, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull_watchdog']['accuracy'] * 100:.2f}", 4)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['flat_m0_fts5_8k']['accuracy'] * 100:.2f}", 2),
     )
 
     loc_u = load_json("experiments/locomo-unified/reports/locomo_unified_summary.json")
@@ -500,7 +595,12 @@ def main() -> int:
         and v.close(loc_w["cat5_abstention"]["accuracy"], 0.9058, 1e-4)
         and v.close(loc_u["watchdog_stats"]["silence_rate_cat1_4"], 0.9909, 1e-4)
         and loc_u["watchdog_stats"]["all_cards_verbatim_and_le_400B"] is True
-        and all(tok in en_tex and tok in zh_tex for tok in ["locomo_unified_summary.json", "87.92", "87.73", "88.12", "90.58", "99.09", "1,986"]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{loc_p['cat1_4']['accuracy'] * 100:.2f}", 4, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{loc_w['cat1_4']['accuracy'] * 100:.2f}", 4)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{loc_p['cat5_abstention']['accuracy'] * 100:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{loc_w['cat5_abstention']['accuracy'] * 100:.2f}", 5, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{loc_u['watchdog_stats']['silence_rate_cat1_4'] * 100:.2f}", 2)
+        and all(tok in en_tex and tok in zh_tex for tok in ["locomo_unified_summary.json", "1,986"]),
     )
 
     # 5. Pillar 4: Fail-Closed Hypergraph Closures, External Cascades & Lean 4 Mechanization
@@ -559,7 +659,8 @@ def main() -> int:
         and v.close(meme_glm["smash_d_closure"]["overall_filtered_acc"], 0.8845, 1e-4)
         and v.close(meme_glm["smash_d_closure"]["by_category"]["Cas"]["filtered_acc"], 0.9451, 1e-4)
         and v.close(meme_glm["smash_d_closure"]["by_category"]["Abs"]["filtered_acc"], 0.9167, 1e-4)
-        and all(tok in en_tex and tok in zh_tex for tok in ["MEME v1.1", "88.45", "48.83", "50.73", "92.07", "94.51", "94.17", "91.67"]),
+        and all(tok in en_tex and tok in zh_tex for tok in ["MEME v1.1", "88.45", "48.83", "50.73", "92.07", "94.51", "94.17", "91.67"])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{meme_ds['smash_d_closure']['overall_filtered_acc'] * 100:.2f}", 9, [en_tab_claims], [zh_tab_claims]),
     )
 
     stale = load_json("experiments/external-invalidation/reports/stale_summary.json")
@@ -574,7 +675,11 @@ def main() -> int:
         and v.close(st_ds["smash_d_spine_watchdog"]["overall_acc"], 0.7567, 1e-4)
         and v.close(st_glm["flat_m0_fts5_rag"]["overall_acc"], 0.4267, 1e-4)
         and v.close(st_glm["smash_d_spine_watchdog"]["overall_acc"], 0.78, 1e-4)
-        and all(tok in en_tex and tok in zh_tex for tok in ["experiments/external-invalidation/", "75.67", "78.00", "40.00", "42.67"]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['smash_d_spine_watchdog']['overall_acc'] * 100:.2f}", 5, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{st_glm['smash_d_spine_watchdog']['overall_acc'] * 100:.2f}", 5, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{st_glm['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 2)
+        and all(tok in en_tex and tok in zh_tex for tok in ["experiments/external-invalidation/"]),
     )
 
     da = load_json("experiments/beam-unified/reports/dgraph_ablation_summary.json")
@@ -636,7 +741,9 @@ def main() -> int:
                 "80.53/76.58",
                 "98.75",
             ]
-        ),
+        )
+        and exact_en_zh_sites(en_clean, zh_clean, f"{d480_p['arms']['smash_det_plus_branch_glm']['per_item']:.2f}", 6, [en_tab_claims, en_fig_pareto], [zh_tab_claims, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{d480_s['1m']['arms']['smash_det_plus_branch_glm']['per_item']:.2f}", 6, [en_fig_pareto], [zh_fig_pareto]),
     )
 
     b10_fts = load_json("experiments/beam-10m/reports/beam_10m_m0_fts5_summary.json")
@@ -659,7 +766,9 @@ def main() -> int:
         and v.close(lme_md["deepseek_flash"]["holdout_120"]["accuracy"], 0.6917, 1e-4)
         and v.close(lme_md["glm53_flash_cross_family"]["overall_120"]["accuracy"], 0.70, 1e-4)
         and v.close(lme_md["same_system_10x_scale_retention_s_to_m"]["holdout_120_paired"]["retention_pct"], 81.37, 0.02)
-        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_dense_hybrid_summary.json", "69.17", "81.37", "70.00"]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 6, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['glm53_flash_cross_family']['overall_120']['accuracy'] * 100:.2f}", 2, [en_fig_pareto], [zh_fig_pareto])
+        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_dense_hybrid_summary.json", "81.37"]),
     )
 
     meme_gen = load_json("experiments/external-invalidation/reports/meme_generic_ablation.json")
@@ -675,19 +784,43 @@ def main() -> int:
         and v.close(mg_ds["generic_smash_d_closure"]["overall_filtered_acc"], 0.8962, 1e-4)
         and v.close(mg_glm["generic_row_level_store"]["overall_filtered_acc"], 0.5175, 1e-4)
         and v.close(mg_glm["generic_smash_d_closure"]["overall_filtered_acc"], 0.8991, 1e-4)
-        and all(tok in en_tex and tok in zh_tex for tok in ["meme_generic_ablation.json", "89.62", "89.91", "51.02", "51.75", "88.86"]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{mg_ds['generic_smash_d_closure']['overall_filtered_acc'] * 100:.2f}", 5)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{mg_glm['generic_smash_d_closure']['overall_filtered_acc'] * 100:.2f}", 5)
+        and all(tok in en_tex and tok in zh_tex for tok in ["meme_generic_ablation.json", "51.02", "51.75", "88.86"]),
     )
 
     cl = load_json("paper/reproducibility/closed_loop_verification_report.json")
+    pg_eval = load_json("pgstore/eval_report.json")
+    cab_eval = load_json("artifacts/arch-hardening/closure-aware-branch/report.json")
+    pg_ver = str(pg_eval["postgres"]).split()[0]
+    pg_rc_p50 = f"{pg_eval['chain_closure']['read_closure']['p50_ms']:.2f}"
+    pg_rc_p95 = f"{pg_eval['chain_closure']['read_closure']['p95_ms']:.2f}"
+    pg_gate_p50 = f"{pg_eval['gate_overhead']['closure_aware']['p50_ms']:.2f}"
+    pg_leak_before = f"{pg_eval['leak_ablation'][0]['leaks']}/{pg_eval['leak_ablation'][0]['cells']}"
+    pg_leak_after = f"{pg_eval['leak_ablation'][1]['leaks']}/{pg_eval['leak_ablation'][1]['cells']}"
+    live_leak_before = f"{cab_eval['arms']['row_level_only']['summary']['leaks']}/{cab_eval['arms']['row_level_only']['summary']['cells']}"
     v.check(
         "closed_loop_and_pgstore:deterministic_contracts",
         cl["all_passed"] is True
         and cl["llm_cost_usd"] == 0.0
         and cl["total_cases"] == 124
         and cl["M1_checkpoint_hypergraph"]["hypergraph_cross_compaction_recall"] == "24/24"
+        and pg_eval["pass"] is True
+        and pg_ver == "16.15"
         and (ROOT / "pgstore/optimizations.go").exists()
         and (ROOT / "pgstore/hypergraph.go").exists()
         and (ROOT / "pgstore/primitives.go").exists()
+        and "PG17 4.87" not in en_clean
+        and "PG17 4.87" not in zh_clean
+        and "PostgreSQL~17 (\\texttt{pgstore/})" not in en_clean
+        and "PostgreSQL~17（\\texttt{pgstore/}）" not in zh_clean
+        and exact_en_zh_sites(en_clean, zh_clean, pg_ver, 5, [en_tab_claims, en_tab_cost, en_tab_lean], [zh_tab_claims, zh_tab_cost, zh_tab_lean])
+        and exact_en_zh_sites(en_clean, zh_clean, pg_rc_p50, 3, [en_tab_claims, en_tab_cost], [zh_tab_claims, zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, pg_rc_p95, 3)
+        and exact_en_zh_sites(en_clean, zh_clean, pg_gate_p50, 3)
+        and exact_en_zh_sites(en_clean, zh_clean, pg_leak_before, 2, [en_tab_lean], [zh_tab_lean])
+        and exact_en_zh_sites(en_clean, zh_clean, pg_leak_after, 2, [en_tab_lean], [zh_tab_lean])
+        and exact_en_zh_sites(en_clean, zh_clean, live_leak_before, 2, [en_tab_lean], [zh_tab_lean])
         and all(tok in en_tex and tok in zh_tex for tok in ["ReadClosureFrontier", "CountClosureAware", "24/24", "124"]),
     )
 
@@ -766,7 +899,11 @@ def main() -> int:
         and lme_mi["recipe"]["max_tool_rounds"] == 4
         and v.close(lme_mi["deepseek_flash"]["holdout_120"]["accuracy"], 0.80, 1e-4)
         and v.close(lme_mi["glm53_flash_cross_family"]["holdout_120"]["accuracy"], 0.7833, 1e-4)
-        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_iter_dense_summary.json", "80.00", "78.33", "262.6"]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 11, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['glm53_flash_cross_family']['holdout_120']['accuracy'] * 100:.2f}", 4, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, "115.4", 3, [en_fig_pareto, en_tab_cost], [zh_fig_pareto, zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "262.6", 3, [en_fig_pareto], [zh_fig_pareto])
+        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_iter_dense_summary.json"]),
     )
 
     lp_mi = load_json("experiments/locomo-plus-unified/reports/locomo_plus_iter_dense_summary.json")
@@ -779,7 +916,10 @@ def main() -> int:
         and v.close(lp_mi["deepseek_flash"]["full401"]["accuracy"], 0.7307, 1e-4)
         and v.close(lp_mi["glm_5_3_flash"]["heldout80"]["accuracy"], 0.6375, 1e-4)
         and v.close(lp_mi["cue_inspection_comparison_full401_ds"]["iter_dense_m0_read_full_pct"], 68.58, 0.02)
-        and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_iter_dense_summary.json", "73.07", "63.75", "68.58", "0.0169"]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_mi['deepseek_flash']['full401']['accuracy'] * 100:.2f}", 6, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_mi['glm_5_3_flash']['heldout80']['accuracy'] * 100:.2f}", 3)
+        and exact_en_zh_sites(en_clean, zh_clean, "0.0169", 4, [en_fig_pareto], [zh_fig_pareto])
+        and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_iter_dense_summary.json", "68.58"]),
     )
 
     ind_det = load_json("experiments/beam-unified/reports/beam_independent_det_ablation_summary.json")
@@ -834,9 +974,11 @@ def main() -> int:
         and v.close(awc417["paired_vs_stage2"]["wikitrace_online"]["mcnemar_p"], 0.001264, 1e-5)
         and v.close(awc417["paired_vs_stage2"]["pledgemem_online"]["mcnemar_p"], 0.511376, 1e-5)
         and v.close(awc417["ledger_by_phase"]["tc417_contrastive_watchdog_branch"]["cost_usd"], 0.0245, 1e-4)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{awc417['tgc_pct']:.2f}", 6)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{awc417['telemetry']['silence_rate_pct']:.2f}", 2)
         and all(
             tok in en_tex and tok in zh_tex
-            for tok in ["experiments/appworld-contrastive-tc417/", "88.25/79.14", "368/417", "81.99", "0.0094", "0.511", "0.0245"]
+            for tok in ["experiments/appworld-contrastive-tc417/", "88.25/79.14", "368/417", "0.0094", "0.511", "0.0245"]
         ),
     )
 

@@ -41,6 +41,13 @@ from typing import Callable
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
+try:
+    from .. import read_receipt_paging as RRP
+except ImportError:  # pragma: no cover - direct script execution
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from experiments import read_receipt_paging as RRP  # type: ignore[no-redef]
+
 DATA_ORIG = ROOT / "runs" / "locomo-data" / "original" / "data" / "locomo10.json"
 DATA_PLUS = ROOT / "runs" / "locomo-data" / "plus" / "data" / "locomo_plus.json"
 BUILD_CONV_DIR = ROOT / "runs" / "locomo-data" / "plus" / "data"
@@ -966,6 +973,10 @@ class CaseRuntime:
             + f"\n[SearchReceipt hits={len(hits)}]"
         ), hits
 
+    def _render_turn_block(self, ti: int) -> str:
+        t = self.turns[ti]
+        return f"[Turn {t['tid']} | Session B{t['batch_num']} | {t['ndate']}]\n{t['speaker']}: {t['text']}"
+
     def read_turns(
         self,
         turn_indices,
@@ -976,8 +987,12 @@ class CaseRuntime:
     ) -> tuple[str, list[int]]:
         """Turn-atomic ReadReceipt paging with optional +/-1 same-session dialogue context."""
         st = st if st is not None else {}
+        chunks_cache: dict[int, list[str]] = getattr(self, "_chunks", None)
+        if chunks_cache is None:
+            chunks_cache = {}
+            self._chunks = chunks_cache
         if cursor and cursor in st.get("cursors", {}) and st["cursors"][cursor][0] == "t":
-            want = st["cursors"].pop(cursor)[1]
+            want_u = st["cursors"].pop(cursor)[1]
             bad = []
         else:
             raw_list = turn_indices if isinstance(turn_indices, list) else ([turn_indices] if turn_indices is not None else [])
@@ -1000,36 +1015,26 @@ class CaseRuntime:
                 want = sorted(expanded)
             else:
                 want = sorted(seeds)[:200]
+            want_u = [
+                u
+                for ti in want
+                for u in RRP.turn_units(ti, self._render_turn_block(ti), chunks_cache, page_bytes)
+            ]
 
-        if not want:
+        if not want_u:
             return f"read_turns error: give turn IDs in 0..{len(self.turns) - 1} (or a valid cursor).", []
 
-        blocks: list[str] = []
-        shown: list[int] = []
-        used = 0
-        for ti in want:
-            blk = f"[Turn {self.turns[ti]['tid']} | Session B{self.turns[ti]['batch_num']} | {self.turns[ti]['ndate']}]\n{self.turns[ti]['speaker']}: {self.turns[ti]['text']}"
-            if blocks and used + nb(blk) + 2 > page_bytes:
-                break
-            blocks.append(blk)
-            shown.append(ti)
-            used += nb(blk) + 2
-
-        rest = want[len(shown):]
-        next_cur = None
-        if rest:
-            st["n_cursor"] = st.get("n_cursor", 0) + 1
-            next_cur = f"t{st['n_cursor']}"
-            st.setdefault("cursors", {})[next_cur] = ("t", rest)
-
-        receipt = (
-            f"[ReadReceipt delivered={json.dumps([f'm{i}' for i in shown])} "
-            f"whole={len(shown)}/{len(shown)} bytes={used} pending={len(rest)} cursor={json.dumps(next_cur)}]"
+        txt, shown = RRP.paginate_with_receipt(
+            "t",
+            want_u,
+            lambda u: RRP.render_turn_unit(u, self._render_turn_block, chunks_cache),
+            st,
+            page_bytes=page_bytes,
+            format_delivered=lambda u: f"m{u}",
         )
-        txt = "\n\n".join(blocks + [receipt])
         if bad:
             txt += f"\n[invalid turn_indices ignored: {bad}]"
-        return txt, shown
+        return txt, RRP.whole_turns(shown)
 
     def scan_timeline(self, query: str | None = None, batch_range=None) -> str:
         b_rng = self._parse_batch_range(batch_range)

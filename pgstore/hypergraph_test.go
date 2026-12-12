@@ -501,3 +501,197 @@ func TestNestedCompactionCheckpoints(t *testing.T) {
 		t.Fatalf("tampered nested checkpoint must fail closed with ErrCheckpointIntegrity, got %v", err)
 	}
 }
+
+func TestHypergraphCausalAndProducerInvariants(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	const sess = "sess-causal"
+
+	for _, a := range []HGArtifact{
+		{ID: "u0", Kind: HGMessage, Step: 0, Body: "initial prompt"},
+		{ID: "r_early", Kind: HGToolReturn, Step: 1, Body: "too-early return"},
+		{ID: "c2", Kind: HGToolCall, Step: 2, Body: "run_step2()"},
+		{ID: "r2", Kind: HGToolReturn, Step: 2, Body: "step2 result"},
+		{ID: "c2_dup", Kind: HGToolCall, Step: 2, Body: "dup_call()"},
+		{ID: "r2_dup", Kind: HGToolReturn, Step: 2, Body: "dup_return"},
+		{ID: "m2_in", Kind: HGMessage, Step: 2, Body: "same-step message"},
+		{ID: "cp3", Kind: HGCheckpoint, Step: 3, Body: "checkpoint at step 3"},
+		{ID: "c4", Kind: HGToolCall, Step: 4, Body: "step4 call"},
+		{ID: "m10", Kind: HGMessage, Step: 10, Body: "future step 10 message"},
+	} {
+		if err := s.PutArtifact(ctx, scope, sess, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. Future input in Vis(m): Step 2 hyperedge cannot cite Step 10 message.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h_future_vis",
+		Step: 2,
+		Vis:  []string{"u0", "m10"},
+		Out:  []string{"c2"},
+	}); err == nil {
+		t.Fatal("AppendHyperedge accepted future Step 10 input in Step 2 Vis")
+	}
+
+	// 2. Same-step input or self-citation in Vis(m) must be rejected (vis_before_emit: pos(v) < emitPos).
+	for _, badVis := range [][]string{{"c2"}, {"r2"}, {"m2_in"}} {
+		if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+			ID:   "h_samestep_vis",
+			Step: 2,
+			Vis:  badVis,
+			Out:  []string{"c2"},
+		}); err == nil {
+			t.Fatalf("AppendHyperedge accepted same-step Vis %v at Step 2", badVis)
+		}
+	}
+
+	// 3. Out(m) step mismatch or non-emittable kind (tool_return / checkpoint) must be rejected.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h_wrong_out_step",
+		Step: 2,
+		Vis:  []string{"u0"},
+		Out:  []string{"c4"},
+	}); err == nil {
+		t.Fatal("AppendHyperedge accepted Out artifact with step_idx != h.Step")
+	}
+	for _, badOut := range []string{"r2", "cp3"} {
+		if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+			ID:   "h_wrong_out_kind",
+			Step: 2,
+			Vis:  []string{"u0"},
+			Out:  []string{badOut},
+		}); err == nil {
+			t.Fatalf("AppendHyperedge accepted non-output artifact %q in Out", badOut)
+		}
+	}
+
+	// 4. FnEdge type, membership, and temporal checks.
+	for name, fe := range map[string]FnEdge{
+		"call not tool_call":     {CallID: "m2_in", ReturnID: "r2"},
+		"return not tool_return": {CallID: "c2", ReturnID: "c2_dup"},
+		"return before call":     {CallID: "c2", ReturnID: "r_early"},
+		"call not in Out(m)":     {CallID: "c2_dup", ReturnID: "r2"},
+	} {
+		out := []string{"c2"}
+		if name == "call not tool_call" {
+			out = []string{"m2_in"}
+		}
+		if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+			ID:      "h_bad_fn",
+			Step:    2,
+			Vis:     []string{"u0"},
+			Out:     out,
+			FnEdges: []FnEdge{fe},
+		}); err == nil {
+			t.Fatalf("AppendHyperedge accepted invalid FnEdge (%s): %+v", name, fe)
+		}
+	}
+
+	// 5. Valid Step 2 hyperedge with same-step paired tool_return succeeds!
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:      "h2_ok",
+		Step:    2,
+		Vis:     []string{"u0"},
+		Out:     []string{"c2"},
+		FnEdges: []FnEdge{{CallID: "c2", ReturnID: "r2"}},
+	}); err != nil {
+		t.Fatalf("valid Step 2 hyperedge with same-step tool return rejected: %v", err)
+	}
+
+	// 6. Unique producer: c2 cannot belong to a second producing hyperedge, and r2 cannot be paired twice.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h2_second_producer",
+		Step: 2,
+		Vis:  []string{"u0"},
+		Out:  []string{"c2"},
+	}); err == nil {
+		t.Fatal("AppendHyperedge accepted duplicate producing hyperedge for c2")
+	}
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:      "h2_reuse_return",
+		Step:    2,
+		Vis:     []string{"u0"},
+		Out:     []string{"c2_dup"},
+		FnEdges: []FnEdge{{CallID: "c2_dup", ReturnID: "r2"}},
+	}); err == nil {
+		t.Fatal("AppendHyperedge accepted duplicate pairing for tool_return r2")
+	}
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h2_dup_call_edges",
+		Step: 2,
+		Vis:  []string{"u0"},
+		Out:  []string{"c2_dup"},
+		FnEdges: []FnEdge{
+			{CallID: "c2_dup", ReturnID: "r2_dup"},
+			{CallID: "c2_dup", ReturnID: "r_early"},
+		},
+	}); err == nil {
+		t.Fatal("AppendHyperedge accepted multiple returns for single call")
+	}
+
+	// 7. Checkpoint causal ordering: cannot anchor to future Step 10 or same-step cp3.
+	sumHash := sha256.Sum256([]byte("checkpoint at step 3"))
+	covHash := sha256.Sum256([]byte("h2_ok"))
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp_future_ref",
+		Revision:            1,
+		SummaryArtifactID:   "cp3",
+		SummarySHA256:       sumHash[:],
+		CoveredSubgraphHash: covHash[:],
+		LastMessageRef:      "r2",
+		FrontierRefs:        []string{"m10"},
+	}); err == nil {
+		t.Fatal("AppendCheckpoint accepted future Step 10 frontier_ref")
+	}
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp_self_ref",
+		Revision:            1,
+		SummaryArtifactID:   "cp3",
+		SummarySHA256:       sumHash[:],
+		CoveredSubgraphHash: covHash[:],
+		LastMessageRef:      "cp3",
+	}); err == nil {
+		t.Fatal("AppendCheckpoint accepted same-step last_message_ref")
+	}
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp3_rev1_a",
+		Revision:            1,
+		SummaryArtifactID:   "cp3",
+		SummarySHA256:       sumHash[:],
+		CoveredSubgraphHash: covHash[:],
+		LastMessageRef:      "r2",
+		FrontierRefs:        []string{"u0", "r2"},
+	}); err != nil {
+		t.Fatalf("valid AppendCheckpoint failed: %v", err)
+	}
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp3_rev1_b_ambiguous",
+		Revision:            1,
+		SummaryArtifactID:   "cp3",
+		SummarySHA256:       sumHash[:],
+		CoveredSubgraphHash: covHash[:],
+		LastMessageRef:      "u0",
+	}); err == nil {
+		t.Fatal("AppendCheckpoint accepted duplicate (summary_artifact_id, revision) causing ambiguous Backtrace resolution")
+	}
+
+	// Valid Step 4 hyperedge citing Step 2's tool_return r2 succeeds and Backtrace never sees m10.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h4_ok",
+		Step: 4,
+		Vis:  []string{"u0", "c2", "r2"},
+		Out:  []string{"c4"},
+	}); err != nil {
+		t.Fatalf("valid Step 4 hyperedge citing Step 2 return rejected: %v", err)
+	}
+	bt, err := s.Backtrace(ctx, scope, sess, "c4", 4096)
+	if err != nil {
+		t.Fatalf("Backtrace(c4) failed: %v", err)
+	}
+	for _, a := range bt.Selected {
+		if a.ID == "m10" {
+			t.Fatalf("future Step 10 artifact leaked into Backtrace: %+v", bt.Selected)
+		}
+	}
+}

@@ -226,10 +226,10 @@ CREATE TABLE pm_hg_out (
     edge_id     text NOT NULL,
     artifact_id text NOT NULL,
     PRIMARY KEY (scope, session_id, edge_id, artifact_id),
+    UNIQUE (scope, session_id, artifact_id),
     FOREIGN KEY (scope, session_id, edge_id) REFERENCES pm_hg_hyperedges,
     FOREIGN KEY (scope, session_id, artifact_id) REFERENCES pm_hg_artifacts
 );
-CREATE INDEX pm_hg_out_artifact ON pm_hg_out (scope, session_id, artifact_id);
 
 CREATE TABLE pm_hg_fn_edges (
     scope      text NOT NULL,
@@ -237,10 +237,12 @@ CREATE TABLE pm_hg_fn_edges (
     call_id    text NOT NULL,
     return_id  text NOT NULL,
     PRIMARY KEY (scope, session_id, call_id, return_id),
+    UNIQUE (scope, session_id, call_id),
+    UNIQUE (scope, session_id, return_id),
+    CHECK (call_id <> return_id),
     FOREIGN KEY (scope, session_id, call_id) REFERENCES pm_hg_artifacts,
     FOREIGN KEY (scope, session_id, return_id) REFERENCES pm_hg_artifacts
 );
-CREATE INDEX pm_hg_fn_return ON pm_hg_fn_edges (scope, session_id, return_id);
 
 CREATE TABLE pm_hg_checkpoints (
     scope                   text   NOT NULL,
@@ -254,9 +256,10 @@ CREATE TABLE pm_hg_checkpoints (
     last_message_ref        text   NOT NULL,
     frontier_refs           text[] NOT NULL DEFAULT '{}',
     PRIMARY KEY (scope, session_id, checkpoint_id),
-    FOREIGN KEY (scope, session_id, summary_artifact_id) REFERENCES pm_hg_artifacts
+    UNIQUE (scope, session_id, summary_artifact_id, revision),
+    FOREIGN KEY (scope, session_id, summary_artifact_id) REFERENCES pm_hg_artifacts,
+    FOREIGN KEY (scope, session_id, last_message_ref) REFERENCES pm_hg_artifacts
 );
-CREATE INDEX pm_hg_checkpoints_summary ON pm_hg_checkpoints (scope, session_id, summary_artifact_id);
 
 CREATE TRIGGER pm_hg_artifacts_immutable   BEFORE UPDATE OR DELETE ON pm_hg_artifacts   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_hyperedges_immutable  BEFORE UPDATE OR DELETE ON pm_hg_hyperedges  FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();

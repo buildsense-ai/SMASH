@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-**SMASH** 的独立 **PostgreSQL 17** 会话超图参考存储（对应论文 §§2.2、3.2–3.3、4.4–4.5 与 [`../paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)），完整实现只追加字节锚溯源核验（$\mathrm{Visible}_T$）、会话内执行超图回溯（$\mathcal{E}$）、全有或全无依赖闭包（$\mathrm{Cl}_T(S)$）、闭包感知跨轨与计数门控（$W^{\uparrow}_T$）以及零外部向量全文检索（`SearchFTS`）。
+**SMASH** 的独立 **PostgreSQL** 会话超图参考存储（对应论文 §§2.2、3.2–3.3、4.4–4.5 与 [`../paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)；支持 PostgreSQL ≥ 14，[`eval_report.json`](eval_report.json) 基准实测于 16.15），完整实现只追加字节锚溯源核验（$\mathrm{Visible}_T$）、会话内执行超图回溯（$\mathcal{E}$）、全有或全无依赖闭包（$\mathrm{Cl}_T(S)$）、闭包感知跨轨与计数门控（$W^{\uparrow}_T$）以及零外部向量全文检索（`SearchFTS`）。
 
 ## 运行与测试
 

@@ -436,4 +436,73 @@ func TestGateCapsFailClosed(t *testing.T) {
 	if _, err := s.Gate(ctx, "", []Candidate{{"p-A-0"}}, GateClosureAware, DefaultGateLimits()); !errors.Is(err, ErrScope) {
 		t.Fatal(err)
 	}
+	if _, err := s.Gate(ctx, scope, []Candidate{{"p-A-0"}}, GateMode(99), DefaultGateLimits()); err == nil {
+		t.Fatal("Gate accepted undefined GateMode(99)")
+	}
+}
+
+func TestSearchRejectsInvalidFilter(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	doc(t, s, "healthy", []string{"e1"}, nil)
+	doc(t, s, "revoked", []string{"e1"}, nil)
+	if err := s.WithdrawSource(ctx, scope, "s-revoked"); err != nil {
+		t.Fatal(err)
+	}
+	for _, badFilter := range []SearchFilter{SearchFilter(-1), SearchFilter(99)} {
+		if p, err := s.Search(ctx, scope, "entry", 10, "", badFilter); err == nil || len(p.Hits) != 0 {
+			t.Fatalf("Search(%d) = %+v, err=%v; want error and zero hits", badFilter, p, err)
+		}
+		if p, err := s.SearchFTS(ctx, scope, "entry", 10, "", badFilter); err == nil || len(p.Hits) != 0 {
+			t.Fatalf("SearchFTS(%d) = %+v, err=%v; want error and zero hits", badFilter, p, err)
+		}
+	}
+}
+
+func TestReadDeliveryMergedBudgets(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	doc(t, s, "A2", []string{"a2"}, nil)
+	doc(t, s, "A1", []string{"a1"}, []Link{{Src: "a1", Kind: Requires, Dst: at("A2", "a2")}})
+	doc(t, s, "B2", []string{"b2"}, nil)
+	doc(t, s, "B1", []string{"b1"}, []Link{{Src: "b1", Kind: Requires, Dst: at("B2", "b2")}})
+
+	// Each seed alone has 2 nodes, 1 edge, and 28 bytes of entry body ("entry a1 of A1" + "entry a2 of A2").
+	// Their merged union has 4 nodes, 2 edges, and 56 bytes of entry body.
+	twoSeeds := []Anchor{at("A1", "a1"), at("B1", "b1")}
+	for name, b := range map[string]Budgets{
+		"nodes":          {Nodes: 2, Edges: 10, DocumentBytes: 1 << 20, EncodedBytes: 1 << 20},
+		"edges":          {Nodes: 10, Edges: 1, DocumentBytes: 1 << 20, EncodedBytes: 1 << 20},
+		"document bytes": {Nodes: 10, Edges: 10, DocumentBytes: 40, EncodedBytes: 1 << 20},
+		"encoded bytes":  {Nodes: 10, Edges: 10, DocumentBytes: 1 << 20, EncodedBytes: 300},
+	} {
+		d, err := s.ReadDelivery(ctx, scope, twoSeeds, b)
+		if !errors.Is(err, ErrBudget) || !strings.HasSuffix(err.Error(), name) || len(d.Closure.Nodes) != 0 {
+			t.Errorf("ReadDelivery(%s): got %d nodes, err=%v; want ErrBudget (%s)", name, len(d.Closure.Nodes), err, name)
+		}
+	}
+
+	// Exact union budget succeeds.
+	d, err := s.ReadDelivery(ctx, scope, twoSeeds, Budgets{Nodes: 4, Edges: 2, DocumentBytes: 56, EncodedBytes: 1 << 20})
+	if err != nil || len(d.Closure.Nodes) != 4 || len(d.Closure.Edges) != 2 {
+		t.Fatalf("exact merged budget: nodes=%d edges=%d err=%v", len(d.Closure.Nodes), len(d.Closure.Edges), err)
+	}
+
+	// Shared prerequisite is counted once after deduplication (3 distinct nodes, 42 doc bytes).
+	doc(t, s, "S0", []string{"s0"}, nil)
+	doc(t, s, "S1", []string{"s1"}, []Link{{Src: "s1", Kind: Requires, Dst: at("S0", "s0")}})
+	doc(t, s, "S2", []string{"s2"}, []Link{{Src: "s2", Kind: Requires, Dst: at("S0", "s0")}})
+	d, err = s.ReadDelivery(ctx, scope, []Anchor{at("S1", "s1"), at("S2", "s2")}, Budgets{Nodes: 3, Edges: 2, DocumentBytes: 42, EncodedBytes: 1 << 20})
+	if err != nil || len(d.Closure.Nodes) != 3 {
+		t.Fatalf("deduplicated shared node budget: nodes=%d err=%v", len(d.Closure.Nodes), err)
+	}
+
+	// Cumulative read-amplification cap: flooding ReadDelivery with excessive seeds fails closed with ErrBudget.
+	many := make([]Anchor, 600)
+	for i := range many {
+		many[i] = at("S0", "s0")
+	}
+	if _, err := s.ReadDelivery(ctx, scope, many, Budgets{Nodes: 4, Edges: 4, DocumentBytes: 1 << 20, EncodedBytes: 1 << 20}); !errors.Is(err, ErrBudget) {
+		t.Fatalf("excessive seed amplification: got err=%v, want ErrBudget", err)
+	}
 }

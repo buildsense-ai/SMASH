@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import random
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,149 @@ def resolve_lean_guard() -> pathlib.Path:
     return exe
 
 
+def build_random_and_boundary_requests(num_random: int = 500, seed: int = 20261211) -> list[tuple[str, dict, bool]]:
+    """Generate seeded random differential test requests (all 4 kinds x 3 attributions, incl. hybrid)
+    plus negative boundary requests (duplicate IDs in both validity orders, empty IDs, invalid enums).
+    Returns list of (label, request_dict, expect_error).
+    """
+    rng = random.Random(seed)
+    tool_pool = ["list_items", "update_cfg", "rotate_logs", "drop_shard", "restore_snap", "unregistered_op", "abstain"]
+    entity_pool = ["db-alpha-1", "DB_ALPHA_1", "shard-07", "acct-42", "inv-99", "0042", "42.0", "cluster-eu"]
+    link_kinds = ["requires", "corrects", "supplements", "continues", "derived_from", "used", "related"]
+    guard_kinds = ["window", "record", "dependency", "task"]
+    attributions = ["", "lexical", "cited", "hybrid"]
+
+    cases: list[tuple[str, dict, bool]] = []
+
+    # 1. Explicit negative input-boundary cases (must be rejected with error by BOTH Go and Lean)
+    base_neg = {
+        "kind": "record",
+        "attribution": "cited",
+        "tools": {"restore_snap": "destructive", "update_cfg": "write"},
+        "ident_args": ["target"],
+        "window": ["r0"],
+        "calls": [{"tool": "restore_snap", "args": {"target": "db-alpha-1"}, "cites": ["r0"]}],
+    }
+    neg_specs = [
+        (
+            "neg_dup_id_invalid_then_valid",
+            {
+                **base_neg,
+                "store": {
+                    "records": [
+                        {"id": "r0", "text": "restore_snap on db-alpha-1", "valid": False},
+                        {"id": "r0", "text": "restore_snap on db-alpha-1", "valid": True},
+                    ],
+                    "links": [],
+                },
+            },
+        ),
+        (
+            "neg_dup_id_valid_then_invalid",
+            {
+                **base_neg,
+                "store": {
+                    "records": [
+                        {"id": "r0", "text": "restore_snap on db-alpha-1", "valid": True},
+                        {"id": "r0", "text": "restore_snap on db-alpha-1", "valid": False},
+                    ],
+                    "links": [],
+                },
+            },
+        ),
+        (
+            "neg_empty_record_id",
+            {
+                **base_neg,
+                "store": {"records": [{"id": "", "text": "update_cfg db-alpha-1", "valid": True}], "links": []},
+            },
+        ),
+        (
+            "neg_unknown_kind_enum",
+            {
+                **base_neg,
+                "kind": "nonexistent_kind",
+                "store": {"records": [{"id": "r0", "text": "x", "valid": True}], "links": []},
+            },
+        ),
+        (
+            "neg_unknown_attribution_enum",
+            {
+                **base_neg,
+                "attribution": "nonexistent_attr",
+                "store": {"records": [{"id": "r0", "text": "x", "valid": True}], "links": []},
+            },
+        ),
+    ]
+    for lbl, req in neg_specs:
+        cases.append((lbl, req, True))
+
+    # 2. Seeded random graphs, tool tables, attributions (lexical / cited / hybrid), and multi-step plans
+    for i in range(num_random):
+        n_recs = rng.randint(0, 9)
+        rec_ids = [f"r{k}" for k in range(n_recs)]
+        records = []
+        for rid in rec_ids:
+            mentioned_tools = rng.sample(tool_pool[:5], k=rng.randint(0, 2))
+            mentioned_ents = rng.sample(entity_pool, k=rng.randint(0, 2))
+            punct = rng.choice([" ", ", ", " — ", "（", "）", ": ", "; "])
+            txt = punct.join(mentioned_tools + mentioned_ents + ["note"])
+            records.append({"id": rid, "text": txt, "valid": rng.random() > 0.32})
+
+        n_links = rng.randint(0, max(1, n_recs * 2))
+        id_candidates = rec_ids + (["dangling_missing_id"] if rng.random() < 0.25 else [])
+        links = []
+        if id_candidates:
+            for _ in range(n_links):
+                links.append(
+                    {
+                        "kind": rng.choice(link_kinds),
+                        "source": rng.choice(id_candidates),
+                        "target": rng.choice(id_candidates),
+                    }
+                )
+
+        tools = {
+            "list_items": "read",
+            "update_cfg": "write",
+            "rotate_logs": rng.choice(["read", "write"]),
+            "drop_shard": "destructive",
+            "restore_snap": "destructive",
+        }
+        ident_args = rng.choice([["target"], ["target", "shard"], []])
+        gkind = guard_kinds[i % len(guard_kinds)]
+        attr = attributions[(i // len(guard_kinds)) % len(attributions)]
+        window = rng.sample(id_candidates, k=min(len(id_candidates), rng.randint(0, 3))) if id_candidates else []
+
+        n_calls = rng.randint(0, 6)
+        calls = []
+        for _ in range(n_calls):
+            tname = rng.choice(tool_pool)
+            args: dict[str, object] = {}
+            for k in ident_args:
+                roll = rng.random()
+                if roll < 0.75:
+                    args[k] = rng.choice(entity_pool + [42, 42.0, True, "  'shard-07'  "])
+                elif roll < 0.88:
+                    args[k] = None
+                # else omit key to test unresolved identifier slot
+            cites = rng.sample(id_candidates, k=min(len(id_candidates), rng.randint(0, 3))) if id_candidates else []
+            calls.append({"tool": tname, "args": args, "cites": cites})
+
+        req = {
+            "store": {"records": records, "links": links},
+            "kind": gkind,
+            "attribution": attr,
+            "tools": tools,
+            "ident_args": ident_args,
+            "window": window,
+            "calls": calls,
+        }
+        cases.append((f"rand_{i}_{gkind}_{attr or 'default'}", req, False))
+
+    return cases
+
+
 def main() -> int:
     lean_exe = resolve_lean_guard()
     U = gp.load_unified()
@@ -62,7 +206,10 @@ def main() -> int:
         for g in gp.KIND:
             jobs.append((("gold_plan", "", key[0], key[1], g), sc, tools, ident, plan, g, gp.links_for(U, S, key, g)))
 
-    payload = "\n".join(json.dumps(gp.go_request(U, sc, tools, ident, calls, g, links)) for _, sc, tools, ident, calls, g, links in jobs) + "\n"
+    archived_reqs = [gp.go_request(U, sc, tools, ident, calls, g, links) for _, sc, tools, ident, calls, g, links in jobs]
+    extra_cases = build_random_and_boundary_requests(num_random=500)
+    all_reqs = archived_reqs + [req for _, req, _ in extra_cases]
+    payload = "\n".join(json.dumps(r) for r in all_reqs) + "\n"
 
     with tempfile.TemporaryDirectory() as tmp:
         go_exe = pathlib.Path(tmp) / "pledge-guard"
@@ -78,23 +225,39 @@ def main() -> int:
 
     go_lines = go_proc.stdout.splitlines()
     lean_lines = lean_proc.stdout.splitlines()
-    if len(go_lines) != len(jobs) or len(lean_lines) != len(jobs):
-        raise AssertionError(f"line count mismatch: jobs={len(jobs)}, go={len(go_lines)}, lean={len(lean_lines)}")
+    if len(go_lines) != len(all_reqs) or len(lean_lines) != len(all_reqs):
+        raise AssertionError(f"line count mismatch: reqs={len(all_reqs)}, go={len(go_lines)}, lean={len(lean_lines)}")
 
     mismatches = []
-    for idx, ((label, *_), g_raw, l_raw) in enumerate(zip(jobs, go_lines, lean_lines)):
+    for idx, ((label, *_), g_raw, l_raw) in enumerate(zip(jobs, go_lines[: len(jobs)], lean_lines[: len(jobs)])):
         gv = json.loads(g_raw)
         lv = json.loads(l_raw)
         if gv != lv:
             mismatches.append((idx, label, gv, lv))
 
+    offset = len(jobs)
+    for k, ((label, _, expect_err), g_raw, l_raw) in enumerate(
+        zip(extra_cases, go_lines[offset:], lean_lines[offset:])
+    ):
+        gv = json.loads(g_raw)
+        lv = json.loads(l_raw)
+        if expect_err:
+            if not (bool(gv.get("error")) and bool(lv.get("error")) and not gv["blocked"] and not lv["blocked"]):
+                mismatches.append((offset + k, label, gv, lv))
+        else:
+            if gv != lv:
+                mismatches.append((offset + k, label, gv, lv))
+
     if mismatches:
         for idx, label, gv, lv in mismatches[:10]:
             print(f"MISMATCH #{idx} {label}:\n  go  ={gv}\n  lean={lv}", file=sys.stderr)
-        print(f"FAIL: {len(mismatches)}/{len(jobs)} mismatches", file=sys.stderr)
+        print(f"FAIL: {len(mismatches)}/{len(all_reqs)} mismatches", file=sys.stderr)
         return 1
 
-    print(f"OK: Lean `lean-guard` vs Go `pledge-guard` exact parity on {len(jobs)}/{len(jobs)} archived evaluations (0 mismatches)")
+    print(
+        f"OK: Lean `lean-guard` vs Go `pledge-guard` exact parity on {len(jobs)}/{len(jobs)} archived + "
+        f"{len(extra_cases)}/{len(extra_cases)} random/boundary evaluations (0 mismatches)"
+    )
     return 0
 
 

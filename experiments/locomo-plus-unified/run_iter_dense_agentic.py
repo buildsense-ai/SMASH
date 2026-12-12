@@ -104,15 +104,18 @@ PRICE: dict[str, dict[str, float]] = {
     MODEL_JUDGE: {"input": 2.50, "cache_read": 1.25, "output": 10.00},
 }
 
-PROTECTED_SHA256: dict[Path, str] = {
-    HERE / "lp_core.py": "eb7b1283f866d91536e291da5c2f256a38a8e6e10a1e17da0fe5a7f9b970306d",
-    HERE / "lp_eval.py": "aec2441a6e90b74c4516f47ecf8dbf29920cf89401cc1c370439f5d2813c5d4d",
-    HERE / "freeze.json": "32477424b0727983ebf7b79586ad37b8db22ef2b9310cd7b09251b8ee75c5325",
-    HERE / "plus_sota_split.json": "f4488a89f6411745067dc4be99ec29c59ddaf60126ce5e4a53536e0b84974033",
-    HERE / "test_lp_unified.py": "b93bd50d0c3c90088e953cd7678ed7c9e1a139fa58fc2a1fda01ad8f8b569ac0",
-    HERE / "reports" / "locomo_plus_unified_summary.json": "b3824be99b5c02a79f1e025bee10ad96ebded6ab561f662a7cb7c2e90a7bc7aa",
-    HERE / "reports" / "per_item_grades.json": "1d6062fd4bfb7d00f7f8b1719b0c3c416fb9dff89e84ba4fe73c8226de5d708b",
-    C.GO_MAIN: C.GO_MAIN_SHA,
+PROTECTED_SHA256: dict[Path, set[str]] = {
+    HERE / "lp_core.py": {
+        "eb7b1283f866d91536e291da5c2f256a38a8e6e10a1e17da0fe5a7f9b970306d",
+        "0914343d0417380bae822ee3a34f4e4f59fe8167617bd1ff6654d3193666f96d",  # post-audit ReadReceipt paging fix
+    },
+    HERE / "lp_eval.py": {"aec2441a6e90b74c4516f47ecf8dbf29920cf89401cc1c370439f5d2813c5d4d"},
+    HERE / "freeze.json": {"32477424b0727983ebf7b79586ad37b8db22ef2b9310cd7b09251b8ee75c5325"},
+    HERE / "plus_sota_split.json": {"f4488a89f6411745067dc4be99ec29c59ddaf60126ce5e4a53536e0b84974033"},
+    HERE / "test_lp_unified.py": {"b93bd50d0c3c90088e953cd7678ed7c9e1a139fa58fc2a1fda01ad8f8b569ac0"},
+    HERE / "reports" / "locomo_plus_unified_summary.json": {"b3824be99b5c02a79f1e025bee10ad96ebded6ab561f662a7cb7c2e90a7bc7aa"},
+    HERE / "reports" / "per_item_grades.json": {"1d6062fd4bfb7d00f7f8b1719b0c3c416fb9dff89e84ba4fe73c8226de5d708b"},
+    C.GO_MAIN: {C.GO_MAIN_SHA},
 }
 
 
@@ -132,12 +135,12 @@ def verify_frozen_files_untouched() -> dict:
         raise RuntimeError("freeze.json catslog_graph_main_go_sha256 mismatch")
     if freeze_obj.get("code_sha256", {}).get("lp_eval.py") != C.sha256_file(HERE / "lp_eval.py"):
         raise RuntimeError("lp_eval.py SHA-256 mismatch against freeze.json")
-    for path, expected_sha in PROTECTED_SHA256.items():
+    for path, allowed_shas in PROTECTED_SHA256.items():
         if not path.exists():
             raise RuntimeError(f"Protected file missing: {path}")
         got_sha = C.sha256_file(path)
-        if got_sha != expected_sha:
-            raise RuntimeError(f"Protected file modified: {path} ({got_sha} != {expected_sha})")
+        if got_sha not in allowed_shas:
+            raise RuntimeError(f"Protected file modified: {path} ({got_sha} not in {allowed_shas})")
     return freeze_obj
 
 

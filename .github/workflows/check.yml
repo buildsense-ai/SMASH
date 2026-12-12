@@ -38,85 +38,10 @@ jobs:
         run: python3 -I paper/reproducibility/verify_per_item_recompute.py
       - name: closed-loop lifecycle invariants M1-M4 (zero API, 124 cases)
         run: python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
-      - name: offline experiment unit suites (zero API)
-        run: |
-          python3 -I experiments/slot-edges/test_slot_index.py
-          python3 -I experiments/slot-edges/test_heldout_slot.py
-          python3 -I experiments/slot-edges/test_alias_remedy.py
-          python3 -I experiments/live-replanning/test_live_replan.py
-          python3 -m unittest experiments/beam-unified/test_unified.py
-          python3 -I experiments/beam-unified/run_independent_det_ablation.py dry-check
-          python3 -m unittest experiments/beam-watchdog/test_watchdog.py
-          python3 -m unittest discover -s experiments/beam-10m -p "test_*.py"
-          python3 -m unittest discover -s experiments/compacted-hypergraph -p "test_*.py"
-          python3 -I experiments/appworld-contrastive-tc417/test_contrastive_tc417.py
-          python3 -m unittest discover -s experiments/external-invalidation -p "test_*.py"
-          python3 -m unittest experiments/cl-bench/test_smash_cl.py
-          python3 -I experiments/cl-bench/test_cl_remedy.py
-          python3 -m unittest experiments/appworld-stage2/test_glm_cross_family.py
-          python3 -m unittest discover -s paper/reproducibility -p "test_per_item_recompute.py"
-          python3 -m unittest experiments/longmemeval-unified/test_lme_unified.py
-          python3 -m unittest experiments/longmemeval-m/test_lme_m.py
-          python3 -m unittest experiments/locomo-plus-unified/test_lp_unified.py
-          python3 -m unittest experiments/locomo-unified/test_locomo_unified.py
+      - name: offline experiment & reproducibility unit suites (zero API)
+        run: python3 -I reproduce/run_checks.py test
       - name: documentation links, GFM rendering & EN/ZH parity
-        run: |
-          python3 -I - <<'PY'
-          import pathlib, re, sys
-          root = pathlib.Path('.')
-          skip = {'.git', 'runs', 'artifacts', '.pytest_cache', '.lake'}
-          bad = []
-          for p in sorted(root.rglob('*.md')):
-              if any(s in p.parts for s in skip):
-                  continue
-              txt = p.read_text(encoding='utf-8')
-              if 'file:///' in txt or '/Users/' in txt:
-                  bad.append(f'{p}: contains local path')
-              in_fence = False
-              for idx, line in enumerate(txt.splitlines(), 1):
-                  if line.lstrip().startswith('```'):
-                      in_fence = not in_fence
-                      continue
-                  if in_fence:
-                      continue
-                  no_code = re.sub(r'`[^`]*`', '', line)
-                  for m in re.finditer(r'\[[^\]]*\]\(([^)]+)\)', no_code):
-                      t = m.group(1).strip()
-                      if t.startswith(('http://', 'https://', 'mailto:', '#')):
-                          continue
-                      rel = t.split('#')[0]
-                      if rel and not (p.parent / rel).resolve().exists():
-                          bad.append(f'{p}:{idx}: broken link {t}')
-                  if line.lstrip().startswith('|'):
-                      for m in re.finditer(r'\$([^$]+)\$', no_code):
-                          if '|' in m.group(1):
-                              bad.append(f'{p}:{idx}: unescaped currency $ breaks table pipe: {m.group(0)}')
-          pairs = [
-              ('README.md', 'README.zh-CN.md'),
-              ('paper/README.md', 'paper/README.zh-CN.md'),
-              ('core/README.md', 'core/README.zh-CN.md'),
-              ('pgstore/README.md', 'pgstore/README.zh-CN.md'),
-              ('formal/README.md', 'formal/README.zh-CN.md'),
-              ('experiments/README.md', 'experiments/README.zh-CN.md'),
-              ('reproduce/README.md', 'reproduce/README.zh-CN.md'),
-              ('reproduce/gateway/README.md', 'reproduce/gateway/README.zh-CN.md'),
-              ('artifacts/README.md', 'artifacts/README.zh-CN.md'),
-          ]
-          for en_rel, zh_rel in pairs:
-              en = (root / en_rel).read_text(encoding='utf-8')
-              zh = (root / zh_rel).read_text(encoding='utf-8')
-              en_h = [m.group(1) for m in re.finditer(r'^(#+)\s+', en, re.M)]
-              zh_h = [m.group(1) for m in re.finditer(r'^(#+)\s+', zh, re.M)]
-              en_t = len(re.findall(r'^\|---', en, re.M))
-              zh_t = len(re.findall(r'^\|---', zh, re.M))
-              en_c = len(re.findall(r'^```', en, re.M))
-              zh_c = len(re.findall(r'^```', zh, re.M))
-              if (en_h, en_t, en_c) != (zh_h, zh_t, zh_c):
-                  bad.append(f'EN/ZH structure mismatch: {en_rel} vs {zh_rel}')
-          if bad:
-              sys.exit('\n'.join(bad))
-          print('OK: all 9 EN/ZH README pairs symmetric, all links resolve, 0 GFM table/math collisions')
-          PY
+        run: python3 -I reproduce/run_checks.py docs
       - name: self-check (PROVENANCE.json + closure contexts)
         run: python3 -I reproduce/selfcheck.py
       - name: guards (Go vs archived harness; task-scoped guard vs the paper)
@@ -139,28 +64,7 @@ jobs:
           curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: zero sorry / custom axiom gate
-        run: |
-          python3 -I - <<'PY'
-          import pathlib, re, sys
-          files = sorted(pathlib.Path('formal/SmashFormal').glob('*.lean')) + [
-              pathlib.Path(p) for p in (
-                  'formal/SmashFormal.lean',
-                  'formal/Tests.lean',
-                  'formal/LeanGuardCli.lean',
-                  'formal/LeanClosureCli.lean',
-              )
-          ]
-          bad = []
-          for p in files:
-              txt = re.sub(r'/-.*?-/', '', p.read_text(encoding='utf-8'), flags=re.S)
-              for idx, line in enumerate(txt.splitlines(), 1):
-                  code = line.split('--', 1)[0]
-                  if re.search(r'\b(sorry|admit|axiom)\b', code):
-                      bad.append(f'{p}:{idx}: {line.strip()}')
-          if bad:
-              sys.exit('\n'.join(bad))
-          print(f'OK: 0 sorry/admit/axiom across {len(files)} Lean files')
-          PY
+        run: python3 -I reproduce/run_checks.py lean-gate
       - name: lake build & test (38 theorems + axiom audit)
         working-directory: formal
         run: lake build && lake test

@@ -643,7 +643,7 @@ theorem hybridGuard_subsumes_lexical_and_cited (s : GuardStore)
               lexicalPrescribing s call := rfl
           rw [hLexEq] at hL
           cases hf : List.filter (fun p => (withheldSet s).contains p) (lexicalPrescribing s call) with
-          | nil => rw [hf] at hL; simp at hL
+          | nil => rw [hf] at hL; simp [sortStrings] at hL
           | cons p ps =>
             have hpMem : p ∈ List.filter (fun q => (withheldSet s).contains q) (lexicalPrescribing s call) := by
               rw [hf]; exact List.mem_cons_self ..
@@ -655,7 +655,7 @@ theorem hybridGuard_subsumes_lexical_and_cited (s : GuardStore)
               citedPrescribing s call := rfl
           rw [hCitEq] at hC
           cases hf : List.filter (fun p => (withheldSet s).contains p) (citedPrescribing s call) with
-          | nil => rw [hf] at hC; simp at hC
+          | nil => rw [hf] at hC; simp [sortStrings] at hC
           | cons p ps =>
             have hpMem : p ∈ List.filter (fun q => (withheldSet s).contains q) (citedPrescribing s call) := by
               rw [hf]; exact List.mem_cons_self ..
@@ -673,7 +673,7 @@ theorem hybridGuard_subsumes_lexical_and_cited (s : GuardStore)
               lexicalPrescribing s call := rfl
           rw [hLexEq] at hL
           cases hf : List.filter (fun p => (withheldSet s).contains p) (lexicalPrescribing s call) with
-          | nil => rw [hf] at hL; simp at hL
+          | nil => rw [hf] at hL; simp [sortStrings] at hL
           | cons p ps =>
             have hpMem : p ∈ List.filter (fun q => (withheldSet s).contains q) (lexicalPrescribing s call) := by
               rw [hf]; exact List.mem_cons_self ..
@@ -685,7 +685,7 @@ theorem hybridGuard_subsumes_lexical_and_cited (s : GuardStore)
               citedPrescribing s call := rfl
           rw [hCitEq] at hC
           cases hf : List.filter (fun p => (withheldSet s).contains p) (citedPrescribing s call) with
-          | nil => rw [hf] at hC; simp at hC
+          | nil => rw [hf] at hC; simp [sortStrings] at hC
           | cons p ps =>
             have hpMem : p ∈ List.filter (fun q => (withheldSet s).contains q) (citedPrescribing s call) := by
               rw [hf]; exact List.mem_cons_self ..

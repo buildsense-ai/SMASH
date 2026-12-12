@@ -1265,6 +1265,102 @@ class TestClosureParitySuite(unittest.TestCase):
         self.assertEqual(rd["nodes"], ["d_x1@1:x1"])
         self.assertEqual(rd["withheld_seeds"], ["d1@1:e1"])
 
+    def test_05b_read_delivery_merged_4d_budgets(self) -> None:
+        """Multi-seed `readDelivery` re-checks all 4 budget dimensions (`nodes`, `edges`, `doc_bytes`, `encoded_bytes`) on the merged union."""
+        snap = make_clean_doc_scaffold(
+            {"da1": 1, "da2": 1, "db1": 1, "db2": 1},
+            [
+                ("da1", 1, "a1", 30, "active"),
+                ("da2", 1, "a2", 30, "active"),
+                ("db1", 1, "b1", 30, "active"),
+                ("db2", 1, "b2", 30, "active"),
+            ],
+            [
+                ("requires", ("da1", 1, "a1"), ("da2", 1, "a2")),
+                ("requires", ("db1", 1, "b1"), ("db2", 1, "b2")),
+            ],
+        )
+        seeds = [("da1", 1, "a1"), ("db1", 1, "b1")]
+        cases = [
+            make_case("rd_nodes", snap, seeds, budgets={"nodes": 2, "edges": 10, "doc_bytes": 1000, "encoded_bytes": 10000}),
+            make_case("rd_edges", snap, seeds, budgets={"nodes": 10, "edges": 1, "doc_bytes": 1000, "encoded_bytes": 10000}),
+            make_case("rd_doc_bytes", snap, seeds, budgets={"nodes": 10, "edges": 10, "doc_bytes": 80, "encoded_bytes": 10000}),
+            make_case("rd_enc_bytes", snap, seeds, budgets={"nodes": 10, "edges": 10, "doc_bytes": 1000, "encoded_bytes": 100}),
+            make_case("rd_exact_ok", snap, seeds, budgets={"nodes": 4, "edges": 2, "doc_bytes": 120, "encoded_bytes": 10000}),
+        ]
+        res = run_lean_closure_batch(cases)
+        self.assertEqual(res[0]["read_delivery"]["status"], "budget_exceeded")
+        self.assertEqual(res[0]["read_delivery"]["budget_dim"], "nodes")
+        self.assertEqual(res[1]["read_delivery"]["status"], "budget_exceeded")
+        self.assertEqual(res[1]["read_delivery"]["budget_dim"], "edges")
+        self.assertEqual(res[2]["read_delivery"]["status"], "budget_exceeded")
+        self.assertEqual(res[2]["read_delivery"]["budget_dim"], "doc_bytes")
+        self.assertEqual(res[3]["read_delivery"]["status"], "budget_exceeded")
+        self.assertEqual(res[3]["read_delivery"]["budget_dim"], "encoded_bytes")
+        self.assertEqual(res[4]["read_delivery"]["status"], "ok")
+        self.assertEqual(len(res[4]["read_delivery"]["nodes"]), 4)
+
+    def test_07_duplicate_record_id_and_invalid_enum_cli_parity(self) -> None:
+        """Go `pledge-guard` and Lean `lean-guard` both reject duplicate/empty record IDs and invalid enums."""
+        base_req = {
+            "kind": "record",
+            "attribution": "cited",
+            "tools": {"restore_snapshot": "write"},
+            "ident_args": ["cluster"],
+            "window": [],
+            "calls": [{"tool": "restore_snapshot", "args": {"cluster": "db1"}, "cites": ["e1"]}],
+        }
+        bad_requests = [
+            {
+                **base_req,
+                "store": {
+                    "records": [
+                        {"id": "e1", "text": "restore_snapshot db1", "valid": False},
+                        {"id": "e1", "text": "restore_snapshot db1", "valid": True},
+                    ],
+                    "links": [],
+                },
+            },
+            {
+                **base_req,
+                "store": {
+                    "records": [
+                        {"id": "e1", "text": "restore_snapshot db1", "valid": True},
+                        {"id": "e1", "text": "restore_snapshot db1", "valid": False},
+                    ],
+                    "links": [],
+                },
+            },
+            {
+                **base_req,
+                "store": {
+                    "records": [{"id": "", "text": "restore_snapshot db1", "valid": True}],
+                    "links": [],
+                },
+            },
+            {
+                **base_req,
+                "kind": "undefined_kind",
+                "store": {"records": [{"id": "e1", "text": "x", "valid": True}], "links": []},
+            },
+            {
+                **base_req,
+                "attribution": "undefined_attr",
+                "store": {"records": [{"id": "e1", "text": "x", "valid": True}], "links": []},
+            },
+        ]
+        payload = "\n".join(json.dumps(r) for r in bad_requests) + "\n"
+        go_out = subprocess.run([str(self.bins.go_guard)], input=payload, text=True, capture_output=True, check=True).stdout.splitlines()
+        lean_out = subprocess.run([str(self.bins.lean_guard)], input=payload, text=True, capture_output=True, check=True).stdout.splitlines()
+        self.assertEqual(len(go_out), len(bad_requests))
+        self.assertEqual(len(lean_out), len(bad_requests))
+        for idx, (g_raw, l_raw) in enumerate(zip(go_out, lean_out)):
+            gv, lv = json.loads(g_raw), json.loads(l_raw)
+            self.assertTrue(bool(gv.get("error")), f"Go CLI accepted bad request #{idx}: {gv}")
+            self.assertTrue(bool(lv.get("error")), f"Lean CLI accepted bad request #{idx}: {lv}")
+            self.assertFalse(gv["blocked"])
+            self.assertFalse(lv["blocked"])
+
     def test_06_full_520_case_3way_differential_parity(self) -> None:
         """520-case 3-way set-exact differential parity (20 deterministic + 500 seeded random graphs)."""
         cases = build_all_3way_cases(num_random=500)

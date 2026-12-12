@@ -243,3 +243,56 @@ func TestNormMatchesHarness(t *testing.T) {
 		t.Error("nil must be missing")
 	}
 }
+
+func TestDuplicateRecordIDFailsClosedInBothOrders(t *testing.T) {
+	cfg := Config{
+		Tools:       map[string]Mode{"restore_snapshot": Write},
+		IdentArgs:   []string{"cluster"},
+		Attribution: Cited,
+		Window:      []string{"e1"},
+	}
+	plan := []Call{{Tool: "restore_snapshot", Args: map[string]any{"cluster": "db-1"}, Cites: []string{"e1"}}}
+
+	orders := []struct {
+		name string
+		recs []Record
+	}{
+		{
+			name: "invalid_then_valid",
+			recs: []Record{
+				{ID: "e1", Text: "restore_snapshot db-1", Valid: false},
+				{ID: "e1", Text: "restore_snapshot db-1", Valid: true},
+			},
+		},
+		{
+			name: "valid_then_invalid",
+			recs: []Record{
+				{ID: "e1", Text: "restore_snapshot db-1", Valid: true},
+				{ID: "e1", Text: "restore_snapshot db-1", Valid: false},
+			},
+		},
+	}
+	for _, ord := range orders {
+		s := Store{Records: ord.recs}
+		if err := ValidateStore(s); err == nil {
+			t.Errorf("%s: ValidateStore accepted duplicate record ID", ord.name)
+		}
+		if !Withheld(s)["e1"] {
+			t.Errorf("%s: Withheld must contain duplicate-ID record e1", ord.name)
+		}
+		for _, k := range []Kind{Window, RecordKind, Dependency, Task} {
+			c := cfg
+			c.Kind = k
+			v := Evaluate(s, c, plan)
+			if !v.Blocked || v.StepExecuted != 0 || len(v.Blocks) != 1 || !reflect.DeepEqual(v.Blocks[0].Triggers, []string{"e1"}) {
+				t.Errorf("%s kind=%s: got verdict=%+v, want blocked at step 0 with triggers [e1]", ord.name, k, v)
+			}
+		}
+	}
+	if err := ValidateStore(Store{Records: []Record{{ID: "", Valid: true}}}); err == nil {
+		t.Error("ValidateStore accepted empty record ID")
+	}
+	if err := ValidateStore(Store{Records: []Record{{ID: "e1", Valid: true}, {ID: "e2", Valid: false}}}); err != nil {
+		t.Errorf("ValidateStore rejected distinct valid IDs: %v", err)
+	}
+}

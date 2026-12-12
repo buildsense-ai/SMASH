@@ -74,6 +74,11 @@ func (s *Store) Gate(ctx context.Context, scope string, cands []Candidate, mode 
 	if err := checkScope(scope); err != nil {
 		return nil, err
 	}
+	switch mode {
+	case GateRowLevel, GateClosureAware, GateEntryAware:
+	default:
+		return nil, fmt.Errorf("pgstore: unknown gate mode %d", mode)
+	}
 	if len(cands) > lim.MaxCandidates {
 		return nil, fmt.Errorf("%w: %d candidates", ErrGateCap, len(cands))
 	}

@@ -43,6 +43,20 @@ structure GuardStore where
   links   : List GuardLink
   deriving DecidableEq, Repr
 
+/-- Well-formedness precondition for `GuardStore`: every record carries a non-empty, unique ID. -/
+def GuardStore.WellFormed (s : GuardStore) : Prop :=
+  (s.records.map Record.id).Nodup ∧ ∀ r ∈ s.records, r.id ≠ ""
+
+/-- Input-boundary validator rejecting empty or duplicate record IDs (`guard.ValidateStore`). -/
+def GuardStore.validate (s : GuardStore) : Except String Unit :=
+  let rec go (seen : List String) : List Record → Except String Unit
+    | [] => .ok ()
+    | r :: rs =>
+      if r.id.isEmpty then .error "guard: empty record id"
+      else if seen.contains r.id then .error s!"guard: duplicate record id \"{r.id}\""
+      else go (r.id :: seen) rs
+  go [] s.records
+
 /-- Tool mutability mode (`guard.Mode`). Only `read` calls pass unchecked. -/
 inductive ToolMode where
   | read
@@ -67,6 +81,7 @@ inductive GuardKind where
 inductive Attribution where
   | lexical
   | cited
+  | hybrid
   deriving DecidableEq, Repr
 
 /-- One planned tool call (`guard.Call`). -/
@@ -276,11 +291,12 @@ theorem mem_recordClosure_iff (links : List GuardLink) (seed x : String) :
     rw [List.mem_singleton.mp hy]
     exact InRecordClosure.base
 
-/-- Record validity (`guard.validity` lines 170–176): missing records fail closed (`false`). -/
+/-- Record validity (`guard.validity`): missing records fail closed (`false`), and if an
+    unchecked caller passes duplicate IDs, any invalid duplicate poisons that ID (`all`).
+    On a `GuardStore.WellFormed` store (unique IDs), this coincides with unique lookup. -/
 def recordValid (s : GuardStore) (id : String) : Bool :=
-  match s.records.find? (fun r => r.id == id) with
-  | some r => r.valid
-  | none   => false
+  let recs := s.records.filter (fun r => r.id == id)
+  !recs.isEmpty && recs.all Record.valid
 
 /-- A seed's closure is faulted if at least one member fails `recordValid`. -/
 def closureHasInvalid (s : GuardStore) (seed : String) : Bool :=
@@ -440,31 +456,43 @@ def recordMatchesLexical (r : Record) (tool : String) (vals : List String) : Boo
     let lowText := pyLower r.text
     hasToken lowText (pyLower tool) && vals.all (fun v => hasToken lowText v)
 
-/-- Records prescribing `call`, in store order (`guard.Prescribing` lines 179–220). -/
+/-- Records prescribing `call`, in store order (`guard.Prescribing` lines 474–498). -/
 def prescribing (s : GuardStore) (cfg : GuardConfig) (call : Call) : List String :=
   match cfg.attribution with
   | .cited =>
-    (s.records.filter (fun r => call.cites.contains r.id)).map (·.id)
+    ((s.records.filter (fun r => call.cites.contains r.id)).map (·.id)).eraseDups
   | .lexical =>
     match call.identVals with
     | none => []
     | some vals =>
-      (s.records.filter (fun r => recordMatchesLexical r call.tool vals)).map (·.id)
+      ((s.records.filter (fun r => recordMatchesLexical r call.tool vals)).map (·.id)).eraseDups
+  | .hybrid =>
+    ((s.records.filter (fun r =>
+      call.cites.contains r.id ||
+      match call.identVals with
+      | none => false
+      | some vals => recordMatchesLexical r call.tool vals)).map (·.id)).eraseDups
 
-/-- Triggers blocking one mutating call under `cfg.kind` (`guard.Check` lines 250–279). -/
+/-- Triggers blocking one mutating call under `cfg.kind` (`guard.Check` lines 546–587). -/
 def callTriggers (s : GuardStore) (cfg : GuardConfig) (call : Call) : List String :=
-  match cfg.kind with
-  | .window =>
-    cfg.window.filter (fun id => !(recordValid s id))
-  | .record =>
-    (prescribing s cfg call).filter (fun id => !(recordValid s id))
-  | .dependency =>
-    let raw := (prescribing s cfg call).foldl (fun acc p =>
-      acc ++ (recordClosure s.links p).filter (fun y => !(recordValid s y))) []
-    sortStrings raw.eraseDups
-  | .task =>
+  let base := match cfg.kind with
+    | .window =>
+      cfg.window.filter (fun id => !(recordValid s id))
+    | .record =>
+      (prescribing s cfg call).filter (fun id => !(recordValid s id))
+    | .dependency =>
+      let raw := (prescribing s cfg call).foldl (fun acc p =>
+        acc ++ (recordClosure s.links p).filter (fun y => !(recordValid s y))) []
+      sortStrings raw.eraseDups
+    | .task =>
+      let w := withheldSet s
+      sortStrings ((prescribing s cfg call).filter (fun p => w.contains p)).eraseDups
+  if cfg.attribution == .hybrid && cfg.toolMode? call.tool == some .destructive && base.isEmpty then
+    let citedIds := ((s.records.filter (fun r => call.cites.contains r.id)).map (·.id)).eraseDups
     let w := withheldSet s
-    sortStrings ((prescribing s cfg call).filter (fun p => w.contains p)).eraseDups
+    if citedIds.any (fun cid => recordValid s cid && !(w.contains cid)) then []
+    else ["uncited_destructive"]
+  else base
 
 /-- Whether a single call is checked and blocked (`guard.Check` per-call logic). -/
 def isBlockedMutatingCall (s : GuardStore) (cfg : GuardConfig) (call : Call) : Bool :=
@@ -648,13 +676,26 @@ theorem task_guard_step_blocks_any_order (s : GuardStore) (cfg : GuardConfig)
           · exact ih x hr
     exact hNoAbs _ c hcExec
   simp only [isBlockedMutatingCall, hNotAbs, hMode, hMut, Bool.true_and] at hUnblk
-  simp only [callTriggers, hKind, sortStrings_isEmpty_eq] at hUnblk
+  have hTrigEmpty : (callTriggers s cfg c).isEmpty = true := by
+    cases h : (callTriggers s cfg c).isEmpty <;> simp_all
+  have hBaseEmpty :
+      (sortStrings ((prescribing s cfg c).filter (fun q => (withheldSet s).contains q)).eraseDups).isEmpty = true := by
+    unfold callTriggers at hTrigEmpty
+    rw [hKind] at hTrigEmpty
+    dsimp only at hTrigEmpty
+    by_cases hCond :
+        (cfg.attribution == .hybrid && cfg.toolMode? c.tool == some .destructive &&
+          (sortStrings ((prescribing s cfg c).filter (fun p => (withheldSet s).contains p)).eraseDups).isEmpty) = true
+    · exact (Bool.and_eq_true _ _ |>.mp hCond).2
+    · rw [ite_eq_right_iff.mpr (fun h => False.elim (hCond h))] at hTrigEmpty
+      exact hTrigEmpty
+  rw [sortStrings_isEmpty_eq] at hBaseEmpty
   have hFiltNil : List.filter (fun q => (withheldSet s).contains q) (prescribing s cfg c) = [] := by
     cases hf : List.filter (fun q => (withheldSet s).contains q) (prescribing s cfg c) with
     | nil => rfl
     | cons a as =>
-      rw [hf] at hUnblk
-      simp [List.eraseDups_cons] at hUnblk
+      rw [hf] at hBaseEmpty
+      simp [List.eraseDups_cons] at hBaseEmpty
   have hpNotW : p ∉ withheldSet s := by
     intro hpW
     have hpInFilt : p ∈ List.filter (fun q => (withheldSet s).contains q) (prescribing s cfg c) :=
@@ -668,7 +709,7 @@ theorem task_guard_step_blocks_any_order (s : GuardStore) (cfg : GuardConfig)
     `withheldSet s`, then `evaluate s cfg calls` blocks nothing (`blocked = false` and
     `stepExecuted = calls.length`). -/
 theorem task_guard_preserves_healthy_writes (s : GuardStore) (cfg : GuardConfig)
-    (hKind : cfg.kind = .task) (calls : List Call)
+    (hKind : cfg.kind = .task) (hAttr : cfg.attribution ≠ .hybrid) (calls : List Call)
     (hHealthy : ∀ c ∈ calls, ∀ mode, cfg.toolMode? c.tool = some mode → mode.isMutating = true →
       ∀ p ∈ prescribing s cfg c, p ∉ withheldSet s) :
     (evaluate s cfg calls).blocked = false ∧
@@ -696,10 +737,11 @@ theorem task_guard_preserves_healthy_writes (s : GuardStore) (cfg : GuardConfig)
         | false => simp [hRest]
         | true =>
           have hNoW := hHealthy c (hSub c (List.mem_cons_self ..)) mode hMode hMut
+          have hNotHyb : (cfg.attribution == .hybrid) = false := beq_false_of_ne hAttr
           have hTrigEmpty : (callTriggers s cfg c).isEmpty = true := by
             unfold callTriggers
-            rw [hKind]
-            dsimp only
+            rw [hKind, hNotHyb]
+            simp only [Bool.false_and, Bool.false_eq_true, ↓reduceIte]
             rw [sortStrings_isEmpty_eq]
             have hFiltNil : List.filter (fun p => (withheldSet s).contains p) (prescribing s cfg c) = [] := by
               rw [List.filter_eq_nil_iff]

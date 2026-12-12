@@ -28,6 +28,9 @@ func (s *Store) SearchFTS(ctx context.Context, scope, query string, limit int, a
 	if err := checkScope(scope); err != nil {
 		return Page{}, err
 	}
+	if err := checkSearchFilter(f); err != nil {
+		return Page{}, err
+	}
 	if limit < 1 || limit > 1000 {
 		return Page{}, fmt.Errorf("pgstore: search limit %d out of range 1..1000", limit)
 	}
@@ -44,11 +47,11 @@ func (s *Store) SearchFTS(ctx context.Context, scope, query string, limit int, a
 		JOIN pm_entries e ON e.scope = d.scope AND e.doc_id = d.doc_id AND e.revision = d.head_revision
 		WHERE d.scope = $1 AND e.status = 'active' AND e.body_tsv @@ websearch_to_tsquery('simple', $2)
 		  AND (e.doc_id, e.eid) > ($3, $4)`
-	if f == FilterBeforeLimit {
-		sql += ` AND ` + visible
-	}
-	sql += ` ORDER BY e.doc_id, e.eid LIMIT $5`
-	if f == FilterAfterLimit {
+	switch f {
+	case FilterBeforeLimit:
+		sql += ` AND ` + visible + ` ORDER BY e.doc_id, e.eid LIMIT $5`
+	case FilterAfterLimit:
+		sql += ` ORDER BY e.doc_id, e.eid LIMIT $5`
 		sql = `SELECT doc_id, revision, eid, body FROM (` + sql + `) e WHERE pm_revision_reason($1, doc_id, revision) IS NULL ORDER BY doc_id, eid`
 	}
 	var out Page

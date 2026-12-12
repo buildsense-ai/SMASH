@@ -1669,6 +1669,9 @@ def readDelivery (snap : Snapshot) (seeds : List Anchor) (b : Budgets) : Deliver
     | [] =>
       if healthySeeds.isEmpty then
         .allWithheld (withheld.foldl (fun acc p => acc ++ p.2) [])
+      else if mergedNodes.length > b.nodes then .budgetExceeded .nodes
+      else if mergedEdges.length > b.edges then .budgetExceeded .edges
+      else if sumEntryBytes snap mergedNodes > b.docBytes then .budgetExceeded .docBytes
       else
         let enc := snap.encodeCostFn mergedNodes mergedEdges
         if enc > b.encodedBytes then .budgetExceeded .encodedBytes
@@ -1699,7 +1702,11 @@ private theorem readDelivery_loop_props (snap : Snapshot) (b : Budgets)
     out.healthySeeds ≠ [] ∧
     (∀ u, u ∈ out.nodes ↔ InClosureNodes snap out.healthySeeds u) ∧
     (∀ u ∈ out.nodes, entryLiveActive snap u = true ∧ revisionVisible snap u.doc u.rev = true) ∧
-    (∀ p ∈ out.withheldSeeds, ∃ ws, readClosure snap [p.1] b = .withheld ws) := by
+    (∀ p ∈ out.withheldSeeds, ∃ ws, readClosure snap [p.1] b = .withheld ws) ∧
+    out.nodes.length ≤ b.nodes ∧
+    out.edges.length ≤ b.edges ∧
+    sumEntryBytes snap out.nodes ≤ b.docBytes ∧
+    snap.encodeCostFn out.nodes out.edges ≤ b.encodedBytes := by
   induction rem generalizing healthySeeds mergedNodes mergedEdges withheld with
   | nil =>
     simp only [readDelivery.loop] at hok
@@ -1707,13 +1714,24 @@ private theorem readDelivery_loop_props (snap : Snapshot) (b : Budgets)
     · simp [hEmpty] at hok
     · simp only [Bool.not_eq_true] at hEmpty
       simp only [hEmpty] at hok
-      by_cases hEnc : snap.encodeCostFn mergedNodes mergedEdges > b.encodedBytes
-      · simp [hEnc] at hok
-      · simp [hEnc] at hok
-        subst hok
-        have hNe : healthySeeds ≠ [] := by
-          intro hNil; subst hNil; simp at hEmpty
-        exact ⟨hNe, hNodesIff, hLiveVis, hWithheldBad⟩
+      by_cases hN : mergedNodes.length > b.nodes
+      · simp [hN] at hok
+      · simp only [hN, ↓reduceIte] at hok
+        by_cases hE : mergedEdges.length > b.edges
+        · simp [hE] at hok
+        · simp only [hE, ↓reduceIte] at hok
+          by_cases hDoc : sumEntryBytes snap mergedNodes > b.docBytes
+          · simp [hDoc] at hok
+          · simp only [hDoc, ↓reduceIte] at hok
+            by_cases hEnc : snap.encodeCostFn mergedNodes mergedEdges > b.encodedBytes
+            · simp [hEnc] at hok
+            · simp [hEnc] at hok
+              subst hok
+              have hNe : healthySeeds ≠ [] := by
+                intro hNil; subst hNil; simp at hEmpty
+              exact ⟨hNe, hNodesIff, hLiveVis, hWithheldBad,
+                     Nat.le_of_not_lt hN, Nat.le_of_not_lt hE,
+                     Nat.le_of_not_lt hDoc, Nat.le_of_not_lt hEnc⟩
   | cons s ss ih =>
     simp only [readDelivery.loop] at hok
     cases hRc : readClosure snap [s] b with
@@ -1747,15 +1765,19 @@ private theorem readDelivery_loop_props (snap : Snapshot) (b : Budgets)
 /-- Theorem (`readDelivery` Soundness & Closure Completeness under `partial_withheld`):
     Whenever `readDelivery` succeeds with `out`, `out.nodes` equals the **exact** required-disclosure
     closure `Cl_T(out.healthySeeds)` (transitively closed, zero missing prerequisites/corrections),
-    every delivered node is active and provenance-verified at `T`, and every withheld seed
-    genuinely failed `readClosure`. -/
+    every delivered node is active and provenance-verified at `T`, every withheld seed genuinely
+    failed `readClosure`, and the merged union obeys all four budgets `(B_V, B_E, B_doc, B_bytes)`. -/
 theorem readDelivery_sound_and_closed (snap : Snapshot) (seeds : List Anchor) (b : Budgets)
     {out : DeliveryPayload}
     (hok : readDelivery snap seeds b = .ok out) :
     out.healthySeeds ≠ [] ∧
     (∀ u, u ∈ out.nodes ↔ InClosureNodes snap out.healthySeeds u) ∧
     (∀ u ∈ out.nodes, entryLiveActive snap u = true ∧ revisionVisible snap u.doc u.rev = true) ∧
-    (∀ p ∈ out.withheldSeeds, ∃ ws, readClosure snap [p.1] b = .withheld ws) := by
+    (∀ p ∈ out.withheldSeeds, ∃ ws, readClosure snap [p.1] b = .withheld ws) ∧
+    out.nodes.length ≤ b.nodes ∧
+    out.edges.length ≤ b.edges ∧
+    sumEntryBytes snap out.nodes ≤ b.docBytes ∧
+    snap.encodeCostFn out.nodes out.edges ≤ b.encodedBytes := by
   unfold readDelivery at hok
   apply readDelivery_loop_props snap b seeds [] [] [] [] _ _ _ hok
   · intro u

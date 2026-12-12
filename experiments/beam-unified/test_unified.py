@@ -543,5 +543,248 @@ class TestCrossScaleCachedDiaries(unittest.TestCase):
                 self.assertLess(bfs_ms, 0.5)
 
 
+class TestReadReceiptPagingBoundaries(unittest.TestCase):
+    """Cross-suite ReadReceipt budget, chunking, whole-turn count, and UTF-8 multi-byte boundary tests."""
+
+    @staticmethod
+    def _load_module(rel_dir: str, mod_name: str):
+        import importlib
+
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        d = ROOT / "experiments" / rel_dir
+        if str(d) not in sys.path:
+            sys.path.insert(0, str(d))
+        return importlib.import_module(f"experiments.{rel_dir}.{mod_name}")
+
+    def _make_runtimes(self, asst_body: str):
+        # 1. beam-unified Runtime
+        conv, diary = _make_synthetic_conv(n_batches=1, turns_per_batch=1)
+        conv["chat"][0][1]["content"] = asst_body
+        rt_beam = P.Runtime(conv, diary)
+
+        # 2. longmemeval-m LongMemEvalRuntime
+        lme_m_eval = self._load_module("longmemeval-m", "lme_m_eval")
+        item_m = {
+            "question_id": "q_bound",
+            "question_type": "single-session-assistant",
+            "question": "Check payload?",
+            "question_date": "2024/06/15 (Sat) 10:00",
+            "answer": "ok",
+            "answer_session_ids": ["s0"],
+            "haystack_dates": ["2024/01/01 (Mon) 09:00"],
+            "haystack_session_ids": ["s0"],
+            "haystack_sessions": [[{"role": "user", "content": "Payload?"}, {"role": "assistant", "content": asst_body}]],
+        }
+        rt_lme_m = lme_m_eval.LongMemEvalRuntime(item_m)
+
+        # 3. longmemeval-unified LmeM0Store
+        lme_u_core = self._load_module("longmemeval-unified", "lme_u_core")
+        rt_lme_u = lme_u_core.LmeM0Store(item_m)
+
+        # 4. beam-10m Beam10MRuntime
+        beam10m_spine = self._load_module("beam-10m", "beam10m_spine")
+        conv_10m = {
+            "conversation_id": "999",
+            "chat": [[
+                {"id": 1, "role": "user", "content": "Payload?", "time_anchor": "2024-01-01", "index": "1,1", "question_type": "main_question"},
+                {"id": 2, "role": "assistant", "content": asst_body, "time_anchor": None, "index": "", "question_type": ""},
+            ]],
+            "probing_questions": "{}",
+        }
+        rt_10m = beam10m_spine.Beam10MRuntime(conv_10m, db_path=None)
+
+        # 5. beam-watchdog M0FTS5Runtime
+        watchdog_branch = self._load_module("beam-watchdog", "watchdog_branch")
+        rt_watchdog = watchdog_branch.M0FTS5Runtime(conv)
+
+        # 6. locomo-unified LocomoRuntime
+        locomo_u_core = self._load_module("locomo-unified", "locomo_u_core")
+        locomo_conv = {
+            "sample_id": "conv-bound",
+            "conversation": {
+                "speaker_a": "Alice",
+                "speaker_b": "Bob",
+                "session_1_date_time": "1:00 pm on 7 May, 2023",
+                "session_1": [{"dia_id": "D1:1", "speaker": "Alice", "text": asst_body}],
+            },
+            "qa": [],
+        }
+        rt_locomo = locomo_u_core.LocomoRuntime(locomo_conv)
+
+        return [
+            ("beam-unified", rt_beam, 24_000),
+            ("longmemeval-m", rt_lme_m, 24_000),
+            ("longmemeval-unified", rt_lme_u, 24_000),
+            ("beam-10m", rt_10m, 24_000),
+            ("beam-watchdog", rt_watchdog, 24_000),
+            ("locomo-unified", rt_locomo, 24_000),
+        ]
+
+    def test_24k_30k_48k_50k_and_utf8_multibyte_boundaries(self) -> None:
+        payloads = [
+            ("24KB_ascii", "A" * 24_000),
+            ("30KB_ascii", "B" * 30_000),
+            ("48KB_ascii", "C" * 48_000),
+            ("50KB_ascii", "D" * 50_000),
+            # 3-byte CJK + 4-byte emoji straddling chunk boundaries
+            ("35KB_utf8_multibyte", "头" + ("中🚀é" * 3800) + "尾"),
+        ]
+        for label, body in payloads:
+            for suite_name, rt, budget in self._make_runtimes(body):
+                with self.subTest(payload=label, suite=suite_name):
+                    try:
+                        st: dict = {}
+                        p1, w1 = rt.read_turns([0], None, st)
+                        # Total returned UTF-8 bytes (including chunk header and ReadReceipt) must obey budget
+                        self.assertLessEqual(
+                            C.nb(p1),
+                            budget,
+                            f"{suite_name} {label} exceeded {budget:,} B budget: got {C.nb(p1)} B",
+                        )
+                        # First page of an oversized turn (>budget) is a partial chunk: whole must be 0/1, never 1/1
+                        self.assertEqual(w1, [], f"{suite_name} {label} first chunk falsely reported whole turn: {w1}")
+                        self.assertIn("whole=0/1", p1, f"{suite_name} {label} receipt missing whole=0/1: {p1[-160:]}")
+                        m_cur = re.search(r"cursor=(\"[^\"]+\"|null)\]", p1)
+                        self.assertIsNotNone(m_cur, f"missing cursor in receipt: {p1[-160:]}")
+                        cur = json.loads(m_cur.group(1))
+                        self.assertIsNotNone(cur, f"{suite_name} {label} missing pagination cursor")
+
+                        pages = [p1]
+                        whole_seen: list[int] = []
+                        while cur is not None:
+                            pn, wn = rt.read_turns(None, cur, st)
+                            self.assertLessEqual(
+                                C.nb(pn),
+                                budget,
+                                f"{suite_name} {label} follow-up page exceeded {budget:,} B: got {C.nb(pn)} B",
+                            )
+                            self.assertNotIn("\ufffd", pn)
+                            pages.append(pn)
+                            whole_seen.extend(wn)
+                            m_next = re.search(r"cursor=(\"[^\"]+\"|null)\]", pn)
+                            assert m_next is not None
+                            cur = json.loads(m_next.group(1))
+
+                        self.assertEqual(whole_seen, [0], f"{suite_name} {label} final chunk must mark turn 0 whole")
+                        self.assertIn("whole=1/1", pages[-1])
+                        # Reassemble chunk bodies and verify lossless UTF-8 round-trip of `body`
+                        reassembled = "".join(
+                            pg.split("\n\n[ReadReceipt ", 1)[0].split("\n", 1)[1]
+                            for pg in pages
+                        )
+                        self.assertIn(body, reassembled)
+                    finally:
+                        rt.close()
+
+    def test_locomo_plus_16k_oversized_turn_boundaries(self) -> None:
+        lp_core = self._load_module("locomo-plus-unified", "lp_core")
+        for label, body in [("20KB_ascii", "P" * 20_000), ("35KB_utf8", "起" + ("文🚀é" * 3800) + "终")]:
+            with self.subTest(payload=label):
+                with lp_core.CaseRuntime(0) as rt:
+                    rt.turns[0]["text"] = body
+                    st: dict = {}
+                    p1, w1 = rt.read_turns([0], cursor=None, st=st, include_neighbors=False)
+                    self.assertLessEqual(C.nb(p1), lp_core.PAGE_TURNS_BYTES)
+                    self.assertEqual(w1, [])
+                    self.assertIn("whole=0/1", p1)
+                    m_cur = re.search(r"cursor=(\"[^\"]+\"|null)\]", p1)
+                    assert m_cur is not None
+                    cur = json.loads(m_cur.group(1))
+                    self.assertIsNotNone(cur)
+                    pages = [p1]
+                    whole_seen: list[int] = []
+                    while cur is not None:
+                        pn, wn = rt.read_turns([], cursor=cur, st=st, include_neighbors=False)
+                        self.assertLessEqual(C.nb(pn), lp_core.PAGE_TURNS_BYTES)
+                        self.assertNotIn("\ufffd", pn)
+                        pages.append(pn)
+                        whole_seen.extend(wn)
+                        m_next = re.search(r"cursor=(\"[^\"]+\"|null)\]", pn)
+                        assert m_next is not None
+                        cur = json.loads(m_next.group(1))
+                    self.assertEqual(whole_seen, [0])
+                    reassembled = "".join(
+                        pg.split("\n\n[ReadReceipt ", 1)[0].split("\n", 1)[1]
+                        for pg in pages
+                    )
+                    self.assertIn(body, reassembled)
+
+    def test_many_short_items_and_unprechunked_oversized_item_respect_exact_page_bytes(self) -> None:
+        from experiments import read_receipt_paging as RRP
+
+        # 1. Many short items expand `delivered=[...]` beyond 220 B: total output must still stay <= 24,000 B
+        items = list(range(1000, 1450))
+        st: dict = {}
+        page_txt, shown = RRP.paginate_with_receipt(
+            "t", items, lambda idx: f"[T{idx}] " + ("x" * 47), st, page_bytes=24_000
+        )
+        self.assertLessEqual(RRP.nb(page_txt), 24_000)
+        self.assertLess(len(shown), len(items))
+
+        # 2. Single un-prechunked oversized item (e.g. >24 KB diary block) passed directly to paginate_with_receipt
+        big_text = "头" + ("日记🚀é" * 3500) + "尾"
+        st2: dict = {}
+        p1, s1 = RRP.paginate_with_receipt("d", ["d1_e0"], lambda _: big_text, st2, page_bytes=24_000)
+        self.assertLessEqual(RRP.nb(p1), 24_000)
+        self.assertIn("whole=0/1", p1)
+        self.assertEqual(len(s1), 1)
+        m_cur = re.search(r"cursor=\"([^\"]+)\"\]", p1)
+        self.assertIsNotNone(m_cur)
+        cur = m_cur.group(1)
+        kind, rest = st2["cursors"].pop(cur)
+        self.assertEqual(kind, "d")
+        p2, _ = RRP.paginate_with_receipt("d", rest, lambda _: big_text, st2, page_bytes=24_000)
+        self.assertLessEqual(RRP.nb(p2), 24_000)
+        self.assertIn("whole=1/1", p2)
+
+    def test_lme_m_frozen_guard_has_no_wildcard_bypass(self) -> None:
+        import ast
+        import hashlib
+
+        scripts = [
+            ROOT / "experiments" / "longmemeval-m" / "run_dense_hybrid_m0.py",
+            ROOT / "experiments" / "longmemeval-m" / "run_iter_dense_agentic.py",
+            ROOT / "experiments" / "locomo-plus-unified" / "run_iter_dense_agentic.py",
+        ]
+        for sp in scripts:
+            src = sp.read_text(encoding="utf-8")
+            self.assertNotIn("__allow_self_audit_update__", src)
+            tree = ast.parse(src, filename=str(sp))
+            checked = 0
+            for node in ast.walk(tree):
+                target_name = None
+                val_node = None
+                if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                    target_name = node.targets[0].id
+                    val_node = node.value
+                elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                    target_name = node.target.id
+                    val_node = node.value
+                if target_name not in ("expected_protected", "PROTECTED_SHA256") or not isinstance(val_node, ast.Dict):
+                    continue
+                for k_node, v_node in zip(val_node.keys, val_node.values):
+                    # Resolve `HERE / "a" / "b"` paths; skip `C.GO_MAIN` (verified separately)
+                    parts: list[str] = []
+                    cur = k_node
+                    while isinstance(cur, ast.BinOp) and isinstance(cur.op, ast.Div) and isinstance(cur.right, ast.Constant):
+                        parts.append(str(cur.right.value))
+                        cur = cur.left
+                    if not (isinstance(cur, ast.Name) and cur.id == "HERE" and parts):
+                        continue
+                    target_path = sp.parent.joinpath(*reversed(parts))
+                    self.assertTrue(target_path.exists(), f"missing protected path {target_path}")
+                    allowed = {
+                        str(elt.value)
+                        for elt in (v_node.elts if isinstance(v_node, ast.Set) else [v_node])
+                        if isinstance(elt, ast.Constant)
+                    }
+                    self.assertTrue(all(len(h) == 64 for h in allowed), f"non-sha256 entry in {sp.name}: {allowed}")
+                    got_sha = hashlib.sha256(target_path.read_bytes()).hexdigest()
+                    self.assertIn(got_sha, allowed, f"{sp.name} hash mismatch for {target_path.name}: {got_sha}")
+                    checked += 1
+            self.assertGreater(checked, 0, f"failed to locate protected hash table in {sp.name}")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -96,25 +96,54 @@ type Delivery struct {
 // subset of the healthy one and passed re-proof. The withheld seed itself, and every edge
 // staged only from it, are not delivered. A budget overflow fails the whole request. If every
 // seed is withheld the result is a *WithheldError.
+const maxDeliverySeeds = 512
+
 func (s *Store) ReadDelivery(ctx context.Context, scope string, seeds []Anchor, b Budgets) (Delivery, error) {
 	if err := checkSeeds(scope, seeds); err != nil {
 		return Delivery{}, err
+	}
+	if len(seeds) > maxDeliverySeeds {
+		return Delivery{}, fmt.Errorf("%w: seeds", ErrBudget)
+	}
+	maxCumStaged := maxDeliverySeeds
+	if scaled := b.Nodes * 16; scaled > maxCumStaged {
+		maxCumStaged = scaled
 	}
 	var out Delivery
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
 		staged := make([]*staging, len(seeds))
 		entryWithheld := make([][]Withheld, len(seeds))
+		type cachedSeed struct {
+			st       *staging
+			withheld []Withheld
+		}
+		memo := make(map[Anchor]cachedSeed, len(seeds))
+		cumStagedNodes := 0
 		var all []revKey
 		for i, seed := range seeds {
+			if prev, ok := memo[seed]; ok {
+				if prev.st == nil {
+					entryWithheld[i] = prev.withheld
+				} else {
+					staged[i] = prev.st
+				}
+				continue
+			}
 			st, err := stage(ctx, tx, scope, []Anchor{seed}, b)
 			var we *WithheldError
 			switch {
 			case errors.As(err, &we):
 				entryWithheld[i] = we.Withheld
+				memo[seed] = cachedSeed{withheld: we.Withheld}
 				continue
 			case err != nil:
 				return err
 			}
+			cumStagedNodes += len(st.nodes)
+			if cumStagedNodes > maxCumStaged {
+				return fmt.Errorf("%w: cumulative staged nodes", ErrBudget)
+			}
+			memo[seed] = cachedSeed{st: st}
 			staged[i] = st
 			all = append(all, st.revisions()...)
 		}
@@ -128,6 +157,7 @@ func (s *Store) ReadDelivery(ctx context.Context, scope string, seeds []Anchor, 
 		}
 		var healthy []*staging
 		var healthySeeds []Anchor
+		seenHealthySeed := map[Anchor]bool{}
 		for i, seed := range seeds {
 			var ws []Withheld
 			if staged[i] == nil {
@@ -145,7 +175,10 @@ func (s *Store) ReadDelivery(ctx context.Context, scope string, seeds []Anchor, 
 				continue
 			}
 			healthy = append(healthy, staged[i])
-			healthySeeds = append(healthySeeds, seed)
+			if !seenHealthySeed[seed] {
+				seenHealthySeed[seed] = true
+				healthySeeds = append(healthySeeds, seed)
+			}
 		}
 		if len(healthy) == 0 {
 			var ws []Withheld
@@ -254,9 +287,20 @@ func dedupRevs(in []revKey) []revKey {
 }
 
 func (st *staging) closure(seeds []Anchor, b Budgets) (Closure, error) {
+	if len(st.nodes) > b.Nodes {
+		return Closure{}, fmt.Errorf("%w: nodes", ErrBudget)
+	}
+	if len(st.edges) > b.Edges {
+		return Closure{}, fmt.Errorf("%w: edges", ErrBudget)
+	}
 	c := Closure{Seeds: append([]Anchor(nil), seeds...), Nodes: make([]Node, 0, len(st.nodes)), Edges: make([]Edge, 0, len(st.edges))}
+	docBytes := 0
 	for _, n := range st.nodes {
+		docBytes += len(n.Body)
 		c.Nodes = append(c.Nodes, n)
+	}
+	if docBytes > b.DocumentBytes {
+		return Closure{}, fmt.Errorf("%w: document bytes", ErrBudget)
 	}
 	for e := range st.edges {
 		c.Edges = append(c.Edges, e)

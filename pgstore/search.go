@@ -45,6 +45,15 @@ type cursor struct {
 	EID string `json:"e"`
 }
 
+func checkSearchFilter(f SearchFilter) error {
+	switch f {
+	case FilterBeforeLimit, FilterAfterLimit:
+		return nil
+	default:
+		return fmt.Errorf("pgstore: unknown search filter %d", f)
+	}
+}
+
 // Search returns the next page of active head entries whose body contains query
 // (case-insensitive), ordered by (doc, eid), at one snapshot. Only entries whose head revision
 // re-proves are returned, so a stale or revoked entry never shows up and never leaves a false
@@ -53,6 +62,9 @@ type cursor struct {
 // query, or primitive.
 func (s *Store) Search(ctx context.Context, scope, query string, limit int, after string, f SearchFilter) (Page, error) {
 	if err := checkScope(scope); err != nil {
+		return Page{}, err
+	}
+	if err := checkSearchFilter(f); err != nil {
 		return Page{}, err
 	}
 	if limit < 1 || limit > 1000 {
@@ -71,11 +83,11 @@ func (s *Store) Search(ctx context.Context, scope, query string, limit int, afte
 	sql := `SELECT e.doc_id, e.revision, e.eid, e.body FROM pm_documents d
 		JOIN pm_entries e ON e.scope = d.scope AND e.doc_id = d.doc_id AND e.revision = d.head_revision
 		WHERE d.scope = $1 AND e.status = 'active' AND e.body ILIKE $2 AND (e.doc_id, e.eid) > ($3, $4)`
-	if f == FilterBeforeLimit {
-		sql += ` AND ` + visible
-	}
-	sql += ` ORDER BY e.doc_id, e.eid LIMIT $5`
-	if f == FilterAfterLimit {
+	switch f {
+	case FilterBeforeLimit:
+		sql += ` AND ` + visible + ` ORDER BY e.doc_id, e.eid LIMIT $5`
+	case FilterAfterLimit:
+		sql += ` ORDER BY e.doc_id, e.eid LIMIT $5`
 		sql = `SELECT doc_id, revision, eid, body FROM (` + sql + `) e WHERE pm_revision_reason($1, doc_id, revision) IS NULL ORDER BY doc_id, eid`
 	}
 	var out Page

@@ -31,6 +31,8 @@
 package guard
 
 import (
+	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"unicode"
@@ -384,12 +386,32 @@ func Withheld(s Store) map[string]bool {
 	return w
 }
 
+// ValidateStore rejects empty or duplicate record IDs at input boundaries.
+func ValidateStore(s Store) error {
+	seen := make(map[string]bool, len(s.Records))
+	for _, r := range s.Records {
+		if r.ID == "" {
+			return errors.New("guard: empty record id")
+		}
+		if seen[r.ID] {
+			return fmt.Errorf("guard: duplicate record id %q", r.ID)
+		}
+		seen[r.ID] = true
+	}
+	return nil
+}
+
 // validity maps record ID to its verification state. An ID that names no record (an edge to a
-// missing record) is invalid, which fails closed.
+// missing record) is invalid, which fails closed; if an unchecked caller passes duplicate record
+// IDs, any invalid duplicate poisons that ID (conjunctive fail-closed).
 func validity(s Store) map[string]bool {
 	v := make(map[string]bool, len(s.Records))
 	for _, r := range s.Records {
-		v[r.ID] = r.Valid
+		if prev, exists := v[r.ID]; exists {
+			v[r.ID] = prev && r.Valid
+		} else {
+			v[r.ID] = r.Valid
+		}
 	}
 	return v
 }
@@ -402,9 +424,11 @@ func citedPrescribing(s Store, call Call) []string {
 	for _, id := range call.Cites {
 		cited[id] = true
 	}
+	seen := map[string]bool{}
 	var out []string
 	for _, r := range s.Records {
-		if cited[r.ID] {
+		if cited[r.ID] && !seen[r.ID] {
+			seen[r.ID] = true
 			out = append(out, r.ID)
 		}
 	}
@@ -421,8 +445,12 @@ func lexicalPrescribing(s Store, identArgs []string, call Call) []string {
 		vals = append(vals, v)
 	}
 	tool := pyLower(call.Tool)
+	seen := map[string]bool{}
 	var out []string
 	for _, r := range s.Records {
+		if seen[r.ID] {
+			continue
+		}
 		text := pyLower(r.Text)
 		if !hasToken(text, tool) {
 			continue
@@ -435,6 +463,7 @@ func lexicalPrescribing(s Store, identArgs []string, call Call) []string {
 			}
 		}
 		if all {
+			seen[r.ID] = true
 			out = append(out, r.ID)
 		}
 	}
@@ -454,9 +483,11 @@ func Prescribing(s Store, cfg Config, call Call) []string {
 		for _, id := range citedPrescribing(s, call) {
 			inSet[id] = true
 		}
+		seen := map[string]bool{}
 		var out []string
 		for _, r := range s.Records {
-			if inSet[r.ID] {
+			if inSet[r.ID] && !seen[r.ID] {
+				seen[r.ID] = true
 				out = append(out, r.ID)
 			}
 		}
@@ -516,8 +547,10 @@ func Check(s Store, cfg Config, calls []Call) []Block {
 		case Window:
 			trig = windowBad
 		case RecordKind:
+			seenTrig := map[string]bool{}
 			for _, id := range Prescribing(s, cfg, c) {
-				if !valid[id] {
+				if !valid[id] && !seenTrig[id] {
+					seenTrig[id] = true
 					trig = append(trig, id)
 				}
 			}

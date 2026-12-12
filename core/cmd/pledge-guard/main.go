@@ -16,6 +16,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/buildsense-ai/pledge-mem/core/guard"
@@ -39,10 +40,10 @@ type response struct {
 	Error        string        `json:"error,omitempty"`
 }
 
-func main() {
-	in := bufio.NewScanner(os.Stdin)
+func run(r io.Reader, w io.Writer) error {
+	in := bufio.NewScanner(r)
 	in.Buffer(make([]byte, 1<<20), 64<<20)
-	out := bufio.NewWriter(os.Stdout)
+	out := bufio.NewWriter(w)
 	defer out.Flush()
 	enc := json.NewEncoder(out)
 	for in.Scan() {
@@ -50,13 +51,13 @@ func main() {
 		dec := json.NewDecoder(bytes.NewReader(in.Bytes()))
 		dec.UseNumber()
 		if err := dec.Decode(&req); err != nil {
-			_ = enc.Encode(response{Error: err.Error()})
+			_ = enc.Encode(response{Blocks: []guard.Block{}, Error: err.Error()})
 			continue
 		}
 		switch req.Kind {
 		case guard.Window, guard.RecordKind, guard.Dependency, guard.Task:
 		default:
-			_ = enc.Encode(response{Error: fmt.Sprintf("unknown kind %q", req.Kind)})
+			_ = enc.Encode(response{Blocks: []guard.Block{}, Error: fmt.Sprintf("unknown kind %q", req.Kind)})
 			continue
 		}
 		if req.Attribution == "" {
@@ -65,7 +66,11 @@ func main() {
 		switch req.Attribution {
 		case guard.Lexical, guard.Cited, guard.Hybrid:
 		default:
-			_ = enc.Encode(response{Error: fmt.Sprintf("unknown attribution %q", req.Attribution)})
+			_ = enc.Encode(response{Blocks: []guard.Block{}, Error: fmt.Sprintf("unknown attribution %q", req.Attribution)})
+			continue
+		}
+		if err := guard.ValidateStore(req.Store); err != nil {
+			_ = enc.Encode(response{Blocks: []guard.Block{}, Error: err.Error()})
 			continue
 		}
 		var pol guard.Policy
@@ -83,7 +88,11 @@ func main() {
 		}
 		_ = enc.Encode(response{Blocked: v.Blocked, StepExecuted: v.StepExecuted, Blocks: blocks})
 	}
-	if err := in.Err(); err != nil {
+	return in.Err()
+}
+
+func main() {
+	if err := run(os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

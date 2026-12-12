@@ -77,8 +77,16 @@ structure WellFormedHypergraph (g : SessionHypergraph) : Prop where
   vis_before_emit : ∀ h ∈ g.hyperedges, ∀ v ∈ h.vis, g.pos v < h.emitPos
   /-- Every output emitted in `Out(m)` (including parallel sibling calls) is stamped at `emitPos`. -/
   outs_at_emit : ∀ h ∈ g.hyperedges, ∀ o ∈ h.outs, g.pos o = h.emitPos
+  /-- Every output artifact has at most one producing hyperedge (`pm_hg_out` `UNIQUE`). -/
+  outs_unique_producer :
+    ∀ h₁ ∈ g.hyperedges, ∀ h₂ ∈ g.hyperedges, ∀ o : ArtifactId,
+      o ∈ h₁.outs → o ∈ h₂.outs → h₁ = h₂
   /-- Every paired tool result is appended strictly after its originating tool call. -/
   func_monotone : ∀ e ∈ g.funcEdges, g.pos e.call < g.pos e.result
+  /-- Function edges pair each tool call and each tool result uniquely (`pm_hg_fn_edges` `UNIQUE`). -/
+  func_unique_endpoints :
+    ∀ e₁ ∈ g.funcEdges, ∀ e₂ ∈ g.funcEdges,
+      (e₁.call = e₂.call ∨ e₁.result = e₂.result) → e₁ = e₂
   /-- Every compaction checkpoint is appended strictly after the frontier artifacts it summarizes. -/
   ckpt_monotone : ∀ c ∈ g.ckptEdges, g.pos c.frontier < g.pos c.checkpoint
 
@@ -267,7 +275,7 @@ def sampleCompactedSession : SessionHypergraph :=
 
 /-- Machine-checked proof that `sampleCompactedSession` satisfies `WellFormedHypergraph`. -/
 theorem sampleCompactedSession_wellFormed : WellFormedHypergraph sampleCompactedSession := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro h hh
     simp [sampleCompactedSession] at hh
     rcases hh with rfl | rfl <;> simp
@@ -279,9 +287,27 @@ theorem sampleCompactedSession_wellFormed : WellFormedHypergraph sampleCompacted
     rcases hh with rfl | rfl <;> simp at ho
     · rcases ho with rfl | rfl <;> decide
     · subst ho; decide
+  · intro h₁ hh₁ h₂ hh₂ o ho₁ ho₂
+    simp [sampleCompactedSession] at hh₁ hh₂
+    rcases hh₁ with rfl | rfl <;> rcases hh₂ with rfl | rfl
+    · rfl
+    · simp at ho₁ ho₂
+      subst ho₂
+      rcases ho₁ with h | h <;> cases h
+    · simp at ho₁ ho₂
+      subst ho₁
+      rcases ho₂ with h | h <;> cases h
+    · rfl
   · intro e he
     simp [sampleCompactedSession] at he
     rcases he with rfl | rfl <;> decide
+  · intro e₁ he₁ e₂ he₂ hEq
+    simp [sampleCompactedSession] at he₁ he₂
+    rcases he₁ with rfl | rfl <;> rcases he₂ with rfl | rfl
+    · rfl
+    · simp at hEq
+    · simp at hEq
+    · rfl
   · intro c hc
     simp [sampleCompactedSession] at hc
     rcases hc with rfl | rfl <;> decide

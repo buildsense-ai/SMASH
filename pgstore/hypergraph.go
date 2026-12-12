@@ -79,6 +79,14 @@ func (s *Store) PutArtifact(ctx context.Context, scope, session string, a HGArti
 	if session == "" || a.ID == "" {
 		return errors.New("pgstore: empty session or artifact id")
 	}
+	if a.Step < 0 {
+		return fmt.Errorf("pgstore: negative artifact step %d", a.Step)
+	}
+	switch a.Kind {
+	case HGMessage, HGToolCall, HGToolReturn, HGCheckpoint, HGToolSchema:
+	default:
+		return fmt.Errorf("pgstore: unknown artifact kind %q", a.Kind)
+	}
 	ents := normalizeEntities(a.Entities)
 	var projID any
 	if a.ProjectionID != "" {
@@ -90,7 +98,42 @@ func (s *Store) PutArtifact(ctx context.Context, scope, session string, a HGArti
 	return err
 }
 
-// AppendHyperedge appends h_m = (Vis(m) -> Out(m)) and any paired function edges (c -> r_c) in one transaction.
+type hgMeta struct {
+	kind HGKind
+	step int
+}
+
+func loadHGMeta(ctx context.Context, tx pgx.Tx, scope, session string, ids []string) (map[string]hgMeta, error) {
+	if len(ids) == 0 {
+		return map[string]hgMeta{}, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT artifact_id, kind, step_idx FROM pm_hg_artifacts
+		WHERE scope = $1 AND session_id = $2 AND artifact_id = ANY($3)`, scope, session, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]hgMeta, len(ids))
+	for rows.Next() {
+		var id, kind string
+		var step int
+		if err := rows.Scan(&id, &kind, &step); err != nil {
+			return nil, err
+		}
+		out[id] = hgMeta{kind: HGKind(kind), step: step}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// AppendHyperedge appends h_m = (Vis(m) -> Out(m)) and any paired function edges (c -> r_c) in one
+// transaction, enforcing WellFormedHypergraph causal ordering (SmashFormal.Hypergraph):
+//   - pos(a) = 2*a.Step + 1 for tool_return, 2*a.Step otherwise; emitPos(h) = 2*h.Step
+//   - vis_before_emit: every v in Vis(m) has v.Step < h.Step (so pos(v) < emitPos(h))
+//   - outs_at_emit:    every o in Out(m) has o.Step == h.Step, kind in {message, tool_call}, and a unique producing edge
+//   - func_monotone:   every (c -> r) in FnEdges pairs a unique tool_call c in Out(m) to a unique tool_return r with r.Step >= c.Step (pos(c) < pos(r))
 func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hyperedge) error {
 	if err := checkScope(scope); err != nil {
 		return err
@@ -98,32 +141,133 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 	if session == "" || h.ID == "" || len(h.Out) == 0 {
 		return errors.New("pgstore: hyperedge requires non-empty session, id, and Out(m)")
 	}
+	if h.Step < 0 {
+		return fmt.Errorf("pgstore: negative hyperedge step %d", h.Step)
+	}
+
+	var visList, outList []string
+	seenVis := map[string]bool{}
+	for _, v := range h.Vis {
+		if v == "" {
+			return errors.New("pgstore: empty artifact id in Vis(m)")
+		}
+		if !seenVis[v] {
+			seenVis[v] = true
+			visList = append(visList, v)
+		}
+	}
+	seenOut := map[string]bool{}
+	for _, o := range h.Out {
+		if o == "" {
+			return errors.New("pgstore: empty artifact id in Out(m)")
+		}
+		if seenVis[o] {
+			return fmt.Errorf("pgstore: artifact %s cannot appear in both Vis(m) and Out(m)", o)
+		}
+		if !seenOut[o] {
+			seenOut[o] = true
+			outList = append(outList, o)
+		}
+	}
+	if len(outList) == 0 {
+		return errors.New("pgstore: hyperedge requires non-empty Out(m)")
+	}
+
+	lookupSet := map[string]bool{}
+	for _, id := range visList {
+		lookupSet[id] = true
+	}
+	for _, id := range outList {
+		lookupSet[id] = true
+	}
+	seenCall := map[string]bool{}
+	seenRet := map[string]bool{}
+	for _, fe := range h.FnEdges {
+		if fe.CallID == "" || fe.ReturnID == "" {
+			return errors.New("pgstore: fn_edge requires non-empty call_id and return_id")
+		}
+		if !seenOut[fe.CallID] {
+			return fmt.Errorf("pgstore: fn_edge call %s is not in Out(%s)", fe.CallID, h.ID)
+		}
+		if seenCall[fe.CallID] {
+			return fmt.Errorf("pgstore: duplicate fn_edge for call %s", fe.CallID)
+		}
+		if seenRet[fe.ReturnID] {
+			return fmt.Errorf("pgstore: duplicate fn_edge for return %s", fe.ReturnID)
+		}
+		seenCall[fe.CallID] = true
+		seenRet[fe.ReturnID] = true
+		lookupSet[fe.CallID] = true
+		lookupSet[fe.ReturnID] = true
+	}
+
+	allIDs := make([]string, 0, len(lookupSet))
+	for id := range lookupSet {
+		allIDs = append(allIDs, id)
+	}
+
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
+
+	meta, err := loadHGMeta(ctx, tx, scope, session, allIDs)
+	if err != nil {
+		return err
+	}
+	for _, v := range visList {
+		m, ok := meta[v]
+		if !ok {
+			return fmt.Errorf("pgstore: Vis artifact %s not found", v)
+		}
+		if m.step >= h.Step {
+			return fmt.Errorf("pgstore: Vis artifact %s at step %d violates causal order for hyperedge %s at step %d", v, m.step, h.ID, h.Step)
+		}
+	}
+	for _, o := range outList {
+		m, ok := meta[o]
+		if !ok {
+			return fmt.Errorf("pgstore: Out artifact %s not found", o)
+		}
+		if m.kind != HGMessage && m.kind != HGToolCall {
+			return fmt.Errorf("pgstore: Out artifact %s has kind %q; want %q or %q", o, m.kind, HGMessage, HGToolCall)
+		}
+		if m.step != h.Step {
+			return fmt.Errorf("pgstore: Out artifact %s has step %d, want hyperedge step %d", o, m.step, h.Step)
+		}
+	}
+	for _, fe := range h.FnEdges {
+		cm, ok := meta[fe.CallID]
+		if !ok {
+			return fmt.Errorf("pgstore: fn_edge call %s not found", fe.CallID)
+		}
+		if cm.kind != HGToolCall {
+			return fmt.Errorf("pgstore: fn_edge call %s has kind %q, want %q", fe.CallID, cm.kind, HGToolCall)
+		}
+		rm, ok := meta[fe.ReturnID]
+		if !ok {
+			return fmt.Errorf("pgstore: fn_edge return %s not found", fe.ReturnID)
+		}
+		if rm.kind != HGToolReturn {
+			return fmt.Errorf("pgstore: fn_edge return %s has kind %q, want %q", fe.ReturnID, rm.kind, HGToolReturn)
+		}
+		if rm.step < cm.step {
+			return fmt.Errorf("pgstore: fn_edge return %s at step %d precedes call %s at step %d", fe.ReturnID, rm.step, fe.CallID, cm.step)
+		}
+	}
+
 	if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_hyperedges (scope, session_id, edge_id, step_idx) VALUES ($1, $2, $3, $4)`,
 		scope, session, h.ID, h.Step); err != nil {
 		return err
 	}
-	seenVis := map[string]bool{}
-	for _, v := range h.Vis {
-		if seenVis[v] {
-			continue
-		}
-		seenVis[v] = true
+	for _, v := range visList {
 		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_vis (scope, session_id, edge_id, artifact_id) VALUES ($1, $2, $3, $4)`,
 			scope, session, h.ID, v); err != nil {
 			return err
 		}
 	}
-	seenOut := map[string]bool{}
-	for _, o := range h.Out {
-		if seenOut[o] {
-			continue
-		}
-		seenOut[o] = true
+	for _, o := range outList {
 		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_out (scope, session_id, edge_id, artifact_id) VALUES ($1, $2, $3, $4)`,
 			scope, session, h.ID, o); err != nil {
 			return err
@@ -138,17 +282,28 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 	return tx.Commit(ctx)
 }
 
-// AppendCheckpoint records an immutable compaction checkpoint and verifies its summary SHA-256 against V_E.
+// AppendCheckpoint records an immutable compaction checkpoint, verifies its summary SHA-256 against
+// V_E, and enforces ckpt_monotone (every summarized frontier / last_message_ref precedes the checkpoint step).
 func (s *Store) AppendCheckpoint(ctx context.Context, scope, session string, cp Checkpoint) error {
 	if err := checkScope(scope); err != nil {
 		return err
 	}
+	if session == "" || cp.ID == "" || cp.SummaryArtifactID == "" || cp.LastMessageRef == "" {
+		return errors.New("pgstore: checkpoint requires non-empty session, id, summary_artifact_id, and last_message_ref")
+	}
 	if len(cp.SummarySHA256) != 32 || len(cp.CoveredSubgraphHash) != 32 {
 		return errors.New("pgstore: checkpoint hashes must be 32-byte SHA-256 digests")
 	}
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
 	var sumKind, sumBody string
-	if err := s.db.QueryRow(ctx, `SELECT kind, body FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
-		scope, session, cp.SummaryArtifactID).Scan(&sumKind, &sumBody); err != nil {
+	var sumStep int
+	if err := tx.QueryRow(ctx, `SELECT kind, step_idx, body FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
+		scope, session, cp.SummaryArtifactID).Scan(&sumKind, &sumStep, &sumBody); err != nil {
 		return fmt.Errorf("pgstore: checkpoint summary artifact %s: %w", cp.SummaryArtifactID, err)
 	}
 	if HGKind(sumKind) != HGCheckpoint {
@@ -158,19 +313,57 @@ func (s *Store) AppendCheckpoint(ctx context.Context, scope, session string, cp 
 	if !bytes.Equal(want[:], cp.SummarySHA256) {
 		return ErrCheckpointIntegrity
 	}
+
+	refSet := map[string]bool{cp.LastMessageRef: true}
+	for _, f := range cp.FrontierRefs {
+		if f == "" {
+			return errors.New("pgstore: empty artifact id in checkpoint frontier_refs")
+		}
+		refSet[f] = true
+	}
+	refs := make([]string, 0, len(refSet))
+	for r := range refSet {
+		refs = append(refs, r)
+	}
+	refMeta, err := loadHGMeta(ctx, tx, scope, session, refs)
+	if err != nil {
+		return err
+	}
+	for _, r := range refs {
+		m, ok := refMeta[r]
+		if !ok {
+			return fmt.Errorf("pgstore: checkpoint frontier artifact %s not found", r)
+		}
+		if m.step >= sumStep {
+			return fmt.Errorf("pgstore: checkpoint frontier artifact %s at step %d does not precede checkpoint %s at step %d", r, m.step, cp.SummaryArtifactID, sumStep)
+		}
+	}
+
 	var prev any
 	if cp.PrevCheckpointID != "" {
+		var prevStep int
+		if err := tx.QueryRow(ctx, `SELECT a.step_idx FROM pm_hg_checkpoints c
+			JOIN pm_hg_artifacts a ON a.scope = c.scope AND a.session_id = c.session_id AND a.artifact_id = c.summary_artifact_id
+			WHERE c.scope = $1 AND c.session_id = $2 AND c.checkpoint_id = $3`,
+			scope, session, cp.PrevCheckpointID).Scan(&prevStep); err != nil {
+			return fmt.Errorf("pgstore: prev_checkpoint_id %s: %w", cp.PrevCheckpointID, err)
+		}
+		if prevStep >= sumStep {
+			return fmt.Errorf("pgstore: prev_checkpoint_id %s at step %d does not precede checkpoint %s at step %d", cp.PrevCheckpointID, prevStep, cp.ID, sumStep)
+		}
 		prev = cp.PrevCheckpointID
 	}
 	frontier := cp.FrontierRefs
 	if frontier == nil {
 		frontier = []string{}
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO pm_hg_checkpoints
+	if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_checkpoints
 		(scope, session_id, checkpoint_id, revision, prev_checkpoint_id, summary_artifact_id, summary_sha256, covered_subgraph_sha256, last_message_ref, frontier_refs)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		scope, session, cp.ID, cp.Revision, prev, cp.SummaryArtifactID, cp.SummarySHA256, cp.CoveredSubgraphHash, cp.LastMessageRef, frontier)
-	return err
+		scope, session, cp.ID, cp.Revision, prev, cp.SummaryArtifactID, cp.SummarySHA256, cp.CoveredSubgraphHash, cp.LastMessageRef, frontier); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // Backtrace executes the structured selection rule for E backtracking (Section 3.2) inside one

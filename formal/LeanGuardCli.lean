@@ -82,9 +82,11 @@ private def parseGuardKind : String → Except String GuardKind
   | "task"       => .ok .task
   | other        => .error s!"unknown kind {other}"
 
-private def parseAttribution : String → Attribution
-  | "cited" => .cited
-  | _       => .lexical
+private def parseAttribution : String → Except String Attribution
+  | "" | "lexical" => .ok .lexical
+  | "cited"        => .ok .cited
+  | "hybrid"       => .ok .hybrid
+  | other          => .error s!"unknown attribution {other}"
 
 private def getOptArr (j : Json) (field : String) : Array Json :=
   match j.getObjVal? field with
@@ -128,44 +130,52 @@ private def parseCall (identArgs : List String) (j : Json) : Call :=
   , cites     := cites
   }
 
+private def errJson (err : String) : Json :=
+  Json.mkObj [("blocked", .bool false), ("step_executed", .num 0), ("blocks", .arr #[]), ("error", .str err)]
+
 private def handleLine (line : String) : Json :=
   match Json.parse line with
-  | .error err => Json.mkObj [("blocked", .bool false), ("step_executed", .num 0), ("blocks", .arr #[]), ("error", .str err)]
+  | .error err => errJson err
   | .ok req =>
     match parseGuardKind (getOptStr req "kind") with
-    | .error err => Json.mkObj [("blocked", .bool false), ("step_executed", .num 0), ("blocks", .arr #[]), ("error", .str err)]
+    | .error err => errJson err
     | .ok gkind =>
-      let storeJson := match req.getObjVal? "store" with | .ok s => s | .error _ => .null
-      let records := (getOptArr storeJson "records").toList.map parseRecord
-      let links := (getOptArr storeJson "links").toList.map parseLink
-      let store : GuardStore := { records := records, links := links }
-      let attr := parseAttribution (getOptStr req "attribution")
-      let toolsList : List (String × ToolMode) :=
-        match req.getObjVal? "tools" with
-        | .ok (.obj kvs) =>
-          kvs.toList.filterMap fun (k, v) =>
-            match v.getStr? with
-            | .ok ms => (parseToolMode ms).map (fun m => (k, m))
-            | .error _ => none
-        | _ => []
-      let identArgs : List String := (getOptArr req "ident_args").toList.filterMap fun x =>
-        match x.getStr? with | .ok s => some s | .error _ => none
-      let windowIds : List String := (getOptArr req "window").toList.filterMap fun x =>
-        match x.getStr? with | .ok s => some s | .error _ => none
-      let calls : List Call := (getOptArr req "calls").toList.map (parseCall identArgs)
-      let cfg : GuardConfig :=
-        { kind := gkind, attribution := attr, tools := toolsList, window := windowIds }
-      let v := evaluate store cfg calls
-      let blocksJson : Array Json := (v.blocks.map fun b =>
-        Json.mkObj
-          [ ("call", .num b.call)
-          , ("triggers", .arr (b.triggers.map Json.str).toArray)
-          ]).toArray
-      Json.mkObj
-        [ ("blocked", .bool v.blocked)
-        , ("step_executed", .num v.stepExecuted)
-        , ("blocks", .arr blocksJson)
-        ]
+      match parseAttribution (getOptStr req "attribution") with
+      | .error err => errJson err
+      | .ok attr =>
+        let storeJson := match req.getObjVal? "store" with | .ok s => s | .error _ => .null
+        let records := (getOptArr storeJson "records").toList.map parseRecord
+        let links := (getOptArr storeJson "links").toList.map parseLink
+        let store : GuardStore := { records := records, links := links }
+        match store.validate with
+        | .error err => errJson err
+        | .ok () =>
+          let toolsList : List (String × ToolMode) :=
+            match req.getObjVal? "tools" with
+            | .ok (.obj kvs) =>
+              kvs.toList.filterMap fun (k, v) =>
+                match v.getStr? with
+                | .ok ms => (parseToolMode ms).map (fun m => (k, m))
+                | .error _ => none
+            | _ => []
+          let identArgs : List String := (getOptArr req "ident_args").toList.filterMap fun x =>
+            match x.getStr? with | .ok s => some s | .error _ => none
+          let windowIds : List String := (getOptArr req "window").toList.filterMap fun x =>
+            match x.getStr? with | .ok s => some s | .error _ => none
+          let calls : List Call := (getOptArr req "calls").toList.map (parseCall identArgs)
+          let cfg : GuardConfig :=
+            { kind := gkind, attribution := attr, tools := toolsList, window := windowIds }
+          let v := evaluate store cfg calls
+          let blocksJson : Array Json := (v.blocks.map fun b =>
+            Json.mkObj
+              [ ("call", .num b.call)
+              , ("triggers", .arr (b.triggers.map Json.str).toArray)
+              ]).toArray
+          Json.mkObj
+            [ ("blocked", .bool v.blocked)
+            , ("step_executed", .num v.stepExecuted)
+            , ("blocks", .arr blocksJson)
+            ]
 
 partial def processStdin (stdin : IO.FS.Stream) (stdout : IO.FS.Stream) : IO Unit := do
   let line ← stdin.getLine

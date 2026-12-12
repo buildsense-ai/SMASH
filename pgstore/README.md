@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-Standalone **PostgreSQL 17** reference store for **SMASH** (§§2.2, 3.2–3.3, 4.4–4.5, and [`../paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)), implementing append-only byte-anchored provenance ($\mathrm{Visible}_T$), session execution hypergraph backtracking ($\mathcal{E}$), all-or-nothing dependency closures ($\mathrm{Cl}_T(S)$), closure-aware cross-track & count gating ($W^{\uparrow}_T$), and zero-embedding full-text search (`SearchFTS`).
+Standalone **PostgreSQL** reference store for **SMASH** (§§2.2, 3.2–3.3, 4.4–4.5, and [`../paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md); PostgreSQL ≥ 14, benchmarked on 16.15 in [`eval_report.json`](eval_report.json)), implementing append-only byte-anchored provenance ($\mathrm{Visible}_T$), session execution hypergraph backtracking ($\mathcal{E}$), all-or-nothing dependency closures ($\mathrm{Cl}_T(S)$), closure-aware cross-track & count gating ($W^{\uparrow}_T$), and zero-embedding full-text search (`SearchFTS`).
 
 ## Run & Test
 

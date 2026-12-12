@@ -39,6 +39,14 @@ from typing import Callable
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+
+try:
+    from .. import read_receipt_paging as RRP
+except ImportError:  # pragma: no cover - direct script execution
+    import sys as _sys
+    if str(ROOT) not in _sys.path:
+        _sys.path.insert(0, str(ROOT))
+    from experiments import read_receipt_paging as RRP  # type: ignore[no-redef]
 LOCOMO_JSON = ROOT / "runs" / "locomo-data" / "original" / "data" / "locomo10.json"
 RUNS_DIR = ROOT / "runs" / "locomo-unified"
 DEFAULT_LEDGER_PATH = RUNS_DIR / "ledger.jsonl"
@@ -1072,34 +1080,14 @@ class LocomoRuntime:
         return "\n".join(out)
 
     def _units(self, ti: int) -> list:
-        full = self.turns[ti]["render"]
-        if nb(full) <= CHUNK_OVER:
-            return [ti]
-        ch = self._chunks.setdefault(ti, chunk_utf8(full, CHUNK_SIZE))
-        return [f"{ti}#{k + 1}/{len(ch)}" for k in range(len(ch))]
+        return RRP.turn_units(ti, self.turns[ti]["render"], self._chunks, PAGE_TURNS)
 
     def _render_unit(self, u) -> str:
-        if isinstance(u, int):
-            return self.turns[u]["render"]
-        ti, kk = u.split("#")
-        k, n = map(int, kk.split("/"))
-        return (
-            f"[Turn {ti} chunk {k}/{n} (turn is {nb(self.turns[int(ti)]['render']):,} B)]\n"
-            f"{self._chunks[int(ti)][k - 1]}"
-        )
+        return RRP.render_turn_unit(u, lambda idx: self.turns[idx]["render"], self._chunks)
 
     @staticmethod
     def _whole_turns(shown: list) -> list[int]:
-        out: list[int] = []
-        for u in shown:
-            if isinstance(u, int):
-                out.append(u)
-            else:
-                ti, kk = u.split("#")
-                k, n = kk.split("/")
-                if k == n:
-                    out.append(int(ti))
-        return out
+        return RRP.whole_turns(shown)
 
     def read_turns(self, idxs, cursor, st: dict) -> tuple[str, list[int]]:
         """Turn-atomic verbatim M0 reader with ReadReceipt."""
@@ -1123,26 +1111,8 @@ class LocomoRuntime:
         if not want_u:
             return f"read_turns error: give turn_indices in 0..{len(self.turns) - 1} (or a valid cursor).", []
 
-        blocks, shown, used = [], [], 0
-        for it in want_u:
-            b = self._render_unit(it)
-            if blocks and used + nb(b) + 2 > PAGE_TURNS:
-                break
-            blocks.append(b)
-            shown.append(it)
-            used += nb(b) + 2
-        rest = want_u[len(shown):]
-        cur = None
-        if rest:
-            st["n_cursor"] = st.get("n_cursor", 0) + 1
-            cur = f"t{st['n_cursor']}"
-            st.setdefault("cursors", {})[cur] = ("t", rest)
+        txt, shown = RRP.paginate_with_receipt("t", want_u, self._render_unit, st, page_bytes=PAGE_TURNS)
         whole = self._whole_turns(shown)
-        receipt = (
-            f"[ReadReceipt delivered={json.dumps(shown)} whole={len(whole)}/{len(shown)} "
-            f"bytes={used} pending={len(rest)} cursor={json.dumps(cur)}]"
-        )
-        txt = "\n\n".join(blocks + [receipt])
         if bad:
             txt += f"\n[invalid turn_indices ignored: {bad}]"
         return txt, whole
