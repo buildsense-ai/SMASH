@@ -815,7 +815,7 @@ def main() -> int:
         and v.close(lme_md["deepseek_flash"]["holdout_120"]["accuracy"], 0.6917, 1e-4)
         and v.close(lme_md["glm53_flash_cross_family"]["overall_120"]["accuracy"], 0.70, 1e-4)
         and v.close(lme_md["same_system_10x_scale_retention_s_to_m"]["holdout_120_paired"]["retention_pct"], 81.37, 0.02)
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 6, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 5, [en_tab_claims, en_tab_qa, en_fig_pareto], [zh_tab_claims, zh_tab_qa, zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['glm53_flash_cross_family']['overall_120']['accuracy'] * 100:.2f}", 2, [en_fig_pareto], [zh_fig_pareto])
         and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_dense_hybrid_summary.json", "81.37"]),
     )
@@ -971,7 +971,7 @@ def main() -> int:
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 11, [en_fig_pareto], [zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['glm53_flash_cross_family']['holdout_120']['accuracy'] * 100:.2f}", 4, [en_fig_pareto], [zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, "115.4", 3, [en_fig_pareto, en_tab_cost], [zh_fig_pareto, zh_tab_cost])
-        and exact_en_zh_sites(en_clean, zh_clean, "262.6", 3, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, "262.6", 2, [en_fig_pareto], [zh_fig_pareto])
         and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_iter_dense_summary.json"]),
     )
 
@@ -1039,6 +1039,21 @@ def main() -> int:
     ind_det = load_json("experiments/beam-unified/reports/beam_independent_det_ablation_summary.json")
     ind_arms = ind_det["pooled_unseen_60"]["arms"]
     pareto_rep = load_json("paper/reproducibility/pareto_cost_latency_report.json")
+    lme_ds_it = pareto_rep["longmemeval_m_holdout120"]["deepseek_flash"]["iter_dense_agentic_m0"]
+    lme_ds_sm = pareto_rep["longmemeval_m_holdout120"]["deepseek_flash"]["smash_d_det_loop"]
+    lme_glm_it = pareto_rep["longmemeval_m_holdout120"]["glm53_flash"]["iter_dense_agentic_m0"]
+    lme_glm_sm = pareto_rep["longmemeval_m_holdout120"]["glm53_flash"]["smash_d_det_plus_branch"]
+    bm_p480 = pareto_rep["beam_pooled_480_and_1m_200"]["pooled_480"]
+    bm_1m200 = pareto_rep["beam_pooled_480_and_1m_200"]["beam_1m_200"]
+    ratio_ds_k1 = lme_ds_it["total_e2e_usd"] / lme_ds_sm["total_e2e_usd"]
+    ratio_ds_k20 = (lme_ds_it["index_usd"] / 20.0 + lme_ds_it["query_usd"]) / lme_ds_sm["query_usd"]
+    ratio_ds_kinf = lme_ds_it["query_usd"] / lme_ds_sm["query_usd"]
+    ratio_glm_k20 = (lme_glm_it["index_usd"] / 20.0 + lme_glm_it["query_usd"]) / lme_glm_sm["query_usd"]
+    ratio_glm_kinf = lme_glm_it["query_usd"] / lme_glm_sm["query_usd"]
+    bm_breakeven_k = round(
+        (bm_p480["paid_llm_diary_d_llm_plus_branch"]["write_usd_per_probe"] * 20.0)
+        / (bm_p480["smash_d_det_zero_write"]["query_usd_per_probe"] - bm_p480["paid_llm_diary_d_llm_plus_branch"]["query_usd_per_probe"])
+    )
     v.check(
         "beam_indep_det_ablation_and_pareto_fig7:unseen60_2x2_and_e2e_frontier",
         ind_det["zero_embeddings"] is True
@@ -1054,8 +1069,43 @@ def main() -> int:
         and v.close(ind_arms["4_full_det_dgraph_96k"]["per_item"], 75.56, 0.02)
         and v.close(ind_arms["4_full_det_dgraph_96k"]["official"], 73.70, 0.02)
         and (ROOT / "paper/figures/fig7_pareto_cost_latency.pdf").exists()
-        and v.close(pareto_rep["longmemeval_m_holdout120"]["deepseek_flash"]["iter_dense_agentic_m0"]["total_e2e_usd"], 0.013403, 1e-5)
-        and v.close(pareto_rep["longmemeval_m_holdout120"]["deepseek_flash"]["smash_d_det_loop"]["total_e2e_usd"], 0.00236, 1e-5)
+        and v.close(lme_ds_it["total_e2e_usd"], 0.013403, 1e-5)
+        and v.close(lme_ds_sm["total_e2e_usd"], 0.00236, 1e-5)
+        and v.close(ratio_ds_k1, 5.68, 0.02)
+        and f"{ratio_ds_k20:.2f}" == "1.66"
+        and f"{ratio_ds_kinf:.2f}" == "1.45"
+        and f"{ratio_glm_k20:.2f}" == "2.11"
+        and f"{ratio_glm_kinf:.2f}" == "1.87"
+        and bm_breakeven_k == 232
+        and v.close(
+            (bm_1m200["paid_llm_diary_d_llm_plus_branch"]["total_e2e_usd_per_probe"] - 0.01)
+            / bm_1m200["smash_d_det_zero_write"]["total_e2e_usd_per_probe"],
+            1.46,
+            0.01,
+        )
+        and exact_en_zh_sites(
+            en_clean,
+            zh_clean,
+            f"{ratio_ds_kinf:.2f}\\times",
+            5,
+            [en_abs_raw, en_tab_claims, en_tab_qa, en_fig_pareto],
+            [zh_abs_raw, zh_tab_claims, zh_tab_qa, zh_fig_pareto],
+        )
+        and exact_en_zh_sites(
+            en_clean,
+            zh_clean,
+            f"{ratio_glm_kinf:.2f}\\times",
+            3,
+            [en_tab_qa, en_fig_pareto],
+            [zh_tab_qa, zh_fig_pareto],
+        )
+        and exact_en_zh_sites(en_clean, zh_clean, f"{ratio_ds_k20:.2f}\\times", 2, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, "1.46\\times", 2, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, str(bm_breakeven_k), 2)
+        and "\\mathbf{C}_{\\text{e2e}}(K)" in en_clean
+        and "\\mathbf{C}_{\\text{e2e}}(K)" in zh_clean
+        and "88.2/79.1" in en_clean
+        and "88.2/79.1" in zh_clean
         and all(
             tok in en_tex and tok in zh_tex
             for tok in [

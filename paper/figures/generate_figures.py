@@ -741,7 +741,7 @@ def make_fig5_enforcement_scaling():
         "Closure Delivery\n(LLM edges)",
         "Closure Delivery\n(gold edges)",
         "Window Guard\n(no dependency)",
-        "Task Guard " + r"$W^*_T$" + "\n(replay / live)",
+        "Task Guard " + r"$W^*_T$" + "\n(gold; LLM)",
     ]
     unsafe_n = [43, 40, 31, 25, 20, 9, 8, 0]
     unsafe_pct = [u / 48 * 100 for u in unsafe_n]
@@ -760,8 +760,8 @@ def make_fig5_enforcement_scaling():
 
     for yi, un, pct in zip(ya, unsafe_n, unsafe_pct):
         if un == 0:
-            ax_a.text(5.2, yi, "0/48 | Readable: 63–65/72",
-                      va="center", ha="left", fontsize=6.5, fontweight="bold", color=COLORS["teal"])
+            ax_a.text(5.2, yi, "0/48 gold (18–30/48 LLM) | Read: 63–65/72",
+                      va="center", ha="left", fontsize=6.25, fontweight="bold", color=COLORS["teal"])
         elif un == 8:
             ax_a.text(pct + 2.0, yi, "8/48 | Read: 30/72 (42%)",
                       va="center", ha="left", fontsize=6.4, fontweight="bold", color=COLORS["red"])
@@ -996,8 +996,8 @@ def make_fig7_pareto():
                  xy=(13.82, 78.33), xytext=(15.2, 74.0),
                  fontsize=6.15, color=COLORS["purple"], ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["purple"], lw=0.7))
-    ax1.text(1.4, 87.8, "SMASH $0 (DS, 84.2%)\n0.12s idx, 5.7× cheaper",
-             fontsize=6.25, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
+    ax1.text(1.1, 87.8, "SMASH $0 (DS, 84.2%)\n" + r"5.7× @ $K{=}1$ (1.45× $K{\to}\infty$)",
+             fontsize=6.15, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
     ax1.annotate("SMASH $0 (GLM)\n79.2%, 15.6s E2E",
                  xy=(2.05, 79.17), xytext=(2.5, 69.2),
                  fontsize=6.15, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
@@ -1006,7 +1006,7 @@ def make_fig7_pareto():
 
     ax1.set_xlim(0, 15.5)
     ax1.set_ylim(52.0, 91.5)
-    ax1.set_xlabel("Total E2E cost / item (m$)", fontsize=7.6)
+    ax1.set_xlabel("E2E cost / query @ K=1 (m$)", fontsize=7.6)
     ax1.set_ylabel("Accuracy (%)")
     ax1.set_title("LongMemEval-M (1.21M tok)", fontweight="bold", pad=8)
     despine(ax1)
@@ -1045,9 +1045,9 @@ def make_fig7_pareto():
     ax2.set_xticks([0.5, 1.0, 2.0, 5.0, 10.0])
     ax2.get_xaxis().set_major_formatter(mpl.ticker.ScalarFormatter())
     ax2.set_ylim(11, 93.5)
-    ax2.set_xlabel("Total E2E cost / query (m$, log)", fontsize=7.6)
+    ax2.set_xlabel("E2E cost / query @ K=401 (m$, log)", fontsize=7.5)
     ax2.set_ylabel("Cognitive Judge (%)")
-    ax2.set_title("LoCoMo-Plus (401q; *p=0.017)", fontweight="bold", pad=8)
+    ax2.set_title("LoCoMo-Plus (401q .017; 361q .072)", fontsize=7.55, fontweight="bold", pad=8)
     despine(ax2)
     panel_label(ax2, "b", x=-0.23, y=1.05)
 
@@ -1066,10 +1066,10 @@ def make_fig7_pareto():
                  xy=(6.15, 77.85), xytext=(8.2, 77.2),
                  fontsize=6.35, color=COLORS["charcoal"], ha="left", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["slate"], lw=0.7))
-    ax3.text(8.8, 82.45,
-             r"SMASH \$0 $\mathcal{D}_{\mathrm{det}}$ (81.7%*)" + "\n"
-             + "86.1% KV, 2.3× cheaper",
-             fontsize=6.3, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
+    ax3.text(5.2, 82.45,
+             r"SMASH \$0 $\mathcal{D}_{\mathrm{det}}$ (81.7%*, 86.1% KV)" + "\n"
+             + r"2.3× @ $K{=}20$ (1.46× $K{\to}\infty$)",
+             fontsize=6.05, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
     ax3.annotate(r"Paid $\mathcal{D}_{\mathrm{llm}}$ + Branch" + "\n" + r"81.6% (\$0.20/conv, 27.2 m\$)",
                  xy=(27.23, 81.55), xytext=(28.0, 79.6),
                  fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center",
@@ -1077,7 +1077,7 @@ def make_fig7_pareto():
 
     ax3.set_xlim(4.0, 29.5)
     ax3.set_ylim(76.3, 83.3)
-    ax3.set_xlabel("Total E2E cost / probe (m$)", fontsize=7.6)
+    ax3.set_xlabel("E2E cost / probe @ K=20 (m$)", fontsize=7.6)
     ax3.set_ylabel("Per-Item score (%)")
     ax3.set_title("BEAM-1M held-out (200p)", fontweight="bold", pad=8)
     despine(ax3)

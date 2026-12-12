@@ -104,6 +104,11 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
             ("en_first_0.0722_lp_nondev", self.en_tex.replace("0.0722", "0.0169", 1), self.zh_tex),
             ("zh_first_0.0722_lp_nondev", self.en_tex, self.zh_tex.replace("0.0722", "0.0169", 1)),
             ("en_first_78.12_lp_nondev", self.en_tex.replace("78.12", "78.55", 1), self.zh_tex),
+            # P1 cost-amortization & figure-caption parity mutations
+            ("en_first_1.45x_kinf", self.en_tex.replace("1.45\\times", "5.70\\times", 1), self.zh_tex),
+            ("zh_first_1.45x_kinf", self.en_tex, self.zh_tex.replace("1.45\\times", "5.70\\times", 1)),
+            ("en_beam_breakeven_232", self.en_tex.replace("232", "999", 1), self.zh_tex),
+            ("zh_fig4a_88.2_79.1", self.en_tex, self.zh_tex.replace("88.2/79.1", "89.5/80.6", 1)),
         ]
         for label, en_m, zh_m in mutations:
             with self.subTest(mutation=label):
