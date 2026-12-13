@@ -561,7 +561,7 @@ def main() -> int:
         "appworld_s2:tc_smash_exec",
         tc["pledgemem_online"]["TGC"] == 89.5
         and tc["pledgemem_online"]["SGC"] == 80.6
-        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['TGC']:.1f}", 8, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['TGC']:.1f}", 7, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['SGC']:.1f}", 5, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec]),
     )
     v.check("appworld_s2:tn_smash_exec", tn["pledgemem_online"]["TGC"] == 92.3 and tn["pledgemem_online"]["SGC"] == 87.5)
@@ -842,11 +842,11 @@ def main() -> int:
             en_clean,
             zh_clean,
             f"{lme_m_ds['smash_pull']['accuracy'] * 100:.2f}",
-            8,
+            7,
             [en_abs_raw, en_tab_claims, en_tab_qa, en_fig_pareto],
             [zh_abs_raw, zh_tab_claims, zh_tab_qa, zh_fig_pareto],
         )
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_glm['smash_pull_watchdog']['accuracy'] * 100:.2f}", 5, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_glm['smash_pull_watchdog']['accuracy'] * 100:.2f}", 4, [en_fig_pareto], [zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_ds['flat_m0_fts5_16k']['accuracy'] * 100:.2f}", 1, [en_tab_qa], [zh_tab_qa]),
     )
 
@@ -869,7 +869,7 @@ def main() -> int:
         and v.close(lp_glm80["flat_m0_fts5_8k"]["accuracy"], 0.20, 1e-4)
         and v.close(lp_glm80["smash_pull_watchdog"]["accuracy"], 0.725, 1e-4)
         and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_unified_summary.json", "78.55", "78.05", "17.71", "33/40", "24.19", "72.50"])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull']['accuracy'] * 100:.2f}", 7, [en_tab_claims, en_tab_qa, en_fig_pareto], [zh_tab_claims, zh_tab_qa, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull']['accuracy'] * 100:.2f}", 6, [en_tab_claims, en_tab_qa, en_fig_pareto], [zh_tab_claims, zh_tab_qa, zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull_watchdog']['accuracy'] * 100:.2f}", 2, [en_tab_qa], [zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['flat_m0_fts5_8k']['accuracy'] * 100:.2f}", 2),
     )
@@ -1251,10 +1251,10 @@ def main() -> int:
         )
         and "6-round, 24\\,kB/page cap" in en_clean
         and "6 轮、24\\,kB/页上限" in zh_clean
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 9, [en_abs_raw, en_tab_qa, en_fig_pareto], [zh_abs_raw, zh_tab_qa, zh_fig_pareto])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['glm53_flash_cross_family']['holdout_120']['accuracy'] * 100:.2f}", 3, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
-        and exact_en_zh_sites(en_clean, zh_clean, "115.4", 3, [en_fig_pareto, en_tab_cost], [zh_fig_pareto, zh_tab_cost])
-        and exact_en_zh_sites(en_clean, zh_clean, "262.6", 2, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 8, [en_abs_raw, en_tab_qa, en_fig_pareto], [zh_abs_raw, zh_tab_qa, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi['glm53_flash_cross_family']['holdout_120']['accuracy'] * 100:.2f}", 2, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, "115.4", 2, [en_fig_pareto, en_tab_cost], [zh_fig_pareto, zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "262.6", 1, [en_fig_pareto], [zh_fig_pareto])
         and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_iter_dense_summary.json"]),
     )
 
@@ -1289,14 +1289,14 @@ def main() -> int:
         and lp_nondev_w == 43
         and lp_nondev_l == 27
         and lp_nondev_p_str == "0.0722"
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_mi['deepseek_flash']['full401']['accuracy'] * 100:.2f}", 5, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_mi['deepseek_flash']['full401']['accuracy'] * 100:.2f}", 4, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lp_mi['glm_5_3_flash']['heldout80']['accuracy'] * 100:.2f}", 1, [en_tab_qa], [zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, "0.0169", 3, [en_fig_pareto], [zh_fig_pareto])
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
             lp_nondev_p_str,
-            6,
+            5,
             [en_tab_qa, en_fig_pareto],
             [zh_tab_qa, zh_fig_pareto],
         )
@@ -1304,7 +1304,7 @@ def main() -> int:
             en_clean,
             zh_clean,
             lp_nondev_a_pct,
-            5,
+            4,
             [en_tab_qa, en_fig_pareto],
             [zh_tab_qa, zh_fig_pareto],
         )
@@ -1312,7 +1312,7 @@ def main() -> int:
             en_clean,
             zh_clean,
             lp_nondev_b_pct,
-            5,
+            4,
             [en_tab_qa, en_fig_pareto],
             [zh_tab_qa, zh_fig_pareto],
         )
@@ -1403,23 +1403,23 @@ def main() -> int:
             en_clean,
             zh_clean,
             f"{ratio_ds_kinf:.2f}\\times",
-            4,
-            [en_abs_raw, en_tab_qa, en_fig_pareto],
-            [zh_abs_raw, zh_tab_qa, zh_fig_pareto],
+            5,
+            [en_abs_raw, en_tab_qa, en_fig_pareto, en_tab_cost],
+            [zh_abs_raw, zh_tab_qa, zh_fig_pareto, zh_tab_cost],
         )
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
             f"{ratio_glm_kinf:.2f}\\times",
-            3,
-            [en_tab_qa, en_fig_pareto],
-            [zh_tab_qa, zh_fig_pareto],
+            4,
+            [en_tab_qa, en_fig_pareto, en_tab_cost],
+            [zh_tab_qa, zh_fig_pareto, zh_tab_cost],
         )
-        and exact_en_zh_sites(en_clean, zh_clean, f"{ratio_ds_k20:.2f}\\times", 2, [en_fig_pareto], [zh_fig_pareto])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{ratio_ds_k5:.2f}\\times", 1)
-        and exact_en_zh_sites(en_clean, zh_clean, f"{bm_1m_ratio_k1:.1f}\\times", 2, [en_fig_pareto], [zh_fig_pareto])
-        and exact_en_zh_sites(en_clean, zh_clean, str(bm_breakeven_k), 3, [en_fig_pareto], [zh_fig_pareto])
-        and exact_en_zh_sites(en_clean, zh_clean, str(bm_1m_breakeven_k), 3, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{ratio_ds_k20:.2f}\\times", 1, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{ratio_ds_k5:.2f}\\times", 1, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{bm_1m_ratio_k1:.1f}\\times", 2, [en_fig_pareto, en_tab_cost], [zh_fig_pareto, zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, str(bm_breakeven_k), 2, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, str(bm_1m_breakeven_k), 2, [en_fig_pareto], [zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, "0.0135", 1, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.0035", 1, [en_tab_cost], [zh_tab_cost])
         and "\\mathbf{C}_{\\text{e2e}}(K)" in en_clean
