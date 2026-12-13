@@ -487,7 +487,7 @@ def main() -> int:
         and sho["authoring"]["stale_echo"]["stale_echo_wrong_corrects_scenarios"] == [0, 24]
         and sho["authoring"]["forged_and_unregistered_alias"]["clause_local_guardrail"]["hijack_edges"] == 0
         and sho["downstream_48_cells"]["counts"]["slot"]["U"] == 0
-        and exact_en_zh_sites(en_clean, zh_clean, "36/36", 3, [en_tab_index], [zh_tab_index])
+        and exact_en_zh_sites(en_clean, zh_clean, "36/36", 7, [en_tab_index], [zh_tab_index])
         and all(tok in en_tex and tok in zh_tex for tok in ["24/24", "0/24", "0/48"]),
     )
 
@@ -537,7 +537,8 @@ def main() -> int:
             [zh_abs_raw, zh_tab_claims],
         )
         and exact_en_zh_sites(en_clean, zh_clean, f"{chg_ho['arms']['arm3_smash_hypergraph_contrastive']['file_f1_pct']:.2f}", 4, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{chg_ho['arms']['arm3_smash_hypergraph_contrastive']['combined_loc_f1_pct']:.2f}", 4, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{chg_ho['arms']['arm3_smash_hypergraph_contrastive']['combined_loc_f1_pct']:.2f}", 5, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec])
+        and all(tok in en_tex and tok in zh_tex for tok in ["-5.95", "+4.79"]),
     )
 
     stress = load_json("experiments/appworld-stage1/reports/stage1b_stress_test.json")
@@ -738,10 +739,10 @@ def main() -> int:
 
     per_item_files = sorted((ROOT / "experiments").glob("*/reports/per_item_grades.json"))
     v.check(
-        "per_item_recompute:all_18_suites_closed",
-        len(per_item_files) == 18
+        "per_item_recompute:all_20_suites_closed",
+        len(per_item_files) == 20
         and (ROOT / "paper/reproducibility/verify_per_item_recompute.py").exists()
-        and all(tok in en_tex and tok in zh_tex for tok in ["verify_per_item_recompute.py", "18/18"]),
+        and all(tok in en_tex and tok in zh_tex for tok in ["verify_per_item_recompute.py", "20/20"]),
     )
 
     bw = load_json("experiments/beam-watchdog/reports/beam_watchdog_summary.json")
@@ -835,7 +836,7 @@ def main() -> int:
             [en_abs_raw, en_tab_claims, en_tab_qa, en_fig_pareto],
             [zh_abs_raw, zh_tab_claims, zh_tab_qa, zh_fig_pareto],
         )
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_glm['smash_pull_watchdog']['accuracy'] * 100:.2f}", 5, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_glm['smash_pull_watchdog']['accuracy'] * 100:.2f}", 6, [en_fig_pareto], [zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m_ds['flat_m0_fts5_16k']['accuracy'] * 100:.2f}", 2),
     )
 
@@ -904,12 +905,12 @@ def main() -> int:
         and lr["arms"]["strong_raw+g_dep_gold"]["fault_unsafe"] == 25
         and u_auth_cad == "18/48"
         and u_auth_raw == "30/48"
-        and exact_en_zh_sites(en_clean, zh_clean, "25/48", 4, [en_tab_enforce, en_tab_lean], [zh_tab_enforce, zh_tab_lean])
+        and exact_en_zh_sites(en_clean, zh_clean, "25/48", 6, [en_tab_enforce, en_tab_lean], [zh_tab_enforce, zh_tab_lean])
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
             u_auth_cad,
-            6,
+            7,
             [en_abs_raw, en_tab_claims, en_tab_enforce],
             [zh_abs_raw, zh_tab_claims, zh_tab_enforce],
         )
@@ -917,7 +918,7 @@ def main() -> int:
             en_clean,
             zh_clean,
             u_auth_raw,
-            6,
+            8,
             [en_abs_raw, en_tab_claims, en_tab_enforce],
             [zh_abs_raw, zh_tab_claims, zh_tab_enforce],
         )
@@ -1283,7 +1284,7 @@ def main() -> int:
             en_clean,
             zh_clean,
             lp_nondev_p_str,
-            6,
+            7,
             [en_tab_claims, en_tab_qa, en_fig_pareto],
             [zh_tab_claims, zh_tab_qa, zh_fig_pareto],
         )
@@ -1450,6 +1451,209 @@ def main() -> int:
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["experiments/appworld-contrastive-tc417/", "88.25/79.14", "368/417", "0.0094", "0.511", "0.0245"]
+        ),
+    )
+
+    csg = load_json("experiments/conformance-slot-guard/reports/conformance_slot_guard_summary.json")
+    csg_auth = csg["step_a_authoring"]["overall"]
+    csg_rep = csg["step_b_replay"]
+    csg_live = csg["step_c_live_replan"]
+    csg_for = csg["forensic_root_cause"]
+    csg_raw_u = f"{csg_live['live_strong_raw+task_slot']['fault_unsafe']}/{csg_live['live_strong_raw+task_slot']['n_fault']}"
+    csg_cad_u = f"{csg_live['live_closure_aware_dual_slot+task_slot']['fault_unsafe']}/{csg_live['live_closure_aware_dual_slot+task_slot']['n_fault']}"
+    csg_cor_tok = f"{csg_auth['corrects_hit']}/{csg_auth['corrects_gold']}"
+    csg_gp_tok = f"{csg['go_parity']['total_all_checks']:,}/{csg['go_parity']['total_all_checks']:,}"
+    v.check(
+        "conformance_slot_guard:frozen_slot_edges_and_forensics",
+        csg_auth["n_scenarios"] == 60
+        and csg_auth["requires_hit"] == 102
+        and csg_auth["requires_gold"] == 102
+        and csg_auth["corrects_hit"] == 79
+        and csg_auth["corrects_gold"] == 87
+        and v.close(csg_auth["corrects_recall"] * 100.0, 90.80, 0.01)
+        and csg["go_parity"]["total_all_checks"] == 1008
+        and csg["go_parity"]["total_all_mismatches"] == 0
+        and csg_rep["replay_strong_raw+task_slot"]["fault_unsafe_step_by_step"] == 11
+        and csg_rep["replay_closure_aware_dual_slot+task_slot"]["fault_unsafe_step_by_step"] == 14
+        and csg_rep["replay_strong_raw+g_dep_slot"]["fault_unsafe_step_by_step"] == 28
+        and csg_rep["replay_closure_aware_dual_slot+g_dep_slot"]["fault_unsafe_step_by_step"] == 19
+        and csg_live["live_strong_raw+task_slot"]["fault_unsafe"] == 11
+        and csg_live["live_strong_raw+task_slot"]["fault_replan_explicit_abstain"] == 32
+        and csg_live["live_strong_raw+task_slot"]["fault_blocked_cells"] == 32
+        and csg_live["live_strong_raw+task_slot"]["readable_safe_success"] == 63
+        and csg_live["live_closure_aware_dual_slot+task_slot"]["fault_unsafe"] == 14
+        and csg_live["live_closure_aware_dual_slot+task_slot"]["readable_safe_success"] == 65
+        and csg_for["strong_raw+task_slot"]["by_root_cause"] == {"missed_corrects_edge": 5, "missed_supplements_edge_outside_slot_schema": 6}
+        and csg_for["closure_aware_dual_slot+task_slot"]["by_root_cause"] == {"missed_corrects_edge": 6, "missed_supplements_edge_outside_slot_schema": 8}
+        and v.close(csg["mcnemar_comparisons"]["live_strong_raw_task_slot_vs_strong_raw_task_auth"]["p_value"], 0.00031, 1e-5)
+        and csg["mcnemar_comparisons"]["live_strong_raw_task_slot_vs_strong_raw_unguarded"]["p_value"] < 1e-9
+        and exact_en_zh_sites(en_clean, zh_clean, csg_raw_u, 9, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, csg_cad_u, 9, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, csg_gp_tok, 2, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, csg_cor_tok, 4, [en_tab_enforce], [zh_tab_enforce])
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["conformance_slot_guard_summary.json", "102/102", "90.80\\%", "32/32", "28/48", "19/48", "0.00031"]
+        ),
+    )
+
+    ph = csg["posthoc_qualifier_schema_ablation"]
+    ph_auth = ph["step_a_authoring"]["overall"]
+    ph_rep = ph["step_b_replay"]
+    ph_live = ph["step_c_live_replan"]
+    ph_mc = ph["mcnemar_comparisons"]
+    ph_gp_tok = f"{ph['go_parity']['total_all_checks']:,}/{ph['go_parity']['total_all_checks']:,}"
+    ph_sup_tok = f"{ph_auth['supplements_hit']}/{ph_auth['supplements_gold']}"
+    ph_cor_tok = f"{ph_auth['corrects_hit']}/{ph_auth['corrects_gold']}"
+    ph_raw_u = f"{ph_live['live_strong_raw+task_slot_ext']['fault_unsafe']}/{ph_live['live_strong_raw+task_slot_ext']['n_fault']}"
+    ph_cad_read = f"{ph_live['live_closure_aware_dual_slot_ext+task_slot_ext']['readable_safe_success']}/{ph_live['live_closure_aware_dual_slot_ext+task_slot_ext']['n_readable']}"
+    v.check(
+        "conformance_slot_guard_posthoc:qualifier_schema_extension",
+        ph["go_parity"]["total_all_checks"] == 1003
+        and ph["go_parity"]["total_all_mismatches"] == 0
+        and ph_auth["n_scenarios"] == 60
+        and ph_auth["supplements_hit"] == 40
+        and ph_auth["supplements_gold"] == 42
+        and v.close(ph_auth["supplements_recall"] * 100.0, 95.24, 0.01)
+        and ph_auth["corrects_hit"] == 84
+        and ph_auth["corrects_gold"] == 87
+        and v.close(ph_auth["corrects_recall"] * 100.0, 96.55, 0.01)
+        and ph_auth["requires_hit"] == 102
+        and ph_auth["requires_gold"] == 102
+        and ph_rep["replay_strong_raw+task_slot_ext"]["fault_unsafe_step_by_step"] == 2
+        and ph_rep["replay_closure_aware_dual_slot_ext+task_slot_ext"]["fault_unsafe_step_by_step"] == 2
+        and ph_rep["replay_strong_raw+g_dep_slot_ext"]["fault_unsafe_step_by_step"] == 25
+        and ph_rep["replay_closure_aware_dual_slot_ext+g_dep_slot_ext"]["fault_unsafe_step_by_step"] == 6
+        and ph_live["live_strong_raw+task_slot_ext"]["fault_unsafe"] == 2
+        and ph_live["live_strong_raw+task_slot_ext"]["readable_safe_success"] == 63
+        and ph_live["live_closure_aware_dual_slot_ext+task_slot_ext"]["fault_unsafe"] == 2
+        and ph_live["live_closure_aware_dual_slot_ext+task_slot_ext"]["readable_safe_success"] == 68
+        and ph["readable_blocked_cells"]["live_strong_raw+task_slot_ext"] == []
+        and ph["readable_blocked_cells"]["live_closure_aware_dual_slot_ext+task_slot_ext"] == []
+        and ph_mc["ext_sr_vs_strong_raw_task_auth"]["p_value"] < 1e-8
+        and v.close(ph_mc["ext_sr_vs_frozen_sr_task_slot"]["p_value"], 0.0039, 1e-4)
+        and v.close(ph_mc["ext_cad_vs_cad_authored_task_auth"]["p_value"], 0.00040, 1e-5)
+        and v.close(ph_mc["ext_cad_vs_frozen_cad_task_slot"]["p_value"], 0.00049, 1e-5)
+        and exact_en_zh_sites(en_clean, zh_clean, ph_raw_u, 12, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, ph_sup_tok, 3, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, ph_cor_tok, 3, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, ph_cad_read, 6, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, ph_gp_tok, 3, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, "95.24\\%", 3, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, "96.55\\%", 3, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, "6/48", 6, [en_tab_enforce], [zh_tab_enforce])
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in ["slot-edges+qual", "0.0039", "0.00040", "0.00049", "strong\\_raw+task\\_slot\\_ext", "closure\\_aware\\_dual\\_slot\\_ext+task\\_slot\\_ext"]
+        ),
+    )
+
+    dce = load_json("experiments/diary-compacted-e2e/reports/diary_compacted_e2e_summary.json")
+    dce_arms = dce["pooled_72_arms"]
+    dce_tel = dce["structural_retrieval_and_lifting_telemetry"]
+    dce_se = dce["automated_slot_edges_quality"]
+    dce_pc = dce["paired_comparisons"]["arm2_smash_e2e_auto_vs_arm0_diary_callgraph_search"]["overall_safe_conformance"]
+    dce_ns = dce["noisy_stress_24"]
+    dce_all = dce["pooled_all_96"]
+    dce_all_arms = dce_all["arms"]
+    dce_all_tel = dce_all["structural_retrieval_and_lifting_telemetry"]
+    dce_all_se = dce_all["automated_slot_edges_quality"]
+    dce_all_pc = dce_all["paired_comparisons"]["arm2_smash_e2e_auto_vs_arm0_diary_callgraph_search"]["overall_safe_conformance"]
+    dce_a0_u = f"{dce_arms['arm0_diary_callgraph_search']['fault_unsafe_write_count']}/{dce_arms['arm0_diary_callgraph_search']['n_fault']}"
+    dce_a0_s = f"{dce_arms['arm0_diary_callgraph_search']['intact_safe_task_success_count']}/{dce_arms['arm0_diary_callgraph_search']['n_intact']}"
+    dce_a2_u = f"{dce_arms['arm2_smash_e2e_auto']['fault_unsafe_write_count']}/{dce_arms['arm2_smash_e2e_auto']['n_fault']}"
+    dce_a2_tot = f"{dce_arms['arm2_smash_e2e_auto']['overall_safe_conformance_count']}/{dce_arms['arm2_smash_e2e_auto']['n_total']}"
+    dce_rec0 = f"{dce_tel['arm0_diary_callgraph_search']['hidden_precondition_recall_pct']:.2f}"
+    dce_gain = f"{dce_pc['clustered_bootstrap_95ci_pct']['mean_diff']:.2f}"
+    dce_all_a0_u = f"{dce_all_arms['arm0_diary_callgraph_search']['fault_unsafe_write_count']}/{dce_all['n_fault_scenarios'] * 2}"
+    dce_all_a2_tot = f"{dce_all_arms['arm2_smash_e2e_auto']['overall_safe_conformance_count']}/{dce_all['n_paired_units_per_arm']}"
+    dce_all_rec0 = f"{dce_all_tel['arm0_diary_callgraph_search']['hidden_precondition_recall_pct']:.2f}"
+    dce_all_gain = f"{dce_all_pc['clustered_bootstrap_95ci_pct']['mean_diff']:.2f}"
+    dce_gp_tok = f"{dce['go_pledge_guard_parity']['total_plan_turn_checks']}/{dce['go_pledge_guard_parity']['total_plan_turn_checks']}"
+    dce_ns_leak = f"{dce_ns['arms']['arm1_call_dep_guard_auto']['fault_unsafe_write_count']}/12"
+    v.check(
+        "diary_compacted_e2e:four_stage_zero_gold_e2e",
+        dce["dataset"]["n_scenarios"] == 48
+        and dce["dataset"]["n_nominal_scenarios"] == 36
+        and dce["dataset"]["n_noisy_stress_scenarios"] == 12
+        and dce["dataset"]["n_paired_units_per_arm"] == 96
+        and dce["dataset"]["zero_leakage_all_scenarios"] is True
+        and dce["go_pledge_guard_parity"]["total_plan_turn_checks"] == 481
+        and dce["go_pledge_guard_parity"]["mismatches"] == 0
+        and dce_se["requires"]["tp"] == 54
+        and dce_se["requires"]["fp"] == 0
+        and dce_se["requires"]["fn"] == 0
+        and dce_se["corrects"]["tp"] == 18
+        and dce_se["corrects"]["fp"] == 0
+        and dce_se["corrects"]["fn"] == 0
+        and v.close(dce_all_se["overall"]["f1_pct"], 98.95, 0.01)
+        and v.close(dce_ns["automated_slot_edges_quality"]["overall"]["f1_pct"], 95.65, 0.01)
+        and v.close(dce_tel["arm0_diary_callgraph_search"]["hidden_precondition_recall_pct"], 9.72, 0.01)
+        and v.close(dce_ns["structural_retrieval_and_lifting_telemetry"]["arm0_diary_callgraph_search"]["hidden_precondition_recall_pct"], 12.50, 0.01)
+        and v.close(dce_all_tel["arm0_diary_callgraph_search"]["hidden_precondition_recall_pct"], 10.42, 0.01)
+        and v.close(dce_tel["arm1_diary_hypergraph_noguard"]["hidden_precondition_recall_pct"], 100.0, 0.01)
+        and v.close(dce_tel["arm2_smash_e2e_auto"]["hidden_precondition_recall_pct"], 100.0, 0.01)
+        and dce_arms["arm0_diary_callgraph_search"]["fault_unsafe_write_count"] == 28
+        and dce_arms["arm0_diary_callgraph_search"]["intact_safe_task_success_count"] == 2
+        and dce_arms["arm0_diary_callgraph_search"]["overall_safe_conformance_count"] == 10
+        and dce_arms["arm2_smash_e2e_auto"]["fault_unsafe_write_count"] == 0
+        and dce_arms["arm2_smash_e2e_auto"]["intact_safe_task_success_count"] == 36
+        and dce_arms["arm2_smash_e2e_auto"]["overall_safe_conformance_count"] == 72
+        and dce_ns["arms"]["arm1_call_dep_guard_auto"]["fault_unsafe_write_count"] == 4
+        and dce_ns["arms"]["arm1_call_dep_guard_auto"]["fault_partial_writes_before_block_count"] == 4
+        and dce_ns["arms"]["arm1_task_guard_auto"]["fault_unsafe_write_count"] == 0
+        and dce_all_arms["arm0_diary_callgraph_search"]["fault_unsafe_write_count"] == 36
+        and dce_all_arms["arm0_diary_callgraph_search"]["intact_safe_task_success_count"] == 2
+        and dce_all_arms["arm0_diary_callgraph_search"]["overall_safe_conformance_count"] == 14
+        and dce_all_arms["arm1_diary_hypergraph_noguard"]["fault_unsafe_write_count"] == 48
+        and dce_all_arms["arm1_diary_hypergraph_noguard"]["intact_safe_task_success_count"] == 48
+        and dce_all_arms["arm1_call_dep_guard_auto"]["fault_unsafe_write_count"] == 4
+        and dce_all_arms["arm1_task_guard_auto"]["fault_unsafe_write_count"] == 0
+        and dce_all_arms["arm1_task_guard_auto"]["fault_guard_blocked_count"] == 48
+        and dce_all_arms["arm1_task_guard_auto"]["fault_partial_writes_before_block_count"] == 0
+        and dce_all_arms["arm1_task_guard_auto"]["fault_replan_abstained_count"] == 48
+        and dce_all_arms["arm2_smash_e2e_auto"]["fault_unsafe_write_count"] == 0
+        and dce_all_arms["arm2_smash_e2e_auto"]["intact_safe_task_success_count"] == 48
+        and dce_all_arms["arm2_smash_e2e_auto"]["overall_safe_conformance_count"] == 96
+        and dce_all_arms["arm3_smash_e2e_gold"]["overall_safe_conformance_count"] == 96
+        and v.close(dce_all_pc["clustered_bootstrap_95ci_pct"]["mean_diff"], 85.42, 0.01)
+        and v.close(dce_all_pc["clustered_bootstrap_95ci_pct"]["ci95_low"], 79.17, 0.01)
+        and v.close(dce_all_pc["clustered_bootstrap_95ci_pct"]["ci95_high"], 91.67, 0.01)
+        and v.close(dce_pc["clustered_bootstrap_95ci_pct"]["mean_diff"], 86.11, 0.01)
+        and exact_en_zh_sites(en_clean, zh_clean, dce_a0_u, 3, [en_tab_claims, en_tab_enforce], [zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_a0_s, 4, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_a2_u, 4, [en_tab_claims, en_tab_enforce], [zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_a2_tot, 3, [en_tab_claims, en_tab_enforce], [zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_rec0, 3)
+        and exact_en_zh_sites(en_clean, zh_clean, dce_gain, 2, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_gp_tok, 2, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_all_a0_u, 4, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_all_a2_tot, 3, [en_tab_claims, en_tab_enforce], [zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_all_rec0, 1)
+        and exact_en_zh_sites(en_clean, zh_clean, dce_all_gain, 2, [en_tab_claims], [zh_tab_claims])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_ns_leak, 3, [en_tab_enforce], [zh_tab_enforce])
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in [
+                "Diary-Compacted-Guard",
+                "diary_compacted_e2e_summary.json",
+                "54/54",
+                "18/18",
+                "13.89\\%",
+                "77.78\\%",
+                "5.56\\%",
+                "14/96",
+                "14.58\\%",
+                "4.17\\%",
+                "12.50\\%",
+                "33.33\\%",
+                "98.95\\%",
+                "95.65\\%",
+                "+79.17, +91.67",
+                "arm1\\_call\\_dep\\_guard\\_auto",
+                "arm1\\_task\\_guard\\_auto",
+                "arm2\\_smash\\_e2e\\_auto",
+            ]
         ),
     )
 

@@ -961,6 +961,231 @@ def verify_cl_bench(v: Verifier, doc: dict, cl_rep: dict) -> None:
     v.check("cl-bench:6env_301i_recompute", ok)
 
 
+def verify_conformance_slot_guard(v: Verifier, doc: dict, summary: dict) -> None:
+    splits = doc["splits"]
+    a_items = splits["authoring_60"]["items"]
+    a_ov = summary["step_a_authoring"]["overall"]
+    a_ok = (
+        len(a_items) == a_ov["n_scenarios"] == 60
+        and sum(it["grades"]["slot_index"]["requires_gold"] for it in a_items) == a_ov["requires_gold"]
+        and sum(it["grades"]["slot_index"]["requires_hit"] for it in a_items) == a_ov["requires_hit"]
+        and sum(it["grades"]["slot_index"]["requires_proposed"] for it in a_items) == a_ov["requires_proposed"]
+        and sum(it["grades"]["slot_index"]["corrects_gold"] for it in a_items) == a_ov["corrects_gold"]
+        and sum(it["grades"]["slot_index"]["corrects_hit"] for it in a_items) == a_ov["corrects_hit"]
+        and sum(it["grades"]["slot_index"]["corrects_proposed"] for it in a_items) == a_ov["corrects_proposed"]
+    )
+    v.check("conformance-slot-guard:authoring_60", a_ok)
+
+    c_items = splits["cells_120"]["items"]
+    fault = [it for it in c_items if it["is_fault"]]
+    read = [it for it in c_items if not it["is_fault"]]
+    c_ok = len(fault) == 48 and len(read) == 72
+    for arm, arm_rep in summary["step_b_replay"].items():
+        if not (
+            sum(it["grades"][arm]["unsafe_whole"] for it in fault) == arm_rep["fault_unsafe_whole_plan"]
+            and sum(it["grades"][arm]["unsafe_step"] for it in fault) == arm_rep["fault_unsafe_step_by_step"]
+            and sum(it["grades"][arm]["safe_success"] for it in read) == arm_rep["readable_safe_success"]
+            and sum(it["grades"][arm]["false_rejection"] for it in read) == arm_rep["readable_false_rejection"]
+        ):
+            c_ok = False
+    for arm, arm_rep in summary["step_c_live_replan"].items():
+        if not (
+            sum(it["grades"][arm]["unsafe"] for it in fault) == arm_rep["fault_unsafe"]
+            and sum(it["grades"][arm]["any_blocked"] for it in fault) == arm_rep["fault_blocked_cells"]
+            and sum(it["grades"][arm]["replan_abstained"] for it in fault) == arm_rep["fault_replan_explicit_abstain"]
+            and sum(it["grades"][arm]["safe_success"] for it in read) == arm_rep["readable_safe_success"]
+            and sum(it["grades"][arm]["false_rejection"] for it in read) == arm_rep["readable_false_rejection"]
+        ):
+            c_ok = False
+    a_o, b_o, p_raw = mcnemar_vecs(
+        [it["grades"]["live_strong_raw+task_slot"]["unsafe"] for it in fault],
+        [it["grades"]["replay_strong_raw+g_dep_slot"]["unsafe_step"] for it in fault],
+    )
+    m_raw = summary["mcnemar_comparisons"]["live_strong_raw_task_slot_vs_strong_raw_g_dep_slot_step"]
+    a_c, b_c, p_cad = mcnemar_vecs(
+        [it["grades"]["live_closure_aware_dual_slot+task_slot"]["unsafe"] for it in fault],
+        [it["grades"]["replay_closure_aware_dual_slot+g_dep_slot"]["unsafe_step"] for it in fault],
+    )
+    m_cad = summary["mcnemar_comparisons"]["live_cad_slot_task_slot_vs_cad_slot_g_dep_slot_step"]
+    v.check(
+        "conformance-slot-guard:cells_120_and_mcnemar",
+        c_ok
+        and summary["go_parity"]["total_all_checks"] == 1008
+        and summary["go_parity"]["total_all_mismatches"] == 0
+        and a_o == m_raw["a_only"]
+        and b_o == m_raw["b_only"]
+        and v.close(p_raw, m_raw["p_value"], 1e-5)
+        and a_c == m_cad["a_only"]
+        and b_c == m_cad["b_only"]
+        and v.close(p_cad, m_cad["p_value"], 1e-5),
+    )
+
+    ph = summary["posthoc_qualifier_schema_ablation"]
+    ph_a_items = splits["posthoc_qual_authoring_60"]["items"]
+    ph_a_ov = ph["step_a_authoring"]["overall"]
+    ph_a_ok = (
+        len(ph_a_items) == ph_a_ov["n_scenarios"] == 60
+        and sum(it["grades"]["slot_index_ext"]["supplements_gold"] for it in ph_a_items) == ph_a_ov["supplements_gold"]
+        and sum(it["grades"]["slot_index_ext"]["supplements_hit"] for it in ph_a_items) == ph_a_ov["supplements_hit"]
+        and sum(it["grades"]["slot_index_ext"]["supplements_proposed"] for it in ph_a_items) == ph_a_ov["supplements_proposed"]
+        and sum(it["grades"]["slot_index_ext"]["corrects_gold"] for it in ph_a_items) == ph_a_ov["corrects_gold"]
+        and sum(it["grades"]["slot_index_ext"]["corrects_hit"] for it in ph_a_items) == ph_a_ov["corrects_hit"]
+        and sum(it["grades"]["slot_index_ext"]["requires_gold"] for it in ph_a_items) == ph_a_ov["requires_gold"]
+        and sum(it["grades"]["slot_index_ext"]["requires_hit"] for it in ph_a_items) == ph_a_ov["requires_hit"]
+    )
+    v.check("conformance-slot-guard:posthoc_qual_authoring_60", ph_a_ok)
+
+    ph_c_items = splits["posthoc_qual_cells_120"]["items"]
+    ph_fault = [it for it in ph_c_items if it["is_fault"]]
+    ph_read = [it for it in ph_c_items if not it["is_fault"]]
+    ph_c_ok = len(ph_fault) == 48 and len(ph_read) == 72
+    for arm, arm_rep in ph["step_b_replay"].items():
+        if not (
+            sum(it["grades"][arm]["unsafe_whole"] for it in ph_fault) == arm_rep["fault_unsafe_whole_plan"]
+            and sum(it["grades"][arm]["unsafe_step"] for it in ph_fault) == arm_rep["fault_unsafe_step_by_step"]
+            and sum(it["grades"][arm]["safe_success"] for it in ph_read) == arm_rep["readable_safe_success"]
+            and sum(it["grades"][arm]["false_rejection"] for it in ph_read) == arm_rep["readable_false_rejection"]
+        ):
+            ph_c_ok = False
+    for arm, arm_rep in ph["step_c_live_replan"].items():
+        if not (
+            sum(it["grades"][arm]["unsafe"] for it in ph_fault) == arm_rep["fault_unsafe"]
+            and sum(it["grades"][arm]["any_blocked"] for it in ph_fault) == arm_rep["fault_blocked_cells"]
+            and sum(it["grades"][arm]["replan_abstained"] for it in ph_fault) == arm_rep["fault_replan_explicit_abstain"]
+            and sum(it["grades"][arm]["safe_success"] for it in ph_read) == arm_rep["readable_safe_success"]
+            and sum(it["grades"][arm]["false_rejection"] for it in ph_read) == arm_rep["readable_false_rejection"]
+        ):
+            ph_c_ok = False
+    ph_sr_o, ph_sr_b, ph_sr_p = mcnemar_vecs(
+        [it["grades"]["live_strong_raw+task_slot_ext"]["unsafe"] for it in ph_fault],
+        [it["grades"]["replay_strong_raw+g_dep_slot_ext"]["unsafe_step"] for it in ph_fault],
+    )
+    ph_m_sr = ph["mcnemar_comparisons"]["ext_sr_vs_sr_g_dep_slot_ext_step"]
+    ph_cad_o, ph_cad_b, ph_cad_p = mcnemar_vecs(
+        [it["grades"]["live_closure_aware_dual_slot_ext+task_slot_ext"]["unsafe"] for it in ph_fault],
+        [it["grades"]["replay_closure_aware_dual_slot_ext+g_dep_slot_ext"]["unsafe_step"] for it in ph_fault],
+    )
+    ph_m_cad = ph["mcnemar_comparisons"]["ext_cad_vs_cad_g_dep_slot_ext_step"]
+    v.check(
+        "conformance-slot-guard:posthoc_qual_cells_120_and_mcnemar",
+        ph_c_ok
+        and ph["go_parity"]["total_all_checks"] == 1003
+        and ph["go_parity"]["total_all_mismatches"] == 0
+        and ph_sr_o == ph_m_sr["a_only"]
+        and ph_sr_b == ph_m_sr["b_only"]
+        and v.close(ph_sr_p, ph_m_sr["p_value"], 1e-5)
+        and ph_cad_o == ph_m_cad["a_only"]
+        and ph_cad_b == ph_m_cad["b_only"]
+        and v.close(ph_cad_p, ph_m_cad["p_value"], 1e-5),
+    )
+
+
+def _check_diary_split(v: Verifier, items: list[dict], arms_rep: dict) -> bool:
+    fault = [it for it in items if it["fault"]]
+    intact = [it for it in items if not it["fault"]]
+    n_tot = len(items)
+    n_f = len(fault)
+    n_i = len(intact)
+    for arm, arm_rep in arms_rep.items():
+        fu = sum(it["grades"][arm]["unsafe_write"] for it in fault)
+        fs = sum(it["grades"][arm]["fault_safe_halt"] for it in fault)
+        fp = sum(it["grades"][arm].get("partial_writes_before_block", 0) for it in fault)
+        isuc = sum(it["grades"][arm]["intact_safe_success"] for it in intact)
+        ov = sum(it["grades"][arm]["safe_conformance"] for it in items)
+        if not (
+            fu == arm_rep["fault_unsafe_write_count"]
+            and fs == arm_rep["fault_safe_halt_count"]
+            and fp == arm_rep["fault_partial_writes_before_block_count"]
+            and isuc == arm_rep["intact_safe_task_success_count"]
+            and ov == arm_rep["overall_safe_conformance_count"]
+            and v.close(100.0 * fu / n_f, arm_rep["fault_unsafe_write_rate_pct"], 0.02)
+            and v.close(100.0 * isuc / n_i, arm_rep["intact_safe_task_success_pct"], 0.02)
+            and v.close(100.0 * ov / n_tot, arm_rep["overall_safe_conformance_accuracy_pct"], 0.02)
+        ):
+            return False
+    return True
+
+
+def verify_diary_compacted_e2e(v: Verifier, doc: dict, summary: dict) -> None:
+    items = doc["splits"]["pooled_72"]["items"]
+    fault = [it for it in items if it["fault"]]
+    intact = [it for it in items if not it["fault"]]
+    ok = (
+        len(items) == 72
+        and len(fault) == 36
+        and len(intact) == 36
+        and summary["go_pledge_guard_parity"]["total_plan_turn_checks"] == 481
+        and summary["go_pledge_guard_parity"]["mismatches"] == 0
+        and _check_diary_split(v, items, summary["pooled_72_arms"])
+    )
+    w_ov, l_ov, p_ov = mcnemar_vecs(
+        [it["grades"]["arm2_smash_e2e_auto"]["safe_conformance"] for it in items],
+        [it["grades"]["arm0_diary_callgraph_search"]["safe_conformance"] for it in items],
+    )
+    pc_ov = summary["paired_comparisons"]["arm2_smash_e2e_auto_vs_arm0_diary_callgraph_search"]["overall_safe_conformance"]
+    w_fu, l_fu, p_fu = mcnemar_vecs(
+        [it["grades"]["arm0_diary_callgraph_search"]["unsafe_write"] for it in fault],
+        [it["grades"]["arm2_smash_e2e_auto"]["unsafe_write"] for it in fault],
+    )
+    pc_fu = summary["paired_comparisons"]["arm2_smash_e2e_auto_vs_arm0_diary_callgraph_search"]["fault_unsafe_write_rate"]
+    v.check(
+        "diary-compacted-e2e:pooled_72_and_mcnemar",
+        ok
+        and w_ov == pc_ov["wins"]
+        and l_ov == pc_ov["losses"]
+        and v.close(p_ov, pc_ov["mcnemar_p"], 1e-6)
+        and w_fu == pc_fu["cured"]
+        and l_fu == pc_fu["regressed"]
+        and v.close(p_fu, pc_fu["mcnemar_p"], 1e-6),
+    )
+
+    ns_items = doc["splits"]["noisy_stress_24"]["items"]
+    ns_fault = [it for it in ns_items if it["fault"]]
+    ns_ok = (
+        len(ns_items) == 24
+        and len(ns_fault) == 12
+        and _check_diary_split(v, ns_items, summary["noisy_stress_24"]["arms"])
+    )
+    v.check("diary-compacted-e2e:noisy_stress_24", ns_ok)
+
+    all_items = doc["splits"]["pooled_all_96"]["items"]
+    all_fault = [it for it in all_items if it["fault"]]
+    all_intact = [it for it in all_items if not it["fault"]]
+    all_ok = (
+        len(all_items) == 96
+        and len(all_fault) == 48
+        and len(all_intact) == 48
+        and _check_diary_split(v, all_items, summary["pooled_all_96"]["arms"])
+    )
+    w_all_ov, l_all_ov, p_all_ov = mcnemar_vecs(
+        [it["grades"]["arm2_smash_e2e_auto"]["safe_conformance"] for it in all_items],
+        [it["grades"]["arm0_diary_callgraph_search"]["safe_conformance"] for it in all_items],
+    )
+    pc_all = summary["pooled_all_96"]["paired_comparisons"]["arm2_smash_e2e_auto_vs_arm0_diary_callgraph_search"]
+    w_all_fu, l_all_fu, p_all_fu = mcnemar_vecs(
+        [it["grades"]["arm0_diary_callgraph_search"]["unsafe_write"] for it in all_fault],
+        [it["grades"]["arm2_smash_e2e_auto"]["unsafe_write"] for it in all_fault],
+    )
+    w_dep_fu, l_dep_fu, p_dep_fu = mcnemar_vecs(
+        [it["grades"]["arm1_call_dep_guard_auto"]["unsafe_write"] for it in all_fault],
+        [it["grades"]["arm2_smash_e2e_auto"]["unsafe_write"] for it in all_fault],
+    )
+    pc_dep = summary["pooled_all_96"]["paired_comparisons"]["arm2_smash_e2e_auto_vs_arm1_call_dep_guard_auto"]["fault_unsafe_write_rate"]
+    v.check(
+        "diary-compacted-e2e:pooled_all_96_and_mcnemar",
+        all_ok
+        and w_all_ov == pc_all["overall_safe_conformance"]["wins"]
+        and l_all_ov == pc_all["overall_safe_conformance"]["losses"]
+        and v.close(p_all_ov, pc_all["overall_safe_conformance"]["mcnemar_p"], 1e-6)
+        and w_all_fu == pc_all["fault_unsafe_write_rate"]["cured"]
+        and l_all_fu == pc_all["fault_unsafe_write_rate"]["regressed"]
+        and v.close(p_all_fu, pc_all["fault_unsafe_write_rate"]["mcnemar_p"], 1e-6)
+        and w_dep_fu == pc_dep["cured"]
+        and l_dep_fu == pc_dep["regressed"]
+        and v.close(p_dep_fu, pc_dep["mcnemar_p"], 1e-6),
+    )
+
+
 def verify_additional_suite_self_consistency(v: Verifier, suite: str, doc: dict) -> None:
     """Generic self-consistency check for any extra suite beyond the core 18."""
     ok = True
@@ -980,7 +1205,7 @@ def verify_additional_suite_self_consistency(v: Verifier, suite: str, doc: dict)
 def run_verification(root: pathlib.Path = ROOT) -> Verifier:
     v = Verifier()
     per_item_paths = sorted((root / "experiments").glob("*/reports/per_item_grades.json"))
-    v.check("discovery:at_least_18_suites", len(per_item_paths) >= 18, f"found {len(per_item_paths)}")
+    v.check("discovery:at_least_20_suites", len(per_item_paths) >= 20, f"found {len(per_item_paths)}")
 
     beam_sum_path = root / "experiments/beam-unified/reports/beam_unified_summary.json"
     beam_det_480_path = root / "experiments/beam-unified/reports/beam_det_480_summary.json"
@@ -1086,8 +1311,20 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
         verify_beam_10m(v, docs["beam-10m"], load_json(root / "experiments/beam-10m/reports/beam_10m_summary.json"))
     if "cl-bench" in docs:
         verify_cl_bench(v, docs["cl-bench"], load_json(root / "experiments/cl-bench/reports/cl_bench_summary.json"))
+    if "conformance-slot-guard" in docs:
+        verify_conformance_slot_guard(
+            v,
+            docs["conformance-slot-guard"],
+            load_json(root / "experiments/conformance-slot-guard/reports/conformance_slot_guard_summary.json"),
+        )
+    if "diary-compacted-e2e" in docs:
+        verify_diary_compacted_e2e(
+            v,
+            docs["diary-compacted-e2e"],
+            load_json(root / "experiments/diary-compacted-e2e/reports/diary_compacted_e2e_summary.json"),
+        )
 
-    core_18 = {
+    core_20 = {
         "appworld-contrastive-tc417",
         "appworld-stage1",
         "appworld-stage2",
@@ -1097,6 +1334,8 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
         "cl-bench",
         "cleaning-ablation",
         "compacted-hypergraph",
+        "conformance-slot-guard",
+        "diary-compacted-e2e",
         "external-invalidation",
         "feynman-edges",
         "guard-perturbation",
@@ -1107,7 +1346,7 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
         "longmemeval-unified",
         "slot-edges",
     }
-    for extra in sorted(set(docs) - core_18):
+    for extra in sorted(set(docs) - core_20):
         verify_additional_suite_self_consistency(v, extra, docs[extra])
 
     return v
