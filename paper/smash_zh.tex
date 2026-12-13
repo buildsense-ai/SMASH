@@ -68,10 +68,10 @@
 \anonymousfalse % 公开实名模式（双盲评审时切换为 \anonymoustrue）
 \ifanonymous
   \newcommand{\coderepo}{\emph{[匿名代码仓库链接]}}
-  \newcommand{\authorblock}{匿名作者}
+  \newcommand{\authorblock}{匿名作者\\[4pt]{\small 代码、Lean~4 证明与复现材料：\coderepo}}
 \else
   \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
-  \newcommand{\authorblock}{林益$^{1,*}$\quad 李冠烨$^{1,2,*}$\quad 朱汉元$^{1}$\quad 方快$^{1,\dagger}$\\[4pt]{\normalsize $^{1}$GauzMem\qquad $^{2}$中山大学}}
+  \newcommand{\authorblock}{林益$^{1,*}$\quad 李冠烨$^{1,2,*}$\quad 朱汉元$^{1}$\quad 方快$^{1,\dagger}$\\[4pt]{\normalsize $^{1}$GauzMem\qquad $^{2}$中山大学}\\[4pt]{\small 代码、Lean~4 证明与复现材料：\coderepo}}
 \fi
 
 \title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}}
@@ -93,8 +93,6 @@
 在未修改的第三方公开基准上，\sysname\ 将 \texttt{MEME v1.1} 依赖级联准确率提至 \textbf{88.45\%}（相对共享同一抽取记录的行级状态库 50.73\%），将 \texttt{STALE} 隐式状态覆盖从 40.00\% 提至 \textbf{75.67\%}，并在 1.21M token \texttt{LongMemEval-M} 上以 \textbf{$5.7\times$ 更低}的单查询总成本（$K{\to}\infty$ 纯查询仍低 \textbf{$1.49\times$}）追平同基座 4 轮多步付费稠密混检（\textbf{84.17\%} 对 80.00\%，$p{=}0.38$）。
 在基于 \texttt{SWE-ContextBench Lite} 官方人工 \texttt{git diff} 评分的模拟压缩会话评测中，跨压缩执行回溯在 \texttt{Compacted-SWE} 上提升定位 F1 \textbf{$+9.32$\,pp}，并在 300 题历史 PR 库 \texttt{Repo-Compacted-SWE} 上达 \textbf{47.39\%}（高于数据流+CP 的 34.83\%，$p{=}0.0025$）。
 在受控故障注入微基准上，任务级 $W^*_T$ 将 \texttt{SMASH-Conformance} 不安全写入从 43/48 降至金标边的 \textbf{0/48}（冻结 \texttt{slot-edges} 为 \textbf{11/48--14/48}，加入限定条件声明后为 \textbf{2/48}），并在零金标边 \texttt{Diary-Compacted-Guard} 上实现 \textbf{88/96（91.67\%）} 端到端合规率与 \textbf{0/24} 不安全写入。
-
-代码、Lean~4 证明与复现材料：\coderepo。
 \end{abstract}
 
 % ============================================================================
