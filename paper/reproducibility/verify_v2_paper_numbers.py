@@ -421,8 +421,8 @@ def main() -> int:
         "hygiene:hypergraph_model_en_zh",
         "\\Hgraph" in en_tex
         and "\\Hgraph" in zh_tex
-        and "Agent Memory from the Structure of Prior Sessions" in en_tex
-        and "Agent Memory from the Structure of Prior Sessions" in zh_tex,
+        and "SMASH: Structured Memory from Agent Session Hypergraphs" in en_tex
+        and "SMASH: Structured Memory from Agent Session Hypergraphs" in zh_tex,
     )
     c_en, c_zh = cited_keys(en_tex), cited_keys(zh_tex)
     v.check("hygiene:citations_in_bib", (c_en | c_zh).issubset(bib_keys), str((c_en | c_zh) - bib_keys))

@@ -2,7 +2,7 @@
 
 [English](README.md) · [Paper (EN PDF)](paper/smash.pdf) · [论文 (中文 PDF)](paper/smash_zh.pdf) · [定理—代码映射审计](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
 
-**Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）—— *Agent Memory from the Structure of Prior Sessions*。
+**Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）。
 
 SMASH 是一套零外部向量依赖、锚定原始日志字节区间的长周期智能体记忆架构。扁平分块检索会漏掉藏在字面不相似工具返回或上下文压缩摘要背后的前置条件；写时有损 LLM 摘要会在未来查询未知前抹去关键细节；而逐条过滤则会在底层前提失效后照常放行下游派生结论或产生副作用的工具写调用。
 

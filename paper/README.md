@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-**SMASH: Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*
+**SMASH: Structured Memory from Agent Session Hypergraphs**
 
 | file | content |
 |---|---|
