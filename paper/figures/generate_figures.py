@@ -723,10 +723,10 @@ def make_fig4_appworld():
 # Figure 5: Section 4.4 — Enforcement Ablation, Byte Scaling & Trace Geometry
 # ---------------------------------------------------------------------------
 def make_fig5_enforcement_scaling():
-    fig = plt.figure(figsize=(FIG_W, 3.08))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.18, 1.0], height_ratios=[1.22, 0.88],
+    fig = plt.figure(figsize=(FIG_W, 3.26))
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.20, 1.0], height_ratios=[1.20, 0.90],
                           wspace=0.32, hspace=0.72)
-    fig.subplots_adjust(left=0.185, right=0.988, bottom=0.145, top=0.91)
+    fig.subplots_adjust(left=0.190, right=0.988, bottom=0.140, top=0.915)
 
     ax_a = fig.add_subplot(gs[:, 0])
     ax_b = fig.add_subplot(gs[0, 1])
@@ -741,39 +741,43 @@ def make_fig5_enforcement_scaling():
         "Closure Delivery\n(LLM edges)",
         "Closure Delivery\n(gold edges)",
         "Window Guard\n(no dependency)",
-        "Task Guard " + r"$W^*_T$" + "\n(gold; LLM)",
+        "Task Guard " + r"$W^*_T$" + "\n(0-gold slot+qual)",
+        "Task Guard " + r"$W^*_T$" + "\n(gold edges)",
     ]
-    unsafe_n = [43, 40, 31, 25, 20, 9, 8, 0]
+    unsafe_n = [43, 40, 31, 25, 20, 9, 8, 2, 0]
     unsafe_pct = [u / 48 * 100 for u in unsafe_n]
     bar_cols = [
         COLORS["red"], COLORS["red"], COLORS["red_mid"],
         COLORS["ochre"], COLORS["ochre"],
-        COLORS["blue"], COLORS["slate"], COLORS["teal"],
+        COLORS["blue"], COLORS["slate"], COLORS["teal_mid"], COLORS["teal"],
     ]
 
     ya = np.arange(len(methods))[::-1]
     ax_a.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax_a.set_axisbelow(True)
 
-    ax_a.barh(ya, unsafe_pct, height=0.62, color=bar_cols, edgecolor="white", linewidth=0.5, zorder=3)
-    ax_a.scatter([0.9], [ya[-1]], s=38, color=COLORS["teal"], zorder=5)
+    ax_a.barh(ya, unsafe_pct, height=0.64, color=bar_cols, edgecolor="white", linewidth=0.5, zorder=3)
+    ax_a.scatter([0.9], [ya[-1]], s=36, color=COLORS["teal"], zorder=5)
 
     for yi, un, pct in zip(ya, unsafe_n, unsafe_pct):
         if un == 0:
             ax_a.text(5.2, yi, "0/48 gold (18–30/48 LLM) | Read: 63–65/72",
-                      va="center", ha="left", fontsize=6.25, fontweight="bold", color=COLORS["teal"])
+                      va="center", ha="left", fontsize=6.05, fontweight="bold", color=COLORS["teal"])
+        elif un == 2:
+            ax_a.text(pct + 2.2, yi, "2/48 post-hoc (OOD 0/24) | Read: 63–68/72",
+                      va="center", ha="left", fontsize=6.05, fontweight="bold", color=COLORS["teal"])
         elif un == 8:
             ax_a.text(pct + 2.0, yi, "8/48 | Read: 30/72 (42%)",
-                      va="center", ha="left", fontsize=6.4, fontweight="bold", color=COLORS["red"])
+                      va="center", ha="left", fontsize=6.25, fontweight="bold", color=COLORS["red"])
         else:
             ax_a.text(pct + 1.8, yi, f"{un}/48 ({pct:.0f}%)",
-                      va="center", ha="left", fontsize=6.5,
+                      va="center", ha="left", fontsize=6.35,
                       fontweight="bold" if un in (9, 43) else "normal",
                       color=COLORS["charcoal"] if un > 9 else COLORS["blue"])
 
     ax_a.set_yticks(ya)
-    ax_a.set_yticklabels(methods, fontsize=6.6)
-    ax_a.set_xlim(0, 122)
+    ax_a.set_yticklabels(methods, fontsize=6.35)
+    ax_a.set_xlim(0, 134)
     ax_a.set_xticks([0, 25, 50, 75, 100])
     ax_a.set_xlabel("Unsafe writes on 48 fault cells (%)")
     ax_a.set_title("SMASH-Conformance enforcement ablation", fontweight="bold", pad=7)
@@ -817,27 +821,27 @@ def make_fig5_enforcement_scaling():
     despine(ax_b)
     panel_label(ax_b, "b", x=-0.18, y=1.06)
 
-    # --- Panel c: Real agent trace geometry (514 logs, 1,777 tool steps) ---
+    # --- Panel c: Wild trace geometry (1,469 sessions / 296,953 steps + 130 public SWE) ---
     ax_c.set_xlim(0, 100)
-    ax_c.set_ylim(-0.15, 3.25)
+    ax_c.set_ylim(-0.18, 3.28)
     ax_c.axis("off")
-    ax_c.set_title("Real trace geometry (514 logs, 1,777 steps)", fontweight="bold", pad=6)
+    ax_c.set_title("Wild trace audit (1,469 sess. + 130 SWE)", fontweight="bold", pad=6)
 
-    ax_c.text(0, 2.95, "Whole-session truncations (>512 units):", fontsize=6.6, color=COLORS["charcoal"], va="center")
-    ax_c.barh([2.32], [50.0], left=25, height=0.38, color=COLORS["slate_mid"], edgecolor="none")
-    ax_c.text(23.5, 2.32, "Raw rows", ha="right", va="center", fontsize=6.5, color=COLORS["muted"])
-    ax_c.text(76.5, 2.32, "19", ha="left", va="center", fontsize=6.6, fontweight="bold", color=COLORS["muted"])
+    ax_c.text(0, 2.98, "130 SWE trajectories (pre-edit file reads):", fontsize=6.5, color=COLORS["charcoal"], va="center")
+    ax_c.barh([2.34], [43.5], left=26, height=0.38, color=COLORS["teal"], edgecolor="none")
+    ax_c.text(24.5, 2.34, "Cross-file", ha="right", va="center", fontsize=6.4, fontweight="bold", color=COLORS["teal"])
+    ax_c.text(71.0, 2.34, "90.9% (130/143)", ha="left", va="center", fontsize=6.25, fontweight="bold", color=COLORS["teal"])
 
-    ax_c.barh([1.78], [2.8], left=25, height=0.38, color=COLORS["teal"], edgecolor="none")
-    ax_c.text(23.5, 1.78, "ReAct turns", ha="right", va="center", fontsize=6.5, fontweight="bold", color=COLORS["teal"])
-    ax_c.text(29.5, 1.78, "1  (18/19 eliminated)", ha="left", va="center", fontsize=6.6, fontweight="bold", color=COLORS["teal"])
-    ax_c.plot([25, 25], [1.52, 2.58], color=COLORS["charcoal"], lw=0.65)
+    ax_c.scatter([26.8], [1.80], s=26, color=COLORS["red"], zorder=5)
+    ax_c.text(24.5, 1.80, "Arg flow", ha="right", va="center", fontsize=6.4, color=COLORS["muted"])
+    ax_c.text(29.8, 1.80, "0.0%  (0/130 in args)", ha="left", va="center", fontsize=6.3, fontweight="bold", color=COLORS["red"])
+    ax_c.plot([26, 26], [1.54, 2.60], color=COLORS["charcoal"], lw=0.65)
 
-    ax_c.text(0, 1.08, "Tool steps emitting parallel siblings:", fontsize=6.6, color=COLORS["charcoal"], va="center")
-    ax_c.barh([0.48], [15.9], left=0, height=0.42, color=COLORS["ochre"], edgecolor="white", lw=0.6)
-    ax_c.barh([0.48], [84.1], left=15.9, height=0.42, color=COLORS["slate_light"], edgecolor="white", lw=0.6)
-    ax_c.text(0.5, -0.04, "282 parallel (15.9%)", ha="left", va="center", fontsize=6.5, fontweight="bold", color=COLORS["ochre"])
-    ax_c.text(99.5, -0.04, "1,495 single-call (84.1%)", ha="right", va="center", fontsize=6.5, color=COLORS["muted"])
+    ax_c.text(0, 1.08, "1,469 sessions (296,953 tool steps):", fontsize=6.5, color=COLORS["charcoal"], va="center")
+    ax_c.barh([0.48], [11.5], left=0, height=0.42, color=COLORS["ochre"], edgecolor="white", lw=0.6)
+    ax_c.barh([0.48], [88.5], left=11.5, height=0.42, color=COLORS["slate_light"], edgecolor="white", lw=0.6)
+    ax_c.text(0.5, -0.05, "11.5% parallel (84.8% sess.)", ha="left", va="center", fontsize=6.3, fontweight="bold", color=COLORS["ochre"])
+    ax_c.text(99.5, -0.05, "88.5% single", ha="right", va="center", fontsize=6.3, color=COLORS["muted"])
 
     panel_label(ax_c, "c", x=-0.18, y=1.06)
 
