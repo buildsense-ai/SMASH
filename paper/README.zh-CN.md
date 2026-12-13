@@ -6,7 +6,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（27 页，含参考文献与附录 A） |
+| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（28 页，含参考文献与附录 A） |
 | [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（22 页，含参考文献与附录 A） |
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig7_pareto_cost_latency`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
