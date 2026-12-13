@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md) · [Paper (EN PDF)](paper/smash.pdf) · [论文 (中文 PDF)](paper/smash_zh.pdf) · [Theorem-to-Code Audit](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
 
-**Structured Memory from Agent Session Hypergraphs** — *Agent Memory from the Structure of Prior Sessions*.
+**Structured Memory from Agent Session Hypergraphs**.
 
 SMASH is a zero-embedding, provenance-anchored memory architecture for long-horizon LLM agents. Flat chunk search misses preconditions hidden in surface-dissimilar tool returns or behind context-compaction summaries; lossy write-time LLM summarization discards verbatim details before future queries exist; and row-by-row filtering still delivers downstream conclusions or allows side-effecting tool writes after an underlying prerequisite fails.
 
