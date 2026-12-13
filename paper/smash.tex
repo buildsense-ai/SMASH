@@ -299,8 +299,8 @@ Context caps match each suite's baseline protocol (2.4\,kB \texttt{Compacted-SWE
 This subsection tests two construction mechanisms: whether keeping raw logs ($\Mgraph_0$) intact avoids the detail loss of write-time LLM chat filtering, and whether single-record closed-schema slot extraction with chronological joins (\texttt{slot-edges}) recovers unmarked revisions where unconstrained pairwise LLM linking fails.
 
 \paragraph{Native session-hypergraph geometry.}
-Auditing 514 agent execution logs (1,777 tool-issuing steps) shows that deterministic ReAct projection strips up to 25:1 telemetry noise, eliminates 18/19 whole-session truncations, and preserves \textbf{15.9\%} (282/1,777) multi-call turns as parallel hyperedges (Figure~\ref{fig:enforcement_scaling}c).
-Across 1,469 longer coding-agent sessions (296,953 tool steps, 98.5\% call-ID pairing), \textbf{11.5\%} of tool steps emit parallel siblings $\mathsf{Out}(m)$, and \textbf{21.0\%} of sessions (309/1,469; 1,195 compactions, 125 tree forks) cross explicit compaction checkpoints where $\mathsf{Vis}(m)$ diverges from raw temporal prefixes.
+Auditing 514 agent execution logs (1,777 tool-issuing steps) shows that deterministic ReAct projection strips up to 25:1 telemetry noise, eliminates 18/19 whole-session truncations, and preserves \textbf{15.9\%} (282/1,777) multi-call turns as parallel hyperedges.
+Across 1,469 longer coding-agent sessions (296,953 tool steps, 98.5\% call-ID pairing; Figure~\ref{fig:enforcement_scaling}c), \textbf{11.5\%} of tool steps emit parallel siblings $\mathsf{Out}(m)$, and \textbf{21.0\%} of sessions (309/1,469; 1,195 compactions, 125 tree forks) cross explicit compaction checkpoints where $\mathsf{Vis}(m)$ diverges from raw temporal prefixes.
 
 \begin{figure*}[tbp]
 \centering
@@ -483,7 +483,7 @@ Our enforcement suites separate context-delivery closure withholding on an unmod
 \begin{figure*}[tbp]
 \centering
 \includegraphics[width=\textwidth]{figures/fig5_enforcement_scaling.pdf}
-\caption{\textbf{Closure Withholding Ablation, Lossless Closure Compression, and Session Geometry.} \textbf{a},~On the 120-cell \texttt{SMASH-Conformance} mechanism suite (48 fault + 72 readable cells), per-record filtering leaves 43/48 unsafe writes and call-scoped step-by-step guarding leaves 25/48, whereas task-scoped closure guarding ($W^*_T$) reaches \textbf{0/48} unsafe on gold edges (vs.\ 18/48--30/48 on unconstrained LLM edges) while preserving \textbf{63--65/72} readable success. \textbf{b},~Lossless \texttt{applicability/2} compresses a 55-day / 110-node chain from 195.1\,kB to 15.5\,kB (7.9\%). \textbf{c},~Real execution logs exhibit 15.9\% parallel tool-call hyperedges and 18/19 truncation elimination.}
+\caption{\textbf{Closure Withholding Ablation, Lossless Closure Compression, and Wild-Trace Geometry.} \textbf{a},~On the 120-cell \texttt{SMASH-Conformance} mechanism suite (48 fault + 72 readable cells), per-record filtering leaves 43/48 unsafe writes and call-scoped step-by-step guarding leaves 25/48, whereas task-scoped closure guarding ($W^*_T$) reaches \textbf{2/48} unsafe with zero gold edges via post-hoc \texttt{slot-edges+qual} (\textbf{63--68/72} readable; \textbf{0/24} unsafe on frozen OOD domains) and \textbf{0/48} on gold edges (vs.\ 18/48--30/48 on unconstrained LLM edges, \textbf{63--65/72} readable). \textbf{b},~Lossless \texttt{applicability/2} compresses a 55-day / 110-node chain from 195.1\,kB to 15.5\,kB (7.9\%). \textbf{c},~Across 130 public SWE trajectories, 90.9\% (130/143) of edited files follow cross-file reads with 0.0\% (0/130) passed in edit path arguments, while 1,469 coding sessions (296,953 tool steps) emit 11.5\% parallel tool steps across 84.8\% of sessions.}
 \label{fig:enforcement_scaling}
 \end{figure*}
 
