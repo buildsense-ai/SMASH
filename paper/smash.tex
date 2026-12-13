@@ -1,3 +1,4 @@
+\pdfoutput=1
 \documentclass[twocolumn,10pt]{article}
 
 \usepackage[textwidth=6.75in,textheight=9.0in,columnsep=0.25in,top=1.0in,left=0.875in]{geometry}
@@ -62,10 +63,10 @@
 \anonymousfalse % Public arXiv / camera-ready mode (set \anonymoustrue for double-blind submission)
 \ifanonymous
   \newcommand{\coderepo}{\emph{[anonymized repository URL]}}
-  \newcommand{\authorblock}{Anonymous Authors}
+  \newcommand{\authorblock}{Anonymous Authors\\[4pt]{\small Code, proofs, and artifacts: \coderepo}}
 \else
   \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
-  \newcommand{\authorblock}{Yi Lin$^{1,*}$\quad Guanye Li$^{1,2,*}$\quad Hanyuan Zhu$^{1}$\quad Kuai Fang$^{1,\dagger}$\\[4pt]{\normalsize $^{1}$GauzMem\qquad $^{2}$Sun Yat-sen University}}
+  \newcommand{\authorblock}{Yi Lin$^{1,*}$\quad Guanye Li$^{1,2,*}$\quad Hanyuan Zhu$^{1}$\quad Kuai Fang$^{1,\dagger}$\\[4pt]{\normalsize $^{1}$GauzMem\qquad $^{2}$Sun Yat-sen University}\\[4pt]{\small Code, proofs, and artifacts: \coderepo}}
 \fi
 
 \title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}}
@@ -88,8 +89,6 @@ Deterministic boundary checks then withhold invalidated dependency closures and 
 On unmodified public benchmarks, \sysname\ lifts \texttt{MEME v1.1} dependency-cascade accuracy to \textbf{88.45\%} vs.\ 50.73\% for a row-level store over identical extracted records and lifts \texttt{STALE} implicit supersession from 40.00\% to \textbf{75.67\%}, while matching same-backbone 4-round iterative Dense RAG on 1.21M-token \texttt{LongMemEval-M} (\textbf{84.17\%} vs.\ 80.00\%, $p{=}0.38$) at \textbf{$5.7\times$ lower} single-query cost (\textbf{$1.49\times$} as $K{\to}\infty$).
 In simulated compacted-session replays scored against official \texttt{SWE-ContextBench Lite} human \texttt{git diff}s, cross-compaction backtracking gains \textbf{$+9.32$\,pp} localization F1 on \texttt{Compacted-SWE} and reaches \textbf{47.39\%} vs.\ 34.83\% Dataflow+CP ($p{=}0.0025$) on 300-PR \texttt{Repo-Compacted-SWE}.
 On controlled fault-injection microbenchmarks, task-scoped $W^*_T$ cuts \texttt{SMASH-Conformance} unsafe writes from 43/48 to \textbf{0/48} on gold edges (\textbf{11/48--14/48} frozen \texttt{slot-edges}; \textbf{2/48} with qualifier claims) and reaches \textbf{88/96 (91.67\%)} end-to-end conformance with \textbf{0/24} unsafe writes on zero-gold-edge \texttt{Diary-Compacted-Guard}.
-
-Code, proofs, and artifacts: \coderepo.
 \end{abstract}
 
 % ============================================================================
