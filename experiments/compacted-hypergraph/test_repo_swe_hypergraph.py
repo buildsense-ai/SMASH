@@ -81,9 +81,12 @@ class TestRepoSWELocalHypergraph(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         rsh.LEDGER.dry = True
-        cls.ds = chg_core.load_compacted_swe_dataset()
-        cls.heldout = cls.ds["heldout"]
-        cls.bank_ctx = rsh.build_repo_memory_banks()
+        try:
+            cls.ds = chg_core.load_compacted_swe_dataset()
+            cls.heldout = cls.ds["heldout"]
+            cls.bank_ctx = rsh.build_repo_memory_banks()
+        except (FileNotFoundError, ModuleNotFoundError) as exc:
+            raise unittest.SkipTest(f"local raw SWE-ContextBench cache not present in CI: {exc}")
 
     def test_01_zero_related_pr_leakage_in_repo_banks(self) -> None:
         """Test 1: Zero related_PR-only files, patches, F2P tests, or oracle pair hints leak into query-time inputs."""
@@ -300,6 +303,22 @@ class TestRepoSWELocalHypergraph(unittest.TestCase):
                     recomputed["arms"][arm]["combined_loc_f1_pct"],
                     places=2,
                 )
+
+
+class TestRepoSWECleanCloneSkip(unittest.TestCase):
+    def test_setup_skips_cleanly_when_raw_cache_and_venv_absent(self) -> None:
+        """Clean CI clones without gitignored runs/ cache or pyarrow must SkipTest rather than error."""
+        from unittest import mock
+
+        missing = HERE / "__nonexistent_ci_path__"
+        with (
+            mock.patch.object(chg_core, "SWECTX_CACHE_PATH", missing / "cache.json"),
+            mock.patch.object(chg_core, "SWECTX_DIR", missing / "swectx"),
+            mock.patch.object(chg_core, "CLBENCH_PY", missing / "python"),
+            mock.patch.dict(sys.modules, {"pyarrow": None, "pyarrow.parquet": None}),
+        ):
+            with self.assertRaises(unittest.SkipTest):
+                TestRepoSWELocalHypergraph.setUpClass()
 
 
 if __name__ == "__main__":
