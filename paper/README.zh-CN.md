@@ -6,8 +6,8 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（28 页，含参考文献与附录 A） |
-| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（22 页，含参考文献与附录 A） |
+| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（27 页，含参考文献与附录 A） |
+| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（21 页，含参考文献与附录 A） |
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig7_pareto_cost_latency`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
 | [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验会话超图主稿全部 **72/72** 项核心表格、p 值、Lean 4 不变量、同循环多步稠密 Agentic RAG 与全新未见 $\mathcal{D}_{\text{det}}$ 消融、`MEME` $2{\times}2$ 呈现对照、受控故障注入微基准 `SMASH-Conformance`（槽位与域外 `+qual`）及四阶段 `Diary-Compacted-Guard` 4-图消融、`Repo-Compacted-SWE`、野生轨迹审计、端到端 Pareto 前沿（`pareto_cost_latency_report.json`）、第 6 节事后边界对策及中英文引用对称性 |
