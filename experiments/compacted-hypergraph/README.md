@@ -70,11 +70,36 @@ Self-contained implementation and live real-LLM evaluation of two closed-loop SM
 
 ---
 
+### Study 3 — `Repo-Compacted-SWE` (`300`-PR Repository Bank $\to$ `50` Held-Out Issues $\times$ `2` Models = `100` Official GT Evaluations)
+
+100% third-party ground-truth evaluation against official human-merged `git diff` targets (`rel_code_files`, `rel_symbols`) from `SWE-ContextBench Lite` (`chg_core.evaluate_patch_plan`), with **zero invented tools**, **zero synthetic fault state machines**, and **zero oracle 1-to-1 pair hints at query time** (system receives only `(repo, problem_statement)`). All `300` historical `experience` PRs across 12 repositories (`django/django`: 114, `sympy/sympy`: 77, etc.) are indexed via a mechanical `$0` `PhysicalSessionSimulator` (`vis_ids == active_window`, `covered_node_ids == 100%` of Wave 1, `last_message_refs == 100%` of terminal Wave-1 `out_ids`, 4 cyclically permuted parallel outputs in `Out(h2)`), and evaluated within a matched $\le 2,600$ B UTF-8 memory cap.
+
+| Arm (`N=100` Official GT Evals) | File F1 (%) | Sym F1 (%) | Combined Loc F1 (%) | Strict Clean Pass (%) | Donor Hit@2 (%) | Donor `r1_view` in Ctx (%) | Sibling in Ctx (%) | Sibling Contam (%) | Mean Bytes | Cost (USD) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `arm0_diary_summary` | 54.01 | 21.06 | 37.54 | 43.00 (`43/100`) | 58.00 | 0.00 | 0.00 | 2.00 | 394.6 | 0.082665 |
+| `arm1_active_fts5_2round` | **60.93** | 34.18 | **47.55** | 53.00 (`53/100`) | **73.00** | 30.00 | 70.00 | 2.00 | 2572.5 | 0.094049 |
+| `g1_dataflow_cp` | 49.11 | 20.55 | 34.83 | 39.00 (`39/100`) | 58.00 | 0.00 | 0.00 | **1.00** | 429.7 | 0.101838 |
+| `g2_seq_turn_cp` | 57.42 | 25.94 | 41.68 | 45.00 (`45/100`) | 64.00 | 0.00 | 100.00 | 3.00 | 2600.0 | 0.088117 |
+| **`smash_hypergraph_lift`** | 59.35 | **35.44** | 47.39 | **55.00** (`55/100`) | 70.00 | **70.00** | 24.00 | 2.00 | 2600.0 | **0.079268** |
+
+- **Structural Bank Verification (`300/300` Sessions)**: `smash_hypergraph_lift` achieves **`300/300`** Wave-1 `r1_view` recovery and **`300/300`** parallel-sibling exclusion vs **`0/300`** Wave-1 recovery for `g1_dataflow_cp` and **`300/300`** `3:1` sibling pollution ahead of `r1_view` for `g2_seq_turn_cp` (`0.0%` `r1_view` survival under the 2,600 B cap).
+- **Per-Model Breakdown (`N=50` per model)**:
+  - `catsco/deepseek-flash`: `smash_hypergraph_lift` (`44.23%` Comb Loc F1, `50.0%` Clean Pass) vs `arm0_diary_summary` (`32.65%`, `44.0%`), `g1_dataflow_cp` (`31.84%`, `38.0%`), `g2_seq_turn_cp` (`37.22%`, `42.0%`), `arm1_active_fts5_2round` (`45.92%`, `52.0%`).
+  - `zai/glm-5.3-flash`: **`smash_hypergraph_lift` #1 overall** (`50.55%` Comb Loc F1, `38.34%` Sym F1, `60.0%` Clean Pass) vs `arm1_active_fts5_2round` (`49.19%`, `34.04%`, `54.0%`), `g2_seq_turn_cp` (`46.14%`, `27.91%`, `48.0%`), `arm0_diary_summary` (`42.42%`, `20.33%`, `42.0%`), `g1_dataflow_cp` (`37.82%`, `18.48%`, `40.0%`).
+- **Paired Comparisons (`N=100`, 50 PR clusters)**:
+  - vs `arm0_diary_summary`: Strict Clean Pass **`+12.0 pp`** (`20W/8L`, exact McNemar **$p = 0.0357$**), Combined Loc F1 **`+9.86 pp`** (PR-cluster 95% CI `[+3.71, +16.52]`), Symbol F1 **`+14.37 pp`** (`[+7.24, +22.26]`).
+  - vs `g1_dataflow_cp`: Strict Clean Pass **`+16.0 pp`** (`21W/5L`, exact McNemar **$p = 0.00249$**), Combined Loc F1 **`+12.56 pp`** (PR-cluster 95% CI `[+5.50, +20.38]`).
+  - vs `g2_seq_turn_cp`: Strict Clean Pass **`+10.0 pp`** (`16W/6L`, exact McNemar $p = 0.0525$), Combined Loc F1 **`+5.71 pp`** (PR-cluster 95% CI **`[+0.71, +11.00]`**), Symbol F1 **`+9.50 pp`** (`[+2.86, +16.88]`).
+  - vs `arm1_active_fts5_2round`: Matches 2-round live LLM search (`-0.16 pp` Comb Loc F1, PR-cluster 95% CI `[-8.08, +7.75]`; `+2.0 pp` Clean Pass, $p = 0.8388$) at `$0` index cost and `0` search turns.
+- **Spend Ledger**: `runs/compacted-hypergraph-repo-swe/ledger.jsonl` (`$1.087368` settled $\le \$1.60$ cap).
+
+---
+
 ## Reproducibility
 
 ```bash
-# 1. Zero-API ($0.00) unit test suite (17/17 tests) & 60-pair zero-leakage audit
-runs/bench-recon/appworld-check/.venv/bin/python -I -m unittest discover -v -s experiments/compacted-hypergraph -p "test_*.py"
+# 1. Zero-API ($0.00) unit test suite (21/21 tests: test_chg.py + test_repo_swe_hypergraph.py)
+python3 -I -m unittest discover -v -s experiments/compacted-hypergraph -p "test_*.py"
 
 # 2. Study 1: Compacted-SWE (10 dev + 50 held-out x 2 models)
 runs/bench-recon/appworld-check/.venv/bin/python -I experiments/compacted-hypergraph/run_chg.py study1 --split all --workers 10
@@ -82,14 +107,20 @@ runs/bench-recon/appworld-check/.venv/bin/python -I experiments/compacted-hyperg
 # 3. Study 2: AppWorld-24 Stratified TC-dev live run + official evaluation
 runs/bench-recon/appworld-check/.venv/bin/python -I experiments/compacted-hypergraph/run_chg.py study2-run --workers 4
 runs/bench-recon/appworld-check/.venv/bin/python -I experiments/compacted-hypergraph/run_chg.py study2-eval
+
+# 4. Study 3: Repo-Compacted-SWE (300-PR bank -> 50 held-out x 2 models x 5 arms)
+python3 -I experiments/compacted-hypergraph/repo_swe_hypergraph.py run --workers 12
+python3 -I experiments/compacted-hypergraph/repo_swe_hypergraph.py analyze
 ```
 
 ## Outputs & Spend Safety
 
 - Pre-dispatch flock-safe spend ledger: `runs/compacted-hypergraph/ledger_chg.jsonl`
   - **Verified Cumulative Spend**: **`$2.276751`** (`<= $2.60` `CODE_CAP`, `<= $2.80` `OWNER_CAP`; `catsco/deepseek-flash`: `$2.118195`, `zai/glm-5.3-flash`: `$0.158556`; `dry=True` default in unit tests).
+  - Study 3 ledger: `runs/compacted-hypergraph-repo-swe/ledger.jsonl` (**`$1.087368`** settled $\le \$1.60$ `SPEND_CAP`).
   - Frozen `experiments/beam-unified/cmd/catslog-graph/main.go` SHA-256: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`.
-- Core modules & tests: `chg_core.py`, `chg_branch.py` (`Compacted-SWE`); `aw_u_core.py`, `aw_u_store.py`, `aw_u_arm.py`, `aw_contrastive.py`, `bank.py` (`AppWorld-24`); `test_chg.py`.
+- Core modules & tests: `chg_core.py`, `chg_branch.py` (`Compacted-SWE`); `aw_u_core.py`, `aw_u_store.py`, `aw_u_arm.py`, `aw_contrastive.py`, `bank.py` (`AppWorld-24`); `repo_swe_hypergraph.py`, `test_repo_swe_hypergraph.py` (`Repo-Compacted-SWE`); `test_chg.py`.
 - Summary JSON reports:
   - `experiments/compacted-hypergraph/reports/compacted_hypergraph_summary.json`
   - `experiments/compacted-hypergraph/reports/appworld_contrastive_branch_summary.json`
+  - `experiments/compacted-hypergraph/reports/repo_swe_hypergraph_summary.json`

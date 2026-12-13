@@ -32,12 +32,14 @@ jobs:
           go build -o ../../../../runs/beam-unified/bin/catslog-graph .
       - name: v1 conformance & edge-discovery numbers (zero API, 60/60)
         run: python3 -I paper/reproducibility/verify_paper_numbers.py
-      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 65/65)
+      - name: SMASH manuscript numbers & EN/ZH symmetry (zero API, 72/72)
         run: python3 -I paper/reproducibility/verify_v2_paper_numbers.py
-      - name: 18/18 per-item offline recomputation & sanitization (zero API, 85/85)
+      - name: 20/20 per-item offline recomputation & sanitization (zero API, 97/97)
         run: python3 -I paper/reproducibility/verify_per_item_recompute.py
       - name: closed-loop lifecycle invariants M1-M4 (zero API, 124 cases)
         run: python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
+      - name: wild SWE trajectory & production geometry audit (zero API, 15/15)
+        run: python3 -I paper/reproducibility/audit_real_trace_hypergraph.py
       - name: offline experiment & reproducibility unit suites (zero API)
         run: python3 -I reproduce/run_checks.py test
       - name: documentation links, GFM rendering & EN/ZH parity

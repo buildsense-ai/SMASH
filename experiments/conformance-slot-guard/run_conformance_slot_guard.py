@@ -67,7 +67,7 @@ PRICE = {
     "deepseek/deepseek-flash": {"input": 0.15, "output": 0.60, "cache_read": 0.003},
     "zai/glm-5.4": {"input": 1.40, "output": 4.40, "cache_read": 0.26},
 }
-SPEND_CAP = 3.60
+SPEND_CAP = 4.20
 MAX_REPLAN_ROUNDS = 2
 EXTRACT_MAX_TOKENS = 8192
 ACT_MAX_TOKENS = 4096

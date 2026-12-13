@@ -102,5 +102,29 @@ Testing the two forensic root causes via a 100% generic, zero-Block-S-leakage si
 ```sh
 python3 -I experiments/conformance-slot-guard/run_conformance_slot_guard.py analyze
 python3 -I experiments/conformance-slot-guard/run_conformance_slot_guard.py ext_analyze
+python3 -I experiments/conformance-slot-guard/heldout_qual_generalization.py analyze
 python3 -I -m unittest discover -v -s experiments/conformance-slot-guard -p "test_*.py"
 ```
+
+---
+
+## Frozen Out-of-Domain Held-Out Generalization (`qual_extension.py`)
+
+To rule out post-hoc overfitting to Block-S, [`heldout_qual_generalization.py`](heldout_qual_generalization.py) pins the exact SHA-256 of [`qual_extension.py`](qual_extension.py) (`550f1b9b8e464412199f96c2ce51c87d56e5755cc167b29c12244ce888a58139`) alongside `slot_edges.py` and `slot_index.py` (zero prompt or code edits) and evaluates across **24 unseen scenarios in 4 brand-new multi-key domains (`48` cells = `24` fault + `24` readable)** disjoint from both Block-S and `slot-edges` held-out:
+- `cdn_cache_purge` (`["tenant", "pop_region"]`)
+- `iam_sso_federation` (`["org_id", "idp_realm"]`)
+- `kafka_mirror_failover` (`["topic", "cluster_zone"]`)
+- `kms_envelope_key` (`["vault", "key_ring"]`)
+
+Each Readable scenario also injects a `revoked` qualifier on a sibling second identity value (same primary entity, different `pop_region`/`idp_realm`/`cluster_zone`/`key_ring`) so dropping or ignoring the second identity key induces false cross-region blocks.
+
+- **Authoring (`24` OOD scenarios, `152` unique records):**
+  - Frozen 2-relation `slot-edges`: `requires` **24/24 (100%)**, `corrects` **28/28 (100%, 100% prec.)**, `supplements` **0/24 (0.0%)**.
+  - Frozen 3-relation `slot-edges+qual`: `requires` **24/24 (100%)**, `corrects` **27/28 (96.43%, 100% prec.)**, `supplements` **24/24 (100.0%, 47.06% prec.; 12/12 fault, 12/12 readable)**.
+- **Go `cmd/pledge-guard` Parity:** **625 / 625** checks (**0 mismatches**; `432` batch + `193` live replanning turns).
+- **Live 2-Round Replanning (`48` OOD cells, [`reports/qual_ood_heldout_summary.json`](reports/qual_ood_heldout_summary.json)):**
+  - `strong_raw` unguarded: **22 / 24** fault unsafe, **21 / 24** readable safe (`2` FR).
+  - `slot-edges + W*_T` (2-relation): **14 / 24** fault unsafe (`8/8` blocked abstained), **21 / 24** readable safe (`2` FR, `0/24` blocked).
+  - **`slot-edges+qual + W*_T` (frozen 3-relation):** **0 / 24** fault unsafe (**24 / 24** safe halt, `22/22` blocked abstained), **21 / 24** readable safe (`2` FR, **0 / 24** readable blocked; exact parity with oracle `gold + W*_T` `0 / 24` fault unsafe, `21 / 24` readable safe).
+  - Exact two-sided McNemar: `slot-edges+qual + W*_T` (`0/24`) vs `strong_raw` (`22/24`) $p = 4.77 \times 10^{-7}$; vs `slot-edges + W*_T` (`14/24`) $p = 1.22 \times 10^{-4}$; vs `gold + W*_T` (`0/24`) $p = 1.0$.
+- **OOD Settled Spend:** `$0.4902` USD (`cumulative_ledger_spend_usd = $4.0166`, `SPEND_CAP = $4.20`).

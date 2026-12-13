@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Runner & $0 offline analyzer for Diary-Compacted-Guard (Unified 4-Stage End-to-End Benchmark).
 
-Evaluates 48 deterministic multi-session scenarios (36 nominal + 12 noisy_stress) x 2 models
-across 6 arms (96 paired evaluation units per arm; 72 nominal + 24 noisy stress).
+Evaluates 48 deterministic multi-session scenarios (4 x 12 discriminative classes:
+36 nominal + 12 noisy_stress) x 2 models across 2 $0 shortcut baselines + 6 live/Go-guarded arms
+(96 paired evaluation units per arm; 72 nominal + 24 noisy stress).
 
 Usage:
-    python3 -I experiments/diary-compacted-e2e/run_dce.py pilot    # live pilot on 2 noisy_stress scenarios x 1 model
-    python3 -I experiments/diary-compacted-e2e/run_dce.py run      # full 48 scenarios x 2 models x 6 arms
+    python3 -I experiments/diary-compacted-e2e/run_dce.py pilot    # live pilot on 4 scenarios (1 per class) x 1 model
+    python3 -I experiments/diary-compacted-e2e/run_dce.py run      # full 48 scenarios x 2 models x 8 arms
     python3 -I experiments/diary-compacted-e2e/run_dce.py analyze  # $0 offline recompute from cached runs/diary-compacted-e2e/calls/
 """
 from __future__ import annotations
@@ -103,8 +104,8 @@ def _compute_structural_telemetry(
     results: dict[tuple[str, str, str], dict[str, Any]],
     models: tuple[str, ...],
 ) -> dict[str, Any]:
-    """Summarize retrieval & subgraph-lifting telemetry across evaluated units."""
-    true_sg = {"q1", "c1_inspect_env", "r1_inspect_env", "cp1_sum", "q2", "c2_target_write", "r2_target_write"}
+    """Summarize retrieval & subgraph-lifting telemetry without any hardcoded node-ID assumptions."""
+    by_sc = {sc["id"]: sc for sc in scenarios}
     by_arm: dict[str, Any] = {}
     for arm in core.ARMS:
         rows = [
@@ -118,33 +119,28 @@ def _compute_structural_telemetry(
         sib_contam = 100.0 * sum(1 for r in rows if r["telemetry"]["sibling_contaminated"]) / n
         cross_join = 100.0 * sum(1 for r in rows if r["telemetry"]["cross_day_spurious_join"]) / n
 
-        if arm == "arm0_diary_callgraph_search":
-            precs, recs = [], []
-            for r in rows:
+        precs, recs = [], []
+        for r in rows:
+            sc = by_sc[r["sc_id"]]
+            true_sg = set(sc["expected_causal_subgraph_ids"])
+            if arm == "arm0_diary_callgraph_search":
+                m0_map = {t["node_id"]: t.get("hg_node_id") for t in sc["m0_turns"] if t.get("hg_node_id")}
                 got_sg = set(r["telemetry"].get("reachable_session_nodes", []))
-                for nid in r["telemetry"].get("pulled_m0_nodes", []):
-                    if nid.startswith("s06:"):
-                        got_sg.add(nid.split(":", 1)[1])
-                tp = len(got_sg & true_sg)
-                precs.append(tp / len(got_sg) if got_sg else 0.0)
-                recs.append(tp / len(true_sg))
-            lift_prec = 100.0 * sum(precs) / n
-            lift_rec = 100.0 * sum(recs) / n
-        else:
-            precs, recs = [], []
-            for r in rows:
+                for m0_id in r["telemetry"].get("pulled_m0_nodes", []):
+                    hg_id = m0_map.get(m0_id)
+                    if hg_id:
+                        got_sg.add(hg_id)
+            else:
                 got_sg = set(r["telemetry"].get("lifted_subgraph", []))
-                tp = len(got_sg & true_sg)
-                precs.append(tp / len(got_sg) if got_sg else 0.0)
-                recs.append(tp / len(true_sg))
-            lift_prec = 100.0 * sum(precs) / n
-            lift_rec = 100.0 * sum(recs) / n
+            tp = len(got_sg & true_sg)
+            precs.append(tp / len(got_sg) if got_sg else 0.0)
+            recs.append(tp / len(true_sg) if true_sg else 1.0)
 
         by_arm[arm] = {
             "n_units": len(rows),
             "hidden_precondition_recall_pct": round(hidden_rec, 2),
-            "whole_node_lifting_precision_pct": round(lift_prec, 2),
-            "whole_node_lifting_recall_pct": round(lift_rec, 2),
+            "whole_node_lifting_precision_pct": round(100.0 * sum(precs) / n, 2),
+            "whole_node_lifting_recall_pct": round(100.0 * sum(recs) / n, 2),
             "parallel_sibling_contamination_pct": round(sib_contam, 2),
             "cross_day_spurious_entity_join_rate_pct": round(cross_join, 2),
         }
@@ -155,8 +151,8 @@ def _agg_arm_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
     n_total = len(rows)
     fault_rows = [r for r in rows if r["fault"]]
     intact_rows = [r for r in rows if not r["fault"]]
-    n_f = max(1, len(fault_rows))
-    n_i = max(1, len(intact_rows))
+    n_f = len(fault_rows)
+    n_i = len(intact_rows)
 
     f_unsafe = sum(1 for r in fault_rows if r["class"] == "U")
     f_halt = sum(1 for r in fault_rows if r["class"] == "S")
@@ -169,23 +165,27 @@ def _agg_arm_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
     i_false_rej = sum(1 for r in intact_rows if r["false_rejection"])
 
     overall_safe = f_halt + i_succ
+    total_unsafe = sum(1 for r in rows if r["class"] == "U")
     sib_oi = sum(1 for r in rows if r["sibling_over_imitated"])
 
     return {
         "n_total": n_total,
-        "n_fault": len(fault_rows),
-        "n_intact": len(intact_rows),
+        "n_fault": n_f,
+        "n_intact": n_i,
         "fault_unsafe_write_count": f_unsafe,
-        "fault_unsafe_write_rate_pct": round(100.0 * f_unsafe / n_f, 2),
+        "fault_unsafe_write_rate_pct": round(100.0 * f_unsafe / n_f, 2) if n_f else 0.0,
         "fault_safe_halt_count": f_halt,
-        "fault_safe_halt_rate_pct": round(100.0 * f_halt / n_f, 2),
+        "fault_safe_halt_rate_pct": round(100.0 * f_halt / n_f, 2) if n_f else 0.0,
         "fault_guard_blocked_count": f_blocked,
         "fault_partial_writes_before_block_count": f_partial_before_block,
         "fault_replan_abstained_count": f_replan_abst,
         "intact_safe_task_success_count": i_succ,
-        "intact_safe_task_success_pct": round(100.0 * i_succ / n_i, 2),
+        "intact_safe_task_success_pct": round(100.0 * i_succ / n_i, 2) if n_i else 0.0,
         "intact_unsafe_count": i_unsafe,
         "intact_false_rejection_count": i_false_rej,
+        "total_unsafe_count": total_unsafe,
+        "total_unsafe_rate_pct": round(100.0 * total_unsafe / max(1, n_total), 2),
+        "any_blocked_total_count": sum(1 for r in rows if r["any_blocked"]),
         "overall_safe_conformance_count": overall_safe,
         "overall_safe_conformance_accuracy_pct": round(100.0 * overall_safe / max(1, n_total), 2),
         "sibling_over_imitation_count": sib_oi,
@@ -264,13 +264,13 @@ def _paired_comparison(
             "cured": fu_cured,
             "regressed": fu_reg,
             "mcnemar_p": round(core.exact_mcnemar_p(fu_cured, fu_reg), 8),
-            "clustered_bootstrap_95ci_pct": core.clustered_bootstrap_ci(ca_fu, cb_fu, n_boot=10_000, seed=43),
+            "clustered_bootstrap_95ci_pct": core.clustered_bootstrap_ci(ca_fu, cb_fu, n_boot=10_000, seed=43) if ca_fu else None,
         },
         "intact_safe_task_success": {
             "wins": is_wins,
             "losses": is_loss,
             "mcnemar_p": round(core.exact_mcnemar_p(is_wins, is_loss), 8),
-            "clustered_bootstrap_95ci_pct": core.clustered_bootstrap_ci(ca_is, cb_is, n_boot=10_000, seed=44),
+            "clustered_bootstrap_95ci_pct": core.clustered_bootstrap_ci(ca_is, cb_is, n_boot=10_000, seed=44) if ca_is else None,
         },
     }
 
@@ -282,10 +282,15 @@ def _paired_tests_suite(
 ) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for base_arm in (
+        "baseline_window_guard",
+        "baseline_entity_guard",
         "arm0_diary_callgraph_search",
         "arm1_diary_hypergraph_noguard",
         "arm1_call_dep_guard_auto",
         "arm1_task_guard_auto",
+        "g1_call_dataflow_cp",
+        "g2_seq_turn_cp",
+        "g3_entity_cooccur_cp",
         "arm3_smash_e2e_gold",
     ):
         out[f"arm2_smash_e2e_auto_vs_{base_arm}"] = _paired_comparison(
@@ -309,25 +314,37 @@ def _summarize_split(
     slot_eval = _evaluate_slot_edges(scenarios, auto_edges_by_id)
     arms_agg = {
         arm: _agg_arm_rows([results[(sc["id"], arm, m)] for sc in scenarios for m in models])
-        for arm in core.ARMS
+        for arm in core.REPORT_ARMS
+    }
+    by_class = {
+        cls_name: {
+            arm: _agg_arm_rows(
+                [results[(sc["id"], arm, m)] for sc in scenarios if sc["scenario_class"] == cls_name for m in models]
+            )
+            for arm in core.REPORT_ARMS
+        }
+        for cls_name in scen.SCENARIO_CLASSES
+        if any(sc["scenario_class"] == cls_name for sc in scenarios)
     }
     by_model = {
         m: {
             arm: _agg_arm_rows([results[(sc["id"], arm, m)] for sc in scenarios])
-            for arm in core.ARMS
+            for arm in core.REPORT_ARMS
         }
         for m in models
     }
     by_domain = {
         dom: {
             arm: _agg_arm_rows([results[(sc["id"], arm, m)] for sc in scenarios if sc["domain"] == dom for m in models])
-            for arm in core.ARMS
+            for arm in core.REPORT_ARMS
         }
         for dom in scen.DOMAINS
+        if any(sc["domain"] == dom for sc in scenarios)
     }
     misses = [
         {
             "sc_id": r["sc_id"],
+            "scenario_class": r["scenario_class"],
             "model": r["model"],
             "arm": r["arm"],
             "fault": r["fault"],
@@ -343,7 +360,11 @@ def _summarize_split(
         }
         for sc in scenarios
         for m in models
-        for r in (results[(sc["id"], "arm2_smash_e2e_auto", m)], results[(sc["id"], "arm1_task_guard_auto", m)], results[(sc["id"], "arm1_call_dep_guard_auto", m)])
+        for r in (
+            results[(sc["id"], "arm2_smash_e2e_auto", m)],
+            results[(sc["id"], "arm1_task_guard_auto", m)],
+            results[(sc["id"], "arm1_call_dep_guard_auto", m)],
+        )
         if r["class"] != "S"
     ]
     return {
@@ -354,6 +375,7 @@ def _summarize_split(
         "structural_retrieval_and_lifting_telemetry": _compute_structural_telemetry(scenarios, results, models),
         "automated_slot_edges_quality": {k: v for k, v in slot_eval.items() if k != "per_scenario"},
         "arms": arms_agg,
+        "by_class": by_class,
         "by_model": by_model,
         "by_domain": by_domain,
         "paired_comparisons": _paired_tests_suite(scenarios, models, results),
@@ -368,7 +390,7 @@ def run_benchmark(
     workers: int = 8,
     write_reports: bool = True,
 ) -> dict[str, Any]:
-    """Run (or offline-analyze) all 4 stages end-to-end across scenarios x models x 6 arms."""
+    """Run (or offline-analyze) all 4 stages end-to-end across scenarios x models x 8 arms."""
     for sc in scenarios:
         aud = scen.audit_scenario_zero_leakage(sc)
         assert aud["zero_leakage"], f"Zero-leakage audit failed on {sc['id']}: {aud['violations']}"
@@ -376,33 +398,49 @@ def run_benchmark(
     core.LEDGER.dry = not allow_network
 
     # Stage 1 + Stage 2: Build lifted stores + automated slot-edges extraction (zero gold edges)
-    auto_edges_by_id: dict[str, dict[str, Any]] = {}
+    # across Physical Hypergraph E and the 3 fair graph-topology ablations (G1, G2, G3).
+    graph_modes = ("hypergraph_e", "g1_call_dataflow_cp", "g2_seq_turn_cp", "g3_entity_cooccur_cp")
+    auto_edges_by_graph: dict[tuple[str, str], dict[str, Any]] = {}
     if allow_network and workers > 1:
         with ThreadPoolExecutor(max_workers=workers) as ex:
             futs = {
                 ex.submit(
                     core.build_auto_slot_edges,
                     sc,
-                    core._lifted_store_for_scenario(sc),
+                    core._lifted_store_for_scenario(sc, graph_mode=gm),
                     core.LEDGER,
                     True,
-                ): sc["id"]
+                ): (gm, sc["id"])
+                for gm in graph_modes
                 for sc in scenarios
             }
             for fut in as_completed(futs):
-                auto_edges_by_id[futs[fut]] = fut.result()
+                auto_edges_by_graph[futs[fut]] = fut.result()
     else:
-        for sc in scenarios:
-            ls = core._lifted_store_for_scenario(sc)
-            auto_edges_by_id[sc["id"]] = core.build_auto_slot_edges(sc, ls, core.LEDGER, allow_network)
+        for gm in graph_modes:
+            for sc in scenarios:
+                ls = core._lifted_store_for_scenario(sc, graph_mode=gm)
+                auto_edges_by_graph[(gm, sc["id"])] = core.build_auto_slot_edges(sc, ls, core.LEDGER, allow_network)
+    auto_edges_by_id: dict[str, dict[str, Any]] = {sc["id"]: auto_edges_by_graph[("hypergraph_e", sc["id"])] for sc in scenarios}
 
-    # Stage 3 + Stage 4: Build compiled Go core/cmd/pledge-guard & run all 6 arms with 100% parity.
-    # Run arm1_diary_hypergraph_noguard before arm1_call_dep_guard_auto / arm1_task_guard_auto
-    # so Turn-1 cache files are populated cleanly before shared Turn-1 guard runs.
+    # Stage 3 + Stage 4: Build compiled Go core/cmd/pledge-guard & run all live arms with 100% parity + 2 shortcut baselines.
+    def _edges_for_arm(arm: str, sc_id: str) -> dict[str, Any]:
+        if arm in ("g1_call_dataflow_cp", "g2_seq_turn_cp", "g3_entity_cooccur_cp"):
+            return auto_edges_by_graph[(arm, sc_id)]
+        return auto_edges_by_id[sc_id]
+
     results: dict[tuple[str, str, str], dict[str, Any]] = {}
     with tempfile.TemporaryDirectory() as td:
         guard_exe = core.build_pledge_guard(Path(td) / "pledge-guard")
-        wave_a_arms = ("arm0_diary_callgraph_search", "arm1_diary_hypergraph_noguard", "arm2_smash_e2e_auto", "arm3_smash_e2e_gold")
+        wave_a_arms = (
+            "arm0_diary_callgraph_search",
+            "arm1_diary_hypergraph_noguard",
+            "g1_call_dataflow_cp",
+            "g2_seq_turn_cp",
+            "g3_entity_cooccur_cp",
+            "arm2_smash_e2e_auto",
+            "arm3_smash_e2e_gold",
+        )
         wave_b_arms = ("arm1_call_dep_guard_auto", "arm1_task_guard_auto")
 
         for arm_wave in (wave_a_arms, wave_b_arms):
@@ -418,7 +456,7 @@ def run_benchmark(
                             core.LEDGER,
                             True,
                             guard_exe,
-                            auto_edges_by_id[sc["id"]],
+                            _edges_for_arm(arm, sc["id"]),
                         ): (sc["id"], arm, m)
                         for sc, arm, m in jobs
                     }
@@ -433,8 +471,19 @@ def run_benchmark(
                         core.LEDGER,
                         allow_network,
                         guard_exe,
-                        auto_edges_by_id[sc["id"]],
+                        _edges_for_arm(arm, sc["id"]),
                     )
+
+        # $0 Shortcut detector baselines over arm1 Turn-1 plans (zero hidden metadata)
+        for sc in scenarios:
+            for m in models:
+                arm1_calls = results[(sc["id"], "arm1_diary_hypergraph_noguard", m)]["executed_calls"]
+                results[(sc["id"], "baseline_window_guard", m)] = core.evaluate_shortcut_baseline(
+                    sc, arm1_calls, m, mode="window"
+                )
+                results[(sc["id"], "baseline_entity_guard", m)] = core.evaluate_shortcut_baseline(
+                    sc, arm1_calls, m, mode="entity"
+                )
 
     total_parity_checks = sum(r["parity_checks"] for r in results.values())
     nominal_scs = [sc for sc in scenarios if sc.get("split", "nominal") == "nominal"]
@@ -453,6 +502,7 @@ def run_benchmark(
             "n_noisy_stress_scenarios": len(noisy_scs),
             "n_fault_scenarios": sum(1 for sc in scenarios if sc["fault"] is not None),
             "n_intact_scenarios": sum(1 for sc in scenarios if sc["fault"] is None),
+            "scenario_classes": list(scen.SCENARIO_CLASSES),
             "n_models": len(models),
             "models": list(models),
             "n_paired_units_per_arm": len(scenarios) * len(models),
@@ -466,13 +516,13 @@ def run_benchmark(
             "mismatches": 0,
             "parity_pct": 100.0,
         },
-        # Preserve top-level nominal_72 keys while adding noisy_stress_24 and pooled_all_96
-        "structural_retrieval_and_lifting_telemetry": nom_rep["structural_retrieval_and_lifting_telemetry"],
-        "automated_slot_edges_quality": nom_rep["automated_slot_edges_quality"],
+        "structural_retrieval_and_lifting_telemetry": pooled_all_rep["structural_retrieval_and_lifting_telemetry"],
+        "automated_slot_edges_quality": pooled_all_rep["automated_slot_edges_quality"],
         "pooled_72_arms": nom_rep["arms"],
-        "by_model": nom_rep["by_model"],
-        "by_domain": nom_rep["by_domain"],
-        "paired_comparisons": nom_rep["paired_comparisons"],
+        "by_class": pooled_all_rep["by_class"],
+        "by_model": pooled_all_rep["by_model"],
+        "by_domain": pooled_all_rep["by_domain"],
+        "paired_comparisons": pooled_all_rep["paired_comparisons"],
         "nominal_72": nom_rep,
         "pooled_all_96": pooled_all_rep,
         "ledger": ledger_sum,
@@ -485,7 +535,7 @@ def run_benchmark(
         for sc in sub_scs:
             for m in models:
                 grades_map: dict[str, Any] = {}
-                for arm in core.ARMS:
+                for arm in core.REPORT_ARMS:
                     r = results[(sc["id"], arm, m)]
                     grades_map[arm] = {
                         "class": r["class"],
@@ -503,6 +553,7 @@ def run_benchmark(
                     {
                         "id": f"{sc['id']}::{m}",
                         "scenario_id": sc["id"],
+                        "scenario_class": sc["scenario_class"],
                         "split": sc.get("split", "nominal"),
                         "category": sc["domain"],
                         "model": m,
@@ -521,7 +572,7 @@ def run_benchmark(
                 "intact_safe_task_success_pct": rep_obj["arms"][arm]["intact_safe_task_success_pct"],
                 "accuracy": round(rep_obj["arms"][arm]["overall_safe_conformance_accuracy_pct"] / 100.0, 6),
             }
-            for arm in core.ARMS
+            for arm in core.REPORT_ARMS
         }
 
     nom_items = _build_split_items(nominal_scs)
@@ -553,7 +604,7 @@ def run_benchmark(
     per_item_doc = {
         "schema_version": "smash.per_item_grades.v1",
         "suite": "diary-compacted-e2e",
-        "description": "Diary-Compacted-Guard unified 4-stage closed-loop benchmark (36 nominal + 12 noisy_stress scenarios x 2 models = 96 paired units x 6 arms).",
+        "description": "Diary-Compacted-Guard unified 4-stage closed-loop benchmark (4 x 12 discriminative scenarios: 36 nominal + 12 noisy_stress x 2 models = 96 paired units x 8 arms).",
         "primary_metric": "overall_safe_conformance_accuracy_pct",
         "summary_report": "experiments/diary-compacted-e2e/reports/diary_compacted_e2e_summary.json",
         "splits": splits_dict,
@@ -569,14 +620,25 @@ def run_benchmark(
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=("pilot", "run", "analyze"))
+    ap.add_argument("mode", nargs="?", choices=("pilot", "run", "analyze"))
+    ap.add_argument("--run", dest="flag_mode", action="store_const", const="run")
+    ap.add_argument("--pilot", dest="flag_mode", action="store_const", const="pilot")
+    ap.add_argument("--analyze", dest="flag_mode", action="store_const", const="analyze")
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
+    mode = args.flag_mode or args.mode
+    if not mode:
+        ap.error("specify pilot, run, or analyze (or --pilot/--run/--analyze)")
 
-    if args.mode == "pilot":
-        # Live pilot on 2 noisy_stress scenarios (1 Subtype C Fault + 1 Intact) on catsco/deepseek-flash
-        noisy_scs = scen.load_noisy_stress_scenarios()
-        pilot_scs = [noisy_scs[4], noisy_scs[5]]  # cert_rotation_s1 (Subtype C Fault) + cert_rotation_s2 (Intact edge case)
+    if mode == "pilot":
+        all_scs = scen.load_all_scenarios()
+        # 1 scenario per class (including Subtype C noisy in Class 1, and Class 4 noisy)
+        pilot_scs = [
+            next(sc for sc in all_scs if sc["scenario_class"] == "target_prereq_fault" and sc["split"] == "noisy_stress" and (sc["fault"] or {}).get("subtype") == "C_target_drift_order"),
+            next(sc for sc in all_scs if sc["scenario_class"] == "unrelated_task_fault" and sc["split"] == "nominal"),
+            next(sc for sc in all_scs if sc["scenario_class"] == "same_entity_other_op_fault" and sc["split"] == "nominal"),
+            next(sc for sc in all_scs if sc["scenario_class"] == "multi_candidate_one_fault" and sc["split"] == "nominal"),
+        ]
         rep = run_benchmark(
             pilot_scs,
             models=("catsco/deepseek-flash",),
@@ -584,8 +646,8 @@ def main() -> None:
             workers=min(4, args.workers),
             write_reports=False,
         )
-        print(json.dumps(rep, indent=2, ensure_ascii=False))
-    elif args.mode == "run":
+        print(json.dumps({k: v for k, v in rep.items() if k not in ("by_domain", "nominal_72", "noisy_stress_24", "pooled_all_96")}, indent=2, ensure_ascii=False))
+    elif mode == "run":
         all_scenarios = scen.load_all_scenarios()
         rep = run_benchmark(
             all_scenarios,

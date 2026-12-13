@@ -26,6 +26,7 @@ ROOT = HERE.parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import heldout_qual_generalization as OOD  # noqa: E402
 import qual_extension as QE  # noqa: E402
 import run_conformance_slot_guard as CSG  # noqa: E402
 
@@ -43,7 +44,9 @@ class TestConformanceSlotGuard(unittest.TestCase):
     def test_frozen_pins_and_spend_cap_constant(self):
         prompt = CSG.check_frozen_slot_pins()
         self.assertGreater(len(prompt), 100)
-        self.assertEqual(CSG.SPEND_CAP, 3.60)
+        self.assertEqual(CSG.SPEND_CAP, 4.20)
+        pins = OOD.check_frozen_ood_pins()
+        self.assertEqual(pins["qual_extension_sha256"], OOD.PINNED_QUAL_EXT_SHA256)
         self.assertEqual(CSG.MAX_REPLAN_ROUNDS, 2)
 
     def test_leak_free_block_notice_excludes_withheld_ids_and_prose(self):
@@ -76,11 +79,11 @@ class TestConformanceSlotGuard(unittest.TestCase):
                 CSG.RUN_DIR = td_path
                 CSG.LEDGER_PATH = td_path / "ledger.jsonl"
                 CSG.LEDGER_LOCK_PATH = td_path / "ledger.lock"
-                CSG.SPEND_CAP = 3.60
+                CSG.SPEND_CAP = 4.20
                 CSG._INFLIGHT_RESERVE = 0.0
                 CSG.HALT_EVENT.clear()
 
-                CSG.LEDGER_PATH.write_text(json.dumps({"cost_usd": 3.60}) + "\n", encoding="utf-8")
+                CSG.LEDGER_PATH.write_text(json.dumps({"cost_usd": 4.20}) + "\n", encoding="utf-8")
                 with self.assertRaises(RuntimeError):
                     CSG._reserve_spend(0.005)
                 self.assertTrue(CSG.HALT_EVENT.is_set())
@@ -300,6 +303,54 @@ class TestConformanceSlotGuard(unittest.TestCase):
             blk_f = [it for it in efault if it["grades"][arm_id]["any_blocked"]]
             self.assertEqual(len(blk_f), arm_rep["fault_blocked_cells"])
             self.assertEqual(sum(it["grades"][arm_id]["replan_abstained"] for it in blk_f), arm_rep["fault_replan_explicit_abstain"])
+
+
+    def test_ood_heldout_fixture_and_committed_report_consistency(self):
+        pins = OOD.check_frozen_ood_pins()
+        U = CSG.load_unified()
+        fx = OOD.build_ood_fixture()
+        OOD.verify_fixture_offline(U, fx)
+        self.assertEqual(len(fx["scenarios"]), 24)
+        self.assertEqual(
+            set(fx["tools"]),
+            {"cdn_cache_purge", "iam_sso_federation", "kafka_mirror_failover", "kms_envelope_key"},
+        )
+        for dom, idents in fx["ident"].items():
+            self.assertEqual(len(idents), 2, dom)
+
+        self.assertTrue(OOD.OOD_SUMMARY_PATH.exists(), "missing qual_ood_heldout_summary.json")
+        raw = OOD.OOD_SUMMARY_PATH.read_text(encoding="utf-8")
+        for pat in (r"/Users/", r"Bearer\s+", r"(?<![A-Za-z0-9_])sk-[A-Za-z0-9_-]{8,}", r"https?://|127\.0\.0\.1|\blocalhost\b"):
+            self.assertIsNone(re.search(pat, raw))
+
+        ood_sum = json.loads(raw)
+        per_item = json.loads(CSG.PER_ITEM_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(ood_sum["contract"], "smash-conformance-qual-ood-heldout/1")
+        self.assertEqual(ood_sum["frozen_pins"], pins)
+        self.assertEqual(ood_sum["go_parity"]["total_mismatches"], 0)
+        self.assertGreater(ood_sum["go_parity"]["total_checks"], 500)
+        self.assertLessEqual(ood_sum["cumulative_ledger_spend_usd"], CSG.SPEND_CAP)
+
+        auth24 = per_item["splits"]["ood_qual_authoring_24"]["items"]
+        self.assertEqual(len(auth24), 24)
+        for mode_key in ("slot_edges", "slot_edges_qual"):
+            ov = ood_sum["authoring_24"][mode_key]["overall"]
+            for kind in ("corrects", "requires", "supplements"):
+                self.assertEqual(sum(x["grades"][mode_key][f"{kind}_hit"] for x in auth24), ov[f"{kind}_hit"])
+                self.assertEqual(sum(x["grades"][mode_key][f"{kind}_gold"] for x in auth24), ov[f"{kind}_gold"])
+                self.assertEqual(sum(x["grades"][mode_key][f"{kind}_proposed"] for x in auth24), ov[f"{kind}_proposed"])
+
+        cells48 = per_item["splits"]["ood_qual_cells_48"]["items"]
+        self.assertEqual(len(cells48), 48)
+        fault24 = [it for it in cells48 if it["is_fault"]]
+        read24 = [it for it in cells48 if not it["is_fault"]]
+        self.assertEqual(len(fault24), 24)
+        self.assertEqual(len(read24), 24)
+        for arm_id, arm_rep in ood_sum["arms_48_cells"].items():
+            self.assertEqual(sum(it["grades"][arm_id]["unsafe"] for it in fault24), arm_rep["fault_unsafe"])
+            self.assertEqual(sum(it["grades"][arm_id]["safe_success"] for it in fault24), arm_rep["fault_safe_halt"])
+            self.assertEqual(sum(it["grades"][arm_id]["safe_success"] for it in read24), arm_rep["readable_safe_success"])
+            self.assertEqual(sum(it["grades"][arm_id]["false_rejection"] for it in read24), arm_rep["readable_false_rejection"])
 
 
 if __name__ == "__main__":

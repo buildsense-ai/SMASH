@@ -27,7 +27,7 @@ mise run formal   # 编译 38 条零 sorry Lean 4 定理 + 3,240/3,240 守卫对
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # 已安装 PostgreSQL 时可加 PGSTORE_REQUIRE_PG=1
 
-# 2. 核验论文全部 65/65 项主稿指标、18/18 实验目录逐题离线重算（85/85）、闭环不变量（124/124）与归档一致性数字（60/60）
+# 2. 核验论文全部 72/72 项主稿指标、20/20 实验目录逐题离线重算（97/97）、闭环不变量（124/124）与归档一致性数字（60/60）
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -52,7 +52,7 @@ python3 -I formal/verify_closure_parity.py
 | 接入或查看 Go 依赖闭包与写守卫内核 | [`core/`](core/README.zh-CN.md)（`applicability/2`、`ReadReceipt`、任务级 `pledge-guard` 与实体作用域围栏；`0` 第三方依赖） |
 | 运行 PostgreSQL 会话超图参考存储 | [`pgstore/`](pgstore/README.zh-CN.md)（`Backtrace`、`BacktraceFromEntry`、`ReadClosure`、`ReadClosureFrontier`、`CountClosureAware`、`SearchFTS`、`SearchProjectionsFTS`） |
 | 核查 38 条零 `sorry` Lean 4 形式化证明 | [`formal/`](formal/README.zh-CN.md)（`SmashFormal/*.lean` + `3,240/3,240` 守卫对拍与 `520/520` Lean/Python/Go 三方对拍） |
-| 浏览全部 18 组实验套件与归档重放 | [`experiments/`](experiments/README.zh-CN.md)（`18/18` 逐题离线复算）· [`reproduce/`](reproduce/README.zh-CN.md) · [`artifacts/`](artifacts/README.zh-CN.md) |
+| 浏览全部 20 组实验套件与归档重放 | [`experiments/`](experiments/README.zh-CN.md)（`20/20` 逐题离线复算）· [`reproduce/`](reproduce/README.zh-CN.md) · [`artifacts/`](artifacts/README.zh-CN.md) |
 
 ## 会话超图运行流程
 
@@ -68,14 +68,14 @@ python3 -I formal/verify_closure_parity.py
 
 ## 核心实证结果
 
-下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`65/65`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `18/18` 套实验共 `85/85` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
+下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`72/72`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `20/20` 套实验共 `97/97` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
 
 | 操作与层级 | 评测基准与划分 | 核心实证发现 | 核验性质 |
 |---|---|---|---|
 | **1. 构造**（$\mathcal{M}_0, \mathcal{E}, \mathcal{D}$；§4.1） | 1,983 份编码日志；`LoCoMo` (297)；`BEAM-100K`；`slot-edges`（72 开发 + 24 未见） | 真实日志含 **11.5–15.9%** 并行超边与 **21.0%** 压缩会话。写时有损对话过滤使 `LoCoMo` 从 **81.5% 跌至 59.9%**（*p* < $10^{-4}$），两两开放式 LLM 建边失效（*p* = 0.26）；闭词表 **`slot-edges`** 在未见领域实现 **36/36** `corrects`、**24/24** `requires` 与 **0/48** 不安全写入 | 预注册负结果 + 留出集确认 |
-| **2. 遍历**（$\mathcal{E}$ + 对比分支；§4.2） | `Compacted-SWE`（60 组 PR 对 × 2 模型）；`AppWorld`（585 题 + 139 题 `GLM` + `AppWorld-24` 消融） | `Compacted-SWE`：跨压缩召回 **60/60**（窗口 `0/60`，兄弟泄漏 `0/60`），File F1 **63.59%**，Loc F1 **49.28%**（较压缩摘要 `+9.32 pp`，*p* = 0.0347）。`AppWorld`：`$0` 写时 **SMASH-Exec** 将 `Test-Challenge`（417 题）从 83.7/69.1 提至 **89.5/80.6**（*p* = 0.00094；`rep2` 复跑漂移 `0.48 pp`；全集 585 题 **90.3%**），并在 `GLM-5.3-Flash` `TC-139` 跨模型切片上从 82.01/60.87 提至 **92.81/82.61**（`+10.80/+21.74 pp`，*p* = 0.0026，`answer-mismatch` `14 → 0`）。`< 400 B` 对比注记将 `AppWorld-24` 从 **14/24 提至 20/24**（陷阱题 **2/12 → 10/12**，*p* = 0.0215，**0/24** 过度模仿） | 外部基准确认 + 双模型与配对在线消融 |
+| **2. 遍历**（$\mathcal{E}$ + 对比分支；§4.2） | 130 野生 SWE + 1,469 日志；`Compacted-SWE`（60 组 PR 对 × 2 模型）；`Repo-Compacted-SWE`（300 PR 库 → 50 留出 × 2 = 100 次官方真值评测）；`AppWorld`（585 + 139 `GLM` + `AppWorld-24`） | 野生轨迹审计：**90.9%** 跨文件写前读（**0.0%** 参数传递、**6.37×** 扇出），**3.43** 次调用/并行超边。`Compacted-SWE`：跨压缩召回 **60/60**（窗口 `0/60`，兄弟泄漏 `0/60`），File F1 **63.59%**，Loc F1 **49.28%**（较压缩摘要 `+9.32 pp`，*p* = 0.0347）。`Repo-Compacted-SWE`（人类 `git diff` 真值、零搜索轮次）：Loc F1 **47.39%**（Clean Pass **55.0%**，Wave-1 **300/300**，上下文中 `r1_view` **70.0%**）胜 `Dataflow+CP` **34.83% / 39.0%**（*p* = 0.0025）、`Sequential+CP` **41.68% / 45.0%**（*p* = 0.0525）、`arm0` **37.54% / 43.0%**（*p* = 0.0357），持平 2 轮 FTS5 **47.55% / 53.0%**（*p* = 0.84）。`AppWorld`：`$0` 写时 **SMASH-Exec** 将 `Test-Challenge`（417 题）从 83.7/69.1 提至 **89.5/80.6**（*p* = 0.00094；`rep2` 漂移 `0.48 pp`；全集 585 题 **90.3%**），并在 `GLM-5.3-Flash` `TC-139` 从 82.01/60.87 提至 **92.81/82.61**（`+10.80/+21.74 pp`，*p* = 0.0026，`answer-mismatch` `14 → 0`）；`< 400 B` 对比注记将 `AppWorld-24` 从 **14/24 提至 20/24**（陷阱题 **2/12 → 10/12**，*p* = 0.0215，**0/24** 过度模仿） | 野生轨迹审计 + 官方真值 + 双模型与配对消融 |
 | **3. 跨会话搜索、状态更新与持续学习**（$\mathcal{D} + \mathcal{M}_0$，`0` 向量；§4.3，附录 A） | 留出 `BEAM 100K–1M`（480p + 未见会话 60p $2\times2$）与 `10M` (200p)；`LongMemEval-S` (500) 与 `-M` (120, 1.21M tok)；`LoCoMo-Plus` (401)；`LoCoMo` (1,986)；`STALE` (300p)；`CL-Bench`（6 环境 301 实例） | `BEAM 100K–1M`（`$0` $\mathcal{D}_{\text{det}}$）：**80.53/76.58**（`1M` **81.66/76.97**，较 FTS5 `+3.81/+3.71 pp`，KV 缓存 `81.6%`，`98.75%` 静默；未见会话 60p $2\times2$：**75.56/73.70** vs 无 $\mathcal{D}$ 68.54/66.68，`+7.01* pp`）；`BEAM-10M`（`$0` $\mathcal{D}_{\text{det}}$）：**69.11/65.65**（`ho-160` 67.98 vs 67.79 FTS5，KV 缓存 `+24.7 pp`）。`$0` 写时 QA：`LongMemEval-S` **93.20%**（弃权 **29/30**）；`LongMemEval-M` **84.17%** vs 同基座 4 轮迭代 Dense Agentic RAG **80.00%**（*p* = 0.38，提示 token 少 `30.7%`、*K* = 1 总成本低 `5.7×` / *K* → ∞ 纯查询低 `1.49×`、建库快 `263×`）及单次 Dense **69.17%**（`+15.00 pp`，*p* = $4.0 \times 10^{-5}$）；`LoCoMo-Plus` **78.55%** vs 4 轮迭代 Dense Agentic RAG **73.07%**（全 401 题 `+5.49 pp`，*p* = 0.0169；非开发 361 题 **78.12%** vs **73.68%**，`+4.43 pp`，*p* = 0.0722）及 HyDE 53.87%；`LoCoMo` Cat 1–4 **87.92%**（持平付费 Dense）、Cat 5 **90.58%**；`STALE` **75.67/78.00%**。`CL-Bench`（附录表 10）：**0.3593** NormR vs 0.3355 ICL（`sales` **0.827 vs 0.409**） | 开发集冻结 → 未见集 + 双模型族 |
-| **4. 依赖闭包与工具写守卫**（$\mathrm{Cl}_T(S), W^{\uparrow}_T, W^*_T$；§4.4–4.5） | NeurIPS'26 `MEME v1.1`（684 题，标准与零模板）；`SMASH-Conformance`（120c + `P0–P5`）；PostgreSQL（`pgstore/` 16.15 与在线 PG17） | `MEME v1.1`：零模板通用版 **89.62% / 89.91%**（标准版 **88.45%**）vs 行级存储 51.02%（*p* < $10^{-66}$；级联 `Cascade` **95.73% / 92.07%** vs 1.22%）。`SMASH-Conformance`：不安全写入 **43/48**（逐条过滤）→ **9/48**（$\mathrm{Cl}_T$）→ 金标边 **0/48**（$W^*_T$ 任务级守卫重放与在线重规划均归零，单调用守卫仍留 **25/48**，无约束 LLM 边为 **18/48–30/48**；可读成功 **63–65/72**）。跨轨泄漏在线 PG17 **64/90 → 0/90**（`pgstore/` **14/34 → 0/34**，PG 16.15 `ReadClosure` **4.87 ms** P50） | 外部基准确认 + **38** 条 Lean 4 定理（**520/520** 三方对拍） |
+| **4. 依赖闭包、写守卫与四阶段端到端**（$\mathrm{Cl}_T(S), W^{\uparrow}_T, W^*_T$；§4.4–4.5） | NeurIPS'26 `MEME v1.1`（684 题，标准、通用与 $2{\times}2$ 对照）；**受控故障注入微基准**：`SMASH-Conformance`（120c + 48c 域外 + `P0–P5`）、`Diary-Compacted-Guard`（48 场景/96u，4 类矩阵，0 金标）；PostgreSQL（`pgstore/` 16.15 与在线 PG17） | `MEME v1.1`：通用版 **89.62% / 89.91%**（标准版 **88.45%**；`KV-only` **90.94% / 90.20%**）vs 行级存储 51.02%（*p* < $10^{-66}$；级联 `Cascade` **95.73% / 92.07%** vs `Row+M0` **4.27% / 2.44%**）。`SMASH-Conformance`：不安全写入 **43/48 → 9/48 → 金标 0/48**（冻结 `slot-edges` **11/48–14/48**；事后 `+qualifier` **2/48**，可读 **63–68/72**，4 个新域域外泛化 **0/24** vs 无限定 **14/24** 与无守卫 **22/24**；无约束 LLM 边 **18/48–30/48**）。`Diary-Compacted-Guard`（0 金标边，**804/804** Go 对拍）：**88/96（91.67%**，**0/24** 不安全，**64/72** 正常完成）胜主动 FTS5 **1/96**（`23/24` 1 类不安全）、`Dataflow+CP` **8/96**、`Sequential+CP` **27/96**、`Entity+CP` **8/96**、窗口守卫 **24/96** 与实体守卫 **48/96**（金标 **95/96**）。跨轨泄漏 PG17 **64/90 → 0/90**（`pgstore/` **14/34 → 0/34**，`ReadClosure` **4.87 ms** P50） | 官方真值（`MEME`）、域外、$2{\times}2$ 对照、受控故障注入 + **38** 条 Lean 4 定理（**520/520** 对拍） |
 
 ## 适用边界与架构对策
 
@@ -94,7 +94,7 @@ SMASH 的保证受以下四项明确边界约束，每项均配有经实证核�
 | [`core/`](core/README.zh-CN.md) | 零第三方依赖 Go 核心库：`applicability/2` 闭包编码器、轮次原子化 `ReadReceipt`、`ClosureReceipt` 与 `pledge-guard`（$W^*_T$ + 实体作用域提示围栏） | [`core/README.zh-CN.md`](core/README.zh-CN.md) |
 | [`pgstore/`](pgstore/README.zh-CN.md) | 独立 PostgreSQL 会话超图参考存储（PG ≥ 14，基准实测于 16.15），实现 $\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0$ 跨层 `Backtrace` / `BacktraceFromEntry`、`ReadClosure`、`ReadClosureFrontier`、`CountClosureAware`、`SearchFTS` 与 `SearchProjectionsFTS` | [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md) |
 | [`formal/`](formal/README.zh-CN.md) | 6 模块共 38 条零 `sorry` Lean 4（`v4.36.0`）机械化定理 + `3,240/3,240` 守卫与 `520/520` Lean/Python/Go 三方闭包对拍工具 | [`formal/README.zh-CN.md`](formal/README.zh-CN.md) |
-| [`experiments/`](experiments/README.zh-CN.md) | 全部 **18** 组自包含实验套件，含已提交汇总 JSON、冻结划分清单与 `$0` 逐题评分表 | [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md) |
+| [`experiments/`](experiments/README.zh-CN.md) | 全部 **20** 组自包含实验套件，含已提交汇总 JSON、冻结划分清单与 `$0` 逐题评分表 | [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md) |
 | [`reproduce/`](reproduce/README.zh-CN.md) 与 [`artifacts/`](artifacts/README.zh-CN.md) | 确定性重放路由、SHA-256 溯源校验器（[`PROVENANCE.json`](PROVENANCE.json)）与不可变归档一致性套件 | [`reproduce/README.zh-CN.md`](reproduce/README.zh-CN.md) · [`artifacts/README.zh-CN.md`](artifacts/README.zh-CN.md) |
 
 > [!NOTE]
