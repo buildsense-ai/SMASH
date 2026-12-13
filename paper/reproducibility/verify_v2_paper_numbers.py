@@ -740,7 +740,7 @@ def main() -> int:
         and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['icl']['normalized_reward_mean']:.4f}", 4, [en_tab_cl], [zh_tab_cl])
         and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['icl']['normalized_gain_mean']:.4f}", 2)
         and exact_en_zh_sites(en_clean, zh_clean, "10.89", 3, [en_tab_cl], [zh_tab_cl])
-        and exact_en_zh_sites(en_clean, zh_clean, "17.73", 2, [en_tab_cl], [zh_tab_cl])
+        and exact_en_zh_sites(en_clean, zh_clean, "17.73", 4, [en_tab_qa, en_tab_cl], [zh_tab_qa, zh_tab_cl])
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["cl_bench_summary.json", "0.1960"]
