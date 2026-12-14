@@ -1043,6 +1043,7 @@ def main() -> int:
         and all(tok in en_tex and tok in zh_tex for tok in ["MEME v1.1", "88.45", "48.83", "50.73", "92.07", "94.51", "94.17", "91.67"])
         and "row-level store over identical extracted records" in en_abs_raw
         and "共享同一抽取记录的行级状态库" in zh_abs_raw
+        and exact_en_zh_sites(en_clean, zh_clean, f"{meme_ds['row_level_store']['overall_filtered_acc'] * 100:.2f}", 4, [en_abs_raw, en_tab_enforce], [zh_abs_raw, zh_tab_enforce])
         and exact_en_zh_sites(en_clean, zh_clean, f"{meme_ds['smash_d_closure']['overall_filtered_acc'] * 100:.2f}", 10, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce]),
     )
 
@@ -1060,7 +1061,7 @@ def main() -> int:
         and v.close(st_glm["smash_d_spine_watchdog"]["overall_acc"], 0.78, 1e-4)
         and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['smash_d_spine_watchdog']['overall_acc'] * 100:.2f}", 6, [en_abs_raw, en_tab_claims, en_tab_qa], [zh_abs_raw, zh_tab_claims, zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, f"{st_glm['smash_d_spine_watchdog']['overall_acc'] * 100:.2f}", 5, [en_tab_claims, en_tab_qa], [zh_tab_claims, zh_tab_qa])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 2, [en_tab_qa], [zh_tab_qa])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 3, [en_abs_raw, en_tab_qa], [zh_abs_raw, zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, f"{st_glm['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 2)
         and all(tok in en_tex and tok in zh_tex for tok in ["experiments/external-invalidation/"]),
     )
