@@ -193,6 +193,13 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
             ("zh_first_plus5.71_repo_swe", self.en_tex, self.zh_tex.replace("+5.71", "+99.99", 1)),
             ("en_first_0.0025_repo_swe", self.en_tex.replace("0.0025", "0.9999", 1), self.zh_tex),
             ("zh_first_0.0025_repo_swe", self.en_tex, self.zh_tex.replace("0.0025", "0.9999", 1)),
+            # LME-M 4r/16k cap-matched control & 6r/24k telemetry mutations
+            ("en_first_85.83_lme_m4_ds", self.en_tex.replace("85.83", "99.99", 1), self.zh_tex),
+            ("zh_first_85.83_lme_m4_ds", self.en_tex, self.zh_tex.replace("85.83", "99.99", 1)),
+            ("en_first_103_120_lme_m4_ds", self.en_tex.replace("103/120", "119/120", 1), self.zh_tex),
+            ("zh_first_99_120_lme_m4_glm", self.en_tex, self.zh_tex.replace("99/120", "88/120", 1)),
+            ("en_first_4.21_lme_p6_steps", self.en_tex.replace("4.21", "5.99", 1), self.zh_tex),
+            ("zh_first_2.55_lme_m4_tc", self.en_tex, self.zh_tex.replace("2.55", "3.99", 1)),
             ("en_first_90.9_wild_audit", self.en_tex.replace("90.9\\%", "99.9\\%", 1), self.zh_tex),
             ("zh_first_90.9_wild_audit", self.en_tex, self.zh_tex.replace("90.9\\%", "99.9\\%", 1)),
             ("en_first_6.37_wild_audit", self.en_tex.replace("6.37", "9.99", 1), self.zh_tex),

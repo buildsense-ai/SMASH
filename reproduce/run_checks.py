@@ -35,6 +35,7 @@ UNIT_SUITE_COMMANDS: tuple[tuple[str, ...], ...] = (
     (sys.executable, "-m", "unittest", "discover", "-s", "paper/reproducibility", "-p", "test_*.py"),
     (sys.executable, "-m", "unittest", "experiments/longmemeval-unified/test_lme_unified.py"),
     (sys.executable, "-m", "unittest", "experiments/longmemeval-m/test_lme_m.py"),
+    (sys.executable, "-m", "unittest", "experiments/longmemeval-m/test_matched_4r16k.py"),
     (sys.executable, "-m", "unittest", "experiments/locomo-plus-unified/test_lp_unified.py"),
     (sys.executable, "-m", "unittest", "experiments/locomo-unified/test_locomo_unified.py"),
     (sys.executable, "-m", "unittest", "discover", "-s", "experiments/conformance-slot-guard", "-p", "test_*.py"),

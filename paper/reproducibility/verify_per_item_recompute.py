@@ -399,6 +399,85 @@ def verify_longmemeval_m(v: Verifier, doc: dict, rep: dict) -> None:
     )
 
 
+def verify_longmemeval_m_matched_4r16k(
+    v: Verifier,
+    doc: dict,
+    m4_rep: dict,
+    iter_rep: dict,
+    pareto_rep: dict,
+) -> None:
+    """Recompute all primary 6r/24k and cap-matched 4r/16k step/call/token/accuracy metrics item-by-item."""
+    rows = m4_rep.get("per_item_holdout_120", [])
+    ho120_by_id = {it["id"]: it["grades"] for it in doc["splits"]["holdout_120"]["items"]}
+    iter_by_id = {it["id"]: it for it in iter_rep["per_item_holdout_120"]}
+
+    n = len(rows)
+    ids_match = (
+        n == 120
+        and set(r["id"] for r in rows) == set(ho120_by_id.keys()) == set(iter_by_id.keys())
+        and all(
+            r["p6_ds_loop_score"] == ho120_by_id[r["id"]]["smash_pull_ds"]
+            and r["p6_ds_watchdog_score"] == ho120_by_id[r["id"]]["smash_pull_watchdog_ds"]
+            and r["p6_glm_watchdog_score"] == ho120_by_id[r["id"]]["smash_pull_watchdog_glm"]
+            and r["iter_dense_4r16k_ds_score"] == iter_by_id[r["id"]]["ds"]["score"]
+            and r["iter_dense_4r16k_glm_score"] == iter_by_id[r["id"]]["glm"]["score"]
+            and r["m4_ds_tool_calls"] <= 4
+            and r["m4_glm_tool_calls"] <= 4
+            and r["m4_ds_max_obs_bytes"] <= 16_000
+            and r["m4_glm_max_obs_bytes"] <= 16_000
+            and r["m4_ds_obs_gt_16000_calls"] == 0
+            and r["m4_glm_obs_gt_16000_calls"] == 0
+            for r in rows
+        )
+    )
+
+    ds_t4 = m4_rep["deepseek_flash"]["telemetry_4r16k"]
+    glm_t4 = m4_rep["glm53_flash"]["telemetry_4r16k"]
+    ds_t6 = m4_rep["primary_6r24k_telemetry"]["deepseek_flash"]
+    glm_t6 = m4_rep["primary_6r24k_telemetry"]["glm53_flash"]
+    par_ds = pareto_rep["longmemeval_m_holdout120"]["deepseek_flash"]
+    par_glm = pareto_rep["longmemeval_m_holdout120"]["glm53_flash"]
+
+    _, _, p_ds_wd = mcnemar_vecs(
+        [r["m4_ds_watchdog_score"] for r in rows],
+        [r["iter_dense_4r16k_ds_score"] for r in rows],
+    )
+    _, _, p_glm_wd = mcnemar_vecs(
+        [r["m4_glm_watchdog_score"] for r in rows],
+        [r["iter_dense_4r16k_glm_score"] for r in rows],
+    )
+
+    v.check(
+        "longmemeval-m:matched_4r16k_and_primary_6r24k_telemetry",
+        ids_match
+        and m4_rep["recipe"]["max_tool_rounds"] == 4
+        and m4_rep["recipe"]["max_obs_bytes"] == 16_000
+        and v.close(sum(r["m4_ds_loop_score"] for r in rows) / 120.0, m4_rep["deepseek_flash"]["smash_pull_4r16k"]["accuracy"], 1e-4)
+        and v.close(sum(r["m4_ds_watchdog_score"] for r in rows) / 120.0, m4_rep["deepseek_flash"]["smash_pull_watchdog_4r16k"]["accuracy"], 1e-4)
+        and v.close(sum(r["m4_glm_loop_score"] for r in rows) / 120.0, m4_rep["glm53_flash"]["smash_pull_4r16k"]["accuracy"], 1e-4)
+        and v.close(sum(r["m4_glm_watchdog_score"] for r in rows) / 120.0, m4_rep["glm53_flash"]["smash_pull_watchdog_4r16k"]["accuracy"], 1e-4)
+        and v.close(sum(r["m4_ds_loop_steps"] for r in rows) / 120.0, ds_t4["loop_steps_mean"], 1e-2)
+        and v.close(sum(r["m4_ds_total_steps_with_watchdog"] for r in rows) / 120.0, ds_t4["plus_branch_steps_mean"], 1e-2)
+        and v.close(sum(r["m4_ds_tool_calls"] for r in rows) / 120.0, ds_t4["tool_calls_mean"], 1e-2)
+        and v.close(sum(r["m4_ds_loop_prompt_tokens"] for r in rows) / 120.0, ds_t4["loop_prompt_tokens_mean"], 0.2)
+        and v.close(sum(r["m4_glm_loop_steps"] for r in rows) / 120.0, glm_t4["loop_steps_mean"], 1e-2)
+        and v.close(sum(r["m4_glm_total_steps_with_watchdog"] for r in rows) / 120.0, glm_t4["plus_branch_steps_mean"], 1e-2)
+        and v.close(sum(r["m4_glm_tool_calls"] for r in rows) / 120.0, glm_t4["tool_calls_mean"], 1e-2)
+        and v.close(sum(r["m4_glm_loop_prompt_tokens"] for r in rows) / 120.0, glm_t4["loop_prompt_tokens_mean"], 0.2)
+        and v.close(p_ds_wd, m4_rep["deepseek_flash"]["paired_tests_120"]["smash_4r16k_watchdog_vs_iter_dense_m0"]["mcnemar"]["exact_p"], 1e-6)
+        and v.close(p_glm_wd, m4_rep["glm53_flash"]["paired_tests_120"]["smash_4r16k_watchdog_vs_iter_dense_m0"]["mcnemar"]["exact_p"], 1e-6)
+        # Primary 6r/24k telemetry recomputed from per-item array AND cross-verified against pareto_cost_latency_report.json
+        and v.close(sum(r["p6_ds_loop_steps"] for r in rows) / 120.0, ds_t6["loop_steps_mean"], 1e-2)
+        and v.close(ds_t6["loop_steps_mean"], par_ds["smash_d_det_loop"]["steps"], 1e-2)
+        and v.close(sum(r["p6_ds_total_steps_with_watchdog"] for r in rows) / 120.0, par_ds["smash_d_det_plus_branch"]["steps"], 1e-2)
+        and v.close(sum(r["p6_ds_tool_calls"] for r in rows) / 120.0, ds_t6["tool_calls_mean"], 1e-2)
+        and v.close(sum(r["p6_glm_loop_steps"] for r in rows) / 120.0, glm_t6["loop_steps_mean"], 1e-2)
+        and v.close(glm_t6["loop_steps_mean"], par_glm["smash_d_det_loop"]["steps"], 1e-2)
+        and v.close(sum(r["p6_glm_total_steps_with_watchdog"] for r in rows) / 120.0, par_glm["smash_d_det_plus_branch"]["steps"], 1e-2)
+        and v.close(sum(r["p6_glm_tool_calls"] for r in rows) / 120.0, glm_t6["tool_calls_mean"], 1e-2),
+    )
+
+
 def verify_locomo_plus_unified(v: Verifier, doc: dict, rep: dict) -> None:
     splits = doc["splits"]
     for sp_name in ("dev40", "test281", "heldout80", "all401"):
@@ -1362,6 +1441,17 @@ def run_verification(root: pathlib.Path = ROOT) -> Verifier:
         verify_longmemeval_unified(v, docs["longmemeval-unified"], load_json(root / "experiments/longmemeval-unified/reports/lme_s_unified_summary.json"))
     if "longmemeval-m" in docs:
         verify_longmemeval_m(v, docs["longmemeval-m"], load_json(root / "experiments/longmemeval-m/reports/lme_m_unified_summary.json"))
+        lme_m4_path = root / "experiments/longmemeval-m/reports/lme_m_matched_4r16k_summary.json"
+        if lme_m4_path.exists():
+            lme_m4_raw = lme_m4_path.read_text(encoding="utf-8")
+            v.check("longmemeval-m:matched_4r16k_sanitization", check_sanitization(lme_m4_raw) == [])
+            verify_longmemeval_m_matched_4r16k(
+                v,
+                docs["longmemeval-m"],
+                json.loads(lme_m4_raw),
+                load_json(root / "experiments/longmemeval-m/reports/lme_m_iter_dense_summary.json"),
+                load_json(root / "paper/reproducibility/pareto_cost_latency_report.json"),
+            )
     if "locomo-plus-unified" in docs:
         verify_locomo_plus_unified(v, docs["locomo-plus-unified"], load_json(root / "experiments/locomo-plus-unified/reports/locomo_plus_unified_summary.json"))
     if "locomo-unified" in docs:

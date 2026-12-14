@@ -1258,6 +1258,77 @@ def main() -> int:
         and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_iter_dense_summary.json"]),
     )
 
+    lme_m4 = load_json("experiments/longmemeval-m/reports/lme_m_matched_4r16k_summary.json")
+    lme_m4_ds = lme_m4["deepseek_flash"]
+    lme_m4_glm = lme_m4["glm53_flash"]
+    lme_m4_t_ds = lme_m4_ds["telemetry_4r16k"]
+    lme_m4_t_glm = lme_m4_glm["telemetry_4r16k"]
+    lme_p6_t_ds = lme_m4["primary_6r24k_telemetry"]["deepseek_flash"]
+    lme_p6_t_glm = lme_m4["primary_6r24k_telemetry"]["glm53_flash"]
+    lme_mi_t_ds = lme_mi["deepseek_flash"]["holdout_120"]["pareto_telemetry"]
+    lme_mi_t_glm = lme_mi["glm53_flash_cross_family"]["holdout_120"]["pareto_telemetry"]
+    v.check(
+        "lme_m_matched_4r16k:cap_symmetric_holdout120_and_telemetry",
+        lme_m4["frozen_integrity_verified"] is True
+        and lme_m4["zero_embeddings"] is True
+        and lme_m4["write_time_llm_usd"] == 0.0
+        and lme_m4["go_main_intact"] is True
+        and lme_m4["recipe"]["max_tool_rounds"] == 4
+        and lme_m4["recipe"]["max_obs_bytes"] == 16_000
+        and lme_m4_t_ds["items_gt_4_tool_rounds"] == 0
+        and lme_m4_t_glm["items_gt_4_tool_rounds"] == 0
+        and lme_m4_t_ds["obs_gt_16000_calls"] == 0
+        and lme_m4_t_glm["obs_gt_16000_calls"] == 0
+        and v.close(lme_m4_ds["smash_pull_4r16k"]["accuracy"], 0.8583, 1e-4)
+        and v.close(lme_m4_ds["smash_pull_watchdog_4r16k"]["accuracy"], 0.8583, 1e-4)
+        and v.close(lme_m4_glm["smash_pull_4r16k"]["accuracy"], 0.8417, 1e-4)
+        and v.close(lme_m4_glm["smash_pull_watchdog_4r16k"]["accuracy"], 0.8250, 1e-4)
+        and round(lme_m4_ds["paired_tests_120"]["smash_4r16k_watchdog_vs_iter_dense_m0"]["mcnemar"]["exact_p"], 2) == 0.17
+        # Primary 6r/24k telemetry verification
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_p6_t_ds['loop_steps_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi_t_ds['steps_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_p6_t_ds['tool_calls_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi_t_ds['tool_calls_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_p6_t_glm['loop_steps_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_p6_t_glm['plus_branch_steps_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_mi_t_glm['steps_mean']:.2f}", 1)
+        and round(lme_p6_t_ds["prompt_token_reduction_vs_iter_dense_loop_pct"], 1) == 30.7
+        and round(lme_p6_t_glm["prompt_token_reduction_vs_iter_dense_plus_branch_pct"], 1) == 67.0
+        and round(lme_p6_t_glm["prompt_token_reduction_vs_iter_dense_loop_pct"], 1) == 68.5
+        # Cap-matched 4r/16k accuracy & telemetry verification
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_ds['smash_pull_watchdog_4r16k']['accuracy'] * 100:.2f}", 2, [en_tab_qa], [zh_tab_qa])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_glm['smash_pull_watchdog_4r16k']['accuracy'] * 100:.2f}", 3, [en_tab_qa], [zh_tab_qa])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_ds['smash_pull_watchdog_4r16k']['correct']}/120", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_glm['smash_pull_watchdog_4r16k']['correct']}/120", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_glm['smash_pull_4r16k']['correct']}/120", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_t_ds['tool_calls_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_t_glm['loop_steps_mean']:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_t_glm['tool_calls_mean']:.2f}", 1)
+        and exact_en_zh_sites(
+            en_clean,
+            zh_clean,
+            f"{100.0 * (1.0 - lme_m4_t_ds['loop_prompt_tokens_mean'] / lme_mi_t_ds['prompt_tokens_mean']):.1f}\\%",
+            1,
+        )
+        and exact_en_zh_sites(
+            en_clean,
+            zh_clean,
+            f"{100.0 * (1.0 - lme_m4_t_glm['plus_branch_prompt_tokens_mean'] / lme_mi_t_glm['prompt_tokens_mean']):.1f}\\%",
+            1,
+        )
+        and exact_en_zh_sites(
+            en_clean,
+            zh_clean,
+            f"{100.0 * (1.0 - lme_m4_t_glm['loop_prompt_tokens_mean'] / lme_mi_t_glm['prompt_tokens_mean']):.1f}\\%",
+            1,
+        )
+        and all(
+            stale not in en_clean and stale not in zh_clean
+            for stale in ["33/120", "55/120", "119/120", "without a matched 4-round re-run", "未在 \\texttt{LME-M} 上另跑 4 轮重测"]
+        )
+        and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_matched_4r16k_summary.json"]),
+    )
+
     lp_mi = load_json("experiments/locomo-plus-unified/reports/locomo_plus_iter_dense_summary.json")
     lp_f401_pair = lp_mi["deepseek_flash"]["full401"]["paired_comparisons"]["smash_pull_vs_iter_dense_m0"]
     lp_dev40_pair = lp_mi["deepseek_flash"]["dev40"]["paired_comparisons"]["smash_pull_vs_iter_dense_m0"]
