@@ -6,8 +6,8 @@
 
 | file | content |
 |---|---|
-| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English (28 pages incl. bibliography & Appendix A) |
-| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (22 pages incl. bibliography & Appendix A) |
+| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English (30 pages incl. bibliography & Appendix A) |
+| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (23 pages incl. bibliography & Appendix A) |
 | [`references.bib`](references.bib) | Bibliography |
 | [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig7_pareto_cost_latency`) and [`generate_figures.py`](figures/generate_figures.py) |
 | [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | Zero-API verifier checking all **74/74** session-hypergraph manuscript tables, p-values, Lean 4 invariants, Iterative Dense Agentic RAG & independent $\mathcal{D}_{\text{det}}$ ablations, `MEME` $2{\times}2$ presentation control, controlled fault-injection `SMASH-Conformance` (`slot-edges` / OOD `+qual`) and `Diary-Compacted-Guard` 4-graph ablation, `Repo-Compacted-SWE`, wild-trajectory audit, E2E Pareto frontiers (`pareto_cost_latency_report.json`), §6 post-hoc remedies, and EN/ZH citation parity |

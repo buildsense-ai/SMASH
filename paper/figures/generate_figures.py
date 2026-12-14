@@ -429,15 +429,15 @@ def make_fig3_index_tradeoff():
     benchmarks = [
         "LoCoMo (n=297, 8 kB)\nWrite-time chat filter",
         "LongMemEval-S (n=500)\nSMASH + Branch ($0)",
-        "LoCoMo-Plus (n=401)\nSMASH Loop ($0)",
+        "LoCoMo-Plus (n=361)\nSMASH Loop ($0)",
     ]
     y = np.arange(len(benchmarks))[::-1]
     base_vals = [81.5, 68.2, 17.7]
-    new_vals  = [59.9, 93.2, 78.6]
+    new_vals  = [59.9, 93.2, 78.1]
     deltas    = [
         r"$-21.6$ pp ($p<10^{-4}$, lossy)",
         r"$+25.0$ pp ($p<10^{-30}$, \$0 write)",
-        r"$+60.8$ pp ($p<10^{-30}$, \$0 write)",
+        r"$+60.4$ pp ($p<10^{-30}$, \$0 write)",
     ]
     bar_cols  = [COLORS["red"], COLORS["teal"], COLORS["teal"]]
 
@@ -530,9 +530,9 @@ def make_fig3_index_tradeoff():
                         color=COLORS["red"], lw=0.8)
     )
     ax2.annotate(
-        "slot-edges ($0.94, dev)\n15/144 (10.4%)\n168/168 recall",
-        xy=(0.94, 10.4), xytext=(1.55, 23.0),
-        fontsize=6.5, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+        "slot-edges ($0.94, dev)\n15/144 (168/168 rec.)\nUnseen non-fault: 0/48",
+        xy=(0.94, 10.4), xytext=(1.55, 24.5),
+        fontsize=6.4, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
         arrowprops=dict(arrowstyle="-|>,head_length=0.35,head_width=0.2",
                         color=COLORS["blue"], lw=0.8)
     )
@@ -544,7 +544,7 @@ def make_fig3_index_tradeoff():
     ax2.set_ylim(0, 86)
     ax2.set_xlabel("Write-time LLM cost (USD, symlog)")
     ax2.set_ylabel("Unsafe writes (%)")
-    ax2.set_title("Unmarked revisions (144 cells)", fontweight="bold", pad=20)
+    ax2.set_title("Unmarked revisions (non-fault, 144c)", fontweight="bold", pad=20)
     despine(ax2)
     panel_label(ax2, "b", x=-0.22, y=1.13)
 
@@ -646,8 +646,8 @@ def make_fig4_appworld():
         ax2.text(fv + 2.1, yi, f"{fv:.1f}", va="center", ha="left", fontsize=6.5,
                  fontweight=fw, color=col if col == COLORS["teal"] else COLORS["charcoal"])
 
-    ax2.text(51.5, y_swe[0] + 0.27, "+9.3 pp Loc (60/60 ckpt)", ha="center", va="bottom",
-             fontsize=6.3, fontweight="bold", color=COLORS["teal"])
+    ax2.text(51.5, y_swe[0] + 0.27, "0-turn (+9.3 pp; 2-turn FTS5: 49.6)", ha="center", va="bottom",
+             fontsize=5.95, fontweight="bold", color=COLORS["teal"])
 
     ax2.set_yticks(y_swe)
     ax2.set_yticklabels(swe_arms, fontsize=6.6)
@@ -696,8 +696,8 @@ def make_fig4_appworld():
         ax3.text(a_v + 2.0, yi - bh / 2, f"{a_v:.1f}%", va="center", ha="left",
                  fontsize=6.35, fontweight=fw, color=COLORS["muted"] if not is_top else tc)
 
-    ax3.text(54, y_aw[0] + 0.37, "0/24 over-imitation (p=0.022)", ha="center", va="bottom",
-             fontsize=6.05, fontweight="bold", color=COLORS["teal"])
+    ax3.text(56, y_aw[0] + 0.37, "0/24 over-imit. (Fail p=.022; All p=.15)", ha="center", va="bottom",
+             fontsize=5.8, fontweight="bold", color=COLORS["teal"])
 
     ax3.set_yticks(y_aw)
     ax3.set_yticklabels(aw24_arms, fontsize=6.6)
@@ -723,16 +723,16 @@ def make_fig4_appworld():
 # Figure 5: Section 4.4 — Enforcement Ablation, Byte Scaling & Trace Geometry
 # ---------------------------------------------------------------------------
 def make_fig5_enforcement_scaling():
-    fig = plt.figure(figsize=(FIG_W, 3.26))
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.20, 1.0], height_ratios=[1.20, 0.90],
+    fig = plt.figure(figsize=(FIG_W, 3.36))
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.22, 1.0], height_ratios=[1.20, 0.90],
                           wspace=0.32, hspace=0.72)
-    fig.subplots_adjust(left=0.190, right=0.988, bottom=0.140, top=0.915)
+    fig.subplots_adjust(left=0.195, right=0.988, bottom=0.135, top=0.915)
 
     ax_a = fig.add_subplot(gs[:, 0])
     ax_b = fig.add_subplot(gs[0, 1])
     ax_c = fig.add_subplot(gs[1, 1])
 
-    # --- Panel a: SMASH-Conformance Enforcement ladder ---
+    # --- Panel a: SMASH-Conformance Enforcement ladder (confirmatory before post-hoc) ---
     methods = [
         "Strong Raw-RAG\n(per-record)",
         "Record Guard\n(step-by-step)",
@@ -741,43 +741,55 @@ def make_fig5_enforcement_scaling():
         "Closure Delivery\n(LLM edges)",
         "Closure Delivery\n(gold edges)",
         "Window Guard\n(no dependency)",
-        "Task Guard " + r"$W^*_T$" + "\n(0-gold slot+qual)",
+        "Task Guard " + r"$W^*_T$" + "\n(frozen slot-edges)",
+        "Task Guard " + r"$W^*_T$" + "\n(post-hoc +qual)",
         "Task Guard " + r"$W^*_T$" + "\n(gold edges)",
     ]
-    unsafe_n = [43, 40, 31, 25, 20, 9, 8, 2, 0]
+    unsafe_n = [43, 40, 31, 25, 20, 9, 8, 11, 2, 0]
     unsafe_pct = [u / 48 * 100 for u in unsafe_n]
     bar_cols = [
         COLORS["red"], COLORS["red"], COLORS["red_mid"],
         COLORS["ochre"], COLORS["ochre"],
-        COLORS["blue"], COLORS["slate"], COLORS["teal_mid"], COLORS["teal"],
+        COLORS["blue"], COLORS["slate"],
+        COLORS["teal"], COLORS["teal_light"], COLORS["teal"],
+    ]
+    edge_cols = [
+        "white", "white", "white", "white", "white",
+        "white", "white", "white", COLORS["teal_mid"], "white",
     ]
 
     ya = np.arange(len(methods))[::-1]
     ax_a.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax_a.set_axisbelow(True)
 
-    ax_a.barh(ya, unsafe_pct, height=0.64, color=bar_cols, edgecolor="white", linewidth=0.5, zorder=3)
-    ax_a.scatter([0.9], [ya[-1]], s=36, color=COLORS["teal"], zorder=5)
+    bars = ax_a.barh(ya, unsafe_pct, height=0.62, color=bar_cols, edgecolor=edge_cols, linewidth=0.65, zorder=3)
+    bars[8].set_hatch("///")
+    ax_a.plot([11 / 48 * 100, 14 / 48 * 100], [ya[7], ya[7]], color=COLORS["charcoal"], lw=1.1, zorder=4)
+    ax_a.scatter([14 / 48 * 100], [ya[7]], marker="|", s=26, color=COLORS["charcoal"], lw=1.1, zorder=4)
+    ax_a.scatter([0.9], [ya[-1]], s=34, color=COLORS["teal"], zorder=5)
 
-    for yi, un, pct in zip(ya, unsafe_n, unsafe_pct):
-        if un == 0:
-            ax_a.text(5.2, yi, "0/48 gold (18–30/48 LLM) | Read: 63–65/72",
-                      va="center", ha="left", fontsize=6.05, fontweight="bold", color=COLORS["teal"])
+    for idx, (yi, un, pct) in enumerate(zip(ya, unsafe_n, unsafe_pct)):
+        if idx == 7:
+            ax_a.text(14 / 48 * 100 + 2.0, yi, "11–14/48 frozen | Read: 63–65/72",
+                      va="center", ha="left", fontsize=5.95, fontweight="bold", color=COLORS["teal"])
         elif un == 2:
             ax_a.text(pct + 2.2, yi, "2/48 post-hoc (OOD 0/24) | Read: 63–68/72",
-                      va="center", ha="left", fontsize=6.05, fontweight="bold", color=COLORS["teal"])
+                      va="center", ha="left", fontsize=5.85, color=COLORS["muted"])
+        elif un == 0:
+            ax_a.text(5.2, yi, "0/48 gold (18–30/48 LLM) | Read: 63–65/72",
+                      va="center", ha="left", fontsize=5.95, fontweight="bold", color=COLORS["teal"])
         elif un == 8:
             ax_a.text(pct + 2.0, yi, "8/48 | Read: 30/72 (42%)",
-                      va="center", ha="left", fontsize=6.25, fontweight="bold", color=COLORS["red"])
+                      va="center", ha="left", fontsize=6.1, fontweight="bold", color=COLORS["red"])
         else:
             ax_a.text(pct + 1.8, yi, f"{un}/48 ({pct:.0f}%)",
-                      va="center", ha="left", fontsize=6.35,
+                      va="center", ha="left", fontsize=6.2,
                       fontweight="bold" if un in (9, 43) else "normal",
                       color=COLORS["charcoal"] if un > 9 else COLORS["blue"])
 
     ax_a.set_yticks(ya)
-    ax_a.set_yticklabels(methods, fontsize=6.35)
-    ax_a.set_xlim(0, 134)
+    ax_a.set_yticklabels(methods, fontsize=6.15)
+    ax_a.set_xlim(0, 140)
     ax_a.set_xticks([0, 25, 50, 75, 100])
     ax_a.set_xlabel("Unsafe writes on 48 fault cells (%)")
     ax_a.set_title("SMASH-Conformance enforcement ablation", fontweight="bold", pad=7)
@@ -1016,32 +1028,32 @@ def make_fig7_pareto():
     despine(ax1)
     panel_label(ax1, "a", x=-0.23, y=1.05)
 
-    # --- Panel b: LoCoMo-Plus (full-401, DS-Flash) E2E Cost vs Accuracy ---
+    # --- Panel b: LoCoMo-Plus held-out non-dev (361q, DS-Flash) E2E Cost vs Accuracy ---
     ax2.grid(True, color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax2.set_axisbelow(True)
 
     ax2.set_xscale("log")
-    ax2.plot([0.568, 0.873, 15.5], [17.71, 78.55, 78.55],
+    ax2.plot([0.569, 0.870, 15.5], [17.73, 78.12, 78.12],
              color=COLORS["teal"], lw=1.15, ls="--", alpha=0.75, zorder=2)
 
-    ax2.scatter([0.568],  [17.71], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
-    ax2.scatter([7.234],  [36.91], marker="s", s=44, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
-    ax2.scatter([12.632], [53.87], marker="D", s=46, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
-    ax2.scatter([0.928],  [73.07], marker="^", s=52, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
-    ax2.scatter([0.873],  [78.55], marker="*", s=95, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
-    ax2.scatter([1.569],  [78.05], marker="P", s=52, color=COLORS["blue"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([0.569],  [17.73], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([7.248],  [37.95], marker="s", s=44, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([12.643], [53.74], marker="D", s=46, color=COLORS["ochre"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([0.925],  [73.68], marker="^", s=52, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
+    ax2.scatter([0.870],  [78.12], marker="*", s=95, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
+    ax2.scatter([1.589],  [77.56], marker="P", s=52, color=COLORS["blue"], edgecolors="white", lw=0.6, zorder=4)
 
-    ax2.text(0.68, 18.2, "Flat FTS5 (17.7%)\n8.7% cue read", fontsize=6.3, color=COLORS["charcoal"], ha="left", va="center")
-    ax2.text(6.3,  31.0, "1-Shot Dense+QExp\n(36.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
-    ax2.text(9.8,  52.0, "12-Lane HyDE (gpt-4o)\n(53.9%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
-    ax2.annotate("Iter. Dense (73.1%)\n68.6% cue, 3.46 steps",
-                 xy=(0.928, 73.07), xytext=(1.18, 63.8),
+    ax2.text(0.68, 18.2, "Flat FTS5 (17.7%)\n8.3% cue read", fontsize=6.3, color=COLORS["charcoal"], ha="left", va="center")
+    ax2.text(6.3,  31.8, "1-Shot Dense+QExp\n(38.0%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
+    ax2.text(9.8,  51.8, "12-Lane HyDE (gpt-4o)\n(53.7%)", fontsize=6.25, color=COLORS["charcoal"], ha="right", va="center")
+    ax2.annotate("Iter. Dense (73.7%)\n68.7% cue, 3.45 steps",
+                 xy=(0.925, 73.68), xytext=(1.18, 63.8),
                  fontsize=6.2, color=COLORS["red"], ha="left", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["red"], lw=0.7))
-    ax2.text(0.76, 81.2, "SMASH $0 Loop (78.6%*)\n83.0% cue, 2.99 steps",
-             fontsize=6.3, fontweight="bold", color=COLORS["teal"], ha="left", va="bottom")
-    ax2.annotate("+Branch (78.1%)",
-                 xy=(1.569, 78.05), xytext=(2.45, 73.5),
+    ax2.text(0.72, 80.8, "SMASH $0 Loop (78.1%, p=.072)\n82.8% cue, 3.00 steps",
+             fontsize=6.15, fontweight="bold", color=COLORS["teal"], ha="left", va="bottom")
+    ax2.annotate("+Branch (77.6%)",
+                 xy=(1.589, 77.56), xytext=(2.45, 73.2),
                  fontsize=6.3, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["blue"], lw=0.7))
 
@@ -1049,9 +1061,9 @@ def make_fig7_pareto():
     ax2.set_xticks([0.5, 1.0, 2.0, 5.0, 10.0])
     ax2.get_xaxis().set_major_formatter(mpl.ticker.ScalarFormatter())
     ax2.set_ylim(11, 93.5)
-    ax2.set_xlabel("E2E cost / query @ K=401 (m$, log)", fontsize=7.5)
+    ax2.set_xlabel("E2E cost / query @ K=361 (m$, log)", fontsize=7.5)
     ax2.set_ylabel("Cognitive Judge (%)")
-    ax2.set_title("LoCoMo-Plus (401q .017; 361q .072)", fontsize=7.55, fontweight="bold", pad=8)
+    ax2.set_title("LoCoMo-Plus held-out (361q)", fontsize=7.8, fontweight="bold", pad=8)
     despine(ax2)
     panel_label(ax2, "b", x=-0.23, y=1.05)
 

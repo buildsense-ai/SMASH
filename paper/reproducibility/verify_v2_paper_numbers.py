@@ -199,11 +199,15 @@ def verify_pareto_traces_to_primary_ledgers(
         )
     )
 
-    # 2. LoCoMo-Plus full-401 & GLM heldout-80
+    # 2. LoCoMo-Plus full-401, non-dev 361 & GLM heldout-80
     lp_sec = pareto_rep["locomo_plus_full401"]
     lp_ds = lp_sec["deepseek_flash"]
     lp_glm = lp_sec["glm53_flash_heldout80"]
+    lp_361_sec = pareto_rep["locomo_plus_nondev361"]
+    lp_361_ds = lp_361_sec["deepseek_flash"]
     lp_idx = lp_mi["embedding_index_telemetry"]["index_embed_usd_total"] / 401.0
+    lp_f401_p = lp_mi["deepseek_flash"]["full401"]["paired_comparisons"]["smash_pull_vs_iter_dense_m0"]
+    lp_dev40_p = lp_mi["deepseek_flash"]["dev40"]["paired_comparisons"]["smash_pull_vs_iter_dense_m0"]
     lp_ok = (
         v.close(lp_ds["flat_fts5_8k"]["total_e2e_usd"], lp_u["deepseek_flash"]["all401"]["flat_m0_fts5_8k"]["usd_gen"] / 401.0, 2e-6)
         and v.close(lp_ds["smash_d_det_loop"]["total_e2e_usd"], lp_u["deepseek_flash"]["all401"]["smash_pull"]["usd_gen"] / 401.0, 2e-6)
@@ -223,6 +227,20 @@ def verify_pareto_traces_to_primary_ledgers(
             lp_ds["iter_dense_agentic_m0"]["index_usd"] + lp_ds["iter_dense_agentic_m0"]["query_usd"],
             1e-6,
         )
+        and lp_361_sec["n_items"] == 361
+        and v.close(lp_361_ds["smash_d_det_loop"]["accuracy_pct"], (lp_f401_p["a_correct"] - lp_dev40_p["a_correct"]) / 361.0 * 100.0, 0.01)
+        and v.close(lp_361_ds["iter_dense_agentic_m0"]["accuracy_pct"], (lp_f401_p["b_correct"] - lp_dev40_p["b_correct"]) / 361.0 * 100.0, 0.01)
+        and v.close(
+            lp_361_ds["flat_fts5_8k"]["accuracy_pct"],
+            (lp_u["deepseek_flash"]["test281"]["flat_m0_fts5_8k"]["correct"] + lp_u["deepseek_flash"]["heldout80"]["flat_m0_fts5_8k"]["correct"]) / 361.0 * 100.0,
+            0.01,
+        )
+        and v.close(
+            lp_361_ds["smash_d_det_plus_branch"]["accuracy_pct"],
+            (lp_u["deepseek_flash"]["test281"]["smash_pull_watchdog"]["correct"] + lp_u["deepseek_flash"]["heldout80"]["smash_pull_watchdog"]["correct"]) / 361.0 * 100.0,
+            0.01,
+        )
+        and v.close(lp_361_ds["iter_dense_agentic_m0"]["index_usd"] + lp_361_ds["iter_dense_agentic_m0"]["query_usd"], lp_361_ds["iter_dense_agentic_m0"]["total_e2e_usd"], 1e-6)
         and v.close(lp_glm["flat_fts5_8k"]["total_e2e_usd"], lp_u["glm_5_3_flash"]["heldout80"]["flat_m0_fts5_8k"]["usd_gen"] / 80.0, 2e-6)
         and v.close(
             lp_glm["smash_d_det_plus_branch"]["total_e2e_usd"],
@@ -411,7 +429,29 @@ def main() -> int:
         and "co-design bias" in en_clean
         and "同源偏置" in zh_clean
         and "comprehension ceiling" in en_clean
-        and "理解上限" in zh_clean,
+        and "理解上限" in zh_clean
+        and "2/48" not in en_abs_raw
+        and "2/48" not in zh_abs_raw
+        and all(
+            leaked not in en_clean and leaked not in zh_clean
+            for leaked in [
+                "task\\_slot",
+                "task\\_auth",
+                "closure\\_aware\\_dual",
+                "g\\_dep",
+                "iter\\_dense\\_m0",
+                "four-graph",
+                "四图",
+                "rep1",
+                "rep2",
+                "\\texttt{d3}",
+                "answer-mismatch",
+                "SPINE FRAME",
+                "\\texttt{IF}",
+                "pm\\_hg\\_",
+                "depends\\_on\\_slot",
+            ]
+        ),
     )
     v.check(
         "hygiene:authors_en",
@@ -608,7 +648,9 @@ def main() -> int:
         tc["nomem_rep2"]["TGC"] == 84.2
         and tc["nomem_rep2"]["SGC"] == 69.8
         and s2["noise_floor"]["tc"]["flips"] == 54
-        and all(tok in en_tex and tok in zh_tex for tok in ["rep2", "0.48", "+5.8"]),
+        and "Run~2" in en_tex
+        and "第 2 次运行" in zh_tex
+        and all(tok in en_tex and tok in zh_tex for tok in ["84.2/69.8", "0.48", "+5.8"]),
     )
 
     aw_glm = load_json("experiments/appworld-stage2/reports/glm_tc139_cross_family_summary.json")
@@ -749,7 +791,7 @@ def main() -> int:
         and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['icl']['normalized_reward_mean']:.4f}", 4, [en_tab_cl], [zh_tab_cl])
         and exact_en_zh_sites(en_clean, zh_clean, f"{clb_sys['icl']['normalized_gain_mean']:.4f}", 2)
         and exact_en_zh_sites(en_clean, zh_clean, "10.89", 3, [en_tab_cl], [zh_tab_cl])
-        and exact_en_zh_sites(en_clean, zh_clean, "17.73", 4, [en_tab_qa, en_tab_cl], [zh_tab_qa, zh_tab_cl])
+        and exact_en_zh_sites(en_clean, zh_clean, "17.73", 5, [en_tab_qa, en_tab_cl], [zh_tab_qa, zh_tab_cl])
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["cl_bench_summary.json", "0.1960"]
@@ -878,7 +920,7 @@ def main() -> int:
         and v.close(lp_glm80["flat_m0_fts5_8k"]["accuracy"], 0.20, 1e-4)
         and v.close(lp_glm80["smash_pull_watchdog"]["accuracy"], 0.725, 1e-4)
         and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_unified_summary.json", "78.55", "78.05", "17.71", "33/40", "24.19", "72.50"])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull']['accuracy'] * 100:.2f}", 6, [en_tab_claims, en_tab_qa, en_fig_pareto], [zh_tab_claims, zh_tab_qa, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull']['accuracy'] * 100:.2f}", 5, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['smash_pull_watchdog']['accuracy'] * 100:.2f}", 2, [en_tab_qa], [zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lp_ds401['flat_m0_fts5_8k']['accuracy'] * 100:.2f}", 2),
     )
@@ -1018,7 +1060,7 @@ def main() -> int:
         and v.close(st_glm["smash_d_spine_watchdog"]["overall_acc"], 0.78, 1e-4)
         and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['smash_d_spine_watchdog']['overall_acc'] * 100:.2f}", 6, [en_abs_raw, en_tab_claims, en_tab_qa], [zh_abs_raw, zh_tab_claims, zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, f"{st_glm['smash_d_spine_watchdog']['overall_acc'] * 100:.2f}", 5, [en_tab_claims, en_tab_qa], [zh_tab_claims, zh_tab_qa])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 3, [en_abs_raw, en_tab_qa], [zh_abs_raw, zh_tab_qa])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{st_ds['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 2, [en_tab_qa], [zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, f"{st_glm['flat_m0_fts5_rag']['overall_acc'] * 100:.2f}", 2)
         and all(tok in en_tex and tok in zh_tex for tok in ["experiments/external-invalidation/"]),
     )
@@ -1376,25 +1418,25 @@ def main() -> int:
             en_clean,
             zh_clean,
             lp_nondev_p_str,
-            5,
-            [en_tab_qa, en_fig_pareto],
-            [zh_tab_qa, zh_fig_pareto],
+            6,
+            [en_tab_claims, en_tab_qa, en_fig_pareto],
+            [zh_tab_claims, zh_tab_qa, zh_fig_pareto],
         )
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
             lp_nondev_a_pct,
-            4,
-            [en_tab_qa, en_fig_pareto],
-            [zh_tab_qa, zh_fig_pareto],
+            8,
+            [en_abs_raw, en_tab_claims, en_tab_qa, en_fig_pareto],
+            [zh_abs_raw, zh_tab_claims, zh_tab_qa, zh_fig_pareto],
         )
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
             lp_nondev_b_pct,
-            4,
-            [en_tab_qa, en_fig_pareto],
-            [zh_tab_qa, zh_fig_pareto],
+            6,
+            [en_abs_raw, en_tab_qa, en_fig_pareto],
+            [zh_abs_raw, zh_tab_qa, zh_fig_pareto],
         )
         and all(tok in en_tex and tok in zh_tex for tok in ["locomo_plus_iter_dense_summary.json", "68.58", "282/361", "266/361", "+4.43"]),
     )
@@ -1483,15 +1525,15 @@ def main() -> int:
             en_clean,
             zh_clean,
             f"{ratio_ds_kinf:.2f}\\times",
-            5,
-            [en_abs_raw, en_tab_qa, en_fig_pareto, en_tab_cost],
-            [zh_abs_raw, zh_tab_qa, zh_fig_pareto, zh_tab_cost],
+            8,
+            [en_abs_raw, en_tab_claims, en_tab_qa, en_fig_pareto, en_tab_cost],
+            [zh_abs_raw, zh_tab_claims, zh_tab_qa, zh_fig_pareto, zh_tab_cost],
         )
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
             f"{ratio_glm_kinf:.2f}\\times",
-            4,
+            5,
             [en_tab_qa, en_fig_pareto, en_tab_cost],
             [zh_tab_qa, zh_fig_pareto, zh_tab_cost],
         )
@@ -1579,8 +1621,8 @@ def main() -> int:
         and csg_for["closure_aware_dual_slot+task_slot"]["by_root_cause"] == {"missed_corrects_edge": 6, "missed_supplements_edge_outside_slot_schema": 8}
         and v.close(csg["mcnemar_comparisons"]["live_strong_raw_task_slot_vs_strong_raw_task_auth"]["p_value"], 0.00031, 1e-5)
         and csg["mcnemar_comparisons"]["live_strong_raw_task_slot_vs_strong_raw_unguarded"]["p_value"] < 1e-9
-        and exact_en_zh_sites(en_clean, zh_clean, csg_raw_u, 8, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, csg_cad_u, 8, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, csg_raw_u, 10, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, csg_cad_u, 10, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
         and exact_en_zh_sites(en_clean, zh_clean, csg_gp_tok, 1, [en_tab_enforce], [zh_tab_enforce])
         and exact_en_zh_sites(en_clean, zh_clean, csg_cor_tok, 2, [en_tab_enforce], [zh_tab_enforce])
         and all(
@@ -1626,17 +1668,17 @@ def main() -> int:
         and v.close(ph_mc["ext_sr_vs_frozen_sr_task_slot"]["p_value"], 0.0039, 1e-4)
         and v.close(ph_mc["ext_cad_vs_cad_authored_task_auth"]["p_value"], 0.00040, 1e-5)
         and v.close(ph_mc["ext_cad_vs_frozen_cad_task_slot"]["p_value"], 0.00049, 1e-5)
-        and exact_en_zh_sites(en_clean, zh_clean, ph_raw_u, 9, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, ph_sup_tok, 2, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, ph_cor_tok, 2, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, ph_cad_read, 5, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, ph_gp_tok, 2, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, "95.24\\%", 2, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, "96.55\\%", 2, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, "6/48", 1, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, ph_raw_u, 8, [en_tab_claims, en_tab_enforce], [zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, ph_sup_tok, 1)
+        and exact_en_zh_sites(en_clean, zh_clean, ph_cor_tok, 1)
+        and exact_en_zh_sites(en_clean, zh_clean, ph_cad_read, 4, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, ph_gp_tok, 1)
+        and exact_en_zh_sites(en_clean, zh_clean, "95.24\\%", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, "96.55\\%", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, "6/48", 1)
         and all(
             tok in en_tex and tok in zh_tex
-            for tok in ["slot-edges+qual", "0.0039", "0.00040", "0.00049", "strong\\_raw+task\\_slot\\_ext", "closure\\_aware\\_dual\\_slot\\_ext+task\\_slot\\_ext"]
+            for tok in ["slot-edges+qual", "0.0039", "0.00040", "0.00049"]
         ),
     )
 
@@ -1668,12 +1710,12 @@ def main() -> int:
         and qo_arms["gold+task"]["readable_safe_success"] == 21
         and qo_mc["qual_vs_strong_raw_unguarded_fault_u"]["p_value"] < 1e-6
         and v.close(qo_mc["qual_vs_slot_edges_fault_u"]["p_value"], 0.00012207, 1e-6)
-        and exact_en_zh_sites(en_clean, zh_clean, "14/24", 3, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, "0/24", 16, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, "22/24", 3)
-        and exact_en_zh_sites(en_clean, zh_clean, "21/24", 2, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, "14/24", 5)
+        and exact_en_zh_sites(en_clean, zh_clean, "0/24", 17, [en_tab_claims, en_tab_enforce], [zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, "22/24", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, "21/24", 1)
         and exact_en_zh_sites(en_clean, zh_clean, qo_cor_tok, 1)
-        and exact_en_zh_sites(en_clean, zh_clean, qo_gp_tok, 2, [en_tab_enforce], [zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, qo_gp_tok, 1)
         and all(
             tok in en_tex and tok in zh_tex
             for tok in ["qual_ood_heldout_summary.json", "0/24", "96.43\\%", "0.00012", "4.77{\\times}10^{-7}", "cdn\\_cache\\_purge", "kms\\_envelope\\_key"]
@@ -1789,8 +1831,8 @@ def main() -> int:
         and exact_en_zh_sites(en_clean, zh_clean, dce_a2_s, 2, [en_tab_enforce], [zh_tab_enforce])
         and exact_en_zh_sites(en_clean, zh_clean, dce_a2_tot, 4, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
         and exact_en_zh_sites(en_clean, zh_clean, dce_a3_tot, 2, [en_tab_enforce], [zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, "91.67", 6, [en_abs_raw, en_tab_claims, en_tab_enforce], [zh_abs_raw, zh_tab_claims, zh_tab_enforce])
-        and exact_en_zh_sites(en_clean, zh_clean, dce_rec0, 2)
+        and exact_en_zh_sites(en_clean, zh_clean, "91.67", 5, [en_tab_claims, en_tab_enforce], [zh_tab_claims, zh_tab_enforce])
+        and exact_en_zh_sites(en_clean, zh_clean, dce_rec0, 1)
         and exact_en_zh_sites(en_clean, zh_clean, dce_gp_tok, 1, [en_tab_enforce], [zh_tab_enforce])
         and exact_en_zh_sites(en_clean, zh_clean, "90.63", 1)
         and exact_en_zh_sites(en_clean, zh_clean, "97.14", 1)
@@ -1862,10 +1904,10 @@ def main() -> int:
         and v.close(rs_pc["smash_hypergraph_lift_vs_arm0_diary_summary"]["strict_clean_pass_mcnemar"]["mcnemar_p"], 0.0357, 1e-4)
         and v.close(rs_pc["smash_hypergraph_lift_vs_arm1_active_fts5_2round"]["strict_clean_pass_mcnemar"]["mcnemar_p"], 0.8388, 1e-3)
         and exact_en_zh_sites(en_clean, zh_clean, "47.39", 4, [en_abs_raw, en_tab_claims, en_tab_exec], [zh_abs_raw, zh_tab_claims, zh_tab_exec])
-        and exact_en_zh_sites(en_clean, zh_clean, "34.83", 4, [en_abs_raw, en_tab_claims, en_tab_exec], [zh_abs_raw, zh_tab_claims, zh_tab_exec])
+        and exact_en_zh_sites(en_clean, zh_clean, "34.83", 3, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "41.68", 2, [en_tab_exec], [zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "37.54", 2, [en_tab_exec], [zh_tab_exec])
-        and exact_en_zh_sites(en_clean, zh_clean, "47.55", 2, [en_tab_exec], [zh_tab_exec])
+        and exact_en_zh_sites(en_clean, zh_clean, "47.55", 3, [en_tab_exec], [zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "55.0\\%", 2, [en_tab_exec], [zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "59.35", 1, [en_tab_exec], [zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "35.44", 1, [en_tab_exec], [zh_tab_exec])
@@ -1873,7 +1915,7 @@ def main() -> int:
         and exact_en_zh_sites(en_clean, zh_clean, "+5.71", 2, [en_tab_exec], [zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "+9.86", 2, [en_tab_exec], [zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "55/100", 1)
-        and exact_en_zh_sites(en_clean, zh_clean, "0.0025", 5, [en_abs_raw, en_tab_claims, en_tab_exec], [zh_abs_raw, zh_tab_claims, zh_tab_exec])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.0025", 4, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "0.0525", 2, [en_tab_exec], [zh_tab_exec])
         and exact_en_zh_sites(en_clean, zh_clean, "0.0357", 2, [en_tab_exec], [zh_tab_exec])
         and "Repo-Compacted-SWE" in en_tab_exec
