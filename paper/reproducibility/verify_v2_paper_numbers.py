@@ -405,6 +405,15 @@ def main() -> int:
     en_abs_words = len(en_abs_clean.split())
     v.check("hygiene:abstract_under_250_words_en", 120 <= en_abs_words <= 240, f"words={en_abs_words}")
     v.check(
+        "hygiene:litmus_and_codesign_framing_en_zh",
+        "litmus tests" in en_abs_raw
+        and "机制试金石" in zh_abs_raw
+        and "co-design bias" in en_clean
+        and "同源偏置" in zh_clean
+        and "comprehension ceiling" in en_clean
+        and "理解上限" in zh_clean,
+    )
+    v.check(
         "hygiene:authors_en",
         all(a in en_tex for a in ["Yi Lin", "Guanye Li", "Hanyuan Zhu", "Kuai Fang", "GauzMem", "Sun Yat-sen University"]),
     )
@@ -561,8 +570,8 @@ def main() -> int:
         "appworld_s2:tc_smash_exec",
         tc["pledgemem_online"]["TGC"] == 89.5
         and tc["pledgemem_online"]["SGC"] == 80.6
-        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['TGC']:.1f}", 7, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['SGC']:.1f}", 5, [en_tab_claims, en_tab_exec], [zh_tab_claims, zh_tab_exec]),
+        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['TGC']:.1f}", 8, [en_abs_raw, en_tab_claims, en_tab_exec], [zh_abs_raw, zh_tab_claims, zh_tab_exec])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{tc['pledgemem_online']['SGC']:.1f}", 6, [en_abs_raw, en_tab_claims, en_tab_exec], [zh_abs_raw, zh_tab_claims, zh_tab_exec]),
     )
     v.check("appworld_s2:tn_smash_exec", tn["pledgemem_online"]["TGC"] == 92.3 and tn["pledgemem_online"]["SGC"] == 87.5)
     v.check("appworld_s2:combined_585", s2["combined_585"]["pledgemem_online"]["TGC"] == 90.3)
