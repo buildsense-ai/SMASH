@@ -1576,12 +1576,25 @@ def main() -> int:
         and f"{bm_1m200['smash_d_det_zero_write']['total_e2e_usd_per_probe'] / bm_1m200['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.92"
         and f"{pareto_rep['beam_pooled_480_and_1m_200']['beam_10m_full200']['smash_d_det_plus_branch']['total_e2e_usd_per_probe'] / pareto_rep['beam_pooled_480_and_1m_200']['beam_10m_full200']['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.47"
         and exact_en_zh_sites(en_clean, zh_clean, "1.59\\times", 4, [en_tab_cost], [zh_tab_cost])
-        and exact_en_zh_sites(en_clean, zh_clean, "1.92\\times", 3, [en_tab_cost], [zh_tab_cost])
-        and exact_en_zh_sites(en_clean, zh_clean, "1.47\\times", 3, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "1.92\\times", 4, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "1.47\\times", 4, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.00914", 2, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.00574", 2, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.01023", 3, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.00696", 3, [en_tab_cost], [zh_tab_cost])
+        and f"{pareto_rep['locomo_plus_nondev361']['deepseek_flash']['iter_dense_agentic_m0']['total_e2e_usd'] / pareto_rep['locomo_plus_nondev361']['deepseek_flash']['smash_d_det_loop']['total_e2e_usd']:.2f}" == "1.06"
+        and exact_en_zh_sites(en_clean, zh_clean, "1.06\\times", 1, [en_abs_raw], [zh_abs_raw])
+        and v.close(ind_det["pooled_unseen_60"]["shapley_2x2_per_item"]["det_spine_marginal_given_pins_pp"], 0.31, 0.01)
+        and v.close(ind_det["pooled_unseen_60"]["shapley_2x2_per_item"]["shapley_share_pct"]["det_spine_pct"], 46.4, 0.1)
+        and v.close(ind_det["by_scale"]["500k"]["arms"]["2_det_pins_only"]["per_item"], 75.65, 0.01)
+        and v.close(ind_det["by_scale"]["500k"]["arms"]["4_full_det_dgraph_96k"]["per_item"], 71.08, 0.01)
+        and v.close(ind_det["by_scale"]["500k"]["shapley_2x2_per_item"]["det_spine_marginal_given_pins_pp"], -4.57, 0.01)
+        and v.close(ind_det["by_scale"]["500k"]["shapley_2x2_per_item"]["shapley_share_pct"]["det_spine_pct"], 26.1, 0.1)
+        and exact_en_zh_sites(en_clean, zh_clean, "46.4\\%", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, "26.1\\%", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, "-4.57", 2)
+        and exact_en_zh_sites(en_clean, zh_clean, "+0.31", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, "(\\tau_b{+}1)/2", 1, [en_tab_qa], [zh_tab_qa])
         and "\\mathbf{C}_{\\text{e2e}}(K)" in en_clean
         and "\\mathbf{C}_{\\text{e2e}}(K)" in zh_clean
         and "88.2/79.1" in en_clean
@@ -1596,7 +1609,12 @@ def main() -> int:
                 "75.25/72.80",
                 "74.75/72.16",
                 "75.56/73.70",
+                "75.65/73.97",
+                "71.08/70.31",
                 "80.04/77.09",
+                "11W/7L",
+                "vectorize2026hindsightbench",
+                "plasticlabs2025honchobench",
             ]
         ),
     )
