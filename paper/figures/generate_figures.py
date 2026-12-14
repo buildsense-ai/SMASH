@@ -481,11 +481,11 @@ def make_fig3_index_tradeoff():
 
     legend_elems = [
         Line2D([0], [0], marker="o", color="none", markerfacecolor="white",
-               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.1, markersize=4.8, label=r"Flat $\mathcal{M}_0$"),
+               markeredgecolor=COLORS["charcoal"], markeredgewidth=1.1, markersize=4.8, label=r"1-shot Flat $\mathcal{M}_0$"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["red"],
                markersize=5.0, label="Lossy filter"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["teal"],
-               markersize=5.0, label="SMASH ($0 write)"),
+               markersize=5.0, label="SMASH loop ($0)"),
     ]
     ax1.legend(handles=legend_elems, loc="lower center", bbox_to_anchor=(0.48, 1.00),
                ncol=3, handletextpad=0.25, columnspacing=0.65, fontsize=6.5)
@@ -742,20 +742,20 @@ def make_fig5_enforcement_scaling():
         "Closure Delivery\n(gold edges)",
         "Window Guard\n(no dependency)",
         "Task Guard " + r"$W^*_T$" + "\n(frozen slot-edges)",
-        "Task Guard " + r"$W^*_T$" + "\n(post-hoc +qual)",
         "Task Guard " + r"$W^*_T$" + "\n(gold edges)",
+        "Post-hoc " + r"$W^*_T$" + "\n(+qual diagnosis)",
     ]
-    unsafe_n = [43, 40, 31, 25, 20, 9, 8, 11, 2, 0]
+    unsafe_n = [43, 40, 31, 25, 20, 9, 8, 11, 0, 2]
     unsafe_pct = [u / 48 * 100 for u in unsafe_n]
     bar_cols = [
         COLORS["red"], COLORS["red"], COLORS["red_mid"],
         COLORS["ochre"], COLORS["ochre"],
         COLORS["blue"], COLORS["slate"],
-        COLORS["teal"], COLORS["teal_light"], COLORS["teal"],
+        COLORS["teal"], COLORS["teal"], COLORS["teal_light"],
     ]
     edge_cols = [
         "white", "white", "white", "white", "white",
-        "white", "white", "white", COLORS["teal_mid"], "white",
+        "white", "white", "white", "white", COLORS["teal_mid"],
     ]
 
     ya = np.arange(len(methods))[::-1]
@@ -763,10 +763,10 @@ def make_fig5_enforcement_scaling():
     ax_a.set_axisbelow(True)
 
     bars = ax_a.barh(ya, unsafe_pct, height=0.62, color=bar_cols, edgecolor=edge_cols, linewidth=0.65, zorder=3)
-    bars[8].set_hatch("///")
+    bars[9].set_hatch("///")
     ax_a.plot([11 / 48 * 100, 14 / 48 * 100], [ya[7], ya[7]], color=COLORS["charcoal"], lw=1.1, zorder=4)
     ax_a.scatter([14 / 48 * 100], [ya[7]], marker="|", s=26, color=COLORS["charcoal"], lw=1.1, zorder=4)
-    ax_a.scatter([0.9], [ya[-1]], s=34, color=COLORS["teal"], zorder=5)
+    ax_a.scatter([0.9], [ya[8]], s=34, color=COLORS["teal"], zorder=5)
 
     for idx, (yi, un, pct) in enumerate(zip(ya, unsafe_n, unsafe_pct)):
         if idx == 7:

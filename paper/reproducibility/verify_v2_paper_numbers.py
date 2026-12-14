@@ -1130,6 +1130,8 @@ def main() -> int:
     )
 
     b10_fts = load_json("experiments/beam-10m/reports/beam_10m_m0_fts5_summary.json")
+    b10_ho_sm = b10["heldout_160"]["arms"]["smash_det_pull_plus_watchdog"]["cats_per_item"]
+    b10_ho_ft = b10_fts["heldout_160"]["arms"]["m0_fts5_pull"]["cats_per_item"]
     v.check(
         "beam_10m_m0_fts5:full200_and_ho160_baseline",
         b10_fts["write_time_llm_cost_usd"] == 0.0
@@ -1139,7 +1141,33 @@ def main() -> int:
         and v.close(b10_fts["heldout_160"]["arms"]["m0_fts5_pull"]["official_per_item_mean"], 64.64, 0.02)
         and v.close(b10_fts["full_200"]["arms"]["m0_fts5_pull"]["per_item_mean"], 68.41, 0.02)
         and v.close(b10_fts["full_200"]["arms"]["m0_fts5_pull"]["official_per_item_mean"], 65.47, 0.02)
-        and all(tok in en_tex and tok in zh_tex for tok in ["beam_10m_m0_fts5_summary.json", "68.41/65.47", "67.79", "70.89"]),
+        and v.close(b10_ho_sm["PF"] - b10_ho_ft["PF"], 13.54, 0.02)
+        and v.close(b10_ho_sm["KU"] - b10_ho_ft["KU"], -9.38, 0.02)
+        and v.close(b10_ho_sm["ABS"] - b10_ho_ft["ABS"], 0.0, 0.01)
+        and v.close(b10_ho_sm["MSR"], 28.12, 0.02)
+        and v.close(b10_ho_ft["MSR"], 31.15, 0.02)
+        and "+10.8\\,pp" not in en_clean
+        and "+10.8\\,pp" not in zh_clean
+        and "-12.5\\,pp" not in en_clean
+        and "-12.5\\,pp" not in zh_clean
+        and exact_en_zh_sites(en_clean, zh_clean, "+13.5", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, "-9.4", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, "31.15", 1)
+        and all(
+            tok in en_tex and tok in zh_tex
+            for tok in [
+                "beam_10m_m0_fts5_summary.json",
+                "68.41/65.47",
+                "67.79",
+                "70.89",
+                "73.96",
+                "60.42",
+                "87.50",
+                "96.88",
+                "73.4 / 71.1 / 73.9 / 64.1",
+                "63.0 / 64.9 / 63.1 / 40.6",
+            ]
+        ),
     )
 
     lme_md = load_json("experiments/longmemeval-m/reports/lme_m_dense_hybrid_summary.json")
@@ -1544,6 +1572,16 @@ def main() -> int:
         and exact_en_zh_sites(en_clean, zh_clean, str(bm_1m_breakeven_k), 2, [en_fig_pareto], [zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, "0.0135", 1, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.0035", 1, [en_tab_cost], [zh_tab_cost])
+        and f"{bm_p480['smash_d_det_zero_write']['total_e2e_usd_per_probe'] / bm_p480['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.59"
+        and f"{bm_1m200['smash_d_det_zero_write']['total_e2e_usd_per_probe'] / bm_1m200['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.92"
+        and f"{pareto_rep['beam_pooled_480_and_1m_200']['beam_10m_full200']['smash_d_det_plus_branch']['total_e2e_usd_per_probe'] / pareto_rep['beam_pooled_480_and_1m_200']['beam_10m_full200']['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.47"
+        and exact_en_zh_sites(en_clean, zh_clean, "1.59\\times", 4, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "1.92\\times", 3, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "1.47\\times", 3, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.00914", 2, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.00574", 2, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.01023", 3, [en_tab_cost], [zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.00696", 3, [en_tab_cost], [zh_tab_cost])
         and "\\mathbf{C}_{\\text{e2e}}(K)" in en_clean
         and "\\mathbf{C}_{\\text{e2e}}(K)" in zh_clean
         and "88.2/79.1" in en_clean
