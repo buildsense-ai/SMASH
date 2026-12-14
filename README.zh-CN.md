@@ -19,7 +19,7 @@ SMASH 将智能体的多会话工作历史组织为一张**锚定原始日志的
 ```bash
 # 方式一：通过 mise 一键安装工具链并执行核验任务（运行 `mise tasks` 查看全部任务）
 mise install
-mise run check    # 依次执行 `go` + `verify` + `test`（全部 Go 模块、主稿/溯源核验及 19 组 Python 单元测试）
+mise run check    # 依次执行 `go` + `verify` + `test` + `docs`（全部 Go 模块、主稿/溯源核验及 22 组 Python 单元测试）
 mise run formal   # 编译 38 条零 sorry Lean 4 定理 + 3,240/3,240 守卫对拍与 520/520 三方闭包对拍
 
 # 方式二：无 mise 环境下直接执行原生命令（需 Go ≥ 1.25 与 Python ≥ 3.10 标准库）：
@@ -27,7 +27,7 @@ mise run formal   # 编译 38 条零 sorry Lean 4 定理 + 3,240/3,240 守卫对
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # 已安装 PostgreSQL 时可加 PGSTORE_REQUIRE_PG=1
 
-# 2. 核验论文全部 72/72 项主稿指标、20/20 实验目录逐题离线重算（97/97）、闭环不变量（124/124）与归档一致性数字（60/60）
+# 2. 核验论文全部 74/74 项主稿指标、20/20 实验目录逐题离线重算（99/99）、闭环不变量（124/124）与归档一致性数字（60/60）
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -68,14 +68,14 @@ python3 -I formal/verify_closure_parity.py
 
 ## 核心实证结果
 
-下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`72/72`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `20/20` 套实验共 `97/97` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
+下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`74/74`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `20/20` 套实验共 `99/99` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
 
 | 操作与层级 | 评测基准与划分 | 核心实证发现 | 核验性质 |
 |---|---|---|---|
 | **1. 构造**（$\mathcal{M}_0, \mathcal{E}, \mathcal{D}$；§4.1） | 1,983 份编码日志；`LoCoMo` (297)；`BEAM-100K`；`slot-edges`（72 开发 + 24 未见） | 真实日志含 **11.5–15.9%** 并行超边与 **21.0%** 压缩会话。写时有损对话过滤使 `LoCoMo` 从 **81.5% 跌至 59.9%**（*p* < $10^{-4}$），两两开放式 LLM 建边失效（*p* = 0.26）；闭词表 **`slot-edges`** 在未见领域实现 **36/36** `corrects`、**24/24** `requires` 与 **0/48** 不安全写入 | 预注册负结果 + 留出集确认 |
 | **2. 遍历**（$\mathcal{E}$ + 对比分支；§4.2） | 130 野生 SWE + 1,469 日志；`Compacted-SWE`（60 组 PR 对 × 2 模型）；`Repo-Compacted-SWE`（300 PR 库 → 50 留出 × 2 = 100 次官方真值评测）；`AppWorld`（585 + 139 `GLM` + `AppWorld-24`） | 野生轨迹审计：**90.9%** 跨文件写前读（**0.0%** 参数传递、**6.37×** 扇出），**3.43** 次调用/并行超边。`Compacted-SWE`：跨压缩召回 **60/60**（窗口 `0/60`，兄弟泄漏 `0/60`），File F1 **63.59%**，Loc F1 **49.28%**（较压缩摘要 `+9.32 pp`，*p* = 0.0347）。`Repo-Compacted-SWE`（人类 `git diff` 真值、零搜索轮次）：Loc F1 **47.39%**（Clean Pass **55.0%**，Wave-1 **300/300**，上下文中 `r1_view` **70.0%**）胜 `Dataflow+CP` **34.83% / 39.0%**（*p* = 0.0025）、`Sequential+CP` **41.68% / 45.0%**（*p* = 0.0525）、`arm0` **37.54% / 43.0%**（*p* = 0.0357），持平 2 轮 FTS5 **47.55% / 53.0%**（*p* = 0.84）。`AppWorld`：`$0` 写时 **SMASH-Exec** 将 `Test-Challenge`（417 题）从 83.7/69.1 提至 **89.5/80.6**（*p* = 0.00094；`rep2` 漂移 `0.48 pp`；全集 585 题 **90.3%**），并在 `GLM-5.3-Flash` `TC-139` 从 82.01/60.87 提至 **92.81/82.61**（`+10.80/+21.74 pp`，*p* = 0.0026，`answer-mismatch` `14 → 0`）；`< 400 B` 对比注记将 `AppWorld-24` 从 **14/24 提至 20/24**（陷阱题 **2/12 → 10/12**，*p* = 0.0215，**0/24** 过度模仿） | 野生轨迹审计 + 官方真值 + 双模型与配对消融 |
 | **3. 跨会话搜索、状态更新与持续学习**（$\mathcal{D} + \mathcal{M}_0$，`0` 向量；§4.3，附录 A） | 留出 `BEAM 100K–1M`（480p + 未见会话 60p $2\times2$）与 `10M` (200p)；`LongMemEval-S` (500) 与 `-M` (120, 1.21M tok)；`LoCoMo-Plus` (401)；`LoCoMo` (1,986)；`STALE` (300p)；`CL-Bench`（6 环境 301 实例） | `BEAM 100K–1M`（`$0` $\mathcal{D}_{\text{det}}$）：**80.53/76.58**（`1M` **81.66/76.97**，较 FTS5 `+3.81/+3.71 pp`，KV 缓存 `81.6%`，`98.75%` 静默；未见会话 60p $2\times2$：**75.56/73.70** vs 无 $\mathcal{D}$ 68.54/66.68，`+7.01* pp`）；`BEAM-10M`（`$0` $\mathcal{D}_{\text{det}}$）：**69.11/65.65**（`ho-160` 67.98 vs 67.79 FTS5，KV 缓存 `+24.7 pp`）。`$0` 写时 QA：`LongMemEval-S` **93.20%**（弃权 **29/30**）；`LongMemEval-M` **84.17%** vs 同基座 4 轮迭代 Dense Agentic RAG **80.00%**（*p* = 0.38，提示 token 少 `30.7%`、*K* = 1 总成本低 `5.7×` / *K* → ∞ 纯查询低 `1.49×`、建库快 `263×`）及单次 Dense **69.17%**（`+15.00 pp`，*p* = $4.0 \times 10^{-5}$）；`LoCoMo-Plus` **78.55%** vs 4 轮迭代 Dense Agentic RAG **73.07%**（全 401 题 `+5.49 pp`，*p* = 0.0169；非开发 361 题 **78.12%** vs **73.68%**，`+4.43 pp`，*p* = 0.0722）及 HyDE 53.87%；`LoCoMo` Cat 1–4 **87.92%**（持平付费 Dense）、Cat 5 **90.58%**；`STALE` **75.67/78.00%**。`CL-Bench`（附录表 10）：**0.3593** NormR vs 0.3355 ICL（`sales` **0.827 vs 0.409**） | 开发集冻结 → 未见集 + 双模型族 |
-| **4. 依赖闭包、写守卫与四阶段端到端**（$\mathrm{Cl}_T(S), W^{\uparrow}_T, W^*_T$；§4.4–4.5） | NeurIPS'26 `MEME v1.1`（684 题，标准、通用与 $2{\times}2$ 对照）；**受控故障注入微基准**：`SMASH-Conformance`（120c + 48c 域外 + `P0–P5`）、`Diary-Compacted-Guard`（48 场景/96u，4 类矩阵，0 金标）；PostgreSQL（`pgstore/` 16.15 与在线 PG17） | `MEME v1.1`：通用版 **89.62% / 89.91%**（标准版 **88.45%**；`KV-only` **90.94% / 90.20%**）vs 行级存储 51.02%（*p* < $10^{-66}$；级联 `Cascade` **95.73% / 92.07%** vs `Row+M0` **4.27% / 2.44%**）。`SMASH-Conformance`：不安全写入 **43/48 → 9/48 → 金标 0/48**（冻结 `slot-edges` **11/48–14/48**；事后 `+qualifier` **2/48**，可读 **63–68/72**，4 个新域域外泛化 **0/24** vs 无限定 **14/24** 与无守卫 **22/24**；无约束 LLM 边 **18/48–30/48**）。`Diary-Compacted-Guard`（0 金标边，**804/804** Go 对拍）：**88/96（91.67%**，**0/24** 不安全，**64/72** 正常完成）胜主动 FTS5 **1/96**（`23/24` 1 类不安全）、`Dataflow+CP` **8/96**、`Sequential+CP` **27/96**、`Entity+CP` **8/96**、窗口守卫 **24/96** 与实体守卫 **48/96**（金标 **95/96**）。跨轨泄漏 PG17 **64/90 → 0/90**（`pgstore/` **14/34 → 0/34**，`ReadClosure` **4.87 ms** P50） | 官方真值（`MEME`）、域外、$2{\times}2$ 对照、受控故障注入 + **38** 条 Lean 4 定理（**520/520** 对拍） |
+| **4. 依赖闭包、写守卫与四阶段端到端**（$\mathrm{Cl}_T(S), W^{\uparrow}_T, W^*_T$；§4.4–4.5） | NeurIPS'26 `MEME v1.1`（684 题，标准、通用与 $2{\times}2$ 对照）；**受控故障注入机制试金石**：`SMASH-Conformance`（120c + 48c 域外 + `P0–P5`）、`Diary-Compacted-Guard`（48 场景/96u，4 类矩阵，0 金标）；PostgreSQL（`pgstore/` 16.15 与在线 PG17） | `MEME v1.1`：通用版 **89.62% / 89.91%**（标准版 **88.45%**；`KV-only` **90.94% / 90.20%**）vs 行级存储 51.02%（*p* < $10^{-66}$；级联 `Cascade` **95.73% / 92.07%** vs `Row+M0` **4.27% / 2.44%**）。`SMASH-Conformance`：不安全写入 **43/48 → 9/48 → 金标 0/48**（冻结 `slot-edges` **11/48–14/48**；事后 `+qualifier` **2/48**，可读 **63–68/72**，4 个新域域外泛化 **0/24** vs 无限定 **14/24** 与无守卫 **22/24**；无约束 LLM 边 **18/48–30/48**）。`Diary-Compacted-Guard`（0 金标边，**804/804** Go 对拍）：**88/96（91.67%**，**0/24** 不安全，**64/72** 正常完成）胜主动 FTS5 **1/96**（`23/24` 1 类不安全）、`Dataflow+CP` **8/96**、`Sequential+CP` **27/96**、`Entity+CP` **8/96**、窗口守卫 **24/96** 与实体守卫 **48/96**（金标 **95/96**）。跨轨泄漏 PG17 **64/90 → 0/90**（`pgstore/` **14/34 → 0/34**，`ReadClosure` **4.87 ms** P50） | 官方真值（`MEME`）、域外、$2{\times}2$ 对照、受控故障注入 + **38** 条 Lean 4 定理（**520/520** 对拍） |
 
 ## 适用边界与架构对策
 

@@ -3,7 +3,7 @@
 [中文](README.zh-CN.md)
 
 The scripts that check SMASH's archived conformance evidence (`SMASH-Conformance`, archived as `AgentAction-Bench v8–v13`) against
-[`../artifacts/`](../artifacts/) and re-run those archived harnesses. (For the 18 session-hypergraph suites and `$0` manuscript verifiers, see [`../experiments/README.md`](../experiments/README.md) and [`../paper/README.md`](../paper/README.md).) Run all commands below from the repository root; they never modify `artifacts/`.
+[`../artifacts/`](../artifacts/) and re-run those archived harnesses. (For the 20 session-hypergraph suites and `$0` manuscript verifiers, see [`../experiments/README.md`](../experiments/README.md) and [`../paper/README.md`](../paper/README.md).) Run all commands below from the repository root; they never modify `artifacts/`.
 
 | file | what it does | report |
 |---|---|---|

@@ -3,7 +3,7 @@
 [中文](README.zh-CN.md)
 
 Immutable archived evidence behind `SMASH-Conformance` (§4.1, §4.4 Table 6; archived under its pre-publication suite name `AgentAction-Bench v8–v13`) and the earlier `LoCoMo`/`LongMemEval` baselines: fixtures, harnesses, per-call logs, analyses, and run
-state, kept exactly as executed and never edited here. (All 18 current session-hypergraph experiment suites and their sanitized `per_item_grades.json` reports live in [`../experiments/`](../experiments/README.md).) The only change from the internal source repository is the naming
+state, kept exactly as executed and never edited here. (All 20 current session-hypergraph experiment suites and their sanitized `per_item_grades.json` reports live in [`../experiments/`](../experiments/README.md).) The only change from the internal source repository is the naming
 transform recorded in [`../PROVENANCE.json`](../PROVENANCE.json) (468 SHA-256-locked files). Many harnesses verify their
 own SHA-256 before running; to check or replay them, use [`../reproduce/`](../reproduce/README.md).
 

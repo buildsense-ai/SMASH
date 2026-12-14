@@ -10,8 +10,8 @@
 | [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（22 页，含参考文献与附录 A） |
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig7_pareto_cost_latency`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
-| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验会话超图主稿全部 **72/72** 项核心表格、p 值、Lean 4 不变量、同循环多步稠密 Agentic RAG 与全新未见 $\mathcal{D}_{\text{det}}$ 消融、`MEME` $2{\times}2$ 呈现对照、受控故障注入微基准 `SMASH-Conformance`（槽位与域外 `+qual`）及四阶段 `Diary-Compacted-Guard` 4-图消融、`Repo-Compacted-SWE`、野生轨迹审计、端到端 Pareto 前沿（`pareto_cost_latency_report.json`）、第 6 节事后边界对策及中英文引用对称性 |
-| [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | 零 API 逐题离线重算校验器，从全部 **20/20** 个实验目录的脱敏 `reports/per_item_grades.json` 重算全部汇总指标（**97/97** 项检查） |
+| [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | 零 API 校验脚本，核验会话超图主稿全部 **74/74** 项核心表格、p 值、Lean 4 不变量、同循环多步稠密 Agentic RAG 与全新未见 $\mathcal{D}_{\text{det}}$ 消融、`MEME` $2{\times}2$ 呈现对照、受控故障注入试金石 `SMASH-Conformance`（槽位与域外 `+qual`）及四阶段 `Diary-Compacted-Guard` 4-图消融、`Repo-Compacted-SWE`、野生轨迹审计、端到端 Pareto 前沿（`pareto_cost_latency_report.json`）、第 6 节事后边界对策及中英文引用对称性 |
+| [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | 零 API 逐题离线重算校验器，从全部 **20/20** 个实验目录的脱敏 `reports/per_item_grades.json` 重算全部汇总指标（**99/99** 项检查） |
 | [`reproducibility/audit_real_trace_hypergraph.py`](reproducibility/audit_real_trace_hypergraph.py) | 零 API 野生轨迹超图拓扑审计（`130` 条 SWE 轨迹、`60` 组 PR 对、`1,469` 份会话；[`real_trace_hypergraph_audit.json`](reproducibility/real_trace_hypergraph_audit.json)） |
 | [`reproducibility/verify_closed_loop_mechanisms.py`](reproducibility/verify_closed_loop_mechanisms.py) | 零 API 确定性核验脚本，覆盖 **124/124** 项超图与溯源不变量（`closed_loop_verification_report.json`） |
 | [`reproducibility/verify_paper_numbers.py`](reproducibility/verify_paper_numbers.py) | 零 API 校验脚本，核验归档一致性套件（`SMASH-Conformance`）与边发现实验全部 **60/60** 项数字（`verification_report.json`） |

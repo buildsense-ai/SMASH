@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-这里的脚本用于校验并重跑 [`../artifacts/`](../artifacts/) 中的归档一致性套件（论文中的 `SMASH-Conformance`，归档目录名为 `AgentAction-Bench v8–v13`）。（18 组会话超图实验套件与论文主稿 `$0` 校验脚本见 [`../experiments/README.zh-CN.md`](../experiments/README.zh-CN.md) 与 [`../paper/README.zh-CN.md`](../paper/README.zh-CN.md)。）请在仓库根目录运行以下命令；它们从不修改 `artifacts/`。
+这里的脚本用于校验并重跑 [`../artifacts/`](../artifacts/) 中的归档一致性套件（论文中的 `SMASH-Conformance`，归档目录名为 `AgentAction-Bench v8–v13`）。（20 组会话超图实验套件与论文主稿 `$0` 校验脚本见 [`../experiments/README.zh-CN.md`](../experiments/README.zh-CN.md) 与 [`../paper/README.zh-CN.md`](../paper/README.zh-CN.md)。）请在仓库根目录运行以下命令；它们从不修改 `artifacts/`。
 
 | 文件 | 作用 | 报告 |
 |---|---|---|
