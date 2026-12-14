@@ -1165,9 +1165,11 @@ def main() -> int:
                 "87.50",
                 "96.88",
                 "73.4 / 71.1 / 73.9 / 64.1",
-                "63.0 / 64.9 / 63.1 / 40.6",
+                "63.0 / 64.6 / 61.8 / 40.9",
             ]
-        ),
+        )
+        and "64.9 / 63.1 / 40.6" not in en_clean
+        and "64.9 / 63.1 / 40.6" not in zh_clean,
     )
 
     lme_md = load_json("experiments/longmemeval-m/reports/lme_m_dense_hybrid_summary.json")
@@ -1575,8 +1577,10 @@ def main() -> int:
         and f"{bm_p480['smash_d_det_zero_write']['total_e2e_usd_per_probe'] / bm_p480['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.59"
         and f"{bm_1m200['smash_d_det_zero_write']['total_e2e_usd_per_probe'] / bm_1m200['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.92"
         and f"{pareto_rep['beam_pooled_480_and_1m_200']['beam_10m_full200']['smash_d_det_plus_branch']['total_e2e_usd_per_probe'] / pareto_rep['beam_pooled_480_and_1m_200']['beam_10m_full200']['multi_step_m0_fts5']['total_e2e_usd_per_probe']:.2f}" == "1.47"
-        and exact_en_zh_sites(en_clean, zh_clean, "1.59\\times", 4, [en_tab_cost], [zh_tab_cost])
-        and exact_en_zh_sites(en_clean, zh_clean, "1.92\\times", 4, [en_tab_cost], [zh_tab_cost])
+        and f"{(det_480['virgin_by_scale']['100k']['arms']['smash_det_loop_glm']['telemetry']['reader_usd_total'] + det_480['spend_reconciliation']['by_scale']['100k']['by_phase_model']['det480_branch_100k|zai/glm-5.3-flash']['usd']) / det_480['virgin_by_scale']['100k']['arms']['m0_fts5_pull_glm']['telemetry']['reader_usd_total']:.2f}" == "1.28"
+        and exact_en_zh_sites(en_clean, zh_clean, "1.28\\times", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, "1.59\\times", 5, [en_fig_pareto, en_tab_cost], [zh_fig_pareto, zh_tab_cost])
+        and exact_en_zh_sites(en_clean, zh_clean, "1.92\\times", 5, [en_fig_pareto, en_tab_cost], [zh_fig_pareto, zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "1.47\\times", 4, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.00914", 2, [en_tab_cost], [zh_tab_cost])
         and exact_en_zh_sites(en_clean, zh_clean, "0.00574", 2, [en_tab_cost], [zh_tab_cost])

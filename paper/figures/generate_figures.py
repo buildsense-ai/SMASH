@@ -881,33 +881,35 @@ def make_fig6_beam_external():
     y1 = np.arange(len(scales))[::-1]
     m0_glm = [79.22, 73.83, 77.85, 77.75, 67.79]
     sm_glm = [81.42, 75.46, 81.66, 80.53, 67.98]
+    # Paired conversation-cluster 95% CIs on (SMASH - FTS5), plotted as [m0 + ci_lo, m0 + ci_hi]
+    ci_lo  = [-1.51, -10.48, +1.05, -0.00, -4.28]
+    ci_hi  = [+6.27,  +9.83, +7.22, +5.49, +4.24]
     lifts  = ["+2.2 pp", "+1.6 pp", "+3.8* pp", "+2.8 pp", "+0.2 pp"]
 
     ax1.grid(axis="x", color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
     ax1.axhspan(y1[2] - 0.38, y1[2] + 0.38, color=COLORS["teal_light"], alpha=0.75, zorder=1)
 
-    for yi, mv, sv, dl in zip(y1, m0_glm, sm_glm, lifts):
-        ax1.plot([mv, sv], [yi, yi], color=COLORS["teal"], lw=1.9, zorder=3)
-        ax1.scatter([mv], [yi], s=44, facecolor="white", edgecolor=COLORS["ochre"], lw=1.35, zorder=4)
-        ax1.scatter([sv], [yi], s=48, facecolor=COLORS["teal"], edgecolor="white", lw=0.65, zorder=5)
-        if sv - mv >= 1.2:
-            ax1.text(mv - 0.75, yi, f"{mv:.1f}", va="center", ha="right",
-                     fontsize=6.5, color=COLORS["muted"])
-            ax1.text(sv + 0.75, yi, f"{sv:.1f} ({dl})", va="center", ha="left",
-                     fontsize=6.55, fontweight="bold", color=COLORS["teal"])
-        else:
-            ax1.text(mv - 0.75, yi, f"{mv:.1f}", va="center", ha="right",
-                     fontsize=6.5, color=COLORS["muted"])
-            ax1.text(sv + 0.75, yi, f"{sv:.1f} ({dl})", va="center", ha="left",
-                     fontsize=6.5, fontweight="bold", color=COLORS["teal"])
+    for yi, mv, sv, lo, hi, dl in zip(y1, m0_glm, sm_glm, ci_lo, ci_hi, lifts):
+        w_lo, w_hi = mv + lo, mv + hi
+        yw = yi - 0.19
+        ax1.plot([w_lo, w_hi], [yw, yw], color=COLORS["teal_mid"], lw=0.95, zorder=2)
+        ax1.plot([w_lo, w_lo], [yw - 0.06, yw + 0.06], color=COLORS["teal_mid"], lw=0.95, zorder=2)
+        ax1.plot([w_hi, w_hi], [yw - 0.06, yw + 0.06], color=COLORS["teal_mid"], lw=0.95, zorder=2)
+        ax1.plot([mv, sv], [yi + 0.05, yi + 0.05], color=COLORS["teal"], lw=1.85, zorder=3)
+        ax1.scatter([mv], [yi + 0.05], s=42, facecolor="white", edgecolor=COLORS["ochre"], lw=1.35, zorder=4)
+        ax1.scatter([sv], [yi + 0.05], s=46, facecolor=COLORS["teal"], edgecolor="white", lw=0.65, zorder=5)
+        ax1.text(mv - 0.75, yi + 0.07, f"{mv:.1f}", va="center", ha="right",
+                 fontsize=6.35, color=COLORS["muted"])
+        ax1.text(sv + 0.75, yi + 0.07, f"{sv:.1f} ({dl})", va="center", ha="left",
+                 fontsize=6.4, fontweight="bold", color=COLORS["teal"])
 
     ax1.set_yticks(y1)
     ax1.set_yticklabels(scales, fontsize=6.8)
-    ax1.set_xlim(62.5, 92.5)
+    ax1.set_xlim(61.5, 93.5)
     ax1.set_xticks([65, 70, 75, 80, 85, 90])
-    ax1.set_ylim(-0.55, 4.6)
-    ax1.set_xlabel("Per-Item rubric score (%)")
+    ax1.set_ylim(-0.62, 4.62)
+    ax1.set_xlabel("Per-Item rubric score (%, w/ paired cluster 95% CI)")
     ax1.set_title(r"Held-out BEAM \$0 $\mathcal{D}_{\mathrm{det}}$ (*cluster CI > 0)", fontweight="bold", pad=20)
     despine(ax1)
 
@@ -916,9 +918,10 @@ def make_fig6_beam_external():
                markeredgecolor=COLORS["ochre"], markeredgewidth=1.3, markersize=5.0, label=r"$\mathcal{M}_0$-FTS5 (\$0)"),
         Line2D([0], [0], marker="o", color="none", markerfacecolor=COLORS["teal"],
                markersize=5.2, label=r"SMASH $\mathcal{D}_{\mathrm{det}}$ (\$0)"),
+        Line2D([0], [0], color=COLORS["teal_mid"], lw=1.1, label="Cluster 95% CI"),
     ]
-    ax1.legend(handles=leg_6a, loc="lower center", bbox_to_anchor=(0.48, 1.00), ncol=2,
-               fontsize=6.5, handletextpad=0.3, columnspacing=0.8)
+    ax1.legend(handles=leg_6a, loc="lower center", bbox_to_anchor=(0.48, 1.00), ncol=3,
+               fontsize=6.1, handlelength=1.0, handletextpad=0.25, columnspacing=0.55)
     panel_label(ax1, "a", x=-0.32, y=1.13)
 
     # --- Panel b: Third-Party MEME v1.1 (canonical) & STALE — explicit 0.0 and n/a ---
@@ -942,7 +945,7 @@ def make_fig6_beam_external():
     s2 = 0.265
     for i in range(len(groups)):
         ax2.bar(x2[i] - s2, flat_vals[i], width=w2, color=COLORS["slate_mid"], edgecolor="white", lw=0.5,
-                label="Flat RAG" if i == 0 else "", zorder=3)
+                label="Flat RAG / FTS5" if i == 0 else "", zorder=3)
         if not np.isnan(row_vals[i]):
             bar_h = max(row_vals[i], 0.8)  # visible baseline stub when 0.0
             ax2.bar(x2[i], bar_h, width=w2, color=COLORS["ochre"], edgecolor="white", lw=0.5,
