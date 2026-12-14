@@ -421,7 +421,18 @@ def main() -> int:
     en_abs_clean = re.sub(r"\\[a-zA-Z]+\{([^}]*)\}", r"\1", en_abs.group(1) if en_abs else "")
     en_abs_clean = re.sub(r"\\[a-zA-Z]+|[$%{}]", " ", en_abs_clean)
     en_abs_words = len(en_abs_clean.split())
-    v.check("hygiene:abstract_under_250_words_en", 120 <= en_abs_words <= 240, f"words={en_abs_words}")
+    arxiv_abs_path = ROOT / "paper/arxiv_abstract.txt"
+    arxiv_abs_txt = arxiv_abs_path.read_text(encoding="utf-8").strip() if arxiv_abs_path.exists() else ""
+    forbidden_arxiv_macros = ("\\sysname", "\\Mgraph", "\\Egraph", "\\Dgraph", "\\Hgraph", "\\Cl", "\\textbf", "\\texttt", "\\%", "\\,")
+    required_arxiv_tokens = ("88.45%", "50.73%", "75.67%", "40.00%", "89.5%/80.6%", "84.17%", "80.00%", "1.49x", "5.7x", "78.12%", "73.68%", "1.06x", "+9.32 pp", "47.39%", "11/48-14/48", "0/48", "88/96")
+    v.check(
+        "hygiene:abstract_under_250_words_en",
+        120 <= en_abs_words <= 240
+        and 800 <= len(arxiv_abs_txt) <= 1920
+        and all(m not in arxiv_abs_txt for m in forbidden_arxiv_macros)
+        and all(t in arxiv_abs_txt for t in required_arxiv_tokens),
+        f"words={en_abs_words}, arxiv_chars={len(arxiv_abs_txt)}",
+    )
     v.check(
         "hygiene:litmus_and_codesign_framing_en_zh",
         "litmus tests" in en_abs_raw
@@ -1179,9 +1190,16 @@ def main() -> int:
         lme_md["frozen_integrity_verified"] is True
         and v.close(lme_md["deepseek_flash"]["holdout_120"]["accuracy"], 0.6917, 1e-4)
         and v.close(lme_md["glm53_flash_cross_family"]["overall_120"]["accuracy"], 0.70, 1e-4)
+        and v.close(lme_md["same_system_10x_scale_retention_s_to_m"]["holdout_120_paired"]["lme_s_acc"], 0.85, 1e-4)
         and v.close(lme_md["same_system_10x_scale_retention_s_to_m"]["holdout_120_paired"]["retention_pct"], 81.37, 0.02)
+        and v.close(lme_md["same_system_10x_scale_retention_s_to_m"]["reference_smash_pull_120"]["lme_s_acc"], 0.8917, 1e-4)
+        and v.close(lme_md["same_system_10x_scale_retention_s_to_m"]["reference_smash_pull_120"]["retention_pct"], 94.39, 0.02)
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['deepseek_flash']['holdout_120']['accuracy'] * 100:.2f}", 4, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['glm53_flash_cross_family']['overall_120']['accuracy'] * 100:.2f}", 2, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['same_system_10x_scale_retention_s_to_m']['holdout_120_paired']['lme_s_acc'] * 100:.2f}", 1)
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_md['same_system_10x_scale_retention_s_to_m']['reference_smash_pull_120']['lme_s_acc'] * 100:.2f}", 1)
+        and "drops from 84.40" not in en_clean
+        and "从 \\texttt{-S} 的 84.40" not in zh_clean
         and all(tok in en_tex and tok in zh_tex for tok in ["lme_m_dense_hybrid_summary.json", "81.37"]),
     )
 
