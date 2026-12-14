@@ -1,6 +1,6 @@
 # SMASH
 
-[English](README.md) · [Paper (EN PDF)](paper/smash.pdf) · [论文 (中文 PDF)](paper/smash_zh.pdf) · [定理—代码映射审计](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
+[English](README.md) · [Paper (EN PDF)](paper/smash.pdf) ([Review 1-col](paper/smash_review.pdf)) · [论文 (中文 PDF)](paper/smash_zh.pdf) ([单栏带行号](paper/smash_zh_review.pdf)) · [定理—代码映射审计](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
 
 **Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）。
 
@@ -48,7 +48,7 @@ python3 -I formal/verify_closure_parity.py
 
 | 目标 | 推荐入口 |
 |---|---|
-| 阅读完整中英文论文与形式化审计 | [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（中文）· [`paper/smash.pdf`](paper/smash.pdf)（英文）· [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| 阅读完整中英文论文与形式化审计 | [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（[单栏带行号](paper/smash_zh_review.pdf)，中文）· [`paper/smash.pdf`](paper/smash.pdf)（[单栏带行号](paper/smash_review.pdf)，英文）· [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
 | 接入或查看 Go 依赖闭包与写守卫内核 | [`core/`](core/README.zh-CN.md)（`applicability/2`、`ReadReceipt`、任务级 `pledge-guard` 与实体作用域围栏；`0` 第三方依赖） |
 | 运行 PostgreSQL 会话超图参考存储 | [`pgstore/`](pgstore/README.zh-CN.md)（`Backtrace`、`BacktraceFromEntry`、`ReadClosure`、`ReadClosureFrontier`、`CountClosureAware`、`SearchFTS`、`SearchProjectionsFTS`） |
 | 核查 38 条零 `sorry` Lean 4 形式化证明 | [`formal/`](formal/README.zh-CN.md)（`SmashFormal/*.lean` + `3,240/3,240` 守卫对拍与 `520/520` Lean/Python/Go 三方对拍） |

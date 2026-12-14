@@ -6,8 +6,10 @@
 
 | file | content |
 |---|---|
-| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English (30 pages incl. bibliography & Appendix A) |
-| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese (23 pages incl. bibliography & Appendix A) |
+| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English two-column (30 pages incl. bibliography & Appendix A) |
+| [`smash_review.pdf`](smash_review.pdf) ([`smash_review.tex`](smash_review.tex)) | Single-column line-numbered review draft, English (34 pages, continuous `\linenumbers`, same source as `smash.tex`) |
+| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese two-column (23 pages incl. bibliography & Appendix A) |
+| [`smash_zh_review.pdf`](smash_zh_review.pdf) ([`smash_zh_review.tex`](smash_zh_review.tex)) | Single-column line-numbered review draft, Chinese (30 pages, continuous `\linenumbers`, same source as `smash_zh.tex`) |
 | [`arxiv_abstract.txt`](arxiv_abstract.txt) | Macro-free arXiv metadata abstract (MathJax plain text, $\le 1{,}920$ chars) |
 | [`references.bib`](references.bib) | Bibliography |
 | [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig7_pareto_cost_latency`) and [`generate_figures.py`](figures/generate_figures.py) |
@@ -23,10 +25,14 @@
 ## Building the PDFs
 
 ```bash
-pdflatex -interaction=nonstopmode smash && bibtex smash \
-  && pdflatex -interaction=nonstopmode smash && pdflatex -interaction=nonstopmode smash
-xelatex -interaction=nonstopmode smash_zh && bibtex smash_zh \
-  && xelatex -interaction=nonstopmode smash_zh && xelatex -interaction=nonstopmode smash_zh
+for f in smash smash_review; do
+  pdflatex -interaction=nonstopmode $f && bibtex $f \
+    && pdflatex -interaction=nonstopmode $f && pdflatex -interaction=nonstopmode $f
+done
+for f in smash_zh smash_zh_review; do
+  xelatex -interaction=nonstopmode $f && bibtex $f \
+    && xelatex -interaction=nonstopmode $f && xelatex -interaction=nonstopmode $f
+done
 ```
 
-Both PDFs compile with 0 errors, 0 overfull boxes, 0 undefined references, and 0 BibTeX warnings.
+All four PDFs compile from the same single-source `.tex` files with 0 errors, 0 overfull boxes, 0 undefined references, and 0 BibTeX warnings.

@@ -1,4 +1,9 @@
-\documentclass[twocolumn,10pt]{article}
+\ifdefined\reviewdraft
+  \def\smashlayoutopt{onecolumn}
+\else
+  \def\smashlayoutopt{twocolumn}
+\fi
+\documentclass[\smashlayoutopt,10pt]{article}
 
 \usepackage[margin=0.7in,columnsep=0.24in]{geometry}
 \emergencystretch=1.8em
@@ -17,6 +22,14 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
 \usepackage[numbers,sort&compress]{natbib}
+\ifdefined\reviewdraft
+  \usepackage[mathlines]{lineno}
+  \renewcommand\linenumberfont{\normalfont\scriptsize\ttfamily\color{gray}}
+  \setlength\linenumbersep{9pt}
+  \linespread{1.15}
+  \emergencystretch=4.5em
+  \XeTeXlinebreakskip = 0pt plus 2pt
+\fi
 
 \AtBeginDocument{%
   \DeclareFontShape{TU}{lmr}{bx}{sc}{<->ssub*lmr/bx/n}{}%
@@ -80,7 +93,8 @@
 
 \begin{document}
 \maketitle
-\ifanonymous\else\blfootnote{$^*$共同第一作者。\quad $^\dagger$通讯作者。}\fi
+\ifanonymous\else\blfootnote{$^*$共同第一作者。\quad $^\dagger$通讯作者。}\fi\par
+\ifdefined\reviewdraft\linenumbers\fi
 
 % ============================================================================
 % 摘要

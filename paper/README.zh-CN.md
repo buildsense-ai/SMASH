@@ -6,8 +6,10 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文（30 页，含参考文献与附录 A） |
-| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文（23 页，含参考文献与附录 A） |
+| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文双栏版（30 页，含参考文献与附录 A） |
+| [`smash_review.pdf`](smash_review.pdf)（[`smash_review.tex`](smash_review.tex)） | 审稿草稿，英文单栏带连续行号版（34 页，与 `smash.tex` 同源编译） |
+| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文双栏版（23 页，含参考文献与附录 A） |
+| [`smash_zh_review.pdf`](smash_zh_review.pdf)（[`smash_zh_review.tex`](smash_zh_review.tex)） | 审稿草稿，中文单栏带连续行号版（30 页，与 `smash_zh.tex` 同源编译） |
 | [`arxiv_abstract.txt`](arxiv_abstract.txt) | 去自定义宏的 arXiv 元数据纯文本摘要（兼容 MathJax，$\le 1{,}920$ 字符） |
 | [`references.bib`](references.bib) | 参考文献 |
 | [`figures/`](figures/) | 矢量插图（`fig1_overview`–`fig7_pareto_cost_latency`）与生成脚本 [`generate_figures.py`](figures/generate_figures.py) |
@@ -23,10 +25,14 @@
 ## 构建 PDF
 
 ```bash
-pdflatex -interaction=nonstopmode smash && bibtex smash \
-  && pdflatex -interaction=nonstopmode smash && pdflatex -interaction=nonstopmode smash
-xelatex -interaction=nonstopmode smash_zh && bibtex smash_zh \
-  && xelatex -interaction=nonstopmode smash_zh && xelatex -interaction=nonstopmode smash_zh
+for f in smash smash_review; do
+  pdflatex -interaction=nonstopmode $f && bibtex $f \
+    && pdflatex -interaction=nonstopmode $f && pdflatex -interaction=nonstopmode $f
+done
+for f in smash_zh smash_zh_review; do
+  xelatex -interaction=nonstopmode $f && bibtex $f \
+    && xelatex -interaction=nonstopmode $f && xelatex -interaction=nonstopmode $f
+done
 ```
 
-两份 PDF 构建结果均为：0 错误、0 个 Overfull 盒子、0 个未定义引用、0 条 BibTeX 警告。
+四份 PDF 由同一套 `.tex` 源文件编译生成，构建结果均为：0 错误、0 个 Overfull 盒子、0 个未定义引用、0 条 BibTeX 警告。

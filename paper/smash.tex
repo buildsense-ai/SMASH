@@ -1,5 +1,10 @@
 \pdfoutput=1
-\documentclass[twocolumn,10pt]{article}
+\ifdefined\reviewdraft
+  \def\smashlayoutopt{onecolumn}
+\else
+  \def\smashlayoutopt{twocolumn}
+\fi
+\documentclass[\smashlayoutopt,10pt]{article}
 
 \usepackage[textwidth=6.75in,textheight=9.0in,columnsep=0.25in,top=1.0in,left=0.875in]{geometry}
 \emergencystretch=1.8em
@@ -12,6 +17,13 @@
 \usepackage[hidelinks]{hyperref}
 \usepackage{xcolor}
 \usepackage[numbers,sort&compress]{natbib}
+\ifdefined\reviewdraft
+  \usepackage[mathlines]{lineno}
+  \renewcommand\linenumberfont{\normalfont\scriptsize\ttfamily\color{gray}}
+  \setlength\linenumbersep{9pt}
+  \linespread{1.12}
+  \emergencystretch=3.5em
+\fi
 
 \DeclareTextSymbolDefault{\textsection}{OMS}
 \DeclareTextSymbolDefault{\textbullet}{OMS}
@@ -75,7 +87,8 @@
 
 \begin{document}
 \maketitle
-\ifanonymous\else\blfootnote{$^*$Equal contribution.\quad $^\dagger$Corresponding author.}\fi
+\ifanonymous\else\blfootnote{$^*$Equal contribution.\quad $^\dagger$Corresponding author.}\fi\par
+\ifdefined\reviewdraft\linenumbers\fi
 
 % ============================================================================
 % ABSTRACT

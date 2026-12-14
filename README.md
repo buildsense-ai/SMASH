@@ -1,6 +1,6 @@
 # SMASH
 
-[中文](README.zh-CN.md) · [Paper (EN PDF)](paper/smash.pdf) · [论文 (中文 PDF)](paper/smash_zh.pdf) · [Theorem-to-Code Audit](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
+[中文](README.zh-CN.md) · [Paper (EN PDF)](paper/smash.pdf) ([Review 1-col](paper/smash_review.pdf)) · [论文 (中文 PDF)](paper/smash_zh.pdf) ([单栏带行号](paper/smash_zh_review.pdf)) · [Theorem-to-Code Audit](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
 
 **Structured Memory from Agent Session Hypergraphs**.
 
@@ -48,7 +48,7 @@ For full live benchmark re-runs with your own model keys, see [`experiments/READ
 
 | Goal | Entry Point |
 |---|---|
-| Read the full manuscript and formal audit | [`paper/smash.pdf`](paper/smash.pdf) (EN) · [`paper/smash_zh.pdf`](paper/smash_zh.pdf) (ZH) · [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| Read the full manuscript and formal audit | [`paper/smash.pdf`](paper/smash.pdf) ([1-col review](paper/smash_review.pdf), EN) · [`paper/smash_zh.pdf`](paper/smash_zh.pdf) ([1-col review](paper/smash_zh_review.pdf), ZH) · [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
 | Embed or inspect the Go closure & guard kernel | [`core/`](core/README.md) (`applicability/2`, `ReadReceipt`, task-scoped `pledge-guard` & entity-scoped notice fence; `0` third-party deps) |
 | Run the PostgreSQL session-hypergraph store | [`pgstore/`](pgstore/README.md) (`Backtrace`, `BacktraceFromEntry`, `ReadClosure`, `ReadClosureFrontier`, `CountClosureAware`, `SearchFTS`, `SearchProjectionsFTS`) |
 | Check the 38 zero-`sorry` Lean 4 proofs | [`formal/`](formal/README.md) (`SmashFormal/*.lean` + `3,240/3,240` guard & `520/520` 3-way Lean/Python/Go parity) |
