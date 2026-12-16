@@ -2046,6 +2046,156 @@ def main() -> int:
         ),
     )
 
+    # 12. Paired 95% bootstrap CIs, incomplete LoCoMo FTS5 denominators, LME-S/M dagger p-values, and prereg hygiene
+    def _exact_paired_binary_boot_ci95(n_items: int, wins: int, losses: int) -> tuple[float, float]:
+        """Exact 2.5th/97.5th percentile of the paired binary bootstrap distribution 100*(sum D_i)/n."""
+        p_pos = wins / n_items
+        p_neg = losses / n_items
+        p_zero = (n_items - wins - losses) / n_items
+        # Binary exponentiation of trinomial distribution over offsets [-k, +k]
+        def _conv(a: list[float], b: list[float]) -> list[float]:
+            out = [0.0] * (len(a) + len(b) - 1)
+            for i, ai in enumerate(a):
+                if ai == 0.0:
+                    continue
+                for j, bj in enumerate(b):
+                    out[i + j] += ai * bj
+            return out
+
+        base = [p_neg, p_zero, p_pos]
+        dist = [1.0]
+        exp = n_items
+        while exp > 0:
+            if exp & 1:
+                dist = _conv(dist, base)
+            exp >>= 1
+            if exp:
+                base = _conv(base, base)
+        lo_val = hi_val = 0.0
+        cdf = 0.0
+        lo_found = False
+        for idx, prob in enumerate(dist):
+            cdf += prob
+            val = (idx - n_items) * 100.0 / n_items
+            if not lo_found and cdf >= 0.025:
+                lo_val = val
+                lo_found = True
+            if cdf >= 0.975:
+                hi_val = val
+                break
+        return (round(lo_val, 2), round(hi_val, 2))
+
+    b10_fts = load_json("experiments/beam-10m/reports/beam_10m_m0_fts5_summary.json")
+    b10_pc = b10_fts["heldout_160"]["paired_comparisons"]
+    b10_br_ci = b10_pc["smash_det_pull_plus_watchdog_vs_m0_fts5_pull"]["paired_item"]["cluster_ci95"]
+    b10_lp_ci = b10_pc["smash_det_pull_vs_m0_fts5_pull"]["paired_item"]["cluster_ci95"]
+
+    lme_ds_ci = lme_mi["deepseek_flash"]["paired_tests_holdout_120"]["smash_pull_vs_iter_dense_m0_120"]["ci95_pp"]
+    lme_glm_ci = lme_mi["glm53_flash_cross_family"]["paired_tests_holdout_120"]["smash_pull_watchdog_vs_iter_dense_m0_120"]["ci95_pp"]
+    lme_m4_lp_ci = lme_m4_ds["paired_tests_120"]["smash_4r16k_loop_vs_iter_dense_m0"]["bootstrap"]["ci95_pp"]
+    lme_m4_br_ci = lme_m4_ds["paired_tests_120"]["smash_4r16k_watchdog_vs_iter_dense_m0"]["bootstrap"]["ci95_pp"]
+
+    lp_f401_br_pair = lp_mi["deepseek_flash"]["full401"]["paired_comparisons"]["smash_pull_watchdog_vs_iter_dense_m0"]
+    lp_dev40_br_pair = lp_mi["deepseek_flash"]["dev40"]["paired_comparisons"]["smash_pull_watchdog_vs_iter_dense_m0"]
+    lp_nondev_br_w = lp_f401_br_pair["mcnemar"]["wins_a_only"] - lp_dev40_br_pair["mcnemar"]["wins_a_only"]
+    lp_nondev_br_l = lp_f401_br_pair["mcnemar"]["losses_b_only"] - lp_dev40_br_pair["mcnemar"]["losses_b_only"]
+    lp_361_lp_ci = _exact_paired_binary_boot_ci95(lp_nondev_n, lp_nondev_w, lp_nondev_l)
+    lp_361_br_ci = _exact_paired_binary_boot_ci95(lp_nondev_n, lp_nondev_br_w, lp_nondev_br_l)
+    lp_401_lp_ci = lp_f401_pair["bootstrap_95ci"]["ci95_pp"]
+    lp_401_br_ci = lp_f401_br_pair["bootstrap_95ci"]["ci95_pp"]
+
+    lc_u = load_json("experiments/locomo-unified/reports/locomo_unified_summary.json")
+    lc_e2_lp = lc_u["mcnemar_vs_official_parity_cat1_4"]["ds_e2_8k"]["smash_pull_vs"]
+    lc_e2_br = lc_u["mcnemar_vs_official_parity_cat1_4"]["ds_e2_8k"]["watchdog_vs"]
+    lc_lp_ci = _exact_paired_binary_boot_ci95(lc_e2_lp["n_shared"], lc_e2_lp["first_only"], lc_e2_lp["second_only"])
+    lc_br_ci = _exact_paired_binary_boot_ci95(lc_e2_br["n_shared"], lc_e2_br["first_only"], lc_e2_br["second_only"])
+    lc_fts_n14 = lc_u["mcnemar_internal"]["all10"]["cat1_4"]["smash_pull_vs_flat"]["n_shared"]
+    lc_fts_n5 = lc_u["mcnemar_internal"]["all10"]["cat5"]["smash_pull_vs_flat"]["n_shared"]
+
+    lme_s_u = load_json("experiments/longmemeval-unified/reports/lme_s_unified_summary.json")
+    lme_s_lp_p = lme_s_u["paired_mcnemar"]["full500"]["smash_pull_vs_e2_dense_ds_844"]["exact_p"]
+    lme_s_br_p = lme_s_u["paired_mcnemar"]["full500"]["smash_pull_watchdog_vs_e2_dense_ds_844"]["exact_p"]
+
+    rs_fts_ci = rs_pc["smash_hypergraph_lift_vs_arm1_active_fts5_2round"]["combined_loc_f1_pct"]["pr_cluster50_bootstrap_95ci"]
+
+    v.check(
+        "qa_and_swe:paired_95ci_and_denominators_en_zh",
+        v.close(b10_br_ci[0], -4.28, 0.01)
+        and v.close(b10_br_ci[1], 4.24, 0.01)
+        and v.close(b10_lp_ci[0], -4.95, 0.01)
+        and v.close(b10_lp_ci[1], 4.01, 0.01)
+        and v.close(lme_ds_ci[0], -3.33, 0.01)
+        and v.close(lme_ds_ci[1], 11.67, 0.01)
+        and v.close(lme_glm_ci[0], -7.50, 0.01)
+        and v.close(lme_glm_ci[1], 9.17, 0.01)
+        and v.close(lme_m4_lp_ci[0], -0.83, 0.01)
+        and v.close(lme_m4_lp_ci[1], 12.50, 0.01)
+        and v.close(lme_m4_br_ci[0], -1.67, 0.01)
+        and v.close(lme_m4_br_ci[1], 12.50, 0.01)
+        and lp_361_lp_ci == (0.0, 8.86)
+        and lp_361_br_ci == (-0.83, 8.59)
+        and v.close(lp_401_lp_ci[0], 1.25, 0.01)
+        and v.close(lp_401_lp_ci[1], 9.73, 0.01)
+        and v.close(lp_401_br_ci[0], 0.50, 0.01)
+        and v.close(lp_401_br_ci[1], 9.48, 0.01)
+        and lc_lp_ci == (-1.88, 1.23)
+        and lc_br_ci == (-2.08, 1.04)
+        and lc_fts_n14 == 1226
+        and lc_fts_n5 == 360
+        and v.close(lme_s_lp_p, 1.77e-6, 1e-8)
+        and v.close(lme_s_br_p, 6.21e-8, 1e-9)
+        and v.close(rs_fts_ci["ci95_low"], -8.08, 0.01)
+        and v.close(rs_fts_ci["ci95_high"], 7.75, 0.01)
+        # Verify arm-bound CI strings in Table 5 (tab:unified_qa_suite) for BOTH EN and ZH
+        and all(
+            tok in en_tab_qa
+            for tok in [
+                "$+0.19$ $[-4.28,+4.24]$",
+                "Loop $-0.27$ $[-4.95,+4.01]$",
+                "$+4.17$ $[-3.33,+11.67]$",
+                "$+0.83$ $[-7.50,+9.17]$",
+                "Loop $+5.83$ $[-0.83,+12.50]$",
+                "+Br.\\ $[-1.67,+12.50]$",
+                "$+4.43$ $[0.00,+8.86]$",
+                "$+3.88$ $[-0.83,+8.59]$",
+                "$+5.49$ $[+1.25,+9.73]$",
+                "$+4.99$ $[+0.50,+9.48]$",
+                "Loop $-0.32$ $[-1.88,+1.23]$",
+                "+Br.\\ $-0.52$ $[-2.08,+1.04]$",
+                "$n{=}1{,}226$",
+                "$n{=}360$",
+                "1.77{\\times}10^{-6}",
+                "6.21{\\times}10^{-8}",
+            ]
+        )
+        and all(
+            tok in zh_tab_qa
+            for tok in [
+                "$+0.19$ $[-4.28,+4.24]$",
+                "主循环 $-0.27$ $[-4.95,+4.01]$",
+                "$+4.17$ $[-3.33,+11.67]$",
+                "$+0.83$ $[-7.50,+9.17]$",
+                "主循环 $+5.83$ $[-0.83,+12.50]$",
+                "+分支 $[-1.67,+12.50]$",
+                "$+4.43$ $[0.00,+8.86]$",
+                "$+3.88$ $[-0.83,+8.59]$",
+                "$+5.49$ $[+1.25,+9.73]$",
+                "$+4.99$ $[+0.50,+9.48]$",
+                "主循环 $-0.32$ $[-1.88,+1.23]$",
+                "+分支 $-0.52$ $[-2.08,+1.04]$",
+                "$n{=}1{,}226$",
+                "$n{=}360$",
+                "1.77{\\times}10^{-6}",
+                "6.21{\\times}10^{-8}",
+            ]
+        )
+        and exact_en_zh_sites(en_clean, zh_clean, "$n{=}1{,}226$", 2, [en_tab_qa], [zh_tab_qa])
+        and exact_en_zh_sites(en_clean, zh_clean, "$n{=}360$", 1, [en_tab_qa], [zh_tab_qa])
+        and exact_en_zh_sites(en_clean, zh_clean, "[-8.08,{+}7.75]", 2, [en_tab_exec], [zh_tab_exec])
+        and re.search(r"pre-?reg", en_clean, re.I) is None
+        and "预注册" not in zh_clean,
+    )
+
     print(f"\nSummary: {v.passed}/{v.passed + len(v.failed)} v2 checks passed")
     if v.failed:
         for f in v.failed:
