@@ -6,9 +6,9 @@
 
 | file | content |
 |---|---|
-| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English two-column (30 pages incl. bibliography & Appendix A) |
-| [`smash_review.pdf`](smash_review.pdf) ([`smash_review.tex`](smash_review.tex)) | Single-column line-numbered review draft, English (34 pages, continuous `\linenumbers`, same source as `smash.tex`) |
-| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese two-column (24 pages incl. bibliography & Appendix A) |
+| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English two-column (31 pages incl. bibliography & Appendix A) |
+| [`smash_review.pdf`](smash_review.pdf) ([`smash_review.tex`](smash_review.tex)) | Single-column line-numbered review draft, English (35 pages, continuous `\linenumbers`, same source as `smash.tex`) |
+| [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese two-column (25 pages incl. bibliography & Appendix A) |
 | [`smash_zh_review.pdf`](smash_zh_review.pdf) ([`smash_zh_review.tex`](smash_zh_review.tex)) | Single-column line-numbered review draft, Chinese (29 pages, continuous `\linenumbers`, same source as `smash_zh.tex`) |
 | [`arxiv_abstract.txt`](arxiv_abstract.txt) | Macro-free arXiv metadata abstract (MathJax plain text, $\le 1{,}920$ chars) |
 | [`references.bib`](references.bib) | Bibliography |

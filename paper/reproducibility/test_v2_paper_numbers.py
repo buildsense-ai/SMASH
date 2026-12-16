@@ -206,14 +206,17 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
             ("zh_first_6.37_wild_audit", self.en_tex, self.zh_tex.replace("6.37", "9.99", 1)),
             ("en_first_3.43_wild_audit", self.en_tex.replace("3.43", "9.99", 1), self.zh_tex),
             ("zh_first_3.43_wild_audit", self.en_tex, self.zh_tex.replace("3.43", "9.99", 1)),
-            # Paired 95% CI endpoint corruption, arm-swap, and LoCoMo FTS5 denominator mutations
+            # Paired 95% CI endpoint corruption, arm-swap, cluster CI, Fig 7a matched cost, and LoCoMo FTS5 denominator mutations
             ("en_lme_m_ci_endpoint", self.en_tex.replace("[-3.33,+11.67]", "[-9.99,+11.67]", 1), self.zh_tex),
             ("zh_lme_m_ci_endpoint", self.en_tex, self.zh_tex.replace("[-3.33,+11.67]", "[-9.99,+11.67]", 1)),
             ("en_lp361_ci_endpoint", self.en_tex.replace("[0.00,+8.86]", "[+0.50,+8.86]", 1), self.zh_tex),
             ("zh_lp361_ci_endpoint", self.en_tex, self.zh_tex.replace("[0.00,+8.86]", "[+0.50,+8.86]", 1)),
             ("en_beam10m_ci_endpoint", self.en_tex.replace("$+0.19$ $[-4.28,+4.24]$", "$+0.19$ $[-9.99,+4.24]$", 1), self.zh_tex),
-            ("en_lme_m4_arm_swap", self.en_tex.replace("Loop $+5.83$ $[-0.83,+12.50]$, +Br.\\ $[-1.67,+12.50]$", "Loop $+5.83$ $[-1.67,+12.50]$, +Br.\\ $[-0.83,+12.50]$", 1), self.zh_tex),
-            ("zh_locomo_arm_swap", self.en_tex, self.zh_tex.replace("主循环 $-0.32$ $[-1.88,+1.23]$、+分支 $-0.52$ $[-2.08,+1.04]$", "主循环 $-0.32$ $[-2.08,+1.04]$、+分支 $-0.52$ $[-1.88,+1.23]$", 1)),
+            ("en_lme_m4_arm_swap", self.en_tex.replace("Loop vs.\\ 4r Iter.\\ Dense & $+5.83$ & $[-0.83,+12.50]$", "Loop vs.\\ 4r Iter.\\ Dense & $+5.83$ & $[-1.67,+12.50]$", 1), self.zh_tex),
+            ("zh_locomo_cluster_arm_swap", self.en_tex, self.zh_tex.replace("主循环 $-0.32$ $[-2.04,+2.07]$、+分支 $-0.52$ $[-2.30,+1.93]$", "主循环 $-0.32$ $[-2.30,+1.93]$、+分支 $-0.52$ $[-2.04,+2.07]$", 1)),
+            ("en_locomo_cluster_ci_endpoint", self.en_tex.replace("[-2.04,+2.07]", "[-1.88,+1.23]", 1), self.zh_tex),
+            ("zh_lme_m4_glm_ci_endpoint", self.en_tex, self.zh_tex.replace("[-2.50,+14.17]", "[-9.99,+14.17]", 1)),
+            ("en_fig7a_matched_cost", self.en_tex.replace("\\$0.00217/q", "\\$0.00999/q", 1), self.zh_tex),
             ("en_locomo_fts5_denom", self.en_tex.replace("$n{=}1{,}226$", "$n{=}1{,}540$", 1), self.zh_tex),
             ("zh_locomo_fts5_denom", self.en_tex, self.zh_tex.replace("$n{=}1{,}226$", "$n{=}1{,}540$", 1)),
             ("en_repo_swe_fts5_ci", self.en_tex.replace("[-8.08,{+}7.75]", "[-1.00,{+}7.75]", 1), self.zh_tex),
@@ -241,6 +244,7 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
             ("tab:enforcement", "90.94/90.20", "99.99/99.99"),
             ("tab:enforcement", "88/96", "99/96"),
             ("tab:cl_bench", "0.3593", "0.9999"),
+            ("tab:qa_ci_breakdown", "[-2.04,+2.07]", "[-9.99,+9.99]"),
         ]
         for tab_label, tok, bad_tok in relocations:
             for lang, orig in (("en", self.en_tex), ("zh", self.zh_tex)):

@@ -1,0 +1,186 @@
+{
+  "schema_version": "smash.locomo_cat1_4_cluster_ci.v1",
+  "description": "Sanitized per-conversation aggregate counts and exact 10-conversation multinomial cluster-bootstrap 95% CIs (question-weighted across all C(19,9)=92,378 multiplicity vectors) for LoCoMo Cat 1-4 (n=1,540 across K=10 conversations) comparing SMASH Loop and +Branch against 1-shot Dense+QExp (ds_e2_8k). Contains aggregate integer counts only; zero benchmark prompt/dialog content.",
+  "inputs": {
+    "smash_per_item_grades": "experiments/locomo-unified/reports/per_item_grades.json",
+    "dense_reference_grades": "runs/official-parity/judge_grades_locomo.jsonl",
+    "dense_system": "ds_e2_8k",
+    "categories": [
+      "cat1",
+      "cat2",
+      "cat3",
+      "cat4"
+    ]
+  },
+  "totals": {
+    "n_conversations": 10,
+    "n_questions": 1540,
+    "dense_e2_8k_correct": 1359,
+    "dense_e2_8k_acc_pct": 88.25,
+    "smash_pull_correct": 1354,
+    "smash_pull_acc_pct": 87.92,
+    "smash_pull_watchdog_correct": 1351,
+    "smash_pull_watchdog_acc_pct": 87.73
+  },
+  "cluster_bootstrap_method": {
+    "resampling_unit": "conversation",
+    "n_clusters": 10,
+    "n_exact_multinomial_vectors": 92378,
+    "total_multinomial_weight": 10000000000,
+    "estimator": "question_weighted_ratio_diff_pp"
+  },
+  "paired_comparisons_vs_ds_e2_8k": {
+    "smash_pull_vs_ds_e2_8k": {
+      "n_shared": 1540,
+      "wins": 74,
+      "losses": 79,
+      "ties": 1387,
+      "diff_pp": -0.32,
+      "cluster_ci95_pp": [
+        -2.04,
+        2.07
+      ],
+      "cluster_ci95_pp_exact": [
+        -2.042161,
+        2.074392
+      ],
+      "item_ci95_pp": [
+        -1.88,
+        1.23
+      ],
+      "mcnemar_exact_p": 0.746528
+    },
+    "smash_pull_watchdog_vs_ds_e2_8k": {
+      "n_shared": 1540,
+      "wins": 73,
+      "losses": 81,
+      "ties": 1386,
+      "diff_pp": -0.52,
+      "cluster_ci95_pp": [
+        -2.3,
+        1.93
+      ],
+      "cluster_ci95_pp_exact": [
+        -2.297297,
+        1.931649
+      ],
+      "item_ci95_pp": [
+        -2.08,
+        1.04
+      ],
+      "mcnemar_exact_p": 0.572846
+    }
+  },
+  "per_conversation_counts": [
+    {
+      "sample_id": "conv-26",
+      "n_questions": 152,
+      "dense_e2_8k_correct": 138,
+      "smash_pull_correct": 134,
+      "smash_pull_watchdog_correct": 134,
+      "loop_vs_dense_wins": 7,
+      "loop_vs_dense_losses": 11,
+      "branch_vs_dense_wins": 7,
+      "branch_vs_dense_losses": 11
+    },
+    {
+      "sample_id": "conv-30",
+      "n_questions": 81,
+      "dense_e2_8k_correct": 77,
+      "smash_pull_correct": 73,
+      "smash_pull_watchdog_correct": 73,
+      "loop_vs_dense_wins": 4,
+      "loop_vs_dense_losses": 8,
+      "branch_vs_dense_wins": 4,
+      "branch_vs_dense_losses": 8
+    },
+    {
+      "sample_id": "conv-41",
+      "n_questions": 152,
+      "dense_e2_8k_correct": 135,
+      "smash_pull_correct": 137,
+      "smash_pull_watchdog_correct": 137,
+      "loop_vs_dense_wins": 7,
+      "loop_vs_dense_losses": 5,
+      "branch_vs_dense_wins": 7,
+      "branch_vs_dense_losses": 5
+    },
+    {
+      "sample_id": "conv-42",
+      "n_questions": 199,
+      "dense_e2_8k_correct": 174,
+      "smash_pull_correct": 172,
+      "smash_pull_watchdog_correct": 172,
+      "loop_vs_dense_wins": 11,
+      "loop_vs_dense_losses": 13,
+      "branch_vs_dense_wins": 11,
+      "branch_vs_dense_losses": 13
+    },
+    {
+      "sample_id": "conv-43",
+      "n_questions": 178,
+      "dense_e2_8k_correct": 150,
+      "smash_pull_correct": 148,
+      "smash_pull_watchdog_correct": 148,
+      "loop_vs_dense_wins": 7,
+      "loop_vs_dense_losses": 9,
+      "branch_vs_dense_wins": 7,
+      "branch_vs_dense_losses": 9
+    },
+    {
+      "sample_id": "conv-44",
+      "n_questions": 123,
+      "dense_e2_8k_correct": 98,
+      "smash_pull_correct": 111,
+      "smash_pull_watchdog_correct": 111,
+      "loop_vs_dense_wins": 14,
+      "loop_vs_dense_losses": 1,
+      "branch_vs_dense_wins": 14,
+      "branch_vs_dense_losses": 1
+    },
+    {
+      "sample_id": "conv-47",
+      "n_questions": 150,
+      "dense_e2_8k_correct": 131,
+      "smash_pull_correct": 128,
+      "smash_pull_watchdog_correct": 126,
+      "loop_vs_dense_wins": 6,
+      "loop_vs_dense_losses": 9,
+      "branch_vs_dense_wins": 5,
+      "branch_vs_dense_losses": 10
+    },
+    {
+      "sample_id": "conv-48",
+      "n_questions": 191,
+      "dense_e2_8k_correct": 178,
+      "smash_pull_correct": 172,
+      "smash_pull_watchdog_correct": 172,
+      "loop_vs_dense_wins": 4,
+      "loop_vs_dense_losses": 10,
+      "branch_vs_dense_wins": 4,
+      "branch_vs_dense_losses": 10
+    },
+    {
+      "sample_id": "conv-49",
+      "n_questions": 156,
+      "dense_e2_8k_correct": 141,
+      "smash_pull_correct": 140,
+      "smash_pull_watchdog_correct": 139,
+      "loop_vs_dense_wins": 5,
+      "loop_vs_dense_losses": 6,
+      "branch_vs_dense_wins": 5,
+      "branch_vs_dense_losses": 7
+    },
+    {
+      "sample_id": "conv-50",
+      "n_questions": 158,
+      "dense_e2_8k_correct": 137,
+      "smash_pull_correct": 139,
+      "smash_pull_watchdog_correct": 139,
+      "loop_vs_dense_wins": 9,
+      "loop_vs_dense_losses": 7,
+      "branch_vs_dense_wins": 9,
+      "branch_vs_dense_losses": 7
+    }
+  ]
+}

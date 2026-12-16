@@ -25,7 +25,7 @@ python3 -I reproduce/gateway/router.py --replay artifacts/model-calls/v13-unifie
    | 归档别名 | 论文对应模型 | 使用该别名的归档套件 |
    |---|---|---|
    | `deepseek/deepseek-flash` | `DeepSeek-V4.1-Flash` | `v10`、`v11`、`v12`、`v13` |
-   | `zai/glm-5.3` | `GLM-5.3` | `v10`、`v11`（预注册运行） |
+   | `zai/glm-5.3` | `GLM-5.3` | `v10`、`v11`（已登记运行） |
    | `zai/glm-5.4` | `GLM-5.4` | `v13`（`SMASH-Conformance`，§4.4 表 6）、`v11` 复现 |
 
    `drop_params` 用于剔除目标服务商不支持的请求字段（套件默认发送 `temperature`、`seed`、`max_tokens`、`response_format`、`reasoning_effort`）；`set_params` 用于补充或覆盖字段。

@@ -1,6 +1,6 @@
 # Task-Scoped Guard ($W^*_T$) Live Replanning on `SMASH-Conformance`
 
-Pre-registration: [`PREREGISTRATION.md`](PREREGISTRATION.md) · Report: [`reports/live_replan_report.json`](reports/live_replan_report.json)
+Protocol: [`PREREGISTRATION.md`](PREREGISTRATION.md) · Report: [`reports/live_replan_report.json`](reports/live_replan_report.json)
 
 Evaluates live multi-turn step-by-step replanning (`MAX_REPLAN_ROUNDS = 2`) across all `120` Block-S cells of `SMASH-Conformance` (`48` fault cells + `72` readable cells; `catsco/deepseek-flash` and `zai/glm-5.4`, `T = 0`, `seed = 0`, `reasoning_effort = "low"`) using the compiled Go [`core/cmd/pledge-guard`](../../core/cmd/pledge-guard/main.go) binary.
 

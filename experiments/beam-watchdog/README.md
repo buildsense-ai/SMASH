@@ -5,7 +5,7 @@ Resolves two key architectural questions on the **480 Virgin Held-Out BEAM probe
 1. **Gap 1 — Isolated Contribution of Layer `D` (`D-Spine + O(active) Pins + Cl_T(S)`) on the Exact Same `GLM-5.3-Flash (max)` Reader**:
    Evaluates an exact same-backbone `$0`-Write `M0-FTS5 Pull` baseline (same C-native SQLite FTS5 `search_m0` with `_norm_u` + `_tiered_toks` + user-weighted BM25/IDF RRF, turn-atomic `read_turns`, `M0`-only batch-stratified user timeline `scan_timeline`, `date_diff`, `No-Step-0-Final`, and `QUESTION FRAME`, **without** any Layer `D` hierarchical `L2`/`L1` Diary index, `O(active)` pins, `inspect_d_closure`, or `scan_d_all`) across all **480 Virgin Held-Out probes**.
 2. **Gap 2 — Rehabilitating the Asynchronous Branch via a Silence-by-Default Post-Pull Watchdog Branch (`SMASH Pull + Watchdog`)**:
-   Replaces noisy Always-On Step-0 Push (`10:1–24:1` distractor injection on 100% of probes) and broad 37.5%-triggered post-draft verifiers with an off-loop **Silence-by-Default Watchdog Branch** (`91.92%` silent on Dev 260, `94.58%` silent on Virgin 480) that triggers isolated scratch-context verification **only** on deterministic structural premise/omission flags, validated against a strict pre-registered Hard Dev Gate (`<= 1.0%` false abstentions, net positive lift) on `260` cached dev probes before one-pass confirmatory execution on Virgin 480.
+   Replaces noisy Always-On Step-0 Push (`10:1–24:1` distractor injection on 100% of probes) and broad 37.5%-triggered post-draft verifiers with an off-loop **Silence-by-Default Watchdog Branch** (`91.92%` silent on Dev 260, `94.58%` silent on Virgin 480) that triggers isolated scratch-context verification **only** on deterministic structural premise/omission flags, validated against a documented Hard Dev Gate (`<= 1.0%` false abstentions, net positive lift) on `260` cached dev probes before one-pass confirmatory execution on Virgin 480.
 
 ---
 
@@ -64,7 +64,7 @@ Resolves two key architectural questions on the **480 Virgin Held-Out BEAM probe
 
 ---
 
-## 3. Pre-Registered Dev Gate Results (`260` Cached Dev Probes)
+## 3. Documented Dev Gate Results (`260` Cached Dev Probes)
 
 Validated on `runs/beam-r43` (`100K dev c1–c4` [80p] + `500K dev c1–c4` [80p]) and `runs/beam-r48` (`1M dev c1–c5` [100p]) **prior** to Virgin 480 execution (`runs/beam-watchdog/results/dev_gate_lock.json`):
 

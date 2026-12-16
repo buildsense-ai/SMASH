@@ -985,46 +985,55 @@ def make_fig7_pareto():
     )
     fig.subplots_adjust(left=0.072, right=0.988, bottom=0.19, top=0.84)
 
-    # --- Panel a: LongMemEval-M (1.21M tok, holdout-120) — both DS & GLM points explicit ---
+    # --- Panel a: LongMemEval-M (1.21M tok, holdout-120) — both DS & GLM points (6r/24k + cap-matched 4r/16k) ---
     ax1.grid(True, color=COLORS["grid"], linewidth=0.6, zorder=0)
     ax1.set_axisbelow(True)
 
-    # DS Pareto frontier (caption explains dashed frontier; no cluttered text label)
-    ax1.plot([0.685, 2.360, 15.3], [57.50, 84.17, 84.17],
+    # Observed DS cost-accuracy envelope (Flat FTS5 -> cap-matched SMASH DS 4r/16kB)
+    ax1.plot([0.685, 2.171, 15.3], [57.50, 85.83, 85.83],
              color=COLORS["teal"], lw=1.15, ls="--", alpha=0.75, zorder=2)
 
-    # Plot both DS (filled) and GLM (distinct blue/purple) points clearly
+    # Plot baselines and both primary (6r/24kB, filled) and cap-matched (4r/16kB, open) SMASH points
     ax1.scatter([0.685],  [57.50], marker="o", s=44, color=COLORS["slate"], edgecolors="white", lw=0.6, zorder=4)
     ax1.scatter([10.697], [69.17], marker="s", s=28, color=COLORS["ochre"], edgecolors="white", lw=0.5, zorder=4)
     ax1.scatter([10.596], [70.00], marker="D", s=56, facecolor="none", edgecolor=COLORS["blue"], lw=1.25, zorder=5)
     ax1.scatter([13.508], [80.00], marker="^", s=50, color=COLORS["red"], edgecolors="white", lw=0.6, zorder=4)
     ax1.scatter([13.823], [78.33], marker="v", s=50, color=COLORS["purple"], edgecolors="white", lw=0.6, zorder=4)
-    ax1.scatter([2.360],  [84.17], marker="*", s=92, color=COLORS["teal"], edgecolors="white", lw=0.6, zorder=5)
-    ax1.scatter([2.049],  [79.17], marker="D", s=46, color=COLORS["blue"], edgecolors="white", lw=0.6, zorder=5)
+    # Primary 6r/24kB SMASH points (filled)
+    ax1.scatter([2.360],  [84.17], marker="*", s=64, color=COLORS["teal"], edgecolors="white", lw=0.45, zorder=5)
+    ax1.scatter([2.049],  [79.17], marker="D", s=34, color=COLORS["blue"], edgecolors="white", lw=0.5, zorder=5)
+    # Cap-matched 4r/16kB SMASH controls (uniformly settled spend_ledger/120; open markers)
+    ax1.scatter([2.171],  [85.83], marker="*", s=74, facecolor="white", edgecolor=COLORS["teal"], lw=1.1, zorder=6)
+    ax1.scatter([2.097],  [82.50], marker="D", s=34, facecolor="white", edgecolor=COLORS["blue"], lw=1.1, zorder=6)
 
     ax1.text(1.3,  56.0, "Flat FTS5 (57.5%)", fontsize=6.25, color=COLORS["charcoal"], ha="left", va="center")
     ax1.annotate("1-Shot Dense (30.3s idx)\nDS 69.2% / GLM 70.0%",
-                 xy=(10.65, 69.2), xytext=(8.8, 60.8),
-                 fontsize=6.15, color=COLORS["charcoal"], ha="center", va="center",
+                 xy=(10.65, 69.2), xytext=(8.8, 60.5),
+                 fontsize=6.1, color=COLORS["charcoal"], ha="center", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["ochre"], lw=0.7))
     ax1.annotate("Iter. Dense (DS)\n80.0%, 84.4s",
-                 xy=(13.51, 80.00), xytext=(12.3, 81.7),
-                 fontsize=6.15, color=COLORS["red"], ha="right", va="center",
+                 xy=(13.51, 80.00), xytext=(12.6, 82.3),
+                 fontsize=6.05, color=COLORS["red"], ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["red"], lw=0.7))
     ax1.annotate("Iter. Dense (GLM)\n78.3%, 88.8s",
-                 xy=(13.82, 78.33), xytext=(15.2, 74.0),
-                 fontsize=6.15, color=COLORS["purple"], ha="right", va="center",
+                 xy=(13.82, 78.33), xytext=(15.2, 73.6),
+                 fontsize=6.05, color=COLORS["purple"], ha="right", va="center",
                  arrowprops=dict(arrowstyle="-", color=COLORS["purple"], lw=0.7))
-    ax1.text(1.1, 87.8, "SMASH $0 (DS, 84.2%)\n" + r"5.7× @ $K{=}1$ (1.49× $K{\to}\infty$)",
-             fontsize=6.15, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
-    ax1.annotate("SMASH $0 (GLM)\n79.2%, 15.6s E2E",
-                 xy=(2.05, 79.17), xytext=(2.5, 69.2),
-                 fontsize=6.15, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+    ax1.text(0.8, 90.4, "SMASH $0 DS: 84.2% (6r) / 85.8% (4r)\n" + r"5.7× @ $K{=}1$ (1.49× $K{\to}\infty$)",
+             fontsize=5.85, fontweight="bold", color=COLORS["teal"], ha="left", va="center")
+    ax1.annotate("SMASH GLM (4r)\n82.5%",
+                 xy=(2.10, 82.50), xytext=(3.45, 76.8),
+                 fontsize=5.85, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
+                 bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.92),
+                 arrowprops=dict(arrowstyle="-", color=COLORS["blue"], lw=0.7, ls="--"))
+    ax1.annotate("SMASH GLM (6r)\n79.2%, 15.6s E2E",
+                 xy=(2.05, 79.17), xytext=(2.2, 68.3),
+                 fontsize=5.85, fontweight="bold", color=COLORS["blue"], ha="left", va="center",
                  bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.92),
                  arrowprops=dict(arrowstyle="-", color=COLORS["blue"], lw=0.7))
 
     ax1.set_xlim(0, 15.5)
-    ax1.set_ylim(52.0, 91.5)
+    ax1.set_ylim(52.0, 94.2)
     ax1.set_xlabel("E2E cost / query @ K=1 (m$)", fontsize=7.6)
     ax1.set_ylabel("Accuracy (%)")
     ax1.set_title("LongMemEval-M (1.21M tok)", fontweight="bold", pad=8)

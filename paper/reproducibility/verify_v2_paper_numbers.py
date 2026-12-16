@@ -9,6 +9,7 @@ and feynman-edges / slot-edges reports, 60/60 checks).
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import math
@@ -18,6 +19,51 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GO_MAIN_SHA = "75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b"
+
+
+@functools.lru_cache(maxsize=8)
+def _exact_cluster_multinomial_ci95(conv_pairs: tuple[tuple[int, int], ...]) -> tuple[float, float]:
+    """Exact 2.5th/97.5th percentile of question-weighted multinomial cluster bootstrap over K clusters."""
+    k_clusters = len(conv_pairs)
+    fact = [math.factorial(i) for i in range(k_clusters + 1)]
+    fact_k = fact[k_clusters]
+    ns = [p[0] for p in conv_pairs]
+    diffs = [p[1] for p in conv_pairs]
+
+    def _compositions(k: int, total: int):
+        if k == 1:
+            yield (total,)
+            return
+        for v in range(total + 1):
+            for rest in _compositions(k - 1, total - v):
+                yield (v,) + rest
+
+    dist: list[tuple[float, int]] = []
+    for weights in _compositions(k_clusters, k_clusters):
+        denom_fact = 1
+        tot_n = 0
+        tot_d = 0
+        for i, wi in enumerate(weights):
+            if wi:
+                denom_fact *= fact[wi]
+                tot_n += wi * ns[i]
+                tot_d += wi * diffs[i]
+        dist.append((100.0 * tot_d / tot_n, fact_k // denom_fact))
+
+    dist.sort(key=lambda x: x[0])
+    total_w = sum(w for _, w in dist)
+    lo_val = hi_val = dist[-1][0]
+    cum = 0
+    lo_found = False
+    for val, w in dist:
+        cum += w
+        if not lo_found and cum >= 0.025 * total_w:
+            lo_val = val
+            lo_found = True
+        if cum >= 0.975 * total_w:
+            hi_val = val
+            break
+    return (round(lo_val, 2), round(hi_val, 2))
 
 
 class Verifier:
@@ -406,6 +452,8 @@ def main() -> int:
     zh_tab_lean = extract_labeled_float(zh_clean, "tab:lean_summary")
     en_tab_cl = extract_labeled_float(en_clean, "tab:cl_bench")
     zh_tab_cl = extract_labeled_float(zh_clean, "tab:cl_bench")
+    en_tab_qa_ci = extract_labeled_float(en_clean, "tab:qa_ci_breakdown")
+    zh_tab_qa_ci = extract_labeled_float(zh_clean, "tab:qa_ci_breakdown")
     en_fig_pareto = extract_labeled_float(en_clean, "fig:pareto_cost_latency")
     zh_fig_pareto = extract_labeled_float(zh_clean, "fig:pareto_cost_latency")
     bib_tex = (ROOT / "paper/references.bib").read_text(encoding="utf-8")
@@ -1396,8 +1444,8 @@ def main() -> int:
         and round(lme_p6_t_glm["prompt_token_reduction_vs_iter_dense_plus_branch_pct"], 1) == 67.0
         and round(lme_p6_t_glm["prompt_token_reduction_vs_iter_dense_loop_pct"], 1) == 68.5
         # Cap-matched 4r/16k accuracy & telemetry verification
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_ds['smash_pull_watchdog_4r16k']['accuracy'] * 100:.2f}", 2, [en_tab_qa], [zh_tab_qa])
-        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_glm['smash_pull_watchdog_4r16k']['accuracy'] * 100:.2f}", 3, [en_tab_qa], [zh_tab_qa])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_ds['smash_pull_watchdog_4r16k']['accuracy'] * 100:.2f}", 3, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_glm['smash_pull_watchdog_4r16k']['accuracy'] * 100:.2f}", 4, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_ds['smash_pull_watchdog_4r16k']['correct']}/120", 1)
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_glm['smash_pull_watchdog_4r16k']['correct']}/120", 1)
         and exact_en_zh_sites(en_clean, zh_clean, f"{lme_m4_glm['smash_pull_4r16k']['correct']}/120", 1)
@@ -1462,14 +1510,14 @@ def main() -> int:
         and lp_nondev_p_str == "0.0722"
         and exact_en_zh_sites(en_clean, zh_clean, f"{lp_mi['deepseek_flash']['full401']['accuracy'] * 100:.2f}", 4, [en_tab_qa, en_fig_pareto], [zh_tab_qa, zh_fig_pareto])
         and exact_en_zh_sites(en_clean, zh_clean, f"{lp_mi['glm_5_3_flash']['heldout80']['accuracy'] * 100:.2f}", 1, [en_tab_qa], [zh_tab_qa])
-        and exact_en_zh_sites(en_clean, zh_clean, "0.0169", 3, [en_fig_pareto], [zh_fig_pareto])
+        and exact_en_zh_sites(en_clean, zh_clean, "0.0169", 3, [en_fig_pareto, en_tab_qa_ci], [zh_fig_pareto, zh_tab_qa_ci])
         and exact_en_zh_sites(
             en_clean,
             zh_clean,
             lp_nondev_p_str,
-            6,
-            [en_tab_claims, en_tab_qa, en_fig_pareto],
-            [zh_tab_claims, zh_tab_qa, zh_fig_pareto],
+            7,
+            [en_tab_claims, en_tab_qa, en_fig_pareto, en_tab_qa_ci],
+            [zh_tab_claims, zh_tab_qa, zh_fig_pareto, zh_tab_qa_ci],
         )
         and exact_en_zh_sites(
             en_clean,
@@ -2089,11 +2137,21 @@ def main() -> int:
     b10_pc = b10_fts["heldout_160"]["paired_comparisons"]
     b10_br_ci = b10_pc["smash_det_pull_plus_watchdog_vs_m0_fts5_pull"]["paired_item"]["cluster_ci95"]
     b10_lp_ci = b10_pc["smash_det_pull_vs_m0_fts5_pull"]["paired_item"]["cluster_ci95"]
+    b10_br_off_ci = b10_pc["smash_det_pull_plus_watchdog_vs_m0_fts5_pull"]["paired_off"]["cluster_ci95"]
+    b10_lp_off_ci = b10_pc["smash_det_pull_vs_m0_fts5_pull"]["paired_off"]["cluster_ci95"]
 
     lme_ds_ci = lme_mi["deepseek_flash"]["paired_tests_holdout_120"]["smash_pull_vs_iter_dense_m0_120"]["ci95_pp"]
     lme_glm_ci = lme_mi["glm53_flash_cross_family"]["paired_tests_holdout_120"]["smash_pull_watchdog_vs_iter_dense_m0_120"]["ci95_pp"]
     lme_m4_lp_ci = lme_m4_ds["paired_tests_120"]["smash_4r16k_loop_vs_iter_dense_m0"]["bootstrap"]["ci95_pp"]
     lme_m4_br_ci = lme_m4_ds["paired_tests_120"]["smash_4r16k_watchdog_vs_iter_dense_m0"]["bootstrap"]["ci95_pp"]
+    lme_m4_glm_lp_ci = lme_m4_glm["paired_tests_120"]["smash_4r16k_loop_vs_iter_dense_m0"]["bootstrap"]["ci95_pp"]
+    lme_m4_glm_br_ci = lme_m4_glm["paired_tests_120"]["smash_4r16k_watchdog_vs_iter_dense_m0"]["bootstrap"]["ci95_pp"]
+    lme_m4_ledger = lme_m4["spend_ledger"]["by_phase_model"]
+    lme_m4_ds_loop_usd = lme_m4_ledger["holdout120_matched4r16k_smash_pull_ds|catsco/deepseek-flash"][1] / 120.0
+    lme_m4_glm_br_usd = (
+        lme_m4_ledger["holdout120_matched4r16k_smash_pull_glm|zai/glm-5.3-flash"][1]
+        + lme_m4_ledger["holdout120_matched4r16k_smash_pull_watchdog_glm|zai/glm-5.3-flash"][1]
+    ) / 120.0
 
     lp_f401_br_pair = lp_mi["deepseek_flash"]["full401"]["paired_comparisons"]["smash_pull_watchdog_vs_iter_dense_m0"]
     lp_dev40_br_pair = lp_mi["deepseek_flash"]["dev40"]["paired_comparisons"]["smash_pull_watchdog_vs_iter_dense_m0"]
@@ -2112,6 +2170,17 @@ def main() -> int:
     lc_fts_n14 = lc_u["mcnemar_internal"]["all10"]["cat1_4"]["smash_pull_vs_flat"]["n_shared"]
     lc_fts_n5 = lc_u["mcnemar_internal"]["all10"]["cat5"]["smash_pull_vs_flat"]["n_shared"]
 
+    lc_cl = load_json("experiments/locomo-unified/reports/locomo_cat1_4_cluster_ci.json")
+    lc_convs = lc_cl["per_conversation_counts"]
+    lc_lp_cluster_recomp = _exact_cluster_multinomial_ci95(
+        tuple((c["n_questions"], c["smash_pull_correct"] - c["dense_e2_8k_correct"]) for c in lc_convs)
+    )
+    lc_br_cluster_recomp = _exact_cluster_multinomial_ci95(
+        tuple((c["n_questions"], c["smash_pull_watchdog_correct"] - c["dense_e2_8k_correct"]) for c in lc_convs)
+    )
+    lc_cl_lp = lc_cl["paired_comparisons_vs_ds_e2_8k"]["smash_pull_vs_ds_e2_8k"]
+    lc_cl_br = lc_cl["paired_comparisons_vs_ds_e2_8k"]["smash_pull_watchdog_vs_ds_e2_8k"]
+
     lme_s_u = load_json("experiments/longmemeval-unified/reports/lme_s_unified_summary.json")
     lme_s_lp_p = lme_s_u["paired_mcnemar"]["full500"]["smash_pull_vs_e2_dense_ds_844"]["exact_p"]
     lme_s_br_p = lme_s_u["paired_mcnemar"]["full500"]["smash_pull_watchdog_vs_e2_dense_ds_844"]["exact_p"]
@@ -2124,6 +2193,10 @@ def main() -> int:
         and v.close(b10_br_ci[1], 4.24, 0.01)
         and v.close(b10_lp_ci[0], -4.95, 0.01)
         and v.close(b10_lp_ci[1], 4.01, 0.01)
+        and v.close(b10_br_off_ci[0], -4.82, 0.01)
+        and v.close(b10_br_off_ci[1], 4.04, 0.01)
+        and v.close(b10_lp_off_ci[0], -5.38, 0.01)
+        and v.close(b10_lp_off_ci[1], 3.77, 0.01)
         and v.close(lme_ds_ci[0], -3.33, 0.01)
         and v.close(lme_ds_ci[1], 11.67, 0.01)
         and v.close(lme_glm_ci[0], -7.50, 0.01)
@@ -2132,6 +2205,12 @@ def main() -> int:
         and v.close(lme_m4_lp_ci[1], 12.50, 0.01)
         and v.close(lme_m4_br_ci[0], -1.67, 0.01)
         and v.close(lme_m4_br_ci[1], 12.50, 0.01)
+        and v.close(lme_m4_glm_lp_ci[0], -2.50, 0.01)
+        and v.close(lme_m4_glm_lp_ci[1], 14.17, 0.01)
+        and v.close(lme_m4_glm_br_ci[0], -4.17, 0.01)
+        and v.close(lme_m4_glm_br_ci[1], 12.50, 0.01)
+        and f"{lme_m4_ds_loop_usd:.5f}" == "0.00217"
+        and f"{lme_m4_glm_br_usd:.5f}" == "0.00210"
         and lp_361_lp_ci == (0.0, 8.86)
         and lp_361_br_ci == (-0.83, 8.59)
         and v.close(lp_401_lp_ci[0], 1.25, 0.01)
@@ -2140,58 +2219,114 @@ def main() -> int:
         and v.close(lp_401_br_ci[1], 9.48, 0.01)
         and lc_lp_ci == (-1.88, 1.23)
         and lc_br_ci == (-2.08, 1.04)
+        and lc_cl["totals"]["n_conversations"] == 10
+        and lc_cl["totals"]["n_questions"] == 1540
+        and sum(c["n_questions"] for c in lc_convs) == 1540
+        and lc_cl["cluster_bootstrap_method"]["n_exact_multinomial_vectors"] == 92378
+        and lc_lp_cluster_recomp == (-2.04, 2.07)
+        and lc_br_cluster_recomp == (-2.30, 1.93)
+        and tuple(lc_cl_lp["cluster_ci95_pp"]) == lc_lp_cluster_recomp
+        and tuple(lc_cl_br["cluster_ci95_pp"]) == lc_br_cluster_recomp
         and lc_fts_n14 == 1226
         and lc_fts_n5 == 360
         and v.close(lme_s_lp_p, 1.77e-6, 1e-8)
         and v.close(lme_s_br_p, 6.21e-8, 1e-9)
         and v.close(rs_fts_ci["ci95_low"], -8.08, 0.01)
         and v.close(rs_fts_ci["ci95_high"], 7.75, 0.01)
-        # Verify arm-bound CI strings in Table 5 (tab:unified_qa_suite) for BOTH EN and ZH
+        # Verify headline arm-bound CI strings in Table 5 (tab:unified_qa_suite) for BOTH EN and ZH
         and all(
             tok in en_tab_qa
             for tok in [
                 "$+0.19$ $[-4.28,+4.24]$",
-                "Loop $-0.27$ $[-4.95,+4.01]$",
                 "$+4.17$ $[-3.33,+11.67]$",
                 "$+0.83$ $[-7.50,+9.17]$",
-                "Loop $+5.83$ $[-0.83,+12.50]$",
-                "+Br.\\ $[-1.67,+12.50]$",
                 "$+4.43$ $[0.00,+8.86]$",
-                "$+3.88$ $[-0.83,+8.59]$",
-                "$+5.49$ $[+1.25,+9.73]$",
-                "$+4.99$ $[+0.50,+9.48]$",
-                "Loop $-0.32$ $[-1.88,+1.23]$",
-                "+Br.\\ $-0.52$ $[-2.08,+1.04]$",
+                "Loop $-0.32$ $[-2.04,+2.07]$",
+                "+Br.\\ $-0.52$ $[-2.30,+1.93]$",
                 "$n{=}1{,}226$",
                 "$n{=}360$",
                 "1.77{\\times}10^{-6}",
                 "6.21{\\times}10^{-8}",
+                "\\ref{tab:qa_ci_breakdown}",
             ]
         )
         and all(
             tok in zh_tab_qa
             for tok in [
                 "$+0.19$ $[-4.28,+4.24]$",
-                "主循环 $-0.27$ $[-4.95,+4.01]$",
                 "$+4.17$ $[-3.33,+11.67]$",
                 "$+0.83$ $[-7.50,+9.17]$",
-                "主循环 $+5.83$ $[-0.83,+12.50]$",
-                "+分支 $[-1.67,+12.50]$",
                 "$+4.43$ $[0.00,+8.86]$",
-                "$+3.88$ $[-0.83,+8.59]$",
-                "$+5.49$ $[+1.25,+9.73]$",
-                "$+4.99$ $[+0.50,+9.48]$",
-                "主循环 $-0.32$ $[-1.88,+1.23]$",
-                "+分支 $-0.52$ $[-2.08,+1.04]$",
+                "主循环 $-0.32$ $[-2.04,+2.07]$",
+                "+分支 $-0.52$ $[-2.30,+1.93]$",
                 "$n{=}1{,}226$",
                 "$n{=}360$",
                 "1.77{\\times}10^{-6}",
                 "6.21{\\times}10^{-8}",
+                "\\ref{tab:qa_ci_breakdown}",
             ]
         )
+        # Verify full primary/secondary paired 95% CI breakdown in Appendix Table tab:qa_ci_breakdown (EN & ZH)
+        and all(
+            tok in en_tab_qa_ci
+            for tok in [
+                "+Br.\\ vs.\\ FTS5 & $+0.19$ & $[-4.28,+4.24]$ & --",
+                "Loop vs.\\ FTS5 & $-0.27$ & $[-4.95,+4.01]$ & --",
+                "+Br.\\ vs.\\ FTS5 & $-0.16$ & $[-4.82,+4.04]$ & --",
+                "Loop vs.\\ FTS5 & $-0.63$ & $[-5.38,+3.77]$ & --",
+                "Loop / +Br.\\ vs.\\ 4r Iter.\\ Dense & $+4.17$ & $[-3.33,+11.67]$ & 0.3833",
+                "+Br.\\ vs.\\ 4r Iter.\\ Dense & $+0.83$ & $[-7.50,+9.17]$ & 1.0000",
+                "Loop vs.\\ 4r Iter.\\ Dense & $+5.83$ & $[-0.83,+12.50]$ & 0.1435",
+                "+Br.\\ vs.\\ 4r Iter.\\ Dense & $+5.83$ & $[-1.67,+12.50]$ & 0.1671",
+                "Loop vs.\\ 4r Iter.\\ Dense & $+5.83$ & $[-2.50,+14.17]$ & 0.2295",
+                "+Br.\\ vs.\\ 4r Iter.\\ Dense & $+4.17$ & $[-4.17,+12.50]$ & 0.4421",
+                "Loop vs.\\ 4r Iter.\\ Dense & $+4.43$ & $[0.00,+8.86]$ & 0.0722",
+                "+Br.\\ vs.\\ 4r Iter.\\ Dense & $+3.88$ & $[-0.83,+8.59]$ & 0.1354",
+                "Loop vs.\\ 4r Iter.\\ Dense & $+5.49$ & $[+1.25,+9.73]$ & 0.0169",
+                "+Br.\\ vs.\\ 4r Iter.\\ Dense & $+4.99$ & $[+0.50,+9.48]$ & 0.0375",
+                "Loop vs.\\ 1-shot Dense & $-0.32$ & $[-2.04,+2.07]$ & --",
+                "+Br.\\ vs.\\ 1-shot Dense & $-0.52$ & $[-2.30,+1.93]$ & --",
+                "Loop vs.\\ 1-shot Dense & $-0.32$ & $[-1.88,+1.23]$ & 0.7465",
+                "+Br.\\ vs.\\ 1-shot Dense & $-0.52$ & $[-2.08,+1.04]$ & 0.5728",
+                "locomo\\_cat1\\_4\\_cluster\\_ci.json",
+            ]
+        )
+        and all(
+            tok in zh_tab_qa_ci
+            for tok in [
+                "+分支 对 FTS5 & $+0.19$ & $[-4.28,+4.24]$ & --",
+                "主循环 对 FTS5 & $-0.27$ & $[-4.95,+4.01]$ & --",
+                "+分支 对 FTS5 & $-0.16$ & $[-4.82,+4.04]$ & --",
+                "主循环 对 FTS5 & $-0.63$ & $[-5.38,+3.77]$ & --",
+                "主循环 / +分支 对 4r 多步稠密 & $+4.17$ & $[-3.33,+11.67]$ & 0.3833",
+                "+分支 对 4r 多步稠密 & $+0.83$ & $[-7.50,+9.17]$ & 1.0000",
+                "主循环 对 4r 多步稠密 & $+5.83$ & $[-0.83,+12.50]$ & 0.1435",
+                "+分支 对 4r 多步稠密 & $+5.83$ & $[-1.67,+12.50]$ & 0.1671",
+                "主循环 对 4r 多步稠密 & $+5.83$ & $[-2.50,+14.17]$ & 0.2295",
+                "+分支 对 4r 多步稠密 & $+4.17$ & $[-4.17,+12.50]$ & 0.4421",
+                "主循环 对 4r 多步稠密 & $+4.43$ & $[0.00,+8.86]$ & 0.0722",
+                "+分支 对 4r 多步稠密 & $+3.88$ & $[-0.83,+8.59]$ & 0.1354",
+                "主循环 对 4r 多步稠密 & $+5.49$ & $[+1.25,+9.73]$ & 0.0169",
+                "+分支 对 4r 多步稠密 & $+4.99$ & $[+0.50,+9.48]$ & 0.0375",
+                "主循环 对单轮稠密 & $-0.32$ & $[-2.04,+2.07]$ & --",
+                "+分支 对单轮稠密 & $-0.52$ & $[-2.30,+1.93]$ & --",
+                "主循环 对单轮稠密 & $-0.32$ & $[-1.88,+1.23]$ & 0.7465",
+                "+分支 对单轮稠密 & $-0.52$ & $[-2.08,+1.04]$ & 0.5728",
+                "locomo\\_cat1\\_4\\_cluster\\_ci.json",
+            ]
+        )
+        # Verify Fig. 7a settled cap-matched costs and internal-workflow trace provenance (EN & ZH)
+        and "\\$0.00217/q" in en_fig_pareto
+        and "\\$0.00210/q" in en_fig_pareto
+        and "\\$0.00217/题" in zh_fig_pareto
+        and "\\$0.00210/题" in zh_fig_pareto
+        and "collected from the authors' internal software-engineering workflows" in en_clean
+        and "采集自作者团队内部研发工作流" in zh_clean
         and exact_en_zh_sites(en_clean, zh_clean, "$n{=}1{,}226$", 2, [en_tab_qa], [zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, "$n{=}360$", 1, [en_tab_qa], [zh_tab_qa])
         and exact_en_zh_sites(en_clean, zh_clean, "[-8.08,{+}7.75]", 2, [en_tab_exec], [zh_tab_exec])
+        and exact_en_zh_sites(en_clean, zh_clean, "[-2.04,+2.07]", 2, [en_tab_qa, en_tab_qa_ci], [zh_tab_qa, zh_tab_qa_ci])
+        and exact_en_zh_sites(en_clean, zh_clean, "[-2.30,+1.93]", 2, [en_tab_qa, en_tab_qa_ci], [zh_tab_qa, zh_tab_qa_ci])
         and re.search(r"pre-?reg", en_clean, re.I) is None
         and "预注册" not in zh_clean,
     )

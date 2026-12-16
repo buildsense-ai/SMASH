@@ -6,9 +6,9 @@
 
 | 文件 | 内容 |
 |---|---|
-| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文双栏版（30 页，含参考文献与附录 A） |
-| [`smash_review.pdf`](smash_review.pdf)（[`smash_review.tex`](smash_review.tex)） | 审稿草稿，英文单栏带连续行号版（34 页，与 `smash.tex` 同源编译） |
-| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文双栏版（24 页，含参考文献与附录 A） |
+| [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 论文主稿，英文双栏版（31 页，含参考文献与附录 A） |
+| [`smash_review.pdf`](smash_review.pdf)（[`smash_review.tex`](smash_review.tex)） | 审稿草稿，英文单栏带连续行号版（35 页，与 `smash.tex` 同源编译） |
+| [`smash_zh.pdf`](smash_zh.pdf)（[`smash_zh.tex`](smash_zh.tex)） | 论文主稿，中文双栏版（25 页，含参考文献与附录 A） |
 | [`smash_zh_review.pdf`](smash_zh_review.pdf)（[`smash_zh_review.tex`](smash_zh_review.tex)） | 审稿草稿，中文单栏带连续行号版（29 页，与 `smash_zh.tex` 同源编译） |
 | [`arxiv_abstract.txt`](arxiv_abstract.txt) | 去自定义宏的 arXiv 元数据纯文本摘要（兼容 MathJax，$\le 1{,}920$ 字符） |
 | [`references.bib`](references.bib) | 参考文献 |

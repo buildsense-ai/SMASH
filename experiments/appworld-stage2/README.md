@@ -1,8 +1,8 @@
 # AppWorld Stage 2 Confirmation (`Test-Challenge` 417 + `Test-Normal` 168 = 585 Tasks)
 
-Pre-registered full-benchmark evaluation of **`$0`-write `SMASH-Exec`** (`§4.2`, Table 4, and `§4.5` replicate noise floor) on the official **AppWorld** benchmark (`appworld==0.1.3.post1` `simplified_react_code_agent`, 50-step cap, 457 APIs, `DeepSeek-V4.1-Flash` at `T=0`, `reasoning_effort=low`, `drop_reasoning_content=True`).
+Frozen-protocol full-benchmark evaluation of **`$0`-write `SMASH-Exec`** (`§4.2`, Table 4, and `§4.5` replicate noise floor) on the official **AppWorld** benchmark (`appworld==0.1.3.post1` `simplified_react_code_agent`, 50-step cap, 457 APIs, `DeepSeek-V4.1-Flash` at `T=0`, `reasoning_effort=low`, `drop_reasoning_content=True`).
 
-Builds on the mechanical $\mathcal{M}_0 + \mathcal{E}$ execution-hypergraph indexer and Stage 1 pilot in [`../appworld-stage1/`](../appworld-stage1/README.md). All online arms stream over the identical 6-round zero-ground-truth task schedule locked before evaluation in [`../appworld-stage1/reports/stage2_prereg.json`](../appworld-stage1/reports/stage2_prereg.json).
+Builds on the mechanical $\mathcal{M}_0 + \mathcal{E}$ execution-hypergraph indexer and Stage 1 pilot in [`../appworld-stage1/`](../appworld-stage1/README.md). All online arms stream over the identical 6-round zero-ground-truth task schedule recorded in [`../appworld-stage1/reports/stage2_prereg.json`](../appworld-stage1/reports/stage2_prereg.json) (archived with its two bugfix amendments).
 
 ## Headline Results (`Test-Challenge` 417 + `Test-Normal` 168)
 
@@ -28,14 +28,14 @@ Builds on the mechanical $\mathcal{M}_0 + \mathcal{E}$ execution-hypergraph inde
 
 | File | Role |
 |---|---|
-| `prereg.py` | Pre-registration hash freezer producing `stage2_prereg*.json` prior to test-split execution |
+| `prereg.py` | Protocol hash freezer producing `stage2_prereg*.json` manifests prior to test-split execution |
 | `s2env.py`, `arms2.py`, `cc21.py` | Environment bindings, 6-round online streaming memory arms (`nomem`, `bm25`, `wikitrace`, `smash_exec`), and `completion_convention` transition extractor |
 | `pipeline.py`, `run2.py`, `dryrun2.py` | Multi-round execution driver, official AppWorld evaluator wrapper, and `$0` dry-run harness check |
 | `analyze2.py` | Statistical analyzer computing TGC/SGC, exact McNemar & Holm-adjusted *p*-values, `rep2` drift, and attribution |
 | `run_glm_cross_family.py`, `test_glm_cross_family.py` | Isolated `zai/glm-5.3-flash` cross-model-family driver (`GlmPledgeMemV21` app-scoped `official_pass` diary gate + reactive `4xx` triggers, zero edits to frozen files) and `$0` offline unit suite |
 | [`reports/glm_tc139_cross_family_summary.json`](reports/glm_tc139_cross_family_summary.json) | Sanitized 139-task / 46-scenario `GLM-5.3-Flash` vs. `DeepSeek-V4.1-Flash` cross-family paired summary & forensic comparison |
 | [`reports/per_item_grades.json`](reports/per_item_grades.json) | Sanitized per-task pass/fail grades across all arms (`Test-Challenge` 417, `Test-Normal` 168, and `test_challenge_glm_139` 139), verified by `verify_per_item_recompute.py` |
-| [`../appworld-stage1/reports/stage2_prereg.json`](../appworld-stage1/reports/stage2_prereg.json), [`stage2_prereg_amendment1.json`](../appworld-stage1/reports/stage2_prereg_amendment1.json), [`stage2_prereg_amendment2.json`](../appworld-stage1/reports/stage2_prereg_amendment2.json) | Pre-registration SHA-256 manifest and pre-execution bugfix amendments verified by `run2.py` (`check_prereg`) |
+| [`../appworld-stage1/reports/stage2_prereg.json`](../appworld-stage1/reports/stage2_prereg.json), [`stage2_prereg_amendment1.json`](../appworld-stage1/reports/stage2_prereg_amendment1.json), [`stage2_prereg_amendment2.json`](../appworld-stage1/reports/stage2_prereg_amendment2.json) | Frozen-protocol SHA-256 manifest and bugfix amendments verified by `run2.py` (`check_prereg`) |
 | [`../appworld-stage1/reports/stage2_summary.json`](../appworld-stage1/reports/stage2_summary.json) | Consolidated Stage 2 summary JSON checked by `verify_v2_paper_numbers.py` |
 
 ## `$0` Offline Verification
