@@ -1,0 +1,151 @@
+\def\reviewdraft{}
+\pdfoutput=1
+\ifdefined\reviewdraft
+  \def\smashlayoutopt{onecolumn}
+\else
+  \def\smashlayoutopt{twocolumn}
+\fi
+\documentclass[\smashlayoutopt,10pt]{article}
+
+\usepackage[textwidth=6.75in,textheight=9.0in,columnsep=0.25in,top=1.0in,left=0.875in]{geometry}
+\emergencystretch=1.8em
+\usepackage[expansion=false]{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\ifdefined\reviewdraft
+  \usepackage[mathlines]{lineno}
+  \renewcommand\linenumberfont{\normalfont\scriptsize\ttfamily\color{gray}}
+  \setlength\linenumbersep{9pt}
+  \linespread{1.12}
+  \emergencystretch=3.5em
+\fi
+
+\DeclareTextSymbolDefault{\textsection}{OMS}
+\DeclareTextSymbolDefault{\textbullet}{OMS}
+\DeclareFontFamily{TS1}{cmr}{}
+\DeclareFontShape{TS1}{cmr}{m}{n}{<->ssub*lmr/m/n}{}
+\DeclareFontShape{TS1}{cmr}{m}{it}{<->ssub*lmr/m/it}{}
+\DeclareFontShape{TS1}{cmr}{bx}{n}{<->ssub*lmr/bx/n}{}
+\DeclareFontShape{TS1}{cmr}{m}{sc}{<->ssub*lmr/m/sc}{}
+\DeclareFontShape{OT1}{cmr}{bx}{sc}{<->ssub*cmr/bx/n}{}
+\DeclareFontShape{OT1}{cmr}{m}{scit}{<->ssub*cmr/m/it}{}
+
+\setlength{\textfloatsep}{6pt plus 1.5pt minus 1.5pt}
+\setlength{\dbltextfloatsep}{7pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{5.5pt plus 1.5pt minus 1.5pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{1.5pt}
+\renewcommand{\dbltopfraction}{0.88}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\dblfloatpagefraction}{0.80}
+
+\let\olditemize\itemize
+\def\itemize{\olditemize\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+\let\oldenumerate\enumerate
+\def\enumerate{\oldenumerate\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}}
+
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{System Invariant}
+
+\newcommand{\sysname}{\textsc{SMASH}}
+\newcommand{\Hgraph}{\mathcal{H}}
+\newcommand{\Egraph}{\mathcal{E}}
+\newcommand{\Mgraph}{\mathcal{M}}
+\newcommand{\Dgraph}{\mathcal{D}}
+\newcommand{\Cl}{\mathsf{Cl}}
+\newcommand{\req}{\xrightarrow{\mathsf{req}}}
+\newcommand{\supp}{\xrightarrow{\mathsf{supp}}}
+\newcommand{\corr}{\xrightarrow{\mathsf{corr}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\blfootnote}[1]{%
+  \begingroup
+  \begin{NoHyper}%
+  \renewcommand\thefootnote{}\footnote{#1}%
+  \addtocounter{footnote}{-1}%
+  \end{NoHyper}%
+  \endgroup
+}
+\newif\ifanonymous
+\anonymousfalse % Public arXiv / camera-ready mode (set \anonymoustrue for double-blind submission)
+\ifanonymous
+  \newcommand{\coderepo}{\emph{[anonymized repository URL]}}
+  \newcommand{\authorblock}{Anonymous Authors\\[4pt]{\small Code, proofs, and artifacts: \coderepo}}
+\else
+  \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
+  \newcommand{\authorblock}{Yi Lin$^{1,*}$\quad Guanye Li$^{1,2,*}$\quad Hanyuan Zhu$^{1}$\quad Kuai Fang$^{1,\dagger}$\\[4pt]{\normalsize $^{1}$GauzMem\qquad $^{2}$Sun Yat-sen University}\\[4pt]{\small Code, proofs, and artifacts: \coderepo}}
+\fi
+
+\title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}}
+\author{\authorblock}
+\date{}
+
+\begin{document}
+\maketitle
+\ifanonymous\else\blfootnote{$^*$Equal contribution.\quad $^\dagger$Corresponding author.}\fi\par
+\ifdefined\reviewdraft\linenumbers\fi
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+Large language model (LLM) agents rely on past experience to guide present decisions, yet retrieving relevant memories alone neither recovers unstated conditions behind prior decisions nor prevents partial execution when those conditions change. We introduce \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which layers intra-session execution hyperedges and cross-session dependency links directly above unmodified session logs without external embeddings. Within sessions, \sysname\ traces invocation hyperedges backward across compaction checkpoints to recover decision-relevant observations while excluding parallel tool calls. Across sessions, \sysname\ distinguishes read-time disclosure from task-scoped write authorization, withholding unsupported conclusions and blocking writes linked to invalidated procedures regardless of tool-call order---a guarantee mechanized in Lean~4 under fixed dependencies and call attribution.
+
+Evaluated across unmodified public benchmarks, simulated compacted coding sessions, and controlled fault-injection tests, \sysname\ improves both context recovery and execution safety. On simulated compacted coding sessions scored against official \texttt{git diff}s, execution-hyperedge traversal improves localization F1 by 12.56 percentage points over a checkpointed dataflow graph (\texttt{Repo-Compacted-SWE}: 47.39\% vs.\ 34.83\%), while zero-embedding cross-session search achieves comparable accuracy to 4-round Iterative Dense RAG at lower cost on \texttt{LongMemEval-M} (5.7$\times$ single-query savings). On \texttt{MEME v1.1}, dependency-closure enforcement raises accuracy from 50.73\% to 88.45\%. In controlled replanning tests, task-scoped guarding cuts unsafe writes from 25/48 to 0/48 with gold dependencies (11--14/48 under automated extraction), and the coupled system reaches 91.7\% conformance (88/96) with zero unsafe writes on simulated \texttt{Diary-Compacted-Guard}.
+\end{abstract}
+
+% ============================================================================
+% SECTION 1: INTRODUCTION
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+A fundamental aspect of intelligence is the ability to draw on past experience to guide present decisions.
+Large language model (LLM) agents accumulate such experience through sustained interactions with users, tools, and external environments \citep{Yao2023,Park2023,Packer2023,Wang2024}.
+As interaction histories grow across sessions, a central challenge is determining which past experiences remain applicable to a current task \citep{Wu2025,Tavakoli2026,He2026}.
+A summary may omit a condition that made an earlier action appropriate \citep{Bao2026,Xiao2026}, while subsequent interactions may alter or invalidate that condition \citep{Chao2026,Jung2026,Shen2026}.
+Reliable experience reuse therefore requires agents to recover the conditions behind a prior decision and to constrain subsequent actions when those conditions no longer hold.
+
+Existing approaches to agent memory primarily organize and retrieve experience through textual content and semantic or temporal associations, addressing only part of what reliable reuse demands.
+Experience-distillation methods and skill libraries consolidate past interactions into reusable abstractions \citep{Shinn2023,Zhao2024,Wang2025a,Liang2026,Tang2026,Si2026}, but may omit critical conditions embedded in tool responses.
+Retrieval-augmented generation and graph-based memory expand access to historical evidence \citep{Edge2024,Gutierrez2025,Xu2025,Yan2025,Latimer2025}, while recent execution-provenance approaches further exploit resource access and explicit value reuse across tool calls \citep{Wang2026a}.
+However, an observation may inform a decision without appearing in subsequent tool arguments, and retrieving nearby turns can pull in unrelated calls issued in parallel.
+Retrieving relevant evidence also leaves open its continued validity: temporal and soft-revocation mechanisms can update individual records while leaving dependent procedures accessible \citep{Rasmussen2025,Shen2026}.
+Although dependency-aware systems track justifications across stored verdicts and plans \citep{Doyle1979,Wang2026b,Chen2026}, checking individual actions in isolation may still allow an agent to partially execute a procedure whose prerequisites have failed.
+
+Our key observation is that the structure inherent in agent interactions provides a basis for both recovering past decision contexts and constraining subsequent actions.
+Each model invocation naturally defines a directed hyperedge connecting the observations available to the model with the outputs generated together, while compaction checkpoints link summaries back to earlier turns.
+These relationships can be recovered without additional model calls from unmodified session logs that preserve invocation boundaries and prompt contents, even when inputs and outputs share little textual similarity.
+Across sessions, explicit or extracted dependencies anchored to those same logs further determine how subsequent changes affect the applicability of recorded observations, conclusions, and procedures.
+Crucially, a record may remain valid for inspection while no longer providing sufficient justification for an action within the current task.
+
+Building on this insight, we introduce \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs; Figure~\ref{fig:overview}), which organizes unmodified session logs through intra-session execution hyperedges and cross-session dependency links.
+Within sessions, \sysname\ traverses execution hyperedges backward across compaction checkpoints to recover decision-relevant observations, isolate parallel tool calls, and selectively verify candidate evidence against original records.
+Across sessions, \sysname\ propagates invalidations through recorded dependencies, withholding unsupported conclusions at read time and blocking writes associated with invalidated procedures throughout task execution.
+Section~\ref{sec:running_example} illustrates these mechanisms through a database recovery scenario.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_overview.pdf}
+\caption{\textbf{Session Hypergraph Discovery and Closure Withholding Over Shared Source Anchors.} \textbf{a},~Starting from diary entry $d$'s pinned \texttt{source\_anchor}, backward traversal enters the producing execution hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$, excludes parallel sibling outputs $o'\in\mathsf{Out}(m)$, and recovers the surface-dissimilar precondition $r\in\mathsf{Vis}(m)$. \textbf{b},~At context-delivery and tool boundaries, $\mathsf{Visible}_T$ verifies source anchors against $\Mgraph_0$, withholds any failing dependency closure $\Cl_T(S)$ across disclosure and count gates ($W^{\uparrow}_T$), and blocks dependent write calls via the task-scoped guard $W^*_T \supseteq W^{\uparrow}_T$. Sections~\ref{sec:eval_exec}--\ref{sec:eval_inject} evaluate each mechanism across unmodified public benchmarks (\texttt{AppWorld} one-hop $F_\Egraph$, \texttt{MEME v1.1}, \texttt{STALE}), official-\texttt{git diff}-scored simulated compacted sessions (\texttt{Compacted-SWE}, \texttt{Repo-Compacted-SWE}), and controlled fault-injection mechanism litmus tests (\texttt{SMASH-Conformance}, \texttt{Diary-Compacted-Guard}).}
+\label{fig:overview}
+\end{figure*}
+
+\paragraph{Contributions.}
+In this work, we advance structural agent memory across representation, recovery, and enforcement through three contributions:
+\begin{enumerate}
+    \item \textbf{Session hypergraph representation (\S\ref{sec:problem}, \S\ref{sec:arch_index}, \S\ref{sec:eval_index}).} We formalize a source-anchored representation that preserves model invocation boundaries, compaction checkpoints, and cross-session dependencies over immutable session logs. Its execution structure and deterministic routing indices are constructed mechanically without model or embedding calls.
+    \item \textbf{Compaction-resilient decision-context recovery (\S\ref{sec:arch_retrieve}, \S\ref{sec:eval_exec}).} We demonstrate that tracing model-call hyperedges backward recovers decision-relevant evidence without relying on argument overlap, isolating parallel siblings across compaction checkpoints and improving localization F1 by 12.56 percentage points over a checkpointed call-and-file dataflow graph on simulated compacted coding sessions (\texttt{Repo-Compacted-SWE}: 47.39\% vs.\ 34.83\%).
+    \item \textbf{Dependency-aware enforcement (\S\ref{sec:arch_inject}, \S\ref{sec:eval_inject}, Appendix~\ref{app:formal}).} We distinguish read-time memory disclosure from task-scoped write authorization and formally establish order-independent write protection in Lean~4 \citep{deMoura2021} under fixed dependencies and call attribution. Dependency-closure enforcement raises \texttt{MEME v1.1} accuracy from 50.73\% to 88.45\% \citep{Jung2026}; in controlled replanning tests, task-scoped guarding cuts unsafe writes from 25/48 to 0/48 with gold dependencies and leaves 11--14/48 under frozen automated extraction.
+\end{enumerate}
+
+\bibliographystyle{plainnat}
+\bibliography{references_v1}
+
+\end{document}
