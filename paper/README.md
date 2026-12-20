@@ -6,13 +6,13 @@
 
 | file | content |
 |---|---|
-| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English two-column (31 pages incl. bibliography & Appendix A) |
+| [`smash.pdf`](smash.pdf) ([`smash.tex`](smash.tex)) | Manuscript, English two-column (32 pages incl. bibliography & Appendix A) |
 | [`smash_review.pdf`](smash_review.pdf) ([`smash_review.tex`](smash_review.tex)) | Single-column line-numbered review draft, English (35 pages, continuous `\linenumbers`, same source as `smash.tex`) |
 | [`smash_zh.pdf`](smash_zh.pdf) ([`smash_zh.tex`](smash_zh.tex)) | Manuscript, Chinese two-column (25 pages incl. bibliography & Appendix A) |
-| [`smash_zh_review.pdf`](smash_zh_review.pdf) ([`smash_zh_review.tex`](smash_zh_review.tex)) | Single-column line-numbered review draft, Chinese (29 pages, continuous `\linenumbers`, same source as `smash_zh.tex`) |
+| [`smash_zh_review.pdf`](smash_zh_review.pdf) ([`smash_zh_review.tex`](smash_zh_review.tex)) | Single-column line-numbered review draft, Chinese (30 pages, continuous `\linenumbers`, same source as `smash_zh.tex`) |
 | [`arxiv_abstract.txt`](arxiv_abstract.txt) | Macro-free arXiv metadata abstract (MathJax plain text, $\le 1{,}920$ chars) |
 | [`references.bib`](references.bib) | Bibliography |
-| [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig7_pareto_cost_latency`) and [`generate_figures.py`](figures/generate_figures.py) |
+| [`figures/`](figures/) | Vector figures (`fig1_overview`–`fig7_pareto_cost_latency`), HTML/SVG schematics (`fig1_overview.html`, `fig2_architecture.html`), bundled OFL fonts, [`generate_figures.py`](figures/generate_figures.py), and [`check_figures.py`](figures/check_figures.py) |
 | [`reproducibility/verify_v2_paper_numbers.py`](reproducibility/verify_v2_paper_numbers.py) | Zero-API verifier checking all **75/75** session-hypergraph manuscript tables, p-values, paired 95% CIs, Lean 4 invariants, Iterative Dense Agentic RAG & independent $\mathcal{D}_{\text{det}}$ ablations, `MEME` $2{\times}2$ presentation control, controlled fault-injection `SMASH-Conformance` (`slot-edges` / OOD `+qual`) and `Diary-Compacted-Guard` 4-graph ablation, `Repo-Compacted-SWE`, wild-trajectory audit, E2E cost–accuracy trade-offs (`pareto_cost_latency_report.json`), §6 post-hoc remedies, and EN/ZH citation parity |
 | [`reproducibility/verify_per_item_recompute.py`](reproducibility/verify_per_item_recompute.py) | Zero-API item-level recomputation verifier checking primary suite arms and paired tests from sanitized `reports/per_item_grades.json` across all **20/20** experiment directories (**99/99** checks; auxiliary baselines and sub-slice ablations are verified from committed summary JSONs by `verify_v2_paper_numbers.py`) |
 | [`reproducibility/audit_real_trace_hypergraph.py`](reproducibility/audit_real_trace_hypergraph.py) | Zero-API wild-trajectory hypergraph topology audit (`130` SWE traces, `60` PR pairs, `1,469` sessions; [`real_trace_hypergraph_audit.json`](reproducibility/real_trace_hypergraph_audit.json)) |

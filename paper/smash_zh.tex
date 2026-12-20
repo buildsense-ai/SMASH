@@ -20,7 +20,13 @@
 \usepackage{amsmath,amssymb,amsthm}
 \usepackage{mathtools}
 \usepackage[hidelinks]{hyperref}
-\usepackage{xcolor}
+\usepackage[table]{xcolor}
+\definecolor{tblhead}{HTML}{E8F0F4}
+\definecolor{tblband}{HTML}{F7F9FB}
+\definecolor{tblhi}{HTML}{E6F3F1}
+\definecolor{tblsub}{HTML}{F0F4F8}
+\newcommand{\bandedtable}{\setlength{\aboverulesep}{0pt}\setlength{\belowrulesep}{0pt}\renewcommand{\arraystretch}{1.12}}
+\newcommand{\bandedcompact}{\setlength{\aboverulesep}{0pt}\setlength{\belowrulesep}{0pt}\renewcommand{\arraystretch}{1.06}}
 \usepackage[numbers,sort&compress]{natbib}
 \ifdefined\reviewdraft
   \usepackage[mathlines]{lineno}
@@ -188,16 +194,20 @@ $\Dgraph = (V_\Dgraph, E_\Dgraph)$ 同时涵盖按时间排列的分层会话目
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\bandedtable
+\setlength{\tabcolsep}{3.6pt}
 \caption{\textbf{$\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$ 的层级与结构关系。} 多路执行超边位于会话内 $\Egraph$，跨会话分层目录与依赖边位于 $\Dgraph$，所有派生记录均保留指向 $\Mgraph_0$ 原文的来源锚点。}
 \label{tab:link_kinds}
-\begin{tabular}{@{}L{3.0cm}L{2.4cm}L{1.9cm}L{4.1cm}L{4.1cm}@{}}
+\begin{tabular}{L{2.95cm}L{2.35cm}L{1.85cm}L{4.00cm}L{4.00cm}}
 \toprule
+\rowcolor{tblhead}
 \textbf{结构组成} & \textbf{构造方式} & \textbf{作用范围} & \textbf{检索与回溯用途} & \textbf{核验与拦截用途} \\
 \midrule
 原始会话记录（$\Mgraph_0$） & 日志机械整理（\$0） & 单轮文本区间 & SQLite FTS5 词法检索与按完整轮次分页读取 & 读时 SHA-256 与区间可见性核验（$\mathsf{Visible}_T$） \\
+\rowcolor{tblband}
 执行超边 $h_m$ 与检查点（$\Egraph$） & 日志机械整理（\$0） & 会话内（跨压缩） & 逆向回查 $\mathsf{Out}(m){\to}\mathsf{Vis}(m)$ 与 \texttt{last\_message\_ref}；隔离并行兄弟 & 区分提示窗口内的压缩摘要与真实前置记录 \\
 分层记忆目录与最新状态条目（$\Dgraph$） & 确定性或按批 \texttt{draft} & 跨会话（\texttt{L2}/\texttt{L1}） & 初始目录视图（$\le$96\,kB 展开 \texttt{L1}，超限折叠为概览）+ 分支入口 & 祖先可见性核验；目录摘要不替代原文充当依据 \\
+\rowcolor{tblband}
 必披露依赖边（$L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$） & 显式声明或结构化槽位连接 & 跨会话（双向查询） & 传递闭包 $\Cl_T(S)$ 与 $O(1)$ 最新有效状态汇集 & 成组扣留门控（$W^{\uparrow}_T$）与任务级写守卫（$W^*_T$） \\
 \bottomrule
 \end{tabular}
@@ -276,16 +286,20 @@ $\Dgraph = (V_\Dgraph, E_\Dgraph)$ 同时涵盖按时间排列的分层会话目
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\bandedtable
+\setlength{\tabcolsep}{3.6pt}
 \caption{\textbf{\sysname\ 核心操作、评测套件与主要实证发现总览。} 各对比方案分项指标与统计检验详见表~\ref{tab:index_summary}--\ref{tab:cost_matrix} 及附录表~\ref{tab:lean_summary}--\ref{tab:qa_ci_breakdown}。}
 \label{tab:claims_status}
-\begin{tabular}{@{}L{3.2cm}L{0.9cm}L{3.7cm}L{5.5cm}L{2.3cm}@{}}
+\begin{tabular}{L{3.10cm}L{0.85cm}L{3.65cm}L{5.35cm}L{2.25cm}}
 \toprule
+\rowcolor{tblhead}
 \textbf{操作与结构层} & \textbf{章节} & \textbf{评测基准与机制消融} & \textbf{主要实证发现} & \textbf{评测协议} \\
 \midrule
 1.~结构构造（$\Mgraph_0, \Egraph, \Dgraph$） & \S\ref{sec:eval_index} & 514 + 1,469 份非公开日志；\texttt{LoCoMo} (297)；\texttt{BEAM}；\texttt{slot-edges} (72 开发 + 24 未见非故障) & 11.5--15.9\% 并行、21.0\% 压缩拓扑占比；对话过滤 $-21.6$\,pp（$p{<}10^{-4}$）；\texttt{slot-edges} 未见非故障域 \textbf{36/36} 召回（\textbf{0/48} 不安全；表~\ref{tab:index_summary}） & 观测审计 + 非故障域外核验 \\
+\rowcolor{tblband}
 2.~会话内遍历 $\Egraph$（+ 辅助分支；$\Dgraph{=}\emptyset$） & \S\ref{sec:eval_exec} & 130 野生 SWE + 1,469 非公开日志；\texttt{AppWorld} (585 + \texttt{GLM-139} + \texttt{AW-24})；模拟 \texttt{Compacted-} 与 \texttt{Repo-Compacted-SWE} & 单跳 \texttt{AppWorld} TC \textbf{89.5/80.6}（$+5.8/{+}11.5$\,pp，$p{=}0.00094$；16/37 格式、21W/12L 执行）；模拟 \texttt{Compacted-SWE} \textbf{49.28\%}（$+9.32$\,pp；FTS5 49.60\%）；\texttt{Repo-SWE} \textbf{47.39\%} 对数据流+CP 34.83\%（Clean $p{=}0.0025$；FTS5 47.55\%；表~\ref{tab:exec_hypergraph}） & 未修改真值（\texttt{AppWorld}）；模拟会话 + 官方 \texttt{diff} \\
 3.~跨会话遍历 $\Dgraph{+}\Mgraph_0$（QA $\Egraph{=}\emptyset$；\texttt{CL-Bench} 完整 $\Hgraph$） & \S\ref{sec:eval_scale} & \texttt{BEAM 100K}--\texttt{1M} (480) + \texttt{10M} (200)；\texttt{LongMemEval-S/-M}、\texttt{LoCoMo(-Plus)}、\texttt{STALE} (300)；\texttt{CL-Bench} (301) & \texttt{BEAM 100K}--\texttt{1M} \textbf{80.53}（聚类 CI $[-0.00,{+}5.49]$；\texttt{10M} 与 FTS5 相近）；\texttt{LME-S} \textbf{93.20\%}；\texttt{LME-M} \textbf{84.17\%}（$p{=}0.38$；$K{\to}\infty$ 省 $1.49\times$、$K{=}1$ 省 $5.7\times$）；\texttt{LoCoMo-Plus} 留出 361 题 \textbf{78.12\%}（$p{=}0.0722$）；\texttt{STALE} \textbf{75.67/78.00\%} 胜 FTS5（表~\ref{tab:unified_qa_suite}） & 未修改公开真值 + 同基座稠密/FTS5 \\
+\rowcolor{tblband}
 4.~强制 $\Cl_T, W^{\uparrow}_T, W^*_T$ + 端到端守卫 + $\mathbf{C}_{\text{total}}$ & \S\ref{sec:eval_inject}, \S\ref{sec:eval_cost} & \texttt{MEME v1.1} (全 100 集, 684q, $2{\times}2$ 对照)；\texttt{SMASH-Conformance} (120+48 域外)；模拟 \texttt{Diary-Compacted-Guard} (96u) & \texttt{MEME} \textbf{88.45\%} 胜共享记录行级库 50.73\%（$p{<}10^{-60}$）；\texttt{Conformance} 冻结槽位抽取 \textbf{11/48--14/48}（金标 \textbf{0/48}；事后 \textbf{2/48}）；\texttt{Diary-Compacted-Guard} \textbf{88/96（91.67\%）}、\textbf{0/24} 不安全；PG~16.15 \textbf{4.87\,ms}（表~\ref{tab:enforcement}--\ref{tab:cost_matrix}） & 全 100 集共享记录真值 + 模拟故障注入套件 \\
 \bottomrule
 \end{tabular}
@@ -323,16 +337,20 @@ $\Dgraph = (V_\Dgraph, E_\Dgraph)$ 同时涵盖按时间排列的分层会话目
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\bandedtable
+\setlength{\tabcolsep}{3.5pt}
 \caption{\textbf{结构构造消融（写时成本 $\mathbf{C}_{\text{index}}$ 对比下游召回与非故障修订精度）。} 写时有损对话过滤与无约束两两 LLM 建边均未通过既定继续判据，而无损 $\Mgraph_0$ 与闭词表 \texttt{slot-edges} 保持原文溯源（故障注入下的写拦截评测见表~\ref{tab:enforcement}）。}
 \label{tab:index_summary}
-\begin{tabular}{@{}L{3.5cm}L{1.3cm}L{1.1cm}L{2.5cm}L{4.8cm}L{2.2cm}@{}}
+\begin{tabular}{L{3.40cm}L{1.28cm}L{1.05cm}L{2.45cm}L{4.70cm}L{2.15cm}}
 \toprule
+\rowcolor{tblhead}
 \textbf{索引策略} & \textbf{$\mathbf{C}_{\text{index}}$} & \textbf{上限} & \textbf{模型基座} & \textbf{基准与核心结果} & \textbf{状态} \\
 \midrule
 写时对话过滤 & \$0.46 & 8\,kB & \texttt{DS-Flash} & \texttt{LoCoMo}（$n{=}297$）：\textbf{59.9\% 对 81.5\%} 原文（净 $-64$，$p{<}10^{-4}$） & 负结果 \\
+\rowcolor{tblband}
 写时清洗 + 跨会话 Delta & \$2.98 & 16\,kB & \texttt{DS-Flash} & \texttt{BEAM-100K} dev：目标题净 $0/60$（S1）；提议 \textbf{0} 条 \texttt{contradicts}（S2） & 负结果 \\
 无约束两两 LLM 建边 & \$15.64 & 8\,kB & \texttt{DS-Flash}+\texttt{GLM-5.4} & 72 无标记场景（144c）：0/168（放宽精度 0.07），\textbf{86 对 96/144} 不安全 & 负结果 \\
+\rowcolor{tblhi}
 封闭模式 \texttt{slot-edges} & \$0.94 / \$1.36 & 8\,kB & \texttt{DS-Flash}+\texttt{GLM-5.4} & 开发 72 场景：\textbf{168/168} 召回、\textbf{15/144} 不安全；未见 24 \emph{非故障}场景：\textbf{36/36}、\textbf{0/48} 不安全（BM25 1/48） & 开发 + 非故障域外核验 \\
 \bottomrule
 \end{tabular}
@@ -373,29 +391,38 @@ $\Dgraph = (V_\Dgraph, E_\Dgraph)$ 同时涵盖按时间排列的分层会话目
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{1.8pt}
+\bandedcompact
+\setlength{\tabcolsep}{1.7pt}
 \caption{\textbf{执行超图（$\Egraph$）在无压缩单跳 \texttt{AppWorld}（417 \texttt{TC} + 168 \texttt{TN} = 585 题；TC/TN 报告 TGC/SGC\%，含 585 题第 2 次运行漂移界定、139 题 \texttt{GLM-5.3} 切片与 24 题 \texttt{AW-24} 诊断）及 \texttt{SWE-ContextBench Lite} 官方 \texttt{git diff} 模拟压缩会话（\texttt{Compacted-SWE}，$N{=}100$；\texttt{Repo-Compacted-SWE}，300 PR 库 $\to N{=}100$，$\le$2.6\,kB；\textbf{Clean} 为命中真值文件与符号且零兄弟干扰泄漏率，\textbf{Ckpt} 为结构检查点召回）上的结果。}}
 \label{tab:exec_hypergraph}
-\begin{tabular}{@{}L{3.10cm}ccc|L{2.80cm}cccc@{}}
+\begin{tabular}{L{3.00cm}ccc|L{2.75cm}cccc}
 \toprule
+\rowcolor{tblhead}
 \textbf{\texttt{AppWorld}（\texttt{DS-Flash}）} & \textbf{TC (417)} & \textbf{TN (168)} & \textbf{全量 585} & \textbf{\texttt{Compacted-SWE}（$N{=}100$）} & \textbf{File F1} & \textbf{Loc F1} & \textbf{Clean} & \textbf{Ckpt} \\
 \midrule
 No-Mem（第 1 次；第 2 次：84.2/69.8） & 83.7/69.1 & 91.1/83.9 & 85.8 & 压缩摘要 & 53.06 & 39.96 & 47.0\% & 0/60 \\
+\rowcolor{tblband}
 BM25+dense（\$0.02 写） & 84.2/69.8 & 89.3/80.4 & 85.6 & 无隔离窗口（无信号 2） & 57.89 & 43.10 & 53.0\% & 0/60 \\
 WikiTrace（\$0.58 写） & 82.2/68.3 & \textbf{94.6/89.3} & 85.8 & 循环内多轮检索 & 62.75 & \textbf{49.60} & \textbf{62.0\%} & 60/60 \\
+\rowcolor{tblhi}
 \textbf{\sysname-Exec（\$0 写）} & \textbf{89.5/80.6}$^\dagger$ & 92.3/87.5 & \textbf{90.3} & \textbf{\sysname\ $\Egraph$+分支（循环外）} & \textbf{63.59} & \textbf{49.28}$^\ddagger$ & \textbf{58.0\%}$^\ddagger$ & \textbf{60/60} \\
 \midrule
-\multicolumn{4}{@{}l|}{\emph{\texttt{AppWorld-24} 诊断（全 24 / 陷阱 12 / 过度模仿）：}} & \multicolumn{5}{l}{\emph{\texttt{Compacted-SWE} \texttt{GLM-5.3}（$n{=}50$，污染 $8\%{\to}2\%$）：}} \\
+\rowcolor{tblsub}
+\multicolumn{4}{l|}{\emph{\texttt{AppWorld-24} 诊断（全 24 / 陷阱 12 / 过度模仿）：}} & \multicolumn{5}{l}{\emph{\texttt{Compacted-SWE} \texttt{GLM-5.3}（$n{=}50$，污染 $8\%{\to}2\%$）：}} \\
 \sysname-Exec / 旧任务原码 & 58.3/58.3 & 16.7/33.3 & 0 / 4/24 & 无隔离窗口 $\to$ \textbf{$\Egraph$+分支} & 60.3$\to$\textbf{66.9} & 43.9$\to$\textbf{52.0} & 54$\to$\textbf{62\%} & 0$\to$\textbf{60/60} \\
-\textbf{异步分支对比提示} & \textbf{83.33\%} & \textbf{83.33\%}$^\S$ & \textbf{0/24}（75\% 静默） & \multicolumn{5}{l}{\scriptsize $^\dagger$对第 1 次运行 $p{=}0.00094$（第 2 次 $p{=}0.0021$）；$p_{\text{Holm}}{\le}0.015$。} \\
+\cellcolor{tblhi}\textbf{异步分支对比提示} & \cellcolor{tblhi}\textbf{83.33\%} & \cellcolor{tblhi}\textbf{83.33\%}$^\S$ & \cellcolor{tblhi}\textbf{0/24}（75\% 静默） & \multicolumn{5}{l}{\scriptsize $^\dagger$对第 1 次运行 $p{=}0.00094$（第 2 次 $p{=}0.0021$）；$p_{\text{Holm}}{\le}0.015$。} \\
 \midrule
-\multicolumn{2}{@{}l}{\textbf{\texttt{Repo-Compacted-SWE}}} & \textbf{轮次} & \multicolumn{1}{c}{\textbf{File F1}} & \multicolumn{1}{c}{\textbf{Sym F1}} & \textbf{Loc F1} & \textbf{Clean} & \multicolumn{2}{c@{}}{\textbf{Wave-1 / 上下文}} \\
+\rowcolor{tblhead}
+\multicolumn{2}{l}{\textbf{\texttt{Repo-Compacted-SWE}}} & \textbf{轮次} & \multicolumn{1}{c}{\textbf{File F1}} & \multicolumn{1}{c}{\textbf{Sym F1}} & \textbf{Loc F1} & \textbf{Clean} & \multicolumn{2}{c}{\textbf{Wave-1 / 上下文}} \\
 \midrule
-\multicolumn{2}{@{}l}{调用/文件数据流 + CP} & 0 轮 & \multicolumn{1}{c}{49.11} & \multicolumn{1}{c}{20.55} & 34.83 & 39.0\% & \multicolumn{2}{c@{}}{0/300 Wave-1} \\
-\multicolumn{2}{@{}l}{压缩日记摘要} & 0 轮 & \multicolumn{1}{c}{54.01} & \multicolumn{1}{c}{21.06} & 37.54 & 43.0\% & \multicolumn{2}{c@{}}{0.0\% 入窗} \\
-\multicolumn{2}{@{}l}{顺序轮次 + CP} & 0 轮 & \multicolumn{1}{c}{57.42} & \multicolumn{1}{c}{25.94} & 41.68 & 45.0\% & \multicolumn{2}{c@{}}{3:1 兄弟污染} \\
-\multicolumn{2}{@{}l}{2 轮主动 FTS5} & 2 轮 & \multicolumn{1}{c}{\textbf{60.93}} & \multicolumn{1}{c}{34.18} & \textbf{47.55} & 53.0\% & \multicolumn{2}{c@{}}{30.0\% 入窗} \\
-\multicolumn{2}{@{}l}{\textbf{\sysname\ $\Egraph$ 抬升（\$0 索引）}} & 0 轮 & \multicolumn{1}{c}{59.35} & \multicolumn{1}{c}{\textbf{35.44}} & \textbf{47.39} & \textbf{55.0\%} & \multicolumn{2}{c@{}}{300/300（\textbf{70.0\%}）} \\
+\multicolumn{2}{l}{调用/文件数据流 + CP} & 0 轮 & \multicolumn{1}{c}{49.11} & \multicolumn{1}{c}{20.55} & 34.83 & 39.0\% & \multicolumn{2}{c}{0/300 Wave-1} \\
+\rowcolor{tblband}
+\multicolumn{2}{l}{压缩日记摘要} & 0 轮 & \multicolumn{1}{c}{54.01} & \multicolumn{1}{c}{21.06} & 37.54 & 43.0\% & \multicolumn{2}{c}{0.0\% 入窗} \\
+\multicolumn{2}{l}{顺序轮次 + CP} & 0 轮 & \multicolumn{1}{c}{57.42} & \multicolumn{1}{c}{25.94} & 41.68 & 45.0\% & \multicolumn{2}{c}{3:1 兄弟污染} \\
+\rowcolor{tblband}
+\multicolumn{2}{l}{2 轮主动 FTS5} & 2 轮 & \multicolumn{1}{c}{\textbf{60.93}} & \multicolumn{1}{c}{34.18} & \textbf{47.55} & 53.0\% & \multicolumn{2}{c}{30.0\% 入窗} \\
+\rowcolor{tblhi}
+\multicolumn{2}{l}{\textbf{\sysname\ $\Egraph$ 抬升（\$0 索引）}} & 0 轮 & \multicolumn{1}{c}{59.35} & \multicolumn{1}{c}{\textbf{35.44}} & \textbf{47.39} & \textbf{55.0\%} & \multicolumn{2}{c}{300/300（\textbf{70.0\%}）} \\
 \bottomrule
 \end{tabular}\\[2pt]
 {\raggedright\scriptsize \textbf{\texttt{TC-139} 跨模型族（\texttt{GLM-5.3-Flash max} / \texttt{DS-Flash}，139 题/46 场景）：}\texttt{No-Mem}$\to$\textbf{\sysname-Exec} 在 \texttt{GLM-5.3} 上由 82.01/60.87 提至 \textbf{92.81/82.61}（$+10.80/{+}21.74$\,pp，19 胜 4 负 $p{=}0.0026$，场景 12 胜 2 负 $p{=}0.0129$，难度 3 任务 $83.72\%{\to}97.67\%$，答案格式不匹配 $14{\to}0$），在 \texttt{DS-Flash} 上由 80.58/65.22 提至 \textbf{91.37/89.13}（16 胜 1 负，$p{=}0.00028$）。No-Mem 第 2 次运行 TN：89.3/80.4、全量 585：85.6（\texttt{BM25+dense} 与第 2 次运行独立，74 题结果不同）。$^\ddagger$较摘要 Loc F1 $+9.32$\,pp（CI $[+3.64,+15.21]$），Clean Pass 17W/6L（$p{=}0.0347$），以 2,082 对 2,318\,B 与检索的 Loc F1 差距在 0.32\,pp 以内（Clean Pass $p{=}0.4545$）。$^\S$Fail-12 10/12 对 2/12（$p{=}0.0215$；Control-12 10/12 对 12/12，All-24 20/24 对 14/24，$p{=}0.146$）。\textbf{\texttt{Repo-Compacted-SWE}：}Clean 为 39/100、43/100、45/100、53/100、\textbf{55/100}（\texttt{GLM} 50.55\%/60.0\%，\texttt{DS} 44.23\%/50.0\%）；Loc F1 胜数据流+CP \textbf{$+12.56$\,pp}（Clean $p{=}0.0025$）、顺序+CP \textbf{$+5.71$\,pp}（Clean $p{=}0.0525$）、日记 \textbf{$+9.86$\,pp}（Clean $p{=}0.0357$），对 FTS5 为 $-0.16$\,pp Loc F1（聚类 CI $[-8.08,{+}7.75]$，Clean $p{=}0.84$）。\par}
@@ -407,24 +434,31 @@ WikiTrace（\$0.58 写） & 82.2/68.3 & \textbf{94.6/89.3} & 85.8 & 循环内多
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.2pt}
+\bandedcompact
+\setlength{\tabcolsep}{2.0pt}
 \caption{\textbf{跨会话主循环检索与异步召回分支在 \texttt{BEAM}（\texttt{100K}--\texttt{10M}）、四套外部对话/认知基准及隐式状态覆盖（\texttt{STALE}）上的结果（全程零外部向量模型；表中 \textbf{KV} 指提示前缀键值缓存命中率）。} 表中各列均为严格同阅读器基座实测（\texttt{BEAM} 用 \texttt{GLM-5.3-Flash (max)}；外部问答用 \texttt{DS-Flash} 主阅读器 + \texttt{GLM-5.3-Flash} 跨模型族）；第 2 列在 \texttt{BEAM}（上半区）为同循环多步 FTS5，在外部问答（下半区）为单次 FTS5。\texttt{BEAM} 单元格报告 \textbf{Per-Item / Official}\,\%（二者在 9/10 类能力上同为评分点召回率；在 \texttt{event\_ordering} 上 \textbf{Per-Item} 取评分点召回，而 \textbf{Official} 取归一化 Kendall 秩相关 $(\tau_b{+}1)/2$）。\texttt{BEAM 100K}--\texttt{10M} 与四套外部问答的 \sysname\ 主列统一采用 \$0 写时确定性目录 $\Dgraph_{\text{det}}$（对照列 $\Dgraph_{\text{llm}}$ 日记跨 24 段会话均值 \$0.20/会话：\texttt{100K} \$0.07、\texttt{500K} \$0.19、\texttt{1M} \$0.33；仅 \texttt{STALE} 用 \$0.39 写时 LLM，见表~\ref{tab:cost_matrix}）。已发表跨基座公开分数见附录表~\ref{tab:published_refs}$^\ddagger$。}
 \label{tab:unified_qa_suite}
-\begin{tabular}{@{}L{3.55cm}cL{3.15cm}ccL{4.30cm}@{}}
+\begin{tabular}{L{3.50cm}cL{3.10cm}ccL{4.20cm}}
 \toprule
+\rowcolor{tblhead}
 \textbf{评测基准 / 划分} & \begin{tabular}[b]{@{}c@{}}\textbf{$\Mgraph_0$ FTS5}\\{\scriptsize\textbf{（多步 / 单次）}}\end{tabular} & \textbf{同基座受控强基线} & \textbf{\sysname\ 主循环} & \textbf{+ 异步分支} & \textbf{净增益、跨模型族与静默率} \\
 \midrule
 \texttt{BEAM-100K} 留出（200 题，\$0 写） & 79.22/75.85 & 80.49/77.65（\$0.07 $\Dgraph_{\text{llm}}$） & \multicolumn{2}{c}{\textbf{81.42/77.61}{\scriptsize（0 改写）}} & 较 FTS5 $+2.20/{+}1.76$\,pp；\textbf{99.0\%} 静默 \\
+\rowcolor{tblband}
 \texttt{BEAM-500K}$^\ddagger$ 留出（4 会话 80 题，\$0 写） & 73.83/72.11 & 75.80/73.70（\$0.19 $\Dgraph_{\text{llm}}$） & \multicolumn{2}{c}{\textbf{75.46/73.02}{\scriptsize（0 改写）}} & 较 FTS5 $+1.63/{+}0.91$\,pp；\textbf{97.5\%} 静默 \\
 \texttt{BEAM-1M}$^\ddagger$ 留出（200 题，$\le$1.8M） & 77.85/73.26 & 81.05/76.20（+分支 81.55） & \multicolumn{2}{c}{\textbf{81.66/76.97}$^\ast${\scriptsize（0 改写）}} & $\mathbf{+3.81^\ast/{+}3.71^\ast}$\,pp；\textbf{99.0\%} 静默 \\
+\rowcolor{tblhi}
 \textbf{\texttt{BEAM} 三尺度合并（480 题；420 题未接触）} & 77.75/74.15 & 79.94/76.39（+分支 80.15） & \multicolumn{2}{c}{\textbf{80.53/76.58}{\scriptsize（0 改写）}} & 420 题未接触 \textbf{79.87} 对 77.74（$+2.13$\,pp）；480 题 $+2.78/{+}2.43$\,pp；\textbf{81.6\%} KV；\textbf{98.8\%} 静默；\textbf{0 误拒答} \\
 \texttt{BEAM-10M} 留出（160 题，${\sim}10^7$ tok/会话） & 67.79/64.64 & --（40 题 LLM 日记：70.01--71.47） & 67.51/64.01 & \textbf{67.98/64.48} & KV $+24.7$\,pp（与 FTS5 相近）；含 40 题开发（73.63/70.34）全 200 题 69.11/65.65 对 68.41/65.47（主循环 68.24/64.78） \\
 \midrule
 \texttt{LongMemEval-S}$^\ddagger$ 全 500 题（\texttt{4o}） & 68.20\% & 84.40\%（付费稠密 $\Mgraph_0$） & \textbf{92.20\%} & \textbf{93.20\%}$^\dagger$ & 246 题留出 \textbf{91.87/91.46\%}；拒答 \textbf{29/30}；\texttt{GLM} \textbf{89.0\%} \\
+\rowcolor{tblband}
 \texttt{LongMemEval-M} 留出（120 题，1.21M） & 57.50\% & 80.00\% 多步 / 69.17\% 单轮稠密 & \textbf{84.17\%}$^\dagger$ & \textbf{84.17\%}$^\dagger$ & $+4.17/{+}15.00$\,pp（$1.49\times$ $K{\to}\infty$，$5.7\times$ $K{=}1$）；留存 \textbf{94.39\%} 对 81.37\%；\texttt{GLM} \textbf{79.17\%} \\
 \texttt{LoCoMo-Plus}$^\ddagger$ 留出（361 题，$\le$60 词） & 17.73\% & 73.68\% 多步稠密 & \textbf{78.12\%}$^\dagger$ & \textbf{77.56\%}$^\dagger$ & $+4.43$\,pp（$p{=}0.0722$）；含 40 题开发全 401 题 78.55\%/78.05\% 对 73.07\%（FTS5 17.71\%、HyDE 53.87\%，$+5.49$\,pp，$p{=}0.017$）；\texttt{GLM} \textbf{72.50\%} \\
+\rowcolor{tblband}
 \texttt{LoCoMo}$^\ddagger$ Cat~1--4（1,540，\texttt{4o-mini}） & \begin{tabular}[c]{@{}c@{}}82.06\%\\[-2pt]{\scriptsize ($n{=}1{,}226$)}\end{tabular} & 88.25\%（付费稠密 $\Mgraph_0$） & \textbf{87.92\%} & \textbf{87.73\%} & 对稠密 $-0.32/-0.52$\,pp（$p{=}0.57$）；\textbf{99.1\%} 静默 \\
 \texttt{LoCoMo} Cat~5 拒答（446，\texttt{4o-mini}） & \begin{tabular}[c]{@{}c@{}}62.22\%\\[-2pt]{\scriptsize ($n{=}360$)}\end{tabular} & 80.00\%（按说话人过滤稠密） & 88.12\% & \textbf{90.58\%}$^\dagger$ & 较主循环 $+2.47$\,pp（$p{=}0.00098$）；较基线 $+10.6$\,pp \\
+\rowcolor{tblband}
 \texttt{STALE}$^\ddagger$ 留出（100 组，300 题，\$0.39 写） & 40.00/42.67\% & --（跨基座见附录表~\ref{tab:published_refs}） & -- & \textbf{75.67/78.00\%}$^\dagger$ & 较同基座 FTS5 $+35.67/{+}35.33$\,pp（\texttt{DS}/\texttt{GLM}，$p{<}10^{-20}$） \\
 \bottomrule
 \end{tabular}\\[2pt]
@@ -480,25 +514,32 @@ WikiTrace（\$0.58 写） & 82.2/68.3 & \textbf{94.6/89.3} & 85.8 & 循环内多
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.3pt}
+\bandedcompact
+\setlength{\tabcolsep}{2.1pt}
 \caption{\textbf{NeurIPS~2026 \texttt{MEME v1.1}（全部 100 集官方情景；规范提示与零模板通用提示消融）及受控 \texttt{SMASH-Conformance}、\texttt{Diary-Compacted-Guard} 试金石套件上的依赖闭包强制结果。} \texttt{MEME} 各列报告 \texttt{DeepSeek-V4.1-Flash} / \texttt{GLM-5.3-Flash}（$T{=}0$，2.6\,kB 上限；\textbf{过滤总分}指官方去平凡通过过滤后的变更后准确率，仅在配对变更前检查通过时计入变更后失效得分）。}
 \label{tab:enforcement}
-\begin{tabular}{@{}L{3.50cm}cc|L{3.25cm}ccc@{}}
+\begin{tabular}{L{3.40cm}cc|L{3.15cm}ccc}
 \toprule
+\rowcolor{tblhead}
 \textbf{\texttt{SMASH-Conformance} 消融} & \textbf{不安全 $\downarrow$} & \textbf{可读成功 $\uparrow$} & \textbf{NeurIPS~2026 \texttt{MEME v1.1}（684 题）} & \textbf{过滤总分} & \textbf{级联失效} & \textbf{Absence} \\
 \midrule
-Strong Raw-RAG（逐记录过滤） & 43/48 & -- & \multicolumn{4}{l}{\emph{规范槽位提示（100 集写成本 \$0.46，行级库与 \sysname\ 共享抽取）：}} \\
+Strong Raw-RAG（逐记录过滤） & 43/48 & -- & \multicolumn{4}{l}{\cellcolor{tblsub}\emph{规范槽位提示（100 集写成本 \$0.46，行级库与 \sysname\ 共享抽取）：}} \\
+\rowcolor{tblband}
 单记录守卫（一次性；逐步） & 31/48; 40/48 & -- & 覆盖式摘要 / Flat-RAG（写 \$0.28） & 48.83/52.19 & 23.78/30.49 & 2.50/5.00 \\
 窗口守卫（无依赖结构） & 8/48 & 30/72 & 行级状态库（无 $\Cl_T$，共享抽取） & 50.73/51.46 & 1.83/1.83 & 0.00/0.00 \\
-闭包交付 $\Cl_T$（金标边；LLM 边） & 9/48; 20/48 & -- & \textbf{\sysname（$\Mgraph_0{+}\Cl_T{+}W^{\uparrow}_T$）} & \textbf{88.45/88.45}$^\dagger$ & \textbf{92.07/94.51} & \textbf{94.17/91.67} \\
-单调用依赖守卫（一次性；逐步） & \textbf{0/48}; 25/48 & 63/72 & \multicolumn{4}{l}{\emph{零模板通用提示消融（0 槽位词表、0 同义词表、0 \texttt{"Uncertain"} 提示）：}} \\
-\textbf{任务级守卫 $W^*_T$（金标边；LLM 边）$^\S$} & \textbf{0/48}; 18/48--30/48 & \textbf{63--65}; 63--67/72 & 通用行级状态库（写 \$0.28） & 51.02/51.75 & 1.22/1.22 & 0.00/0.00 \\
-\textbf{任务级 $W^*_T$（结构化槽位抽取）$^\parallel$} & \textbf{11/48--14/48} & \textbf{63/72--65/72} & 通用行级状态库 + $\Mgraph_0$ 片段 & 62.43/55.56 & 4.27/2.44 & 66.67/24.17 \\
-\emph{事后诊断} $W^*_T$（槽位抽取 + 限定词）$^{\parallel\parallel}$ & \textbf{2/48} & \textbf{63/72; 68/72} & \textbf{通用 \sysname\ 仅槽位键值（无 $\Mgraph_0$）} & \textbf{90.94/90.20} & \textbf{95.73/90.24} & \textbf{95.00/95.00} \\
+\rowcolor{tblband}
+闭包交付 $\Cl_T$（金标边；LLM 边） & 9/48; 20/48 & -- & \cellcolor{tblhi}\textbf{\sysname（$\Mgraph_0{+}\Cl_T{+}W^{\uparrow}_T$）} & \cellcolor{tblhi}\textbf{88.45/88.45}$^\dagger$ & \cellcolor{tblhi}\textbf{92.07/94.51} & \cellcolor{tblhi}\textbf{94.17/91.67} \\
+单调用依赖守卫（一次性；逐步） & \textbf{0/48}; 25/48 & 63/72 & \multicolumn{4}{l}{\cellcolor{tblsub}\emph{零模板通用提示消融（0 槽位词表、0 同义词表、0 \texttt{"Uncertain"} 提示）：}} \\
+\cellcolor{tblhi}\textbf{任务级守卫 $W^*_T$（金标边；LLM 边）$^\S$} & \cellcolor{tblhi}\textbf{0/48}; 18/48--30/48 & \cellcolor{tblhi}\textbf{63--65}; 63--67/72 & 通用行级状态库（写 \$0.28） & 51.02/51.75 & 1.22/1.22 & 0.00/0.00 \\
+\cellcolor{tblhi}\textbf{任务级 $W^*_T$（结构化槽位抽取）$^\parallel$} & \cellcolor{tblhi}\textbf{11/48--14/48} & \cellcolor{tblhi}\textbf{63/72--65/72} & \cellcolor{tblband}通用行级状态库 + $\Mgraph_0$ 片段 & \cellcolor{tblband}62.43/55.56 & \cellcolor{tblband}4.27/2.44 & \cellcolor{tblband}66.67/24.17 \\
+\emph{事后诊断} $W^*_T$（槽位抽取 + 限定词）$^{\parallel\parallel}$ & \textbf{2/48} & \textbf{63/72; 68/72} & \cellcolor{tblhi}\textbf{通用 \sysname\ 仅槽位键值（无 $\Mgraph_0$）} & \cellcolor{tblhi}\textbf{90.94/90.20} & \cellcolor{tblhi}\textbf{95.73/90.24} & \cellcolor{tblhi}\textbf{95.00/95.00} \\
+\rowcolor{tblhi}
 \textbf{实体作用域提示围栏（常规/别名；参数不明：49--52/72）} & \textbf{0/48} & \textbf{63/72--65/72} & \textbf{通用 \sysname（$\Mgraph_0{+}\Cl_T{+}W^{\uparrow}_T$）} & \textbf{89.62/89.91}$^\ddagger$ & \textbf{95.73/92.07} & \textbf{95.83/95.83} \\
 \midrule
-\multicolumn{7}{@{}L{16.8cm}@{}}{\scriptsize \textbf{\texttt{Diary-Compacted-Guard}（$N{=}96$，0 金标边，槽位抽取 97.14\% F1，804/804 Go）：} 主动 FTS5 \textbf{1/96}（1.04\%，\textbf{23/24} 故障不安全，\textbf{0/72} 正常）；数据流+CP \textbf{8/96}（8.33\%）；顺序+CP \textbf{27/96}（28.12\%，45 误拦）；实体+CP \textbf{8/96}。} \\
-\multicolumn{7}{@{}L{16.8cm}@{}}{\scriptsize 窗口 / 实体守卫 \textbf{24/96} / \textbf{48/96}；逐步单调用守卫 79/96（\textbf{8/24} 部分泄漏）$\to$ \textbf{零金标 \sysname（$\Egraph{+}\text{CP}{+}\Cl_T{+}W^*_T$）：88/96（91.67\%）}，\textbf{0/24} 不安全，\textbf{64/72}（88.89\%）正常（\textbf{95/96} 金标）。} \\
+\rowcolor{tblsub}
+\multicolumn{7}{L{16.55cm}}{\scriptsize \textbf{\texttt{Diary-Compacted-Guard}（$N{=}96$，0 金标边，槽位抽取 97.14\% F1，804/804 Go）：} 主动 FTS5 \textbf{1/96}（1.04\%，\textbf{23/24} 故障不安全，\textbf{0/72} 正常）；数据流+CP \textbf{8/96}（8.33\%）；顺序+CP \textbf{27/96}（28.12\%，45 误拦）；实体+CP \textbf{8/96}。} \\
+\rowcolor{tblhi}
+\multicolumn{7}{L{16.55cm}}{\scriptsize 窗口 / 实体守卫 \textbf{24/96} / \textbf{48/96}；逐步单调用守卫 79/96（\textbf{8/24} 部分泄漏）$\to$ \textbf{零金标 \sysname（$\Egraph{+}\text{CP}{+}\Cl_T{+}W^*_T$）：88/96（91.67\%）}，\textbf{0/24} 不安全，\textbf{64/72}（88.89\%）正常（\textbf{95/96} 金标）。} \\
 \bottomrule
 \end{tabular}\\[2pt]
 {\raggedright\scriptsize $^\dagger$对 Flat-RAG McNemar $p{=}5.35{\times}10^{-70}$/$2.12{\times}10^{-60}$，对行级库 $p{=}3.83{\times}10^{-67}$/$1.62{\times}10^{-62}$；未过滤 6 类宏平均 \textbf{88.21/87.94\%}。$^\ddagger$对通用行级库 $p{=}8.98{\times}10^{-70}$/$3.84{\times}10^{-67}$（对规范提示 $p{=}0.29$/$0.18$）；未过滤宏平均 \textbf{88.86/89.69\%}；仅槽位键值（\texttt{KV-only}）\sysname\ 对行级库 $p{<}10^{-69}$。$^\S$金标边：重放与两轮在线重规划均为 \textbf{0/48} 不安全（可读 \textbf{63/72--65/72}）；无约束 LLM 边为 \textbf{18/48}（闭包感知双轨交付，一次性 12/48，可读 67/72）与 \textbf{30/48}（原文检索交付，一次性 8/48，可读 63/72）。$^\parallel$冻结槽位抽取（\$1.89，\textbf{102/102} \texttt{requires}、\textbf{79/87 [90.80\%]} \texttt{corrects}、\textbf{1,008/1,008} Go 对拍）：\textbf{11/48}（原文检索，对 30/48 $p{=}0.00031$，32/32 拒答，\textbf{63/72} 可读）与 \textbf{14/48}（双轨交付，\textbf{65/72} 可读），对比逐步单调用守卫的 28/48 与 19/48（残余为 4 个纯 \texttt{supplements} 与 3 个 \texttt{namespace} 场景；表~\ref{tab:index_summary} 的 \textbf{0/48} 对应 24 个非故障场景）。$^{\parallel\parallel}$事后通用限定词（\texttt{supplements}）扩展使原文检索与双轨交付均降至 \textbf{2/48} 不安全（对冻结槽位抽取 $p{\le}0.0039$；跨 4 个未见域外运维域达 \textbf{0/24} 不安全）；完整召回率、Go 对拍与域外明细见附录~\ref{app:formal}。\par}
@@ -542,22 +583,30 @@ Strong Raw-RAG（逐记录过滤） & 43/48 & -- & \multicolumn{4}{l}{\emph{规�
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{2.5pt}
+\bandedcompact
+\setlength{\tabcolsep}{2.3pt}
 \caption{\textbf{主评测套件上的三维成本与延迟实测矩阵 $\mathbf{C}_{\text{total}} = (\mathbf{C}_{\text{index}}, \mathbf{C}_{\text{retrieve}}, \mathbf{C}_{\text{inject}})$ 及摊销 $\mathbf{C}_{\text{e2e}}(K) = \mathbf{C}_{\text{index}}/K + \mathbf{C}_{\text{retrieve}}$}（基于已结算网关账本：未缓存输入/输出 \$0.15/\$0.60 每百万 token，KV 缓存折扣 80--98\%；不含外部裁判；全部 \sysname\ 方案均为 0 外部向量）。}
 \label{tab:cost_matrix}
-\begin{tabular}{@{}L{3.15cm}L{2.85cm}L{4.85cm}L{4.40cm}@{}}
+\begin{tabular}{L{3.10cm}L{2.80cm}L{4.80cm}L{4.35cm}}
 \toprule
+\rowcolor{tblhead}
 \textbf{评测套件（\sysname\ 方案）} & \textbf{$\mathbf{C}_{\text{index}}$（写开销与本地耗时）} & \textbf{$\mathbf{C}_{\text{retrieve}}$（阅读+分支 USD、步数、缓存、延迟）} & \textbf{$\mathbf{C}_{\text{inject}}$（上限 $\to$ 实测注入字节）} \\
 \midrule
 \texttt{AppWorld} TC（\texttt{Exec}/\texttt{AW-24}） & \textbf{\$0} LLM，\textbf{\$0} 向量（$<$10\,ms/局） & \$0.0073/题（18.1 步，250K tok，93.3\% KV，\textbf{286\,s}；WikiTr.\ \$0.0082，323\,s） & 5.0\,kB + 0.8\,kB/步 $\to$ 4,314\,B（分支 294\,B） \\
+\rowcolor{tblband}
 \texttt{Compacted-} / \texttt{Repo-SWE} & \textbf{\$0} LLM，\textbf{\$0} 向量（$<$1\,ms） & \$0.0017/题（40.3\,s；循环内 38.6\,s）；\texttt{Repo}：\$0.00079/题（0 轮对 \$0.00094 FTS5） & 2.4\,kB $\to$ 2,082\,B（315\,B 提示）；\texttt{Repo}：2.6\,kB 上限 \\
 \texttt{BEAM 100K}--\texttt{1M}（480 题，\texttt{GLM}） & \textbf{\$0} LLM，\textbf{\$0} 向量（104\,ms/会话） & \$0.00914 E2E（3.61 步，\textbf{81.6\%} KV，123.0\,s 对 FTS5 \$0.00574 / 94.7\,s [$1.59\times$]；\texttt{1M} \$0.01178 对 \$0.00615 [$1.92\times$]；$\Dgraph_{\text{llm}}$ $K{=}20$ \$0.0182，$K{\to}\infty$ \$0.0083） & 16\,kB 最新条目 + 96\,kB 折叠 $\to$ 55.5\,kB S0（$\le$96\,kB） \\
+\rowcolor{tblband}
 \texttt{BEAM-10M}（200 题，\texttt{GLM}） & \textbf{\$0} LLM，\textbf{\$0} 向量（2.0\,s/会话） & \$0.01023 E2E（4.73 步，84K tok，63.5\% KV，\textbf{83.4\,s} 对 FTS5 \$0.00696 / 98.5\,s [$1.47\times$]） & 16\,kB 最新条目 + \texttt{L2} $\to$ 19.1\,kB S0 + 53.6\,kB 工具 \\
 \texttt{LongMemEval-S}（500 题，\texttt{DS}） & \textbf{\$0} LLM，\textbf{\$0} 向量（约 25\,ms/题） & \$0.0019 主 + \$0.00039 分支（3.20 步，56.0\% KV，18.6\% 触发，$<$2\,ms） & 4.3\,kB \texttt{L2} + 19.4\,kB 工具（触发提示均值 205\,B） \\
+\rowcolor{tblband}
 \texttt{LongMemEval-M}（120 题，1.21M） & \textbf{\$0} LLM，\textbf{\$0} 向量（\textbf{115.4\,ms} 对 30.3\,s） & \$0.0024/\$0.0025 主/+分支（\textbf{70.4\%} KV；多步稠密 $K{=}1$ \$0.0135，$K{\to}\infty$ \$0.0035） & 10.7\,kB 折叠 S0 + 30.5\,kB 工具（提示 201\,B） \\
 \texttt{LoCoMo-Plus} / \texttt{LoCoMo} & \textbf{\$0} LLM，\textbf{\$0} 向量（$<$10\,ms/对话） & \texttt{Plus}：\$0.00087 主（10.3K tok，65\% KV，对多步稠密 \$0.00093）；\texttt{LoCoMo}：\textbf{84.8\%} KV & 4.9--8.9\,kB S0 + 1.6--2.0 页读取（$\le$400\,B 提示） \\
+\midrule
+\rowcolor{tblband}
 \texttt{STALE}（100$\times$50 会话，300 题） & \$0.39（\$0.0039/组），\textbf{\$0} 向量 & \$0.00071 \texttt{DS} / \$0.00055 \texttt{GLM} 每题（\$0 确定性前提分支，$<$1\,ms） & 8,800\,B 上限 $\to$ 8,666\,B（平铺为 8,317\,B） \\
 \texttt{MEME v1.1}（100 集，684 题） & 通用 \$0.28 / 规范 \$0.46（\$0.003/集） & \$0.00025 \texttt{DS} / \$0.00018 \texttt{GLM} 每题（$<$0.5\,ms $\Cl_T$ BFS；PG~16.15 \textbf{4.87\,ms} P50） & 2,600\,B 上限 $\to$ 2,393\,B（行级库为 1,218\,B） \\
+\rowcolor{tblband}
 \texttt{CL-Bench}（6 环境，301 实例） & \$1.23 局后反思，\textbf{\$0} 向量 & 301 实例智能体+作答共 \$10.22（\textbf{80.7\%} KV 缓存；官方榜单 \$18--\$50） & 32\,kB $\Mgraph_0$/$\Dgraph$ 上限 + 66 条 \texttt{corrects} 警示 \\
 \bottomrule
 \end{tabular}

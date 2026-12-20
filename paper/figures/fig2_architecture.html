@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SMASH Figure 2 — Three-Stage Architecture</title>
+<style>
+  @page {
+    size: 486pt 202pt;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 486pt;
+    height: 202pt;
+    overflow: hidden;
+    background: #FFFFFF;
+    font-family: "Lexend", sans-serif;
+    color: #1E242B;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .canvas {
+    position: relative;
+    width: 486pt;
+    height: 202pt;
+    background: #FFFFFF;
+  }
+
+  svg.connectors {
+    position: absolute;
+    inset: 0;
+    width: 486pt;
+    height: 202pt;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .ico-math {
+    display: inline-block;
+    vertical-align: -1pt;
+    margin: 0 1.2pt;
+    overflow: visible;
+  }
+
+  /* Three flat tinted stage zones separated by crisp white gaps (no borders) */
+  .stage {
+    position: absolute;
+    top: 0pt;
+    height: 202pt;
+    border-radius: 2pt;
+    z-index: 1;
+  }
+  .stage-1 {
+    left: 0pt;
+    width: 152pt;
+    background: #F2F7F6;
+  }
+  .stage-2 {
+    left: 162pt;
+    width: 162pt;
+    background: #F4F7FC;
+  }
+  .stage-3 {
+    left: 334pt;
+    width: 152pt;
+    background: #FAF5F4;
+  }
+
+  .stage-head {
+    position: absolute;
+    top: 5.5pt;
+    left: 7pt;
+    right: 7pt;
+    height: 13pt;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .stage-title {
+    font-family: "Roboto Serif", serif;
+    font-weight: 700;
+    font-size: 8.6pt;
+    color: #1E242B;
+    line-height: 1;
+  }
+  .stage-sub {
+    font-weight: 400;
+    font-size: 7pt;
+    color: #46505C;
+    line-height: 1;
+  }
+
+  .math {
+    font-family: "Roboto Serif", serif;
+    font-style: italic;
+    font-weight: 600;
+  }
+  .cal {
+    font-family: "Roboto Serif", serif;
+    font-style: italic;
+    font-weight: 700;
+  }
+  sub, sup {
+    font-size: 78%;
+    line-height: 0;
+  }
+  .mono {
+    font-family: "Menlo", "SF Mono", monospace;
+    font-size: 7pt;
+    letter-spacing: -0.02em;
+  }
+
+  /* Crisp academic module boxes: thin pure-ink borders, flat fills, snug padding */
+  .mod {
+    position: absolute;
+    border-radius: 2.5pt;
+    border: 0.75pt solid #1E242B;
+    padding: 4pt 5.5pt;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    z-index: 4;
+  }
+  .mod-center {
+    align-items: center;
+    text-align: center;
+  }
+  .mod-title {
+    font-weight: 600;
+    font-size: 7.4pt;
+    line-height: 1.16;
+    color: #1E242B;
+  }
+  .mod-sub {
+    font-weight: 400;
+    font-size: 7pt;
+    line-height: 1.24;
+    color: #36404A;
+    margin-top: 1.8pt;
+  }
+
+  .fill-ochre   { background: #FBF3E6; }
+  .fill-indigo  { background: #E6EDF8; }
+  .fill-white   { background: #FFFFFF; }
+  .fill-crimson { background: #FCECEB; }
+
+  /* Dark-bg focal anchor & terminal blocks (DyT-style clean contrast) */
+  .mod-dark-teal {
+    background: #0B4F4A;
+    border: 0.85pt solid #1E242B;
+    color: #FFFFFF;
+  }
+  .mod-dark-teal .mod-title { color: #FFFFFF; }
+  .mod-dark-teal .mod-sub   { color: #DCEEEB; }
+  .mod-dark-teal .mod-hi    { color: #FFFFFF; font-weight: 600; }
+
+  .txt-ochre   { color: #7A460E; font-weight: 600; }
+  .txt-teal    { color: #0B4F4A; font-weight: 600; }
+  .txt-crimson { color: #8B231D; font-weight: 600; }
+
+  /* Clean text list inside Stage 2 boxes (no bulky circle icons or colored dots) */
+  .t-list {
+    margin-top: 3pt;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5pt;
+    text-align: left;
+    width: 100%;
+  }
+  .t-item {
+    display: flex;
+    align-items: baseline;
+    gap: 3.5pt;
+    font-size: 7pt;
+    line-height: 1.22;
+    color: #2B333D;
+  }
+  .t-mark {
+    font-weight: 600;
+    color: #1E242B;
+    flex-shrink: 0;
+  }
+
+  .rule-sub {
+    width: 100%;
+    text-align: center;
+    font-size: 7pt;
+    font-weight: 600;
+    color: #243A69;
+    padding: 2pt 0;
+    margin-top: 2.5pt;
+    border-top: 0.5pt solid #B8C6DF;
+    border-bottom: 0.5pt solid #B8C6DF;
+    line-height: 1.15;
+  }
+
+  .edge-lbl {
+    position: absolute;
+    font-size: 7pt;
+    font-weight: 400;
+    line-height: 1;
+    padding: 0.6pt 2pt;
+    color: #1E242B;
+    z-index: 12;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+
+  <!-- ==================== STAGE 1: CONSTRUCT ==================== -->
+  <div class="stage stage-1">
+    <div class="stage-head">
+      <span class="stage-title">1. Construct</span>
+      <span class="stage-sub">Log-anchored <span class="cal">H</span></span>
+    </div>
+  </div>
+
+  <div class="mod fill-ochre mod-center" style="left: 7pt; top: 23pt; width: 138pt; height: 45pt;">
+    <div class="mod-title">Cross-Session Graph <span class="cal">D</span></div>
+    <div class="mod-sub">L2 / L1 index &amp; pins</div>
+    <div class="mod-sub txt-ochre"><span class="math">L<sub>req</sub></span> &middot; <span class="math">L<sub>corr</sub></span> &middot; <span class="math">L<sub>supp</sub></span></div>
+  </div>
+
+  <div class="mod mod-dark-teal mod-center" style="left: 7pt; top: 86pt; width: 138pt; height: 46pt;">
+    <div class="mod-title">Raw Session Log <span class="cal" style="color:#FFFFFF;">M<sub>0</sub></span></div>
+    <div class="mod-sub">Append-only turns &middot; SHA-256</div>
+    <div class="mod-sub mod-hi">$0 write LLM &middot; 0 embeddings</div>
+  </div>
+
+  <div class="mod fill-indigo mod-center" style="left: 7pt; top: 150pt; width: 138pt; height: 45pt;">
+    <div class="mod-title">Execution Hypergraph <span class="cal">E</span></div>
+    <div class="mod-sub">
+      <span class="math">h<sub>m</sub></span> = (Vis(<span class="math">m</span>)
+      <svg class="ico-math" width="8" height="6" viewBox="0 0 8 6"><line x1="0.5" y1="3" x2="6" y2="3" stroke="#1E242B" stroke-width="0.9"/><path d="M4.5,1 L7.2,3 L4.5,5" fill="none" stroke="#1E242B" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Out(<span class="math">m</span>))
+    </div>
+    <div class="mod-sub">Checkpoint <span class="mono">last_message_ref</span></div>
+  </div>
+
+  <div class="edge-lbl" style="left: 73pt; top: 73.5pt; background: #F2F7F6;">source anchors</div>
+  <div class="edge-lbl" style="left: 73pt; top: 137.5pt; background: #F2F7F6;">mechanical ($0)</div>
+
+  <!-- ==================== STAGE 2: TRAVERSE ==================== -->
+  <div class="stage stage-2">
+    <div class="stage-head">
+      <span class="stage-title">2. Traverse</span>
+      <span class="stage-sub">Loop + Branch</span>
+    </div>
+  </div>
+
+  <div class="mod fill-white" style="left: 169pt; top: 23pt; width: 148pt; height: 59pt; justify-content: center;">
+    <div style="display:flex; align-items:baseline; justify-content:space-between; width:100%;">
+      <span class="mod-title">Main-Loop Search</span>
+      <span class="mod-sub txt-teal" style="margin-top:0;">0 emb.</span>
+    </div>
+    <div class="t-list">
+      <div class="t-item"><span class="t-mark">&middot;</span><span>Step-0: <span class="cal">D</span> index + pins (or <span class="cal">E</span>)</span></div>
+      <div class="t-item"><span class="t-mark">&middot;</span><span>Pages <span class="cal">M<sub>0</sub></span> turns (FTS5, Cl<sub><span class="math">T</span></sub>)</span></div>
+      <div class="t-item"><span class="t-mark">&middot;</span><span>Folds L1 &gt; 96 kB to 10M+ tok</span></div>
+    </div>
+  </div>
+
+  <div class="mod fill-indigo" style="left: 169pt; top: 112pt; width: 148pt; height: 83pt; justify-content: center;">
+    <div class="mod-title" style="text-align:center;">Off-Loop: Async Recall Branch</div>
+    <div class="rule-sub">Silent on 68&ndash;99% of gated steps</div>
+    <div class="t-list" style="margin-top: 3pt; gap: 2.5pt;">
+      <div class="t-item"><span class="t-mark">1.</span><span><span class="cal">E</span> checkpoint &amp; sibling trace</span></div>
+      <div class="t-item"><span class="t-mark">2.</span><span>Unverified premise / update</span></div>
+      <div class="t-item"><span class="t-mark">3.</span><span>&lt;400 B contrastive note</span></div>
+    </div>
+  </div>
+
+  <div class="edge-lbl" style="left: 171pt; top: 93pt; background: #F4F7FC;">anchors + cues</div>
+  <div class="edge-lbl" style="left: 263pt; top: 88.5pt; background: #F4F7FC;">branch quotes</div>
+
+  <!-- ==================== STAGE 3: ENFORCE ==================== -->
+  <div class="stage stage-3">
+    <div class="stage-head">
+      <span class="stage-title">3. Enforce</span>
+      <span class="stage-sub">Closures &amp; Guards</span>
+    </div>
+  </div>
+
+  <div class="mod fill-white mod-center" style="left: 341pt; top: 23pt; width: 138pt; height: 45pt;">
+    <div class="mod-title">1. Source Check (Visible<sub><span class="math">T</span></sub>)</div>
+    <div class="mod-sub">Scope, span, SHA-256, lineage</div>
+    <div class="mod-sub txt-crimson">Fail-closed on drift</div>
+  </div>
+
+  <div class="mod fill-crimson mod-center" style="left: 341pt; top: 86pt; width: 138pt; height: 46pt;">
+    <div class="mod-title">2. Atomic Closure Cl<sub><span class="math">T</span></sub>(<span class="math">S</span>)</div>
+    <div class="mod-sub">
+      All-or-nothing BFS &middot; gate
+      <svg class="ico-math" width="7" height="7" viewBox="0 0 8 8">
+        <path d="M6.5,1.5 L3.8,1.5 C2.0,1.5 1.3,2.5 1.3,4 C1.3,5.5 2.0,6.5 3.8,6.5 L6.5,6.5 M1.5,4 L6.2,4 M6.0,0.8 L1.8,7.2" fill="none" stroke="#1E242B" stroke-width="0.9" stroke-linecap="round"/>
+      </svg>
+      <span class="math">W<sup>&uarr;</sup><sub>T</sub></span>
+    </div>
+    <div class="mod-sub">Cross-track &amp; count non-leak</div>
+  </div>
+
+  <div class="mod mod-dark-teal mod-center" style="left: 341pt; top: 150pt; width: 138pt; height: 45pt;">
+    <div class="mod-title">3. Task Write Guard (<span class="math" style="color:#FFFFFF;">W<sup>*</sup><sub>T</sub></span>)</div>
+    <div class="mod-sub">Order-indep. (Lean 4 / Go parity)</div>
+    <div class="mod-sub mod-hi">Entity-scoped notice fence</div>
+  </div>
+
+  <!-- ==================== CRISP PURE-INK ORTHOGONAL CONNECTORS ==================== -->
+  <svg class="connectors" viewBox="0 0 486 202" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="a-blk" viewBox="0 0 8 6.4" refX="7.2" refY="3.2" markerWidth="5.2" markerHeight="4.2" markerUnits="userSpaceOnUse" orient="auto">
+        <path d="M0,0 L7.6,3.2 L0,6.4 Z" fill="#1E242B"/>
+      </marker>
+    </defs>
+
+    <!-- Stage 1 vertical connectors -->
+    <line x1="67" y1="150" x2="67" y2="132.5" stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+    <line x1="67" y1="86"  x2="67" y2="68.5"  stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+
+    <!-- Stage 2 vertical dashed connector (x=236, clears "anchors + cues" on left) -->
+    <line x1="236" y1="82" x2="236" y2="111.5" stroke="#1E242B" stroke-width="0.95" stroke-dasharray="2.6 1.8" marker-end="url(#a-blk)"/>
+
+    <!-- Stage 3 vertical funnel connectors -->
+    <line x1="410" y1="68"  x2="410" y2="85.5"  stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+    <line x1="410" y1="132" x2="410" y2="149.5" stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+
+    <!-- Gutter 1: Stage 1 -> Stage 2 (clean straight & orthogonal T-fork) -->
+    <line x1="145" y1="45.5" x2="168.5" y2="45.5" stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+    <line x1="145" y1="109"  x2="157"   y2="109"  stroke="#1E242B" stroke-width="0.95"/>
+    <polyline points="157,109 157,68 168.5,68"    fill="none" stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+    <polyline points="157,109 157,138 168.5,138"  fill="none" stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+    <line x1="145" y1="172.5" x2="168.5" y2="172.5" stroke="#1E242B" stroke-width="0.95" marker-end="url(#a-blk)"/>
+
+    <!-- Gutter 2: Stage 2 -> Stage 3 -->
+    <line x1="317" y1="45.5" x2="340.5" y2="45.5" stroke="#1E242B" stroke-width="1.0" marker-end="url(#a-blk)"/>
+    <!-- Orthogonal dashed exit from Async Branch -> Atomic Closure -->
+    <polyline points="286,112 286,100 340.5,100" fill="none" stroke="#1E242B" stroke-width="0.95" stroke-dasharray="2.6 1.8" marker-end="url(#a-blk)"/>
+  </svg>
+
+</div>
+</body>
+</html>
