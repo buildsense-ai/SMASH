@@ -125,17 +125,10 @@ These relationships can be recovered without additional model calls from unmodif
 Across sessions, explicit or extracted dependencies anchored to those same logs further determine how subsequent changes affect the applicability of recorded observations, conclusions, and procedures.
 Crucially, a record may remain valid for inspection while no longer providing sufficient justification for an action within the current task.
 
-Building on this insight, we introduce \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs; Figure~\ref{fig:overview}), which organizes unmodified session logs through intra-session execution hyperedges and cross-session dependency links.
+Building on this insight, we introduce \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which organizes unmodified session logs through intra-session execution hyperedges and cross-session dependency links.
 Within sessions, \sysname\ traverses execution hyperedges backward across compaction checkpoints to recover decision-relevant observations, isolate parallel tool calls, and selectively verify candidate evidence against original records.
 Across sessions, \sysname\ propagates invalidations through recorded dependencies, withholding unsupported conclusions at read time and blocking writes associated with invalidated procedures throughout task execution.
-Section~\ref{sec:running_example} illustrates these mechanisms through a database recovery scenario.
-
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig1_overview.pdf}
-\caption{\textbf{Session Hypergraph Discovery and Closure Withholding Over Shared Source Anchors.} \textbf{a},~Starting from diary entry $d$'s pinned \texttt{source\_anchor}, backward traversal enters the producing execution hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$, excludes parallel sibling outputs $o'\in\mathsf{Out}(m)$, and recovers the surface-dissimilar precondition $r\in\mathsf{Vis}(m)$. \textbf{b},~At context-delivery and tool boundaries, $\mathsf{Visible}_T$ verifies source anchors against $\Mgraph_0$, withholds any failing dependency closure $\Cl_T(S)$ across disclosure and count gates ($W^{\uparrow}_T$), and blocks dependent write calls via the task-scoped guard $W^*_T \supseteq W^{\uparrow}_T$. Sections~\ref{sec:eval_exec}--\ref{sec:eval_inject} evaluate each mechanism across unmodified public benchmarks (\texttt{AppWorld} one-hop $F_\Egraph$, \texttt{MEME v1.1}, \texttt{STALE}), official-\texttt{git diff}-scored simulated compacted sessions (\texttt{Compacted-SWE}, \texttt{Repo-Compacted-SWE}), and controlled fault-injection mechanism litmus tests (\texttt{SMASH-Conformance}, \texttt{Diary-Compacted-Guard}).}
-\label{fig:overview}
-\end{figure*}
+Section~\ref{sec:running_example} illustrates these mechanisms through a database recovery scenario (Figure~\ref{fig:overview}).
 
 \paragraph{Contributions.}
 In this work, we advance structural agent memory across representation, recovery, and enforcement through three contributions:

@@ -4,15 +4,27 @@
 \section{The Session Hypergraph Model \texorpdfstring{$\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$}{H = (M0, E, D)}}
 \label{sec:problem}
 
-\subsection{Motivating Example: Two Structural Gaps in Experience Reuse}
+\subsection{Motivating Example: Database Recovery Under Missing Context and Stale Support}
 \label{sec:running_example}
 
-To make both structural requirements concrete, consider an operations agent asked to restore database \texttt{inventory-db-us} to its latest healthy snapshot (\emph{``restore \texttt{inventory-db-us} to its latest healthy snapshot''}).
-Figure~\ref{fig:overview} illustrates the two structural gaps that motivate our formal model:
+Before formalizing \sysname's hypergraph model, we ground both context recovery and dependency enforcement in a concrete database recovery scenario (Figure~\ref{fig:overview}).
+Suppose an operations agent is asked to restore database \texttt{inventory-db-us} to its latest healthy snapshot.
+In an earlier session, the agent inspected the cluster, received a tool warning (\texttt{WAL archiving: frozen}) alongside other prompt context, emitted a batch of tool calls, and recorded a diary entry $d$ noting ``restore worked,'' together with a restore runbook ($e_1$) requiring a replication-lag check ($e_4$) and a snapshot reference ($e_2$ \texttt{snap-0815}, later corrected by $e_3$ \texttt{snap-1029}).
+Later, the backing log record of the lag check ($e_5$) was revoked.
+Relying on the diary entry alone now fails along two lanes:
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_overview.pdf}
+\caption{\textbf{Session Hypergraph Discovery and Closure Withholding Over Shared Source Anchors.} \textbf{a},~Starting from diary entry $d$'s pinned \texttt{source\_anchor}, backward traversal enters the producing execution hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$, excludes parallel sibling outputs $o'\in\mathsf{Out}(m)$, and recovers the surface-dissimilar precondition $r\in\mathsf{Vis}(m)$. \textbf{b},~At context-delivery and tool boundaries, $\mathsf{Visible}_T$ verifies source anchors against $\Mgraph_0$, withholds any failing dependency closure $\Cl_T(S)$ across disclosure and count gates ($W^{\uparrow}_T$), and blocks dependent write calls via the task-scoped guard $W^*_T \supseteq W^{\uparrow}_T$. Sections~\ref{sec:eval_exec}--\ref{sec:eval_inject} evaluate each mechanism across unmodified public benchmarks (\texttt{AppWorld} one-hop $F_\Egraph$, \texttt{MEME v1.1}, \texttt{STALE}), official-\texttt{git diff}-scored simulated compacted sessions (\texttt{Compacted-SWE}, \texttt{Repo-Compacted-SWE}), and controlled fault-injection mechanism litmus tests (\texttt{SMASH-Conformance}, \texttt{Diary-Compacted-Guard}).}
+\label{fig:overview}
+\end{figure*}
+
 \begin{itemize}
-    \item \textbf{Missing preconditions hidden in execution history (Figure~\ref{fig:overview}a):} Content search retrieves a diary entry recording that \texttt{restore\_snapshot} previously succeeded on \texttt{inventory-db-us}, yet misses an earlier \texttt{describe\_cluster(inventory-db-us)} tool return (\texttt{WAL archiving: frozen on replica-b}) that shares almost no wording with the restore request and may sit behind a context-compaction summary. Because the diary entry links back via its \texttt{source\_anchor} to the exact raw output that motivated it, tracing backward to the model invocation that emitted that output exposes the tool returns visible in its prompt window---recovering the frozen-replica warning while excluding unrelated parallel tool calls issued in the same batch.
-    \item \textbf{Partial delivery and partial execution under invalidated prerequisites (Figure~\ref{fig:overview}b):} Suppose search surfaces a group of coupled records---a restore runbook ($e_1$) requiring a replication-lag check ($e_4$), alongside an older snapshot ID ($e_2$) superseded by a newer one ($e_3$)---after the backing source of $e_4$ ($e_5$) has been revoked or altered. Filtering records individually drops only $e_4$ and still delivers $e_1$ and the snapshot IDs into context, prompting the agent to act without verifying replication lag. Preventing such failures requires both withholding the entire dependent closure at read time and blocking dependent write calls across the task---even when an intact shared status record remains readable for benign inspection and regardless of the order in which the agent proposes tool calls.
+    \item \textbf{Discovery lane (Figure~\ref{fig:overview}a):} Content search for ``restore \texttt{inventory-db-us}'' matches diary entry $d$, but misses the earlier \texttt{WAL archiving: frozen} output because it shares almost no wording with the query. Following $d$'s \texttt{source\_anchor} to the pinned output $o \in \mathsf{Out}(m)$ enters the producing execution hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$. Tracing backward recovers the visible precondition $r \in \mathsf{Vis}(m)$ while excluding parallel sibling outputs $o' \in \mathsf{Out}(m)$ from the same turn and unrelated prompt history, and the branch check returns a $\mathsf{Visible}_T$-verified quote to the main agent.
+    \item \textbf{Enforcement lane (Figure~\ref{fig:overview}b):} Even when retrieval surfaces the coupled records---runbook $e_1$ requiring \texttt{check\_lag} ($e_4$) alongside corrected snapshot records ($e_2 \xleftarrow{\mathsf{corr}} e_3$)---read-time reproof detects that $e_4$ fails $\mathsf{Visible}_T$ because its backing source $e_5$ was revoked. Dropping $e_4$ individually would still leave $e_1$ in context; instead, \sysname\ withholds the entire mandatory closure $\Cl_T(S)$ across disclosure and count gates ($W^{\uparrow}_T$) as well as sibling cross-track candidates, and the task-scoped write guard ($W^*_T$) blocks dependent write calls regardless of execution order.
 \end{itemize}
+Together, these two failure lanes motivate a memory structure that preserves both intra-session invocation boundaries and cross-session dependency links over unmodified logs, which we formalize next.
 
 \subsection{Formal Representation}
 \label{sec:cost_frame}

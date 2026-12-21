@@ -1,5 +1,5 @@
 \def\reviewdraft{}
-\pdfoutput=1
+\ifdefined\XeTeXrevision\else\pdfoutput=1\fi
 \ifdefined\reviewdraft
   \def\smashlayoutopt{onecolumn}
 \else
@@ -11,6 +11,7 @@
 \emergencystretch=1.8em
 \usepackage[expansion=false]{microtype}
 \usepackage{graphicx}
+\graphicspath{{../}}
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{amsmath,amssymb,amsthm}
@@ -125,17 +126,10 @@ These relationships can be recovered without additional model calls from unmodif
 Across sessions, explicit or extracted dependencies anchored to those same logs further determine how subsequent changes affect the applicability of recorded observations, conclusions, and procedures.
 Crucially, a record may remain valid for inspection while no longer providing sufficient justification for an action within the current task.
 
-Building on this insight, we introduce \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs; Figure~\ref{fig:overview}), which organizes unmodified session logs through intra-session execution hyperedges and cross-session dependency links.
+Building on this insight, we introduce \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which organizes unmodified session logs through intra-session execution hyperedges and cross-session dependency links.
 Within sessions, \sysname\ traverses execution hyperedges backward across compaction checkpoints to recover decision-relevant observations, isolate parallel tool calls, and selectively verify candidate evidence against original records.
 Across sessions, \sysname\ propagates invalidations through recorded dependencies, withholding unsupported conclusions at read time and blocking writes associated with invalidated procedures throughout task execution.
-Section~\ref{sec:running_example} illustrates these mechanisms through a database recovery scenario.
-
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{figures/fig1_overview.pdf}
-\caption{\textbf{Session Hypergraph Discovery and Closure Withholding Over Shared Source Anchors.} \textbf{a},~Starting from diary entry $d$'s pinned \texttt{source\_anchor}, backward traversal enters the producing execution hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$, excludes parallel sibling outputs $o'\in\mathsf{Out}(m)$, and recovers the surface-dissimilar precondition $r\in\mathsf{Vis}(m)$. \textbf{b},~At context-delivery and tool boundaries, $\mathsf{Visible}_T$ verifies source anchors against $\Mgraph_0$, withholds any failing dependency closure $\Cl_T(S)$ across disclosure and count gates ($W^{\uparrow}_T$), and blocks dependent write calls via the task-scoped guard $W^*_T \supseteq W^{\uparrow}_T$. Sections~\ref{sec:eval_exec}--\ref{sec:eval_inject} evaluate each mechanism across unmodified public benchmarks (\texttt{AppWorld} one-hop $F_\Egraph$, \texttt{MEME v1.1}, \texttt{STALE}), official-\texttt{git diff}-scored simulated compacted sessions (\texttt{Compacted-SWE}, \texttt{Repo-Compacted-SWE}), and controlled fault-injection mechanism litmus tests (\texttt{SMASH-Conformance}, \texttt{Diary-Compacted-Guard}).}
-\label{fig:overview}
-\end{figure*}
+Section~\ref{sec:running_example} illustrates these mechanisms through a database recovery scenario (Figure~\ref{fig:overview}).
 
 \paragraph{Contributions.}
 In this work, we advance structural agent memory across representation, recovery, and enforcement through three contributions:
@@ -151,14 +145,27 @@ In this work, we advance structural agent memory across representation, recovery
 \section{The Session Hypergraph Model \texorpdfstring{$\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$}{H = (M0, E, D)}}
 \label{sec:problem}
 
-\subsection{Motivating Example: Two Structural Gaps in Experience Reuse}
+\subsection{Motivating Example: Database Recovery Under Missing Context and Stale Support}
 \label{sec:running_example}
 
-Returning to the \texttt{inventory-db-us} restore decision from \S\ref{sec:intro} (\emph{``restore \texttt{inventory-db-us} to its latest healthy snapshot''}), Figure~\ref{fig:overview} makes explicit the two structural gaps that motivate our formal model:
+Before formalizing \sysname's hypergraph model, we ground both context recovery and dependency enforcement in a concrete database recovery scenario (Figure~\ref{fig:overview}).
+Suppose an operations agent is asked to restore database \texttt{inventory-db-us} to its latest healthy snapshot.
+In an earlier session, the agent inspected the cluster, received a tool warning (\texttt{WAL archiving: frozen}) alongside other prompt context, emitted a batch of tool calls, and recorded a diary entry $d$ noting ``restore worked,'' together with a restore runbook ($e_1$) requiring a replication-lag check ($e_4$) and a snapshot reference ($e_2$ \texttt{snap-0815}, later corrected by $e_3$ \texttt{snap-1029}).
+Later, the backing log record of the lag check ($e_5$) was revoked.
+Relying on the diary entry alone now fails along two lanes:
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_overview.pdf}
+\caption{\textbf{Session Hypergraph Discovery and Closure Withholding Over Shared Source Anchors.} \textbf{a},~Starting from diary entry $d$'s pinned \texttt{source\_anchor}, backward traversal enters the producing execution hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$, excludes parallel sibling outputs $o'\in\mathsf{Out}(m)$, and recovers the surface-dissimilar precondition $r\in\mathsf{Vis}(m)$. \textbf{b},~At context-delivery and tool boundaries, $\mathsf{Visible}_T$ verifies source anchors against $\Mgraph_0$, withholds any failing dependency closure $\Cl_T(S)$ across disclosure and count gates ($W^{\uparrow}_T$), and blocks dependent write calls via the task-scoped guard $W^*_T \supseteq W^{\uparrow}_T$. Sections~\ref{sec:eval_exec}--\ref{sec:eval_inject} evaluate each mechanism across unmodified public benchmarks (\texttt{AppWorld} one-hop $F_\Egraph$, \texttt{MEME v1.1}, \texttt{STALE}), official-\texttt{git diff}-scored simulated compacted sessions (\texttt{Compacted-SWE}, \texttt{Repo-Compacted-SWE}), and controlled fault-injection mechanism litmus tests (\texttt{SMASH-Conformance}, \texttt{Diary-Compacted-Guard}).}
+\label{fig:overview}
+\end{figure*}
+
 \begin{itemize}
-    \item \textbf{Missing preconditions hidden in execution history (Figure~\ref{fig:overview}a):} Content search retrieves a diary note stating that \texttt{restore\_snapshot} previously succeeded on \texttt{inventory-db-us}, yet misses an earlier \texttt{describe\_cluster(inventory-db-us)} tool return (\texttt{WAL archiving: frozen on replica-b}) that shares almost no wording with the restore request. Because the diary note links back to the exact raw output that motivated it, tracing backward to the model call that emitted that output exposes the tool returns visible in its prompt window---recovering the frozen-replica warning while ignoring unrelated parallel tool calls issued in the same turn.
-    \item \textbf{Partial delivery when an underlying prerequisite becomes invalid (Figure~\ref{fig:overview}b):} Suppose search surfaces a group of coupled records---a restore runbook that requires a replication-lag check, alongside an older snapshot ID superseded by a newer one---after the backing source of the prerequisite check has been revoked or altered. Filtering records individually drops only the invalidated check and still delivers the runbook and snapshot IDs into context, prompting the agent to restore without verifying replication lag. Preventing such partial context requires withholding the entire group of dependent records together.
+    \item \textbf{Discovery lane (Figure~\ref{fig:overview}a):} Content search for ``restore \texttt{inventory-db-us}'' matches diary entry $d$, but misses the earlier \texttt{WAL archiving: frozen} output because it shares almost no wording with the query. Following $d$'s \texttt{source\_anchor} to the pinned output $o \in \mathsf{Out}(m)$ enters the producing execution hyperedge $h_m=(\mathsf{Vis}(m)\to\mathsf{Out}(m))$ in $\Egraph$. Tracing backward recovers the visible precondition $r \in \mathsf{Vis}(m)$ while excluding parallel sibling outputs $o' \in \mathsf{Out}(m)$ from the same turn and unrelated prompt history, and the branch check returns a $\mathsf{Visible}_T$-verified quote to the main agent.
+    \item \textbf{Enforcement lane (Figure~\ref{fig:overview}b):} Even when retrieval surfaces the coupled records---runbook $e_1$ requiring \texttt{check\_lag} ($e_4$) alongside corrected snapshot records ($e_2 \xleftarrow{\mathsf{corr}} e_3$)---read-time reproof detects that $e_4$ fails $\mathsf{Visible}_T$ because its backing source $e_5$ was revoked. Dropping $e_4$ individually would still leave $e_1$ in context; instead, \sysname\ withholds the entire mandatory closure $\Cl_T(S)$ across disclosure and count gates ($W^{\uparrow}_T$) as well as sibling cross-track candidates, and the task-scoped write guard ($W^*_T$) blocks dependent write calls regardless of execution order.
 \end{itemize}
+Together, these two failure lanes motivate a memory structure that preserves both intra-session invocation boundaries and cross-session dependency links over unmodified logs, which we formalize next.
 
 \subsection{Formal Representation}
 \label{sec:cost_frame}
@@ -168,7 +175,7 @@ We formalize the agent's memory as a layered hypergraph-and-dependency structure
 
 \begin{definition}[Append-Only Raw Session Log $\Mgraph_0$]
 \label{def:m0}
-$\Mgraph_0$ is an append-only sequence of canonical message and tool records extracted mechanically from raw session logs at \$0 write-time model cost (after standard idempotent secret redaction). Every derived node or edge in $\Hgraph$ carries an immutable source anchor $\alpha = (\mathsf{doc\_id}, [b_{\text{start}}, b_{\text{end}}), \mathsf{sha256})$ pointing to its exact byte span in $\Mgraph_0$. Derived views never overwrite $\Mgraph_0$ or replace raw text as ground truth.
+$\Mgraph_0$ is an append-only sequence of canonical message and tool records extracted mechanically from raw session logs at \$0 write-time model cost (after standard idempotent secret redaction). Every derived node or edge in $\Hgraph$ carries an immutable source anchor $\alpha = (\mathsf{doc\_id}, [b_{\text{start}}, b_{\text{end}}), \mathsf{sha256})$ pointing to its exact byte span in $\Mgraph_0$. Derived views never overwrite $\Mgraph_0$ or replace raw text as the authoritative source record.
 \end{definition}
 
 \begin{definition}[Intra-Session Execution Hypergraph $\Egraph$ and Compaction Checkpoints]
@@ -176,11 +183,11 @@ $\Mgraph_0$ is an append-only sequence of canonical message and tool records ext
 Within a session, $\Egraph = (V_\Egraph, H_\Egraph, F_\Egraph, C_\Egraph)$ is a model-free directed hypergraph:
 \begin{itemize}
     \item \textbf{Vertices ($V_\Egraph$):} immutable user/assistant messages, tool calls, tool returns, tool schemas, and compaction checkpoints, each carrying an $\Mgraph_0$ source anchor $\alpha$ linking $\Dgraph$ entries and read receipts to $v \in V_\Egraph$.
-    \item \textbf{Invocation hyperedges ($H_\Egraph$):} each ReAct model call $m$ induces $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m)) \in H_\Egraph$ from the exact prompt-visible set $\mathsf{Vis}(m) \subseteq V_\Egraph$ to the non-empty batch of co-emitted outputs $\mathsf{Out}(m) \subseteq V_\Egraph$.
+    \item \textbf{Invocation hyperedges ($H_\Egraph$):} each logged model invocation $m$ induces $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m)) \in H_\Egraph$ from the exact prompt-visible set $\mathsf{Vis}(m) \subseteq V_\Egraph$ to the non-empty batch of co-emitted outputs $\mathsf{Out}(m) \subseteq V_\Egraph$.
     \item \textbf{Tool-return links ($F_\Egraph$):} each paired tool call $c \in \mathsf{Out}(m)$ links $1{:}1$ to its return $r_c \in V_\Egraph$ via $(c \to r_c) \in F_\Egraph$.
     \item \textbf{Compaction ancestry ($C_\Egraph$):} each compaction checkpoint $\mathsf{cp} \in V_\Egraph$ records its summary span, covered-subgraph digest, and frontier links $(f \to \mathsf{cp}) \in C_\Egraph$ so post-compaction calls $m'$ see only the summary in $\mathsf{Vis}(m')$ while traversal along $C_\Egraph$ re-enters pre-compaction turns without summary loss.
 \end{itemize}
-Every vertex carries an append-only ordinal $\mathsf{pos}(v)$ with unique output ownership and strict causal ordering---$\mathsf{pos}(v) < \mathsf{emitPos}(m) = \mathsf{pos}(o)$ for $v \in \mathsf{Vis}(m), o \in \mathsf{Out}(m)$, $\mathsf{pos}(c) < \mathsf{pos}(r_c)$, and $\mathsf{pos}(f) < \mathsf{pos}(\mathsf{cp})$---implying acyclicity and parallel-sibling non-visibility $o' \notin \mathsf{Vis}(m)$ (\path{formal/SmashFormal/Hypergraph.lean}).
+Every vertex carries an append-only step ordinal $\mathsf{pos}(v)$ with unique output ownership and strict causal ordering---$\mathsf{pos}(v) < \mathsf{emitPos}(m) = \mathsf{pos}(o)$ for $v \in \mathsf{Vis}(m), o \in \mathsf{Out}(m)$, $\mathsf{pos}(c) < \mathsf{pos}(r_c)$, and $\mathsf{pos}(f) < \mathsf{pos}(\mathsf{cp})$---implying acyclicity and parallel-sibling non-visibility $o' \notin \mathsf{Vis}(m)$ (\path{formal/SmashFormal/Hypergraph.lean}).
 \end{definition}
 
 \noindent\textbf{Remark (Incidence-graph encoding and relational storage).}
@@ -188,10 +195,10 @@ Every invocation hyperedge $h_m \in H_\Egraph$ admits an isomorphic bipartite Le
 
 \begin{definition}[Cross-Session Dependency Graph $\Dgraph$ and Mandatory Closure $\Cl_T(S)$]
 \label{def:closure}
-$\Dgraph = (V_\Dgraph, E_\Dgraph)$ encompasses both a chronological hierarchical session index---the \textbf{Diary} (\texttt{L2} session overviews $\to$ \texttt{L1} episode entries)---and atomic state, rule, or hypothesis records (latest-state \emph{pins}, single-record \texttt{slot-edges} claims, and post-episode hypotheses), each carrying a stable entity or topic identifier $\mathsf{eid}$ and an $\Mgraph_0$ source anchor (with model-generated summaries marked \texttt{draft}), connected by typed directed edges and scannable across sessions by keyword or tag at query time.
-Diary entries---including the ``diary note'' of \S\ref{sec:intro}, which is one \texttt{L1} entry---serve only as routing entry points: they indicate \emph{where} relevant experience lies, never \emph{what} holds, and any conclusion drawn from them is resolved through their source anchors into $\Mgraph_0$ (and, for tool records, into $\Egraph$) before use.
+$\Dgraph = (V_\Dgraph, E_\Dgraph)$ encompasses both a chronological hierarchical session index---the \textbf{Diary} (\texttt{L2} session overviews $\to$ \texttt{L1} episode entries)---and atomic state, rule, or hypothesis records (latest-state \emph{pins}, single-record \texttt{slot-edges} claims, and post-episode hypotheses), each identified by a pinned revision coordinate $(\mathsf{doc}(u), \mathsf{rev}(u), \mathsf{eid}(u))$ (document container, revision, and stable entity or topic identifier) and an $\Mgraph_0$ source anchor (with model-generated summaries marked \texttt{draft}), connected by typed directed edges and scannable across sessions by keyword or tag at query time.
+Diary entries---including the ``diary note'' of \S\ref{sec:running_example}, which is one \texttt{L1} entry---serve only as routing entry points: they indicate \emph{where} relevant experience lies, never \emph{what} holds, and any conclusion drawn from them is resolved through their source anchors into $\Mgraph_0$ (and, for tool records, into $\Egraph$) before use.
 Edges partition into mandatory-disclosure relations $L_{\mathsf{mand}} = L_{\mathsf{req}} \cup L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ (\texttt{requires}, \texttt{corrects}, \texttt{supplements}) and weak exploratory links $L_{\mathsf{weak}}$ (\texttt{continues}, \texttt{related}).
-Unlike the multi-way execution hyperedges $h_m$ in $\Egraph$, edges in $E_\Dgraph$ are pairwise directed links whose \emph{mandatory-disclosure closure} $\Cl_T(S) = (V^*, E^*)$ is delivered or withheld as an indivisible set: under snapshot $T$ and seed set $S \subseteq V_\Dgraph$, $\Cl_T(S)$ is the minimal subgraph containing $S$ closed under outgoing prerequisite links $(u \req v) \in L_{\mathsf{req}}$ from pinned revisions in $V^*$, incident bidirectional links in $L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ recorded in pinned revisions, and incoming links $(w \xrightarrow{\tau} u')$ ($\tau \in \{\mathsf{corr}, \mathsf{supp}\}$) from \emph{active current-head revisions} under $T$ targeting the same document-scoped identifier $(\mathsf{doc}(u'), \mathsf{eid}(u')) = (\mathsf{doc}(u), \mathsf{eid}(u))$ (excluding $L_{\mathsf{weak}}$).
+Unlike the multi-way execution hyperedges $h_m$ in $\Egraph$, edges in $E_\Dgraph$ are pairwise directed links whose \emph{mandatory-disclosure closure} $\Cl_T(S) = (V^*, E^*)$ is delivered or withheld as an indivisible set: under snapshot $T$ and seed set $S \subseteq V_\Dgraph$, $\Cl_T(S)$ is the minimal subgraph containing $S$ closed under outgoing prerequisite links $(u \req v) \in L_{\mathsf{req}}$ from pinned revisions in $V^*$, incident bidirectional links in $L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ recorded in pinned revisions, and incoming links $(w \xrightarrow{\tau} u')$ ($\tau \in \{\mathsf{corr}, \mathsf{supp}\}$) from \emph{active current-head revisions} $w$ in any document under $T$ targeting the same document-scoped identifier $(\mathsf{doc}(u'), \mathsf{eid}(u')) = (\mathsf{doc}(u), \mathsf{eid}(u))$ at any pinned target revision (excluding $L_{\mathsf{weak}}$).
 \end{definition}
 
 \paragraph{Cross-layer subgraph lifting across Diary and higher-level views.}
