@@ -21,13 +21,13 @@
 10         of tool-call order—a guarantee mechanized in Lean 4 under fixed dependencies and call attribution.
 11             Evaluated across unmodified public benchmarks, simulated compacted coding sessions, and controlled
 12         fault-injection tests, SMASH improves both context recovery and execution safety. On simulated compacted
-13         coding sessions scored against oﬀicial git diffs, execution-hyperedge traversal improves localization F1 by
-14         12.56 percentage points over a checkpointed dataflow graph (Repo-Compacted-SWE: 47.39% vs. 34.83%), while
-15         zero-embedding cross-session search achieves comparable accuracy to 4-round Iterative Dense RAG at lower
-16         cost on LongMemEval-M (5.7× single-query savings). On MEME v1.1, dependency-closure enforcement raises
-17         accuracy from 50.73% to 88.45%. In controlled replanning tests, task-scoped guarding cuts unsafe writes
-18         from 25/48 to 0/48 with gold dependencies (11–14/48 under automated extraction), and the coupled system
-19         reaches 91.7% conformance (88/96) with zero unsafe writes on simulated Diary-Compacted-Guard.
+13         code-localization sessions (Repo-Compacted-SWE), execution-hyperedge traversal improves localization F1 by
+14         12.56 percentage points over a checkpointed dataflow graph (47.39% vs. 34.83%), while zero-embedding cross-
+15         session search achieves comparable accuracy to 4-round Iterative Dense RAG at lower cost on LongMemEval-M
+16         (5.7× single-query savings). On MEME v1.1, dependency-closure enforcement raises accuracy from 50.73% to
+17         88.45%. In controlled replanning tests, task-scoped guarding cuts unsafe writes from 25/48 to 0/48 with gold
+18         dependencies (11–14/48 under automated extraction), and the coupled system reaches 91.7% conformance
+19         (88/96) with zero unsafe writes on simulated Diary-Compacted-Guard.
 
 
 20   1     Introduction
@@ -99,28 +99,37 @@
                                                                2
 
 ==================== PAGE 3 ====================
-         a Discovery lane (Retrieve): trace pinned anchor through hyperedge 𝘩𝘮 = (𝖵𝗂𝗌(𝘮)→𝖮𝗎𝗍(𝘮)) to uncover precondition 𝘳
-                             content                      anchor                     trace                      select
+      a Backward Discovery via Execution Hyperedge hm                                                                             Retrieve ($0-write)
 
-              Query                    Diary entry 𝘥               Pinned out 𝘰                                            Selected 𝘳∈𝖵𝗂𝗌(𝘮)                Branch check
-                                                                     ∈ 𝖮𝗎𝗍(𝘮)                                                                                𝖵𝗂𝗌𝗂𝖻𝗅𝖾𝘛 + quote
-               restore                 "restore worked"                                       Hyperedge 𝘩𝘮                "WAL archiving: frozen"
-                                                                                                                                                             → Main Agent
-           inventory-db-us             (source_anchor)
-                                                                                                   in 
-                                                                                              𝖵𝗂𝗌(𝘮)→𝖮𝗎𝗍(𝘮)
-                                                                                ′                                              Other 𝖵𝗂𝗌(𝘮)
-                                                                    Sibling 𝘰
-                                                                    (excluded)                                             prior msgs / schemas
+                                           Out(m)                                                  Vis(m)
+                    Query
+                                                               trace   Hyperedge hm       select
+           restore inventory-db-us            Pinned o                                               Precondition r
+                                                                                                                                  Branch check
+                                             restore out                                              "WAL: frozen"
+                                                                                                                                  VisibleT + quote
+              Diary entry d
+                                             Sibling o′                                               Other Vis(m)                   Main Agent
+             "restore worked"                                          in E : Vis   Out
+              source_anchor                  excluded                                                msgs / schemas
 
 
 
-         b Enforcement lane (Inject): re-prove the same source links to withhold failing closures and block unsafe writes
 
-             Mandatory closure 𝖢𝗅𝘛(𝘚)                        Read-time reproof                     All-or-nothing withhold                        Task-scoped guard
-              𝘦𝟣 runbook → 𝗋𝖾𝗊 𝘦𝟦 check_lag                      𝘦𝟦 fails 𝖵𝗂𝗌𝗂𝖻𝗅𝖾𝘛                   Gate: 𝘞𝘛↑  |   Act: 𝘞𝘛*                      Blocks writes hitting 𝘞𝘛*
-            𝘦𝟤 snap-0815 ← 𝖼𝗈𝗋𝗋 𝘦𝟥 snap-1029              (backing source 𝘦𝟧 revoked)             + Cross-track blocks siblings                     (order-independent)
+         Shared Log M0                   [span o] restore ok            [span e5] REVOKED                [span r] WAL frozen            SHA-256
 
+
+      b Forward Closure Enforcement                                                                                            Inject & Tool Boundary
+
+
+                Mandatory closure ClT(S)                                                                                       Task-scoped guard
+                                                           Read-time reproof               All-or-nothing withhold
+                                                                                                                                Writes hitting W*T
+           e1 runbook                e4 check_lag                                                    ↑          *
+                            req                              e4 fails VisibleT               Gate: W T · Act: W T
+                                                                                                                                    BLOCKED
+                                                               e5 revoked in M0               Blocks sibling leaks
+           e2 snap-0815      corr    e3 snap-1029                                                                               order-independent
 
 
 
@@ -135,8 +144,8 @@
      tests (SMASH-Conformance, Diary-Compacted-Guard).
 
 72   2      The Session Hypergraph Model H = (M0 , E, D)
-73   2.1       Motivating Example: Database Recovery Under Missing Context and Stale
-74             Support
+73   2.1      Motivating Example: Database Recovery Under Missing Context and Stale
+74            Support
 75   Before formalizing SMASH’s hypergraph model, we ground both context recovery and dependency enforcement
 76   in a concrete database recovery scenario (Figure 1). Suppose an operations agent is asked to restore database
 77   inventory-db-us to its latest healthy snapshot. In an earlier session, the agent inspected the cluster, received
@@ -155,14 +164,15 @@
                                                                        corr
 89         check_lag (e4 ) alongside corrected snapshot records (e2 ←−− e3 )—read-time reproof detects that e4 fails
 90         VisibleT because its backing source e5 was revoked. Dropping e4 individually would still leave e1 in context;
-91         instead, SMASH withholds the entire mandatory closure ClT (S) across disclosure and count gates (WT↑ )
-92         as well as sibling cross-track candidates, and the task-scoped write guard (WT∗ ) blocks dependent write
-93         calls regardless of execution order.
 
 
-                                                                                         3
+                                                                               3
 
 ==================== PAGE 4 ====================
+91          instead, SMASH withholds the entire mandatory closure ClT (S) across disclosure and count gates (WT↑ )
+92          as well as sibling cross-track candidates, and the task-scoped write guard (WT∗ ) blocks dependent write
+93          calls regardless of execution order.
+
 94    Together, these two failure lanes motivate a memory structure that preserves both intra-session invocation
 95    boundaries and cross-session dependency links over unmodified logs, which we formalize next.
 
@@ -211,10 +221,6 @@
 131   and stable entity or topic identifier) and an M0 source anchor (with model-generated summaries marked draft),
 132   connected by typed directed edges and scannable across sessions by keyword or tag at query time. Diary entries—
 133   including the “diary note” of §2.1, which is one L1 entry—serve only as routing entry points: they indicate where
-134   relevant experience lies, never what holds, and any conclusion drawn from them is resolved through their source
-135   anchors into M0 (and, for tool records, into E) before use. Edges partition into mandatory-disclosure relations
-136   Lmand = Lreq ∪ Lcorr ∪ Lsupp (requires, corrects, supplements) and weak exploratory links Lweak (continues,
-
 
                                                                4
 
@@ -238,14 +244,16 @@
         edges (Lreq , Lcorr , Lsupp )   structured         (bidirectional)   O(1) latest-state consolidation   task-scoped write guard (WT∗ )
                                         slot-edges
 
+134   relevant experience lies, never what holds, and any conclusion drawn from them is resolved through their source
+135   anchors into M0 (and, for tool records, into E) before use. Edges partition into mandatory-disclosure relations
+136   Lmand = Lreq ∪ Lcorr ∪ Lsupp (requires, corrects, supplements) and weak exploratory links Lweak (continues,
 137   related). Unlike the multi-way execution hyperedges hm in E, edges in ED are pairwise directed links whose
 138   mandatory-disclosure closure ClT (S) = (V ∗ , E ∗ ) is delivered or withheld as an indivisible set: under snapshot
 139   T and seed set S ⊆ VD , ClT (S) is the minimal subgraph containing S closed under outgoing prerequisite links
           req
 140   (u −−→ v) ∈ Lreq from pinned revisions in V ∗ , incident bidirectional links in Lcorr ∪ Lsupp recorded in pinned
-                                       τ
-141                                    → u′ ) (τ ∈ {corr, supp}) from active current-head revisions w in any document
-      revisions, and incoming links (w −
+                                        τ
+141   revisions, and incoming links (w −→ u′ ) (τ ∈ {corr, supp}) from active current-head revisions w in any document
 142   under T targeting the same document-scoped identifier (doc(u′ ), eid(u′ )) = (doc(u), eid(u)) at any pinned target
 143   revision (excluding Lweak ).
 
@@ -271,41 +279,33 @@
 162   given encoded dependency edges).
 
 
-163   3      SMASH Operations Over H: Construct, Traverse, Enforce
-164   Figure 2 shows how SMASH executes its two core mechanisms over H in three stages—constructing the log-
-165   anchored graph, traversing it on demand, and enforcing fail-closed closures at read and write boundaries—while
+
 
                                                                              5
 
 ==================== PAGE 6 ====================
-        1. Construct              Log-anchored     2. Traverse                    Main Loop + Branch            3. Enforce                Closures & Guards
+       1. Construct            Log-anchored H   2. Traverse                   Loop + Branch   3. Enforce           Closures & Guards
 
 
-               Cross-Session Graph                    In-Loop: On-Demand Search (0 Emb.)                                1. Source Check (𝖵𝗂𝗌𝗂𝖻𝗅𝖾𝘛)
+              Cross-Session Graph D              Main-Loop Search                  0 emb.          1. Source Check (VisibleT)
+                 L2 / L1 index & pins            · Step-0: D index + pins (or E)                  Scope, span, SHA-256, lineage
+                 Lreq · Lcorr · Lsupp            · Pages M0 turns (FTS5, ClT)                          Fail-closed on drift
+                                                 · Folds L1 > 96 kB to 10M+ tok
+                          source anchors
 
-                                                        Step-0:  index + latest-state entries (or )
-            Hierarchical Session Index (L2 / L1)                                                                     Scope, byte span, SHA-256 & ancestors
-                   Links: 𝘓𝗋𝖾𝗊, 𝘓𝖼𝗈𝗋𝗋, 𝘓𝗌𝗎𝗉𝗉
-                                                         Pages raw 𝟢 turns (SQLite FTS5, 𝖢𝗅𝘛)
-                                                                                                                      Withholds 100% of drifted hyperedges
-                                                           Folds L1 > 96 kB up to 10M+ tokens
-                                  source anchors
+                                                                              branch quotes
+                Raw Session Log M0              anchors + cues                                      2. Atomic Closure ClT(S)
+             Append-only turns · SHA-256                                                         All-or-nothing BFS · gate    W↑T
+            $0 write LLM · 0 embeddings                                                           Cross-track & count non-leak
+                                                    Off-Loop: Async Recall Branch
+                          mechanical ($0)           Silent on 68–99% of gated steps
 
-
-                 Raw Session Log 𝟢                                   anchors + cues                                      2. Atomic Closure 𝖢𝗅𝘛(𝘚)
-
-              Append-only turns & SHA-256                                                                               All-or-nothing BFS; gate ∉ 𝘞𝘛↑
-               $0 write LLM, 0 embeddings                                                                               Cross-track & count non-leakage
-                                                          Off-Loop: Async Recall Branch
-                                  mechanical ($0)                                                       quotes
-                                                       Silent on 68–99% of gated steps; triggers on:
-                                                           1)  checkpoint & sibling backtracking
-               Execution Hypergraph                                                                                     3. Task Write Guard (𝘞𝘛* )
-                                                           2) Unverified premise / unread update
-                𝘩𝘮 = (𝖵𝗂𝗌(𝘮)→𝖮𝗎𝗍(𝘮))                      3) <400 B contrastive note (do-not-copy)
-                                                                                                                    Order-independent guard (Lean/Go parity)
-             Compaction (last_message_ref)                                                                          Entity-scoped notice fence (P0–P3: 0/48)
-
+                                                 1. E checkpoint & sibling trace
+              Execution Hypergraph E                                                               3. Task Write Guard (W*T)
+                                                 2. Unverified premise / update
+               hm = (Vis(m)    Out(m))                                                          Order-indep. (Lean 4 / Go parity)
+                                                 3. <400 B contrastive note
+            Checkpoint last_message_ref                                                            Entity-scoped notice fence
 
 
 
@@ -320,6 +320,9 @@
       link verification (VisibleT ), all-or-nothing ClT (S) disclosure gating (∈
       write guarding (∈ / WT∗ ).
 
+163   3     SMASH Operations Over H: Construct, Traverse, Enforce
+164   Figure 2 shows how SMASH executes its two core mechanisms over H in three stages—constructing the log-
+165   anchored graph, traversing it on demand, and enforcing fail-closed closures at read and write boundaries—while
 166   cleanly separating core semantic primitives from optional extraction and storage optimizations. Across
 167   all suites, the core primitives require zero embeddings and $0 write-time LLM spend: mechanical log projection
 168   populates M0 and E (degenerating to one-hop FE transitions in uncompressed single-call loops and to E=∅
@@ -335,27 +338,27 @@
 177   tool calls unknown and stripping telemetry while keeping Out(m) and compaction checkpoints. Above M0 , D
 178   adds two non-mutating structures:
 
-179      • Hierarchical session index (Ddet vs. Dllm ): A two-level directory pairs L2 session/epoch overviews
-180        (dates, core entities or TF-IDF keywords, turn spans, and M0 anchors) with ≤3-turn L1 sub-blocks and
-181        ≤16 kB regex/header latest-state pins (consolidated along corrects links). SMASH constructs Ddet at
-182        $0 by default (BEAM and all four QA suites in §4.3); optional draft summaries (Dllm ) trade bounded write
+179       • Hierarchical session index (Ddet vs. Dllm ): A two-level directory pairs L2 session/epoch overviews
+180         (dates, core entities or TF-IDF keywords, turn spans, and M0 anchors) with ≤3-turn L1 sub-blocks and
+181         ≤16 kB regex/header latest-state pins (consolidated along corrects links). SMASH constructs Ddet at
+182         $0 by default (BEAM and all four QA suites in §4.3); optional draft summaries (Dllm ) trade bounded write
+
+
+                                                                     6
+
+==================== PAGE 7 ====================
 183        spend ($0.20/conv on BEAM 100K–1M for 23% fewer steps, $0.0039/history on STALE; §4.5).
 184      • Slot extraction (slot-edges) and hypothesis reflection: Rather than prompting an LLM over record
 185        pairs at quadratic cost (§4.1), SMASH extracts single-record slot claims (plan/set, retract/delete,
 186        precondition/rule, event) anchored to M0 ($0.0028–$0.0046/ep on MEME v1.1) and joins matching
+187        (tool, identity_args, slot) keys chronologically into directed Lcorr and Lreq edges with a clause-local
+188        alias check; adding generic qualifier claims (slot-edges+qual) extends the same join to Lsupp , spanning
+189        Lmand = Lreq ∪ Lcorr ∪ Lsupp (Definition 3). On multi-episode SMASH-CL (§4.3), a domain-agnostic
+190        reflector links turn-anchored verified/falsified hypotheses via corrects/requires/supplements so
+191        ClT surfaces falsified beliefs as DO_NOT_COPY warnings.
 
-
-                                                                               6
-
-==================== PAGE 7 ====================
-187         (tool, identity_args, slot) keys chronologically into directed Lcorr and Lreq edges with a clause-local
-188         alias check; adding generic qualifier claims (slot-edges+qual) extends the same join to Lsupp , spanning
-189         Lmand = Lreq ∪ Lcorr ∪ Lsupp (Definition 3). On multi-episode SMASH-CL (§4.3), a domain-agnostic
-190         reflector links turn-anchored verified/falsified hypotheses via corrects/requires/supplements so
-191         ClT surfaces falsified beliefs as DO_NOT_COPY warnings.
-
-192   3.2    Traverse: Zero-Embedding Structural Search with Selective Branch Verifica-
-193          tion
+192   3.2   Traverse: Zero-Embedding Structural Search with Selective Branch Verifica-
+193         tion
 194   Front-loading long prose causes premature answers [30], while pasting prior code induces episodic over-imitation
 195   (§4.2). SMASH separates main-loop reading from an asynchronous recall branch:
 
@@ -382,7 +385,7 @@
 214      • Long-horizon QA: Fires post-draft only when query entities lack read-receipt support or flagged D updates
 215        remain unread (or upfront on speaker-swap / cognitive-disconnect probes).
 
-216   3.3    Enforce: Dependency-Closure Withholding and Tool-Boundary Guards
+216   3.3   Enforce: Dependency-Closure Withholding and Tool-Boundary Guards
 217   Before retrieved records enter context or authorize a side-effecting tool call, SMASH applies three deterministic
 218   checks (given encoded dependency edges):
 
@@ -392,15 +395,12 @@
 222   SHA-256 digest; and (iii) its parent-projection derivation lineage terminates strictly within depth < 16 (otherwise
 223   failing closed as a depth bound).
 
-224   System Invariant 1 (All-or-Nothing Dependency Closure). Over an immutable store with finite budgets
-225   (BV , BE , Bbytes , Bdoc ) and arbitrary cycles or diamonds in D, budgeted BFS computes ClT (S) in at most BV
-
-
-
 
                                                                7
 
 ==================== PAGE 8 ====================
+224   System Invariant 1 (All-or-Nothing Dependency Closure). Over an immutable store with finite budgets
+225   (BV , BE , Bbytes , Bdoc ) and arbitrary cycles or diamonds in D, budgeted BFS computes ClT (S) in at most BV
 226   steps and guarantees: (a) every delivered payload contains the complete ClT (S) (serialized via compact dedupli-
 227   cated applicability/2 tuples); and (b) any budget overflow or failed VisibleT check withholds the entire closure,
 228   returning only a leak-free typed notice with zero partial records.
@@ -449,8 +449,6 @@
 264   ness and unsafe writes (§4.4, with Ctotal in §4.5). Unmodified public benchmarks evaluate one-hop FE transi-
 265   tions (AppWorld), shared-record cascade withholding across all 100 oﬀicial episodes (MEME v1.1), same-backbone
 266   state supersession (STALE), static QA comparability (BEAM, LongMemEval, LoCoMo(-Plus)), continual learning
-267   (CL-Bench), and wild trace topology prevalence (130 SWE trajectories, 1,469 coding logs). Because public SWE
-268   datasets do not ship persisted multi-PR compaction checkpoints and single-episode sandboxes reset state per
 
 
                                                                8
@@ -485,6 +483,8 @@
                                             Diary-Compacted-Guard       88/96 (91.67%), 0/24 unsafe;
                                             (96u)                       PG 16.15 4.87 ms (Tables 6–7)
 
+267   (CL-Bench), and wild trace topology prevalence (130 SWE trajectories, 1,469 coding logs). Because public SWE
+268   datasets do not ship persisted multi-PR compaction checkpoints and single-episode sandboxes reset state per
 269   task, multi-way HE + CE backtracking is evaluated on PhysicalSessionSimulator-constructed compacted ses-
 270   sions scored against oﬀicial SWE-ContextBench Lite git diffs (Compacted-SWE, Repo-Compacted-SWE), while
 271   SMASH-Conformance and simulated Diary-Compacted-Guard serve strictly as controlled mechanism-separation
@@ -506,41 +506,38 @@
 285   loss of write-time LLM chat filtering, and whether single-record closed-schema slot extraction with chronological
 286   joins (slot-edges) recovers unmarked revisions where unconstrained pairwise LLM linking fails.
 
-287   Observational audit of wild session-hypergraph geometry. An observational audit of 514 agent ex-
-288   ecution logs (1,777 tool-issuing steps) shows that deterministic ReAct projection strips up to 25:1 telemetry
-289   noise, eliminates 18/19 whole-session truncations, and preserves 15.9% (282/1,777) multi-call turns as parallel
+
+
 
                                                                      9
 
 ==================== PAGE 10 ====================
-              a                              Lossy write filter vs. $0-write SMASH                    b                            Unmarked revisions (non-fault, 144c)
-                                            1-shot Flat 𝟢      Lossy filter        SMASH loop ($0)
-
-                                                                                                                              80         Flat BM25 ($0)
-                                                                −𝟤𝟣.𝟨 pp (𝘱 < 𝟣𝟢−𝟦, lossy)                                               96/144 (66.7%)
-             LoCoMo (n=297, 8 kB)                              59.9%                  81.5%
-               Write-time chat filter
+               a                      Lossy write filter vs. $0-write SMASH                   b                             Unmarked revisions (144c)
+                                       1-shot Flat 0       Lossy filter         SMASH ($0)
 
 
+                                                                                                                                Flat BM25 ($0)
+                                                         −21.6 pp (p < 10−4 , lossy)                              80            96/144 (66.7%)
+             LoCoMo (n=297, 8 kB)
+             Write-time chat filter                      59.9%                  81.5%                                              n.s. vs. BM25 (p = 0.26)
 
 
-                                                                                                          Unsafe writes (%)
-                                                                                                                              60               n.s. vs. BM25
-                                                                                                                                                               (p = 0.26)
-                                                                   +𝟤𝟧.𝟢 pp (𝘱 < 𝟣𝟢−𝟥𝟢, $0 write)
-                                                                                                                                                    Pairwise LLM ($15.64)
-           LongMemEval-S (n=500)                                   68.2%                     93.2%                                               86/144 (59.7%), 0.07 prec.
-             SMASH + Branch ($0)                                                                                              40
 
-                                                                                                                                                          slot-edges ($0.94, dev)
-                                                  +𝟨𝟢.𝟦 pp (𝘱 < 𝟣𝟢−𝟥𝟢, $0 write)                                                                          15/144 (168/168 rec.)
-                                                                                                                              20                          Unseen non-fault: 0/48
-             LoCoMo-Plus (n=361)        17.7%                                       78.1%
-                SMASH Loop ($0)
-                                                                                                                                                      Gold edges (12/144, 8.3%)
-                                                                                                                              0
-                                        0           25          50             75            100                                   $0       $0.5 $1                 $5      $15
-                                                             QA accuracy (%)                                                         Write-time LLM cost (USD, symlog)
+
+                                                                                              Unsafe writes (%)
+                                                                                                                  60
+                                                           +25.0 pp (p < 10−30 , $0 write)
+           LongMemEval-S (n=500)                                                                                                       Pairwise LLM ($15.64)
+             SMASH + Branch ($0)                             68.2%                 93.2%                                           86/144 (59.7%), 0.07 prec.
+                                                                                                                  40
+                                                                                                                                       slot-edges ($0.94, dev)
+                                              +60.4 pp (p < 10−30 , $0 write)                                                            15/144 (168/168 rec.)
+              LoCoMo-Plus (n=361)                                                                                 20                   Unseen non-fault: 0/48
+                 SMASH Loop ($0)         17.7%                              78.1%
+                                                                                                                                    Gold edges: 12/144 (8.3%)
+                                                                                                                   0
+                                         0        25        50         75         100                                  $0       $0.5 $1              $5       $15
+                                                     QA accuracy (%)                                                   Write-time LLM cost (USD, symlog)
 
 
       Figure 3: Lossy Write-Time Filtering and Unconstrained Pairwise Linking vs. SMASH Construc-
@@ -551,6 +548,9 @@
       ($15.64) is indistinguishable from Flat BM25 (p=0.26), whereas structured slot-edges ($0.94 dev) cuts unsafe
       writes to 15/144 (and 0/48 on 24 unseen unmarked-revision non-fault scenarios, vs. 1/48 for Flat BM25 and
       gold edges; fault-injected prerequisite revocation is evaluated separately in Table 6).
+287   Observational audit of wild session-hypergraph geometry. An observational audit of 514 agent ex-
+288   ecution logs (1,777 tool-issuing steps) shows that deterministic ReAct projection strips up to 25:1 telemetry
+289   noise, eliminates 18/19 whole-session truncations, and preserves 15.9% (282/1,777) multi-call turns as parallel
 290   hyperedges. Across 1,469 longer coding-agent sessions (296,953 tool steps, 98.5% call-ID pairing; Figure 6c),
 291   11.5% of tool steps emit parallel siblings Out(m), and 21.0% of sessions (309/1,469; 1,195 compactions, 125
 292   tree forks) cross explicit compaction checkpoints where Vis(m) diverges from raw temporal prefixes—establishing
@@ -572,13 +572,9 @@
 
 306   Controlled ablation: closed-schema slot-edges. Replacing pairwise prompting with single-record closed-
 307   schema slot extraction plus deterministic (tool, identity_args, slot) temporal joins recovers 168/168 un-
-308   marked corrects and 108/108 requires on the 72-scenario dev suite (cutting unsafe writes from 96/144
-309   to 15/144 vs. 12/144 gold at $0.94). In a zero-tuning check across 24 unseen unmarked-revision non-
-310   fault scenarios (48 intact-prerequisite cells testing stale-echo false revivals and forged multi-clause aliases
-311   across cert_rotation, queue_drain, and quota_governance; $1.36), slot-edges recovers 36/36 corrects
 
 
-                                                                                       10
+                                                                            10
 
 ==================== PAGE 11 ====================
       Table 3: Construction Ablations (Cindex vs. Downstream Recall and Non-Fault Revision Precision).
@@ -597,6 +593,10 @@
        slot-edges                  $1.36                                     unsafe; Unseen 24 non-fault sc.:      OOD check
                                                                              36/36, 0/48 unsafe (BM25 1/48)
 
+308   marked corrects and 108/108 requires on the 72-scenario dev suite (cutting unsafe writes from 96/144
+309   to 15/144 vs. 12/144 gold at $0.94). In a zero-tuning check across 24 unseen unmarked-revision non-
+310   fault scenarios (48 intact-prerequisite cells testing stale-echo false revivals and forged multi-clause aliases
+311   across cert_rotation, queue_drain, and quota_governance; $1.36), slot-edges recovers 36/36 corrects
 312   and 24/24 requires edges with 0/24 stale-echo revivals, 0/48 non-fault unsafe writes (vs. 1/48 for Flat BM25
 313   and gold edges), and 0/10 forged multi-clause alias edges; fault-injected prerequisite revocation under frozen
 314   slot-edges (11/48–14/48 unsafe) is evaluated in §4.4 (Table 6).1
@@ -623,53 +623,49 @@
 333   sequential full-window lifting pulls in 6.37× dead-end exploration fan-out (84.3% = 591/701 inspected repository
 334   files never appear in the final patch) alongside 89.2% (116/130) repeat/revert trial-and-error collisions. Across
 335   1,469 real coding-agent sessions (296,953 tool steps, 34,144 parallel steps [11.5%]), parallel batches average
-336   3.43 calls per parallel hyperedge (2.43 co-emitted sibling calls per anchored output); 84.8% of sessions emit
-337   parallel batches, 21.0% cross compactions, 8.5% are tree-forked, and 24.1% of ≥20-step sessions combine parallel
-338   batches with compactions. Among 60 SWE-ContextBench Lite PR pairs, 26.7% (16/60) share zero code
-339   files across paired PRs. These observational counts establish topology prevalence rather than wild downstream
-340   task deltas.
-        1When engineering tickets carry explicit IDs (Ticket-DAG-40 and Cross-Domain-24), task error tracks Cl
-                                                                                                              T (S) prerequisite loss
+         1When engineering tickets carry explicit IDs (Ticket-DAG-40 and Cross-Domain-24), task error tracks Cl (S) prerequisite loss
+                                                                                                               T
       (ρ=0.641, 1.2% error when complete vs. 76.4% when incomplete), and declared-supersession gating reaches edge F1 0.830 (1.000
       corrects precision) and 0.752 zero-shot across 7 OOD domains.
+
+
 
 
                                                                     11
 
 ==================== PAGE 12 ====================
-a                                     AppWorld TC (n = 417)                             b           Compacted-SWE (N = 100)                  c                 AppWorld-24 pitfalls
-                                       TGC (task)        SGC (scenario)                                      Loc F1         File F1                                   Fail-12      All-24
+            a                         AppWorld TC (n = 417)                                        b      Compacted-SWE (N=100)                      c       AppWorld-24 pitfalls
+                                      TGC (task)               SGC (scenario)                                            Loc F1        File F1                          Fail-12        All-24
 
-                                   𝘱 = 𝟢.𝟢𝟢𝟢𝟫𝟦 (+5.8/+11.5)
-                                                                                                    0-turn (+9.3 pp; 2-turn FTS5: 49.6)                   0/24 over-imit. (Fail p=.022; All p=.15)
-                                                  𝘱𝖧𝗈𝗅𝗆 = 𝟢.𝟢𝟢𝟢𝟩𝟥         𝘱 = 𝟢.𝟧𝟣
-                                                                            (tie)        SMASH                                              Contrastive                                 83.3%
-                                                                                       + Branch
-                      100                                                                                    49.3               63.6
+                                   p = . 00094 (+5.8/+11.5)                                                              0-turn (+9.3 pp)                          0/24 over-imit.
+                                                                                     p = . 51                           2-turn FTS5: 49.6                        Fail p = . 022 (All . 15)
+                                                        pHolm = . 0007
+                                                                                      (tie)
 Completion rate (%)
 
 
 
 
-                                                              89.5       88.2                                                                  Branch                                   83.3%
-                            83.7       84.2       82.2            80.6       79.1
-                      80
-                               69.1        69.8       68.3
-                                                                                          Unisol.                                           Raw Prior-                33.3%
-                      60                                                                                  43.1             57.9
-                                                                                         Window                                                 Code                            58.3%
+                      100                                             89.5                                                                                                                83.3%
+                                                                                    88.2           SMASH                                            Contr.
+                            83.7          84.2                                                                          49.3             63.6
+                                                        82.2                 80.6          79.1      +Br.                                         Branch                                 83.3%
+                      80                         69.8
+                                   69.1                        68.3
 
+                      60                                                                            Unisol.                                      Raw Prior                33.3%
+                                                                                                                    43.1             57.9
+                                                                                                   Window                                           Code                          58.3%
                       40
 
-                                                                                      Compaction                                              SMASH-            16.7%
-                      20                                                                              40.0              53.1
-                                                                                        Summary                                              Exec ($0)                          58.3%
+                                                                                                  Compact.                                        SMASH-            16.7%
+                      20                                                                                           40.0           53.1
+                                                                                                  Summary                                        Exec ($0)                        58.3%
 
                        0
-                            No-Mem      BM25+       Wiki-     SMASH- +Contr.                         30          45        60          75                 0      25       50       75       100
-                              ($0)      dense       Trace     Exec ($0) Br. ($0.02)
-                                                                                                                  F1 (%)                                      Task goal completion (%)
-
+                            No-Mem BM25+                 Wiki-        SMASH +Contr.                                30      45     60        75               0     25      50     75      100
+                              ($0) dense                 Trace         ($0) ($0.02)
+                                                                                                                            F1 (%)                               Task completion (%)
 
 
 Figure 4: Execution Hypergraph (E) and Contrastive Branch Evaluation. a, Pre-registered 417-task
@@ -690,9 +686,15 @@ SMASH-Exec; p=0.109 vs. Raw Prior-Code).
 
 
 
-                                                                                                      12
+                                                                                                              12
 
 ==================== PAGE 13 ====================
+336   3.43 calls per parallel hyperedge (2.43 co-emitted sibling calls per anchored output); 84.8% of sessions emit
+337   parallel batches, 21.0% cross compactions, 8.5% are tree-forked, and 24.1% of ≥20-step sessions combine parallel
+338   batches with compactions. Among 60 SWE-ContextBench Lite PR pairs, 26.7% (16/60) share zero code
+339   files across paired PRs. These observational counts establish topology prevalence rather than wild downstream
+340   task deltas.
+
 341   Simulated compacted-session backtracking on Compacted-SWE (Signals 2–3). Built from 60 real multi-
 342   PR task pairs across 11 GitHub repositories in SWE-ContextBench Lite [61] (10 dev + 50 held-out pairs ×
 343   2 models = 100 unseen evaluations, zero patch leakage), each Wave-1 session is synthesized deterministically
@@ -735,18 +737,16 @@ SMASH-Exec; p=0.109 vs. Raw Prior-Code).
 378   same-scaffold BM25+dense online (84.2/69.8, pHolm =0.015—which coincidentally matches No-Mem Run 2’s ag-
 379   gregate pass count of 351/417 TC and 150/168 TN tasks while differing on 74 individual tasks, confirming
 380   zero aggregate lift over no-memory drift) and WikiTrace-style online [27] (82.2/68.3, pHolm =0.00073, $0.58
-381   write). Decomposing the 37W/13L paired TC delta against No-Mem separates format induction from execution
-382   recovery: 16 of 37 wins come from inducing complete_task API return conventions online without ground
-383   truth (answer-format mismatches 21→4, 16W/1L vs. 12W/10L for WikiTrace), leaving non-format execution
-384   and state errors at 21W/12L (p=0.16 vs. No-Mem, not individually significant against No-Mem, though avoiding
-385   the net-negative trajectory noise of BM25+dense [15W/22L] and WikiTrace [14W/22L]; TN lies within single-
-
-
 
 
                                                              13
 
 ==================== PAGE 14 ====================
+381   write). Decomposing the 37W/13L paired TC delta against No-Mem separates format induction from execution
+382   recovery: 16 of 37 wins come from inducing complete_task API return conventions online without ground
+383   truth (answer-format mismatches 21→4, 16W/1L vs. 12W/10L for WikiTrace), leaving non-format execution
+384   and state errors at 21W/12L (p=0.16 vs. No-Mem, not individually significant against No-Mem, though avoiding
+385   the net-negative trajectory noise of BM25+dense [15W/22L] and WikiTrace [14W/22L]; TN lies within single-
 386   run replicate drift).2 Cross-family replication on GLM-5.3-Flash (run at reasoning_effort=max to match our
 387   BEAM reader budget, paired with a domain-agnostic app-scoped Step-0 header fence preventing cross-app bleed)
 388   across the first two TC rounds (139 tasks / 46 scenarios, Table 4 note) confirms a +10.80/+21.74 pp lift to
@@ -787,10 +787,6 @@ SMASH-Exec; p=0.109 vs. Raw Prior-Code).
 421   information-theoretic expectations are direct: when E=∅ and no prerequisite chain is invalidated, every answer
 422   already resides in M0 , so any lossless multi-round search converges toward the shared reader model’s compre-
 423   hension ceiling. On static QA we therefore target comparable observed accuracy at lower cost relative
-424   to paid-embedding RAG and paid write-time LLM indexing (avoiding the large detail loss of write-time
-425   summarization), whereas decisive accuracy and safety separations arise specifically when pre-compaction pre-
-426   conditions (E), implicit state supersession (STALE), transitive cascades (MEME), false-premise abstention (LoCoMo
-427   Cat 5), or guarded writes (§4.4) govern the outcome.
         2 Read-time verification withholds 1,740/1,740 anchor/schema-drifted E edges sampled from 2,716 extracted edges with 0/1,460
 
       false drops (plus 7,426 positional-gap edges in live streaming).
@@ -908,55 +904,53 @@ Appendix Table 9.
                                                                   16
 
 ==================== PAGE 17 ====================
-    a                 Held-out BEAM $0 𝖽𝖾𝗍 (*cluster CI > 0)                        b                            MEME v1.1 (canonical) & STALE
-                      𝟢-FTS5 ($0)    SMASH 𝖽𝖾𝗍 ($0)          Cluster 95% CI                             Flat RAG / FTS5      Row-Level (no closure)     SMASH (ours)
+          a                    Held-out BEAM $0 det (*CI > 0)                   b                       MEME v1.1 (canonical) & STALE
+                                 0 -FTS5     SMASH det           95% CI                              Flat RAG/FTS5    Row-Level      SMASH (ours)
 
 
-                                              79.2         81.4 (+2.2 pp)                           100                                       94.2
-        100K (200p)                                                                                                                 92.1
-                                                                                                               88.5     88.5
+                                                                                                100                     92.1    94.2
+          100K (200p)                          79.2          81.4 (+2.2)                                 88.5    88.5
 
-                                                                                                    80                                                    75.7      78.0
-         500K (80p)               73.8        75.5 (+1.6 pp)
-
-
-
-
-                                                                                     Accuracy (%)
-                                                                                                    60
-         1M (200p)                       77.8              81.7 (+3.8* pp)
-
-                                                                                                    40
-     Pooled (480p)                       77.8             80.5 (+2.8 pp)
-
-                                                                                                    20
-     10M (ho-160)       67.8   68.0 (+0.2 pp)
-                                                                                                                                            0.0         n/a       n/a
-                                                                                                     0
-                        65     70        75          80        85          90                              MEME      MEME      MEME     MEME    STALE            STALE
-                                                                                                           All (DS) All (GLM) Cas (DS) Abs (DS) (DS)             (GLM)
-                  Per-Item rubric score (%, w/ paired cluster 95% CI)
-
-
-Figure 5: Unified $0-Write Multi-Scale BEAM Scaling (100K–10M), External Dependency-Cascade Clo-
-sures (MEME v1.1), and Implicit State Supersession (STALE). a, Under the identical $0-write deterministic
-index Ddet , Tfold =96 kB folding threshold, and GLM-5.3-Flash (max) reader across 640 held-out BEAM probes
-(480 100K/500K/1M + 160 10M; 0 branch edits at 98.75% silence on 100K–1M, +0.47 pp on 160-probe 10M held-
-out), point gains over multi-step $0-write M0 -FTS5 search are positive across inline-L1 tiers (+2.20, +1.63,
-and +3.81∗ pp Per-Item; ∗ denotes individual conversation-cluster 95% CI > 0 at 1M 81.66/76.97; pooled 480p
-80.53/76.58, +2.78 pp, 24-cluster CI [−0.00, +5.49] pp, 0 induced false abstentions) and level off to comparable
-scores once 10M histories fold to L2 (160-probe held-out 67.98 vs. 67.79). b, Across all 100 oﬀicial NeurIPS 2026
-MEME v1.1 episodes (684q, §4.4), row-level stores sharing the exact same write-time extraction collapse to 1.8%
-on Cascade and 0.0% on Absence, whereas enforcing ClT (S) reaches 88.45%/88.45% (89.62%/89.91% un-
-der zero-template generic prompts); on STALE, D-index + branch reaches 75.67%/78.00% vs. same-backbone
-FTS5.
+                                                                                                                                         75.7    78.0
+                                                                                                80
+           500K (80p)                  73.8          75.5 (+1.6)
 
 
 
 
-                                                                                17
+                                                                                 Accuracy (%)
+                                                                                                60
+              1M (200p)                       77.9           81.7 (+3.8*)
 
-==================== PAGE 18 ====================
+                                                                                                40
+         Pooled (480p)                        77.8          80.5 (+2.8)
+
+                                                                                                20
+          10M (ho-160)          67.8   68.0 (+0.2)
+                                                                                                                               0.0
+                                                                                                 0
+                          60           70              80            90                               MEME MEME MEME MEME STALE                 STALE
+                                                                                                      All(DS) All(GLM) Cas(DS) Abs(DS) (DS)     (GLM)
+                           Per-Item score (%, w/ cluster 95% CI)
+
+
+      Figure 5: Unified $0-Write Multi-Scale BEAM Scaling (100K–10M), External Dependency-Cascade Clo-
+      sures (MEME v1.1), and Implicit State Supersession (STALE). a, Under the identical $0-write deterministic
+      index Ddet , Tfold =96 kB folding threshold, and GLM-5.3-Flash (max) reader across 640 held-out BEAM probes
+      (480 100K/500K/1M + 160 10M; 0 branch edits at 98.75% silence on 100K–1M, +0.47 pp on 160-probe 10M held-
+      out), point gains over multi-step $0-write M0 -FTS5 search are positive across inline-L1 tiers (+2.20, +1.63,
+      and +3.81∗ pp Per-Item; ∗ denotes individual conversation-cluster 95% CI > 0 at 1M 81.66/76.97; pooled 480p
+      80.53/76.58, +2.78 pp, 24-cluster CI [−0.00, +5.49] pp, 0 induced false abstentions) and level off to comparable
+      scores once 10M histories fold to L2 (160-probe held-out 67.98 vs. 67.79). b, Across all 100 oﬀicial NeurIPS 2026
+      MEME v1.1 episodes (684q, §4.4), row-level stores sharing the exact same write-time extraction collapse to 1.8%
+      on Cascade and 0.0% on Absence, whereas enforcing ClT (S) reaches 88.45%/88.45% (89.62%/89.91% un-
+      der zero-template generic prompts); on STALE, D-index + branch reaches 75.67%/78.00% vs. same-backbone
+      FTS5.
+424   to paid-embedding RAG and paid write-time LLM indexing (avoiding the large detail loss of write-time
+425   summarization), whereas decisive accuracy and safety separations arise specifically when pre-compaction pre-
+426   conditions (E), implicit state supersession (STALE), transitive cascades (MEME), false-premise abstention (LoCoMo
+427   Cat 5), or guarded writes (§4.4) govern the outcome.
+
 428   Deconfounded $0-write scaling across BEAM (100K–10M tokens/conv, 640 held-out probes). To elim-
 429   inate cross-scale index confounders, we hold the same $0-write Ddet recipe, fixed Tfold =96 kB threshold,
 430   GLM-5.3-Flash (max) reader, and oﬀicial DS-Flash judge fixed across 480 held-out BEAM-100K/500K/1M
@@ -971,6 +965,12 @@ FTS5.
 439   reaches 80.53/76.58 vs. 77.75/74.15 (+2.78/+2.43 pp, 98W/63L/319T; 24-cluster CI [−0.00, +5.49] pp, probe-
 440   stratified CI [+0.45, +5.14] pp), cutting steps by 9.5% (3.99→3.61) and raising prompt prefix key–value (KV)
 441   cache hits by +51.4 pp (30.3%→81.6%) at 98.75% branch silence (0 edits, 0 false abstentions); because Step 0
+
+
+
+                                                                            17
+
+==================== PAGE 18 ====================
 442   inlines up to 96 kB of L1 spine, per-probe spend is 1.59× multi-step M0 -FTS5 across pooled 480p ($0.00914
 443   vs. $0.00574; 123.0 s vs. 94.7 s matched-concurrency wall-clock, +30%) and 1.92× on BEAM-1M ($0.01178 vs.
 444   $0.00615), while 2.0×–2.3× cheaper at K=20 than paid Dllm (§4.5).
@@ -990,7 +990,6 @@ FTS5.
 
 457   External conversational and cognitive-memory benchmarks. Under pinned OpenAI judges (Table 5;
 458   compact 1-line-per-session L2 below 96 kB, folded top-25 session previews on 476-session LongMemEval-M):
-
 459      • LongMemEval-S (500q, gpt-4o): Freezing on 254 dev items before the locked 246-item held-out
 460        split, main-loop search lifts DS-Flash from 68.20% (Flat FTS5) and 84.40% (paid Dense M0 ) to
 461        92.20% (246-item held-out 91.87%, single-session-assistant [SSA] questions 55/56); the branch rescues
@@ -1006,10 +1005,6 @@ FTS5.
 471        upfront embedding; §4.5). Re-running SMASH under a strictly cap-matched 4-round, 16 kB/page budget
 472        confirms zero cap inflation, reaching 85.83% on DS-Flash (103/120, p=0.17 vs. Iterative Dense RAG;
 473        3.55 loop / 3.90 +branch LLM steps, 2.55 tool calls, and 49.2%–50.4% fewer prompt tokens) and 82.50%
-
-                                                             18
-
-==================== PAGE 19 ====================
 474        +branch on GLM-5.3 (99/120; 101/120 loop; 2.42 / 2.78 LLM steps, 1.43 tool calls, and 66.8%–68.3% fewer
 475        prompt tokens).
 476      • LoCoMo-Plus (361 held-out cognitive-disconnect probes + 40 dev): When cues omit query keywords,
@@ -1024,8 +1019,12 @@ FTS5.
 485        vs. 80.00% speaker-gated Dense).
 486      • STALE implicit state supersession [6] (300 unseen probes across 100 50-session histories): With-
 487        out revocation keywords or transitive ClT (S), D conflict indexing ($0.0039/history) + $0 premise branch
-488        lifts DS-Flash/GLM-5.3 from 40.00% / 42.67% (same-backbone M0 FTS5; cross-backbone published
-489        systems in Appendix Table 9) to 75.67% / 78.00% (p<10−20 ; Figure 5b).
+
+                                                             18
+
+==================== PAGE 19 ====================
+488         lifts DS-Flash/GLM-5.3 from 40.00% / 42.67% (same-backbone M0 FTS5; cross-backbone published
+489         systems in Appendix Table 9) to 75.67% / 78.00% (p<10−20 ; Figure 5b).
 
 490   Zero-overlap 2×2 ablation of $0 Ddet vs. Dllm and 96 kB folding sensitivity. On 60 stratified probes
 491   from 12 untouched BEAM-500K/1M conversations (zero overlap with dev or the 480-probe pool), starting
@@ -1058,51 +1057,64 @@ FTS5.
 516   suites, distilled views help only as routing pointers and show scale-dependent marginal value: in the 60-probe
 517   Ddet 2×2 slice, the L2/L1 spine accounts for 46.4% of the pooled Shapley gain (reversing from −4.57 pp [26.1%
 518   share] over pins alone at 500K to +5.18∗ pp [75.7% share] at 1M, while raising 480-probe KV hits by +51.4 pp
+519   and optional Dllm saving 23.0% search steps). Substituted for raw content, distillation loses evidence—write-
+520   time filtering drops LoCoMo by 21.6 pp (§4.1), LLM L1 prose drops abstention (91.7%→75.0%) and merges
+521   homonymous BEAM-10M sub-plans despite 98.48% turn recall, off-domain episode headers erase AppWorld gains
+522   without app scoping, pasted prior code causes 4/24 over-imitations (0/24 via contrastive notes), and pairwise
+523   LLM linking hits only 0.07 precision vs. 168/168 via slot-edges. SMASH therefore keeps distillation purely
+524   on the routing side of source anchors into M0 , E, and ClT (S).
 
+525   4.4   Dependency-Closure Withholding and Tool-Boundary Guards (ClT (S), WT↑ , WT∗ )
+526   Our enforcement evaluation anchors read-side external validity on an unmodified third-party benchmark and
+527   isolates tool-boundary write-guard mechanics via controlled litmus tests: MEME v1.1 evaluates transitive disclo-
+528   sure withholding (ClT (S) and WT↑ ) across all 100 oﬀicial episodes against same-backbone baselines implemented
+529   in our harness over the exact same write-time extracted records, while SMASH-Conformance and simulated
+530   Diary-Compacted-Guard serve as controlled fault-injection litmus tests verifying our mechanized theorems—
+531   specifically, why call-scoped guards fail under multi-round replanning and why WT∗ ⊇ WT↑ and cross-layer E→D
 
                                                             19
 
 ==================== PAGE 20 ====================
-            a                             SMASH-Conformance enforcement ablation                     b                  Closure byte scaling (110 nodes @ 55d)
+            a                            SMASH-Conformance ablation                          b              Closure scaling (110 nodes @ 55d)
 
-                                                                                                                  200                               Full JSON (195.1)
-                 Strong Raw-RAG                                                   43/48 (90%)
-                      (per-record)
-
-
+             Strong Raw-RAG                                                                           200                             Full JSON (195.1)
+                                                                      43/48 (90%)
+                  (per-record)
 
 
-                                                                                                 Size (kB, log)
-                                                                                                                                                    app/1 (66.6)
-                    Record Guard                                                                                  50
-                                                                                40/48 (83%)                                                         LB-A (39.8)
-                    (step-by-step)
-                                                                                                                                                    16 kB cap
-                    Record Guard                                       31/48 (65%)
-                        (upfront)                                                                                 10                                app/2 lossless (15.5)
-                  Call Dep. Guard                                 25/48 (52%)
-                   (step-by-step)
-                                                                                                                   2
-                  Closure Delivery                         20/48 (42%)
-                     (LLM edges)                                                                                         5 10 20       35        55
-                  Closure Delivery                                                                                                  Days in correction chain
-                                                9/48 (19%)
-                      (gold edges)
-                   Window Guard
-                 (no dependency)
-                                                8/48 | Read: 30/72 (42%)                             c                  Wild trace audit (1,469 sess. + 130 SWE)
-                   Task Guard 𝘞𝘛*                     11–14/48 frozen | Read: 63–65/72
-                                                                                                                        130 SWE trajectories (pre-edit file reads):
-                (frozen slot-edges)                                                                                       Cross-file                           90.9% (130/143)
-                  Task Guard 𝘞𝘛*          0/48 gold (18–30/48 LLM) | Read: 63–65/72                                         Arg flow    0.0% (0/130 in args)
-                     (gold edges)
-                                                                                                                        1,469 sessions (296,953 tool steps):
-                    Post-hoc 𝘞𝘛*          2/48 post-hoc (OOD 0/24) | Read: 63–68/72
-                 (+qual diagnosis)
-                                                                                                                        11.5% parallel (84.8% sess.)               88.5% single
-                                      0          25          50            75         100
-                                                  Unsafe writes on 48 fault cells (%)
 
+
+                                                                                     Size (kB, log)
+                                                                                                                                      app/1 (66.6)
+                Record Guard                                      40/48 (83%)                         50                              LB-A (39.8)
+                (step-by-step)
+                                                                                                                                      16 kB cap
+                Record Guard                               31/48 (65%)
+                      (upfront)                                                                        10                             app/2 (15.5)
+              Call Dep. Guard                           25/48 (52%)
+                (step-by-step)
+                                                                                                        2
+              Closure Delivery                    20/48 (42%)
+                  (LLM edges)                                                                                5     20     35        55
+              Closure Delivery            9/48 (19%)
+                  (gold edges)
+                                                                                                                    Days in correction chain
+                Window Guard
+             (no dependency)
+                                         8/48 | Read 30/72 (42%)                             c              Wild traces (1,469 sess., 130 SWE)
+               Task Guard WT*                                                                               130 SWE pre-edit file reads (143 edits):
+                                               11–14/48 frozen | 63–65/72 read
+            (frozen slot-edges)                                                                                   90.9% cross-file (130/143)
+                Task Guard WT*
+                                      0/48 gold (18–30 LLM) | 63–65/72                                       Arg flow: 0.0% (0/130 in edit args)
+                 (gold edges)
+                 Post-hoc WT*                                                                               1,469 sessions (296,953 tool steps):
+                                      2/48 post-hoc (OOD 0/24)
+             (+qual diagnosis)
+                                                                                                             11.5% parallel (84.8% sess.) 88.5% single
+
+                                  0       25       50        75       100
+                                           Unsafe writes on 48 fault cells (%)
 
       Figure 6: Closure Withholding Ablation, Lossless Closure Compression, and Wild-Trace Geometry.
       a, On the 120-cell SMASH-Conformance mechanism suite (48 fault + 72 readable cells), per-record filtering leaves
@@ -1114,28 +1126,27 @@ FTS5.
       130 public SWE trajectories, 90.9% (130/143) of edited files follow cross-file reads with 0.0% (0/130) passed in
       edit path arguments, while 1,469 coding sessions (296,953 tool steps) emit 11.5% parallel tool steps across 84.8%
       of sessions.
-519   and optional Dllm saving 23.0% search steps). Substituted for raw content, distillation loses evidence—write-
-520   time filtering drops LoCoMo by 21.6 pp (§4.1), LLM L1 prose drops abstention (91.7%→75.0%) and merges
-521   homonymous BEAM-10M sub-plans despite 98.48% turn recall, off-domain episode headers erase AppWorld gains
-522   without app scoping, pasted prior code causes 4/24 over-imitations (0/24 via contrastive notes), and pairwise
-523   LLM linking hits only 0.07 precision vs. 168/168 via slot-edges. SMASH therefore keeps distillation purely
-524   on the routing side of source anchors into M0 , E, and ClT (S).
-
-525   4.4    Dependency-Closure Withholding and Tool-Boundary Guards (ClT (S), WT↑ , WT∗ )
-526   Our enforcement evaluation anchors read-side external validity on an unmodified third-party benchmark and
-527   isolates tool-boundary write-guard mechanics via controlled litmus tests: MEME v1.1 evaluates transitive disclo-
-528   sure withholding (ClT (S) and WT↑ ) across all 100 oﬀicial episodes against same-backbone baselines implemented
-529   in our harness over the exact same write-time extracted records, while SMASH-Conformance and simulated
-530   Diary-Compacted-Guard serve as controlled fault-injection litmus tests verifying our mechanized theorems—
-531   specifically, why call-scoped guards fail under multi-round replanning and why WT∗ ⊇ WT↑ and cross-layer E→D
 532   subgraph lifting are each necessary when cross-session prerequisites fail (since single-episode public sandboxes
 533   reset state per task).
 
 534   External dependency-cascade evaluation and 2×2 presentation control (MEME v1.1). On
 535   NeurIPS 2026 MEME v1.1 [24] (evaluating all 100 oﬀicial episodes—as the public release defines no sep-
+536   arate dev/test split—across 684 post-change questions + 384 pre-change checks used by MEME’s oﬀicial
+537   trivial-pass-filtered metric, Filtered in Table 6, at T =0 and 2.6 kB cap; Figure 5b), single-turn extraction
+538   (DS-Flash, $0.0046/ep) anchors (set, rule, delete) records and slot-dependency edges to M0 . Within
+539   our shared-extraction harness (controlling for identical write-time records and reader prompts, with published
+540   cross-backbone scores in Appendix Table 9), Row-Level Store collapses on 1/2-hop Cascade (1.83%) and
+541   Absence (0.00%) for 50.73% / 51.46% (Flat Summary RAG: 48.83% / 52.19%), whereas enforcing ClT (S)
+542   and WT↑ lifts SMASH to 88.45% / 88.45% (p<10−60 ; Cascade 92.07% / 94.51%, Absence 94.17% /
+543   91.67%). To rule out domain-prompt tuning across the 100 episodes, a strictly generic zero-template ablation
+544   ($0.28 total write, 2,476 records and 377 edges; zero slot/synonym hints or "Uncertain" strings) reaches 89.62%
+545   / 89.91% (Cascade 95.73% / 92.07%, Absence 95.83% / 95.83%) vs. 51.02% / 51.75% for generic
+546   Row-Level Store (+38.60/+38.16 pp, p<10−66 ; p≥0.18 vs. canonical), with unfiltered 6-task macro-averages
+547   of 88.21% / 87.94% (canonical) and 88.86% / 89.69% (generic) vs. ≤43.2% published baselines (Table 9).
 
 
-                                                                                            20
+
+                                                                                20
 
 ==================== PAGE 21 ====================
 Table 6: Dependency-Closure Enforcement on NeurIPS 2026 MEME v1.1 (All 100 Oﬀicial Episodes;
@@ -1189,18 +1200,6 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
                                                                   21
 
 ==================== PAGE 22 ====================
-536   arate dev/test split—across 684 post-change questions + 384 pre-change checks used by MEME’s oﬀicial
-537   trivial-pass-filtered metric, Filtered in Table 6, at T =0 and 2.6 kB cap; Figure 5b), single-turn extraction
-538   (DS-Flash, $0.0046/ep) anchors (set, rule, delete) records and slot-dependency edges to M0 . Within
-539   our shared-extraction harness (controlling for identical write-time records and reader prompts, with published
-540   cross-backbone scores in Appendix Table 9), Row-Level Store collapses on 1/2-hop Cascade (1.83%) and
-541   Absence (0.00%) for 50.73% / 51.46% (Flat Summary RAG: 48.83% / 52.19%), whereas enforcing ClT (S)
-542   and WT↑ lifts SMASH to 88.45% / 88.45% (p<10−60 ; Cascade 92.07% / 94.51%, Absence 94.17% /
-543   91.67%). To rule out domain-prompt tuning across the 100 episodes, a strictly generic zero-template ablation
-544   ($0.28 total write, 2,476 records and 377 edges; zero slot/synonym hints or "Uncertain" strings) reaches 89.62%
-545   / 89.91% (Cascade 95.73% / 92.07%, Absence 95.83% / 95.83%) vs. 51.02% / 51.75% for generic
-546   Row-Level Store (+38.60/+38.16 pp, p<10−66 ; p≥0.18 vs. canonical), with unfiltered 6-task macro-averages
-547   of 88.21% / 87.94% (canonical) and 88.86% / 89.69% (generic) vs. ≤43.2% published baselines (Table 9).
 548   To deconfound ClT + WT↑ from M0 verbatim-span presentation, a 2×2 factorial control over the identical 2,476
 549   zero-template records ($0 write) shows that stripping M0 spans from SMASH (key–value slot records only,
 550   KV-only, matching Row-Level Store’s format) retains 90.94% / 90.20% (+39.91/+38.45 pp over 51.02% /
@@ -1237,93 +1236,82 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 579   and 1/96 overall conformance. Under identical compaction pointers (+CP), automated slot-edges, and Go
 580   WT∗ guarding, Call/Dataflow+CP and Entity+CP miss cross-tool preconditions (both 8/96), whereas Sequential
 581   Turn+CP suffers sibling contamination that triggers 45 false blocks (27/96). Unguarded E solves intact tasks
-
-
-                                                               22
-
-==================== PAGE 23 ====================
-       a                        LongMemEval-M (1.21M tok)                  b                           LoCoMo-Plus held-out (361q)                 c                          BEAM-1M held-out (200p)
-                       90                                                                                                                                               83
-                                SMASH $0 (DS, 84.2%)                                                        SMASH $0 Loop (78.1%, p=.072)                                    SMASH $0 𝖽𝖾𝗍 (81.7%*, 86.1% KV)
-                                5.7× @ 𝘒 = 𝟣 (1.49× 𝘒 → ∞)                                                  82.8% cue, 3.00 steps                                            2.3× @ 𝘒 = 𝟤𝟢 (𝘒 ⋆ ≈ 𝟤𝟩𝟫)
-                       85                                                                        80                                                                     82
-                                               Iter. Dense (DS)
-
-
-
-
-                                                                           Cognitive Judge (%)
-                                                                                                                              +Branch (77.6%)
-
-
-
-
-                                                                                                                                                   Per-Item score (%)
-                                                   80.0%, 84.4s
-                       80
-                                                                                                                    Iter. Dense (73.7%)                                 81
-        Accuracy (%)
-
-
-
-
-                                                                                                                    68.7% cue, 3.45 steps
-                       75                             Iter. Dense (GLM)                          60
-                                                            78.3%, 88.8s                                                                                                80
-                                                                                                                                                                                                Paid 𝗅𝗅𝗆 + Branch
-                                                                                                                     12-Lane HyDE (gpt-4o)
-                       70          SMASH $0 (GLM)                                                                                 (53.7%)
-                                                                                                                                                                                       81.6% ($0.33/conv, 27.2 m$)
-                                   79.2%, 15.6s E2E
-                                                                                                                                                                        79
-                       65                                                                        40
-                                                                                                                1-Shot Dense+QExp
-                                         1-Shot Dense (30.3s idx)                                                          (38.0%)                                      78
-                       60                DS 69.2% / GLM 70.0%
-                                                                                                                                                                                 𝟢-FTS5 ($0)
-                                Flat FTS5 (57.5%)                                                20         Flat FTS5 (17.7%)                                           77       77.9% (31.5% KV)
-                       55                                                                                   8.3% cue read
-
-                            0             5            10            15                               0.5     1.0       2.0        5.0      10.0                                  10               20
-                                 E2E cost / query @ K=1 (m$)                                          E2E cost / query @ K=361 (m$, log)                                     E2E cost / probe @ K=20 (m$)
-
-
-
-      Figure 7: End-to-End Accuracy vs. Amortized Per-Query Cost Ce2e (K) = Cindex /K + Cretrieve
-      Against Paid-Embedding RAG and Paid LLM Diaries (judge calls excluded; K queries per indexed his-
-      tory). a, On LongMemEval-M (120-item held-out, K=1), $0-write SMASH (84.17% DS, 79.17% GLM; 115.4 ms in-
-      dex, 262.6× faster) cuts steady-state query cost by 1.49×–1.87× as K→∞ (5.7×–6.7× at K=1 skipping upfront
-      embedding) relative to 4-round Iterative Dense RAG (80.00%/78.33%, p=0.38; 1-shot Dense 69.17%/70.00%).
-      b, On held-out LoCoMo-Plus (361 non-dev items, K=361, DS-Flash), SMASH Loop (78.12%, $0.00087/q) runs
-      at lower cost with a directional +4.43 pp edge over 4-round Iterative Dense RAG (73.68%, $0.00093/q, p=0.0722;
-      full-401 incl. dev: 78.55% vs. 73.07%, p=0.0169) while beating 12-lane HyDE [19] (53.74%, $0.0126/q; full-401
-      53.87%). c, On BEAM-1M (K=20, GLM-5.3-Flash), $0 Ddet (81.66%) cuts cost by 2.3× at K=20 (29.2× at
-      K=1) vs. paid Dllm + Branch (81.55%), breaking even only above K ⋆ ≈279 queries/conversation (pooled 480p
-      80.53%, K ⋆ ≈232), while spending 1.92× more per probe than multi-step M0 -FTS5 ($0.00615/probe; pooled
-      480p 1.59×).
 582   (48/96) while executing all fault writes, and call-scoped step-by-step dependency guarding still leaks 8/24 partial
 583   fault writes (79/96). Full zero-gold SMASH (E + CP + ClT + WT∗ ) reaches 88/96 (91.67%) conformance with
 584   0/24 unsafe writes and 64/72 intact completions (+83.33 pp over Dataflow+CP/Entity+CP, p=1.65×10−24 ;
 585   +63.54 pp over Sequential+CP, p=1.39×10−17 ; +90.63 pp over active FTS5; 95/96 on gold edges).
 
-586   4.5               End-to-End Cost–Accuracy Trade-Offs, Latency, and Replicate Variance
-587                     (Ctotal )
+586   4.5    End-to-End Cost–Accuracy Trade-Offs, Latency, and Replicate Variance
+587          (Ctotal )
 588   Figure 7 and Table 7 report settled-ledger amortized spend Ce2e (K) = Cindex /K + Cretrieve . Eight suites in-
 589   cur $0.00 write-time LLM and embedding spend (Cindex =0), restricting paid extraction to suites with
 590   unmarked conflicts, dependencies, or episode reflections (STALE, MEME, CL-Bench). Because deterministic in-
 591   dexing finishes locally in milliseconds, SMASH avoids upfront embedding latency on single-query histories
-592   (LongMemEval-M: 15.6 s vs. 88.8 s end-to-end on GLM-5.3, using 30.7%–67.0% fewer prompt tokens than It-
-593   erative Dense RAG) and remains cheaper even in the query-only limit (1.49×–1.87× as K→∞); recomputing
-594   LongMemEval-M (DS-Flash) at 0% KV-cache hit rate still leaves SMASH 3.08× cheaper at K=1 ($0.00597 vs.
-595   $0.01838) and 1.41× cheaper as K→∞ ($0.00597 vs. $0.00839). Where paid LLM diary extraction (Dllm ) scales
-596   linearly with history length, its slight per-query savings recover the upfront write cost only beyond K ⋆ ≈232–279
-597   queries per conversation—far above benchmark reuse (K=20)—while $0 Ddet trims BEAM-10M query wall-clock by
-598   15.4% (83.4 s vs. 98.5 s at 1.47× per-probe token spend, $0.01023 vs. $0.00696, vs. 1.59× and +30% wall-clock
-599   on inline-L1 480p) and AppWorld TC runtime to 286.3 s (vs. 323.2 s for WikiTrace).
-600       At the storage layer, SQLite FTS5 runs in <3 ms, in-memory ClT BFS in <0.5 ms, and PostgreSQL 16.15
 
 
-                                                                                                                    23
+                                                               22
+
+==================== PAGE 23 ====================
+  a                    LongMemEval-M (1.21M)                       b                       LoCoMo-Plus (361q)                             c                        BEAM-1M amortization (200p)
+
+                      SMASH $0 DS: 84.2 / 85.8%                                           SMASH $0 Loop (78.1%)
+                95    5.7× @ K=1 (1.49× K → ∞)                                                                                                               300          Paid llm +Br.
+                                                                                          82.8% cue, 3.0 steps
+                                                                                                                                                                          (81.6%, 29.2× @ K=1)
+
+
+
+
+                                                                                                                              Amortized E2E cost (m$, log)
+                                            Iter. Dense                           80
+                                                            Cognitive Judge (%)
+
+
+
+                                           80.0 / 78.3%                                                     +Branch (77.6%)
+                85                                                                                                                                           100
+ Accuracy (%)
+
+
+
+
+                                                                                                      Iter. Dense (73.7%)
+                                       GLM 4r: 82.5%                                                  68.7% cue, 3.5 steps
+                                                                                  60
+                                                                                                         12-Lane HyDE
+                75                     GLM 6r: 79.2%                                                            (53.7%)                                                                     K ⋆ ≈ 279
+                                                                                                                                                              30
+                                       15.6s E2E
+                                                                                  40                                                                                    2.3× @ K=20
+                65                                                                                    1-Shot Dense
+                                                                                                     +QExp (38.0%)                                            10
+                                           1-Shot Dense                                                                                                              SMASH $0 det (81.7%*)
+                           Flat FTS5        69.2 / 70.0%                                       Flat FTS5 (17.7%)
+                                                                                  20
+                           (57.5%)
+                55                                                                             8.3% cue                                                        5     0 -FTS5 (77.9%, 6.1 m$)
+
+                     0.5   1     2         5    10     20                                0.5     1      2        5    10                                            1           10        100        1000
+                     E2E cost / query @ K=1 (m$, log)                                  E2E cost / query @ K=361 (m$, log)                                                  Queries / conv. K (log)
+
+
+Figure 7: End-to-End Accuracy vs. Amortized Per-Query Cost Ce2e (K) = Cindex /K + Cretrieve
+Against Paid-Embedding RAG and Paid LLM Diaries (judge calls excluded; K queries per indexed his-
+tory). a, On LongMemEval-M (120-item held-out, K=1), $0-write SMASH (84.17% DS, 79.17% GLM; 115.4 ms in-
+dex, 262.6× faster) cuts steady-state query cost by 1.49×–1.87× as K→∞ (5.7×–6.7× at K=1 skipping upfront
+embedding) relative to 4-round Iterative Dense RAG (80.00%/78.33%, p=0.38; 1-shot Dense 69.17%/70.00%).
+b, On held-out LoCoMo-Plus (361 non-dev items, K=361, DS-Flash), SMASH Loop (78.12%, $0.00087/q) runs
+at lower cost with a directional +4.43 pp edge over 4-round Iterative Dense RAG (73.68%, $0.00093/q, p=0.0722;
+full-401 incl. dev: 78.55% vs. 73.07%, p=0.0169) while beating 12-lane HyDE [19] (53.74%, $0.0126/q; full-401
+53.87%). c, On BEAM-1M (K=20, GLM-5.3-Flash), $0 Ddet (81.66%) cuts cost by 2.3× at K=20 (29.2× at
+K=1) vs. paid Dllm + Branch (81.55%), breaking even only above K ⋆ ≈279 queries/conversation (pooled 480p
+80.53%, K ⋆ ≈232), while spending 1.92× more per probe than multi-step M0 -FTS5 ($0.00615/probe; pooled
+480p 1.59×).
+
+
+
+
+                                                                                                      23
 
 ==================== PAGE 24 ====================
       Table 7: Measured Three-Stage Cost and Latency Profile Ctotal = (Cindex , Cretrieve , Cinject ) and
@@ -1367,12 +1355,26 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
       $0.333/conv (1M; pooled mean $0.199), yielding 29.2× (K=1) and 2.3× (K=20; pooled 2.0×) savings for $0 Ddet . Bounded write spend:
       STALE $0.0039/history (K=3), MEME $0.0028–$0.0046/ep (K=6.84), CL-Bench $1.23 reflector.
 
+592   (LongMemEval-M: 15.6 s vs. 88.8 s end-to-end on GLM-5.3, using 30.7%–67.0% fewer prompt tokens than It-
+593   erative Dense RAG) and remains cheaper even in the query-only limit (1.49×–1.87× as K→∞); recomputing
+594   LongMemEval-M (DS-Flash) at 0% KV-cache hit rate still leaves SMASH 3.08× cheaper at K=1 ($0.00597 vs.
+595   $0.01838) and 1.41× cheaper as K→∞ ($0.00597 vs. $0.00839). Where paid LLM diary extraction (Dllm ) scales
+596   linearly with history length, its slight per-query savings recover the upfront write cost only beyond K ⋆ ≈232–279
+597   queries per conversation—far above benchmark reuse (K=20)—while $0 Ddet trims BEAM-10M query wall-clock by
+598   15.4% (83.4 s vs. 98.5 s at 1.47× per-probe token spend, $0.01023 vs. $0.00696, vs. 1.59× and +30% wall-clock
+599   on inline-L1 480p) and AppWorld TC runtime to 286.3 s (vs. 323.2 s for WikiTrace).
+600       At the storage layer, SQLite FTS5 runs in <3 ms, in-memory ClT BFS in <0.5 ms, and PostgreSQL 16.15
 601   (pgstore/) 31-hop ReadClosure in 4.87 ms P50 / 5.22 ms P95 (WT↑ gate: 5.97 ms P50). Across independent
 602   T =0 reruns, end-to-end drift remains within 0.48 pp on AppWorld TC and 0.26 pp Oﬀicial (0.54 pp Per-Item)
 603   across the full 13-conversation (260-probe, dev+held-out) BEAM-500K pool.
 
 
-604   5     Related Work
+
+
+                                                                     24
+
+==================== PAGE 25 ====================
+604   5    Related Work
 605   Agent memory representations and write-time compression. Generative Agents [34], Reflexion [39],
 606   MemoryBank [59], ExpeL [57], Voyager [45], AWM [49], A-MEM [53], Mem0 [9], and EverMemOS [17] distill
 607   reflections, workflows, or updated notes at write time. Skill-centric systems push distillation further. SkillNet
@@ -1381,12 +1383,6 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 610   typed relations, and routes tasks to them through lightweight wikis; WikiSkill [41] separates immutable raw
 611   traces, an LLM-maintained persistent wiki of pattern pages, and executable skills, accepting a skill edit only
 612   when it raises a held-out validation score; and Ctx2Skill [40] evolves context-specific skills through Challenger–
-
-
-
-                                                                     24
-
-==================== PAGE 25 ====================
 613   Reasoner self-play with a judge, using cross-time replay to curb over-specialized skills. SMASH shares the
 614   layering of raw experience beneath distilled views—its hierarchical session index (Diary) is likewise a routing
 615   layer read alongside raw records on demand—but differs in where validity is decided: these systems certify a
@@ -1425,6 +1421,11 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 644   Scope boundaries and limitations. Three practical boundaries determine when SMASH changes deploy-
 645   ment trade-offs, with post-hoc remedy ablations detailed in Appendix A: (1) Cross-session scaling from 106 to
 646   107 tokens per conversation: Under the fixed $0 deterministic index Ddet , structural navigation delivers clear
+
+
+                                                                25
+
+==================== PAGE 26 ====================
 647   cluster-significant gains at 106 tokens/conv (BEAM-1M +3.81 pp, cluster 95% CI [+1.05, +7.22] pp, at 1.92× per-
 648   probe spend over multi-step FTS5; the borderline pooled 480-probe cluster CI [−0.00, +5.49] pp at 1.59× spend
 649   reflects having only 4 held-out conversations [80 probes] in the 500K tier), whereas once histories fold to L2 at
@@ -1435,11 +1436,6 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 654   (2) Histories that fit in one context window and unannounced regime shifts: Intra-session E links records within
 655   one session (including across compactions), whereas when an entire multi-episode trajectory fits un-truncated in-
 656   side a single context window (≲75K–125K tokens, as in 4/6 CL-Bench environments) or when an opponent shifts
-
-
-                                                                25
-
-==================== PAGE 26 ====================
 657   strategy mid-stream without warning (exploitable_poker), reading raw in-context turns directly remains com-
 658   petitive and adapts faster than persisted memory indices. (3) Simulated compaction and fault-injection co-design
 659   bias, encoded-dependency scope, and statistical limits: First, our wild-trace audits (130 SWE trajectories and
@@ -1478,8 +1474,13 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 689        contraction and revision functions. Journal of Symbolic Logic, 50(2):510–530, 1985.
 
 690    [2] Parth Asawa, Christopher M. Glaze, Gabriel Orlanski, Ramya Ramakrishnan, Benji Xu, Asim Biswal,
-691        Vincent Sunn Chen, Frederic Sala, Matei Zaharia, and Joseph E. Gonzalez. Continual Learning Bench:
-692        Evaluating frontier AI systems in real-world stateful environments. arXiv preprint arXiv:2606.05661, 2026.
+
+
+                                                               26
+
+==================== PAGE 27 ====================
+691       Vincent Sunn Chen, Frederic Sala, Matei Zaharia, and Joseph E. Gonzalez. Continual Learning Bench:
+692       Evaluating frontier AI systems in real-world stateful environments. arXiv preprint arXiv:2606.05661, 2026.
 
 693    [3] Ibragim Badertdinov, Alexander Golubev, Maksim Nekrashevich, Anton Shevtsov, Simon Karasik, Andrei
 694        Andriushchenko, Maria Trofimova, Daria Litvintseva, and Boris Yangel. SWE-rebench: An automated
@@ -1489,11 +1490,6 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 697    [4] Zhengye Bao, Shengtao Zhang, Haokai Zhang, Shiqi Lou, Muning Wen, and Minnan Luo. Is complex agentic
 698        memory always needed? Naive RAG is stronger than we thought. arXiv preprint arXiv:2610.30755, 2026.
 
-
-
-                                                               26
-
-==================== PAGE 27 ====================
 699    [5] Peter Buneman, Sanjeev Khanna, and Wang-Chiew Tan. Why and where: A characterization of data
 700        provenance. In Proceedings of the 8th International Conference on Database Theory (ICDT), 2001.
 
@@ -1537,6 +1533,12 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 726   [18] Xinyi Fan, Miri Liu, Ruozhen Yang, Siru Ouyang, and Jiawei Han. Can agent memory systems track
 727        evolving state? arXiv preprint arXiv:2608.19652, 2026.
 
+
+
+
+                                                            27
+
+==================== PAGE 28 ====================
 728   [19] Luyu Gao, Xueguang Ma, Jimmy Lin, and Jamie Callan. Precise zero-shot dense retrieval without relevance
 729        labels. In Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (ACL),
 730        pages 1762–1777, 2023.
@@ -1549,11 +1551,6 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 735        cally inspired long-term memory for large language models. In Advances in Neural Information Processing
 736        Systems (NeurIPS), 2024.
 
-
-
-                                                            27
-
-==================== PAGE 28 ====================
 737   [22] Bernal Jiménez Gutiérrez, Yiheng Shu, Weijian Qi, Sizhe Zhou, and Yu Su. From RAG to memory: Non-
 738        parametric continual learning for large language models. In International Conference on Machine Learning
 739        (ICML), 2025.
@@ -1595,6 +1592,11 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 767        Liang. Lost in the middle: How language models use long contexts. Transactions of the Association for
 768        Computational Linguistics (TACL), 2024.
 
+
+
+                                                           28
+
+==================== PAGE 29 ====================
 769   [31] Nikolai Ludwig, Wasi Uddin Ahmad, Somshubra Majumdar, and Boris Ginsburg. From SWE-ZERO to
 770        SWE-HERO: Execution-free to execution-based fine-tuning for software engineering agents. arXiv preprint
 771        arXiv:2604.01496, 2026.
@@ -1606,12 +1608,6 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 775   [33] Charles Packer, Sarah Wooders, Kevin Lin, Vivian Fang, Shishir G. Patil, Ion Stoica, and Joseph E. Gonzalez.
 776        MemGPT: Towards LLMs as operating systems. arXiv preprint arXiv:2310.08560, 2023.
 
-
-
-
-                                                             28
-
-==================== PAGE 29 ====================
 777   [34] Joon Sung Park, Joseph C. O’Brien, Carrie Jun Cai, Meredith Ringel Morris, Percy Liang, and Michael S.
 778        Bernstein. Generative agents: Interactive simulacra of human behavior. In Proceedings of the 36th Annual
 779        ACM Symposium on User Interface Software and Technology (UIST), 2023.
@@ -1656,6 +1652,10 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 807        Anandkumar. Voyager: An open-ended embodied agent with large language models. Transactions on
 808        Machine Learning Research (TMLR), 2024.
 
+
+                                                             29
+
+==================== PAGE 30 ====================
 809   [46] Haoyu Wang, Christopher M. Poskitt, and Jun Sun. AgentSpec: Customizable runtime enforcement for
 810        safe and reliable LLM agents. arXiv preprint arXiv:2503.18666, 2025.
 
@@ -1666,11 +1666,6 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 814        Zheng. Memories that outlive their reasons: Dependency-tethered memory for tool-using LLM agents.
 815        arXiv preprint arXiv:2610.25123, 2026.
 
-
-
-                                                            29
-
-==================== PAGE 30 ====================
 816   [49] Zora Zhiruo Wang, Jiayuan Mao, Daniel Fried, and Graham Neubig. Agent workflow memory. In Interna-
 817        tional Conference on Machine Learning (ICML), 2025.
 
@@ -1716,6 +1711,10 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 847   [60] Yan Zhou, Yue Ouyang, Kaiyang Zheng, and Suncheng Xiang. TEPA: Revoking stale memories for conflict-
 848        robust language agents. arXiv preprint arXiv:2608.07429, 2026.
 
+
+                                                            30
+
+==================== PAGE 31 ====================
 849   [61] Jiayuan Zhu, Junde Wu, Minhao Hu, Shengda Zhu, Jiazhen Pan, Weixiang Shen, Yijun Yang, Fenglin Liu,
 850        Jianye Hao, Yueming Jin, Qirong Ho, and Min Xu. SWE Context Bench: A benchmark for context learning
 851        in coding. arXiv preprint arXiv:2602.08316, 2026.
@@ -1723,9 +1722,9 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 
 
 
-                                                            30
+                                                        31
 
-==================== PAGE 31 ====================
+==================== PAGE 32 ====================
 852 A Formal Verification, Perturbation Matrix, and Reproducibility Ar-
 853   tifacts
 854   Table 8 summarizes the six zero-sorry, zero-custom-axiom Lean 4 modules in formal/ (38 mechanized
@@ -1775,9 +1774,9 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 
 
 
-                                                              31
+                                                              32
 
-==================== PAGE 32 ====================
+==================== PAGE 33 ====================
       Table 8: Mechanized Lean 4 Hypergraph Theory (formal/), Differential Implementation Parity, and
       Notice-Fence Perturbations.
           Module / Verification     Mechanized Theorems / Tested                     Differential Parity & Empirical Outcome
@@ -1834,9 +1833,9 @@ domains); full recall, Go parity, and OOD breakdown appear in Appendix A.
 921   and closure-aware dual-track delivery (p=0.00040 vs. 18/48, p=0.00049 vs. 14/48, p=0.50 vs. 0/48 gold, 68/72
 
 
-                                                                    32
+                                                                    33
 
-==================== PAGE 33 ====================
+==================== PAGE 34 ====================
 Table 9: Published External Memory-System Reference Matrix Across Benchmarks, Metrics,
 and Reader Backbones. Compiled directly from primary benchmark papers, multi-system evaluations,
 and oﬀicial benchmark portals [4, 6, 17, 24, 25, 27, 28, 35, 42, 44, 52, 54]. Same-family reference rows
@@ -1897,9 +1896,9 @@ comparable.
 
 
 
-                                                            33
+                                                            34
 
-==================== PAGE 34 ====================
+==================== PAGE 35 ====================
       Table 10: Per-Environment Boundary Evaluation of Zero-Domain-Prompt Continual Learn-
       ing on CL-Bench (n=301 Paired Instances, DeepSeek-V4.1-Flash, Zero Embeddings, Leak-Free
       codebase_adaptation; §4.3).
@@ -1926,4 +1925,4 @@ comparable.
 
 
 
-                                                                        34
+                                                                        35

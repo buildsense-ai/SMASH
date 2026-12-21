@@ -32,7 +32,7 @@
  \ifdefined\reviewdraft
    \def\smashlayoutopt{onecolumn}
  \else
-@@ -10,6 +11,7 @@
+@@ -10,18 +11,13 @@
  \emergencystretch=1.8em
  \usepackage[expansion=false]{microtype}
  \usepackage{graphicx}
@@ -40,23 +40,36 @@
  \usepackage{booktabs}
  \usepackage{array}
  \usepackage{amsmath,amssymb,amsthm}
-@@ -94,12 +96,9 @@
+ \usepackage{mathtools}
+ \usepackage[hidelinks]{hyperref}
+-\usepackage[table]{xcolor}
+-\definecolor{tblhead}{HTML}{E8F0F4}
+-\definecolor{tblband}{HTML}{F7F9FB}
+-\definecolor{tblhi}{HTML}{E6F3F1}
+-\definecolor{tblsub}{HTML}{F0F4F8}
+-\newcommand{\bandedtable}{\setlength{\aboverulesep}{0pt}\setlength{\belowrulesep}{0pt}\renewcommand{\arraystretch}{1.12}}
+-\newcommand{\bandedcompact}{\setlength{\aboverulesep}{0pt}\setlength{\belowrulesep}{0pt}\renewcommand{\arraystretch}{1.06}}
++\usepackage{xcolor}
+ \usepackage[numbers,sort&compress]{natbib}
+ \ifdefined\reviewdraft
+   \usepackage[mathlines]{lineno}
+@@ -100,12 +96,9 @@
  % ABSTRACT
  % ============================================================================
  \begin{abstract}
 -Safe experience reuse asks two questions over unmodified logs ($\Mgraph_0$): which prerequisites from a past run need checking, and which have since been invalidated?
 -\sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs) reduces both to two source-anchored operations: \emph{backward} traversal along model-free execution hyperedges ($\Egraph$) recovers pre-compaction preconditions while isolating parallel siblings, and \emph{forward} closure enforcement along dependency links ($\Dgraph$) withholds invalidated conclusions and blocks dependent writes (with a silent-by-default branch checking unresolved premises).
 -
--On unmodified public benchmarks, $\Cl_T(S)$ reaches \textbf{88.45\%} on 100-episode \texttt{MEME v1.1} vs.\ 50.73\% for a row-level store over identical extracted records; $\Dgraph$ indexing lifts \texttt{STALE} supersession to \textbf{75.67\%} vs.\ 40.00\% same-backbone FTS5; a 1-hop tool-transition index ($F_\Egraph$, degenerate $\Egraph$; \sysname-Exec) reaches \textbf{89.5\%/80.6\%} task/scenario completion on uncompressed \texttt{AppWorld} \texttt{Test-Challenge}; and zero-embedding $\Dgraph_{\text{det}}{+}\Mgraph_0$ reaches comparable accuracy to same-backbone 4-round iterative Dense RAG on \texttt{LongMemEval-M} (\textbf{84.17\%} vs.\ 80.00\%, at \textbf{$1.49\times$ lower} steady-state and \textbf{$5.7\times$ lower} single-query cost) and held-out \texttt{LoCoMo-Plus} (\textbf{78.12\%} vs.\ 73.68\%, $1.06\times$ lower cost).
--On simulated compacted sessions scored by official \texttt{SWE-ContextBench Lite} \texttt{git diff}s, $\Egraph$ backtracking beats 0-turn static graphs (\textbf{$+9.32$\,pp} on \texttt{Compacted-SWE}; \textbf{47.39\%} on \texttt{Repo-Compacted-SWE}), comparable to 2-round FTS5 in 0 turns.
+-On unmodified public benchmarks, $\Cl_T(S)$ reaches \textbf{88.45\%} on 100-episode \texttt{MEME v1.1} vs.\ 50.73\% for a row-level store over identical extracted records; $\Dgraph$ indexing lifts \texttt{STALE} supersession to \textbf{75.67\%} vs.\ 40.00\% same-backbone FTS5; a 1-hop tool-transition index ($F_\Egraph$, degenerate $\Egraph$; \sysname-Exec) reaches \textbf{89.5\%/80.6\%} task/scenario completion on uncompressed \texttt{AppWorld} \texttt{Test-Challenge}; and zero-embedding $\Dgraph_{\text{det}}{+}\Mgraph_0$ was evaluated against same-backbone 4-round iterative Dense RAG on \texttt{LongMemEval-M} (\textbf{84.17\%} vs.\ 80.00\%, at \textbf{$1.49\times$ lower} steady-state and \textbf{$5.7\times$ lower} single-query cost) and held-out \texttt{LoCoMo-Plus} (\textbf{78.12\%} vs.\ 73.68\%, $1.06\times$ lower cost).
+-On simulated compacted sessions scored by official \texttt{SWE-ContextBench Lite} \texttt{git diff}s, $\Egraph$ backtracking beats 0-turn static graphs (\textbf{$+9.32$\,pp} on \texttt{Compacted-SWE}; \textbf{47.39\%} on \texttt{Repo-Compacted-SWE}), within 0.32\,pp of 2-round FTS5 in 0 turns.
 -In fault-injection litmus tests of replanning and $(\Mgraph_0,\Egraph,\Dgraph)$ coupling, task-scoped $W^*_T$ cuts \texttt{SMASH-Conformance} unsafe writes to \textbf{11/48--14/48} under frozen slot extraction (\textbf{0/48} on gold edges) and reaches \textbf{88/96} conformance with zero unsafe writes on simulated \texttt{Diary-Compacted-Guard}.
 +Large language model (LLM) agents rely on past experience to guide present decisions, yet retrieving relevant memories alone neither recovers unstated conditions behind prior decisions nor prevents partial execution when those conditions change. We introduce \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), which layers intra-session execution hyperedges and cross-session dependency links directly above unmodified session logs without external embeddings. Within sessions, \sysname\ traces invocation hyperedges backward across compaction checkpoints to recover decision-relevant observations while excluding parallel tool calls. Across sessions, \sysname\ distinguishes read-time disclosure from task-scoped write authorization, withholding unsupported conclusions and blocking writes linked to invalidated procedures regardless of tool-call order---a guarantee mechanized in Lean~4 under fixed dependencies and call attribution.
 +
-+Evaluated across unmodified public benchmarks, simulated compacted coding sessions, and controlled fault-injection tests, \sysname\ improves both context recovery and execution safety. On simulated compacted coding sessions scored against official \texttt{git diff}s, execution-hyperedge traversal improves localization F1 by 12.56 percentage points over a checkpointed dataflow graph (\texttt{Repo-Compacted-SWE}: 47.39\% vs.\ 34.83\%), while zero-embedding cross-session search achieves comparable accuracy to 4-round Iterative Dense RAG at lower cost on \texttt{LongMemEval-M} (5.7$\times$ single-query savings). On \texttt{MEME v1.1}, dependency-closure enforcement raises accuracy from 50.73\% to 88.45\%. In controlled replanning tests, task-scoped guarding cuts unsafe writes from 25/48 to 0/48 with gold dependencies (11--14/48 under automated extraction), and the coupled system reaches 91.7\% conformance (88/96) with zero unsafe writes on simulated \texttt{Diary-Compacted-Guard}.
++Evaluated across unmodified public benchmarks, simulated compacted coding sessions, and controlled fault-injection tests, \sysname\ improves both context recovery and execution safety. On simulated compacted code-localization sessions (\texttt{Repo-Compacted-SWE}), execution-hyperedge traversal improves localization F1 by 12.56 percentage points over a checkpointed dataflow graph (47.39\% vs.\ 34.83\%), while zero-embedding cross-session search achieves comparable accuracy to 4-round Iterative Dense RAG at lower cost on \texttt{LongMemEval-M} (5.7$\times$ single-query savings). On \texttt{MEME v1.1}, dependency-closure enforcement raises accuracy from 50.73\% to 88.45\%. In controlled replanning tests, task-scoped guarding cuts unsafe writes from 25/48 to 0/48 with gold dependencies (11--14/48 under automated extraction), and the coupled system reaches 91.7\% conformance (88/96) with zero unsafe writes on simulated \texttt{Diary-Compacted-Guard}.
  \end{abstract}
  
  % ============================================================================
-@@ -108,10 +107,52 @@
+@@ -114,10 +107,52 @@
  \section{Introduction}
  \label{sec:intro}
  
@@ -113,7 +126,7 @@
  
  \begin{figure*}[!t]
  \centering
-@@ -120,43 +161,11 @@
+@@ -126,43 +161,11 @@
  \label{fig:overview}
  \end{figure*}
  
@@ -160,7 +173,7 @@
  
  \subsection{Formal Representation}
  \label{sec:cost_frame}
-@@ -166,7 +175,7 @@
+@@ -172,7 +175,7 @@
  
  \begin{definition}[Append-Only Raw Session Log $\Mgraph_0$]
  \label{def:m0}
@@ -169,7 +182,7 @@
  \end{definition}
  
  \begin{definition}[Intra-Session Execution Hypergraph $\Egraph$ and Compaction Checkpoints]
-@@ -174,11 +183,11 @@
+@@ -180,11 +183,11 @@
  Within a session, $\Egraph = (V_\Egraph, H_\Egraph, F_\Egraph, C_\Egraph)$ is a model-free directed hypergraph:
  \begin{itemize}
      \item \textbf{Vertices ($V_\Egraph$):} immutable user/assistant messages, tool calls, tool returns, tool schemas, and compaction checkpoints, each carrying an $\Mgraph_0$ source anchor $\alpha$ linking $\Dgraph$ entries and read receipts to $v \in V_\Egraph$.
@@ -183,7 +196,7 @@
  \end{definition}
  
  \noindent\textbf{Remark (Incidence-graph encoding and relational storage).}
-@@ -186,10 +195,10 @@
+@@ -192,10 +195,10 @@
  
  \begin{definition}[Cross-Session Dependency Graph $\Dgraph$ and Mandatory Closure $\Cl_T(S)$]
  \label{def:closure}
@@ -197,4 +210,27 @@
  \end{definition}
  
  \paragraph{Cross-layer subgraph lifting across Diary and higher-level views.}
+@@ -204,20 +207,16 @@
+ \begin{table*}[!t]
+ \centering
+ \footnotesize
+-\bandedtable
+-\setlength{\tabcolsep}{3.6pt}
++\setlength{\tabcolsep}{4pt}
+ \caption{\textbf{Layers and Structural Relations of $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.} Multi-way execution hyperedges reside in $\Egraph$, cross-session indices and dependency edges reside in $\Dgraph$, and all derived records link back to immutable spans in $\Mgraph_0$.}
+ \label{tab:link_kinds}
+-\begin{tabular}{L{3.0cm}L{2.45cm}L{1.85cm}L{3.95cm}L{3.95cm}}
++\begin{tabular}{@{}L{3.1cm}L{2.5cm}L{1.9cm}L{4.0cm}L{4.0cm}@{}}
+ \toprule
+-\rowcolor{tblhead}
+ \textbf{Structural Component} & \textbf{Construction} & \textbf{Scope} & \textbf{Search \& Traversal Role} & \textbf{Verification \& Guard Role} \\
+ \midrule
+ Raw session log ($\Mgraph_0$) & Mechanical (\$0 LLM) & Per-turn span & Lexical FTS5 search \& turn-atomic \texttt{ReadReceipt} paging & Read-time SHA-256 \& span visibility check ($\mathsf{Visible}_T$) \\
+-\rowcolor{tblband}
+ Execution hyperedge $h_m$ \& checkpoint ($\Egraph$) & Mechanical (\$0 LLM) & Intra-session (across compactions) & Backward trace $\mathsf{Out}(m){\to}\mathsf{Vis}(m)$ \& \texttt{last\_message\_ref}; isolates parallel siblings & Separates compressed prompt summary from true causal ancestry \\
+ Hierarchical index \& latest-state pins ($\Dgraph$) & Deterministic or per-batch \texttt{draft} & Cross-session (\texttt{L2}/\texttt{L1}) & Initial overview ($\le$96\,kB inline \texttt{L1}, folded above 96\,kB) + branch entry points & Ancestor visibility check; summaries never replace raw text \\
+-\rowcolor{tblband}
+ Mandatory dependency edges ($L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$) & Declared or structured \texttt{slot-edges} & Cross-session (bidirectional) & Transitive closure $\Cl_T(S)$ \& $O(1)$ latest-state consolidation & Group withhold gate ($W^{\uparrow}_T$) \& task-scoped write guard ($W^*_T$) \\
+ \bottomrule
+ \end{tabular}
 ```

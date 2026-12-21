@@ -47,8 +47,8 @@ When multi-session logs are distilled into higher-level views such as a Diary, c
 
 | Structural Component | Construction | Scope | Search & Traversal Role | Verification & Guard Role |
 |---|---|---|---|---|
-| Raw session log ($\mathcal{M}_0$) | Mechanical (\$0 LLM) | Per-turn span | Lexical FTS5 search & turn-atomic `ReadReceipt` paging | Read-time SHA-256 & span visibility check ($\mathsf{Visible}_T$) |
-| Execution hyperedge $h_m$ & checkpoint ($\mathcal{E}$) | Mechanical (\$0 LLM) | Intra-session (across compactions) | Backward trace $\mathsf{Out}(m){\to}\mathsf{Vis}(m)$ & `last_message_ref`; isolates parallel siblings | Separates compressed prompt summary from true causal ancestry |
+| Raw session log ($\mathcal{M}_0$) | Mechanical (`$0` LLM) | Per-turn span | Lexical FTS5 search & turn-atomic `ReadReceipt` paging | Read-time SHA-256 & span visibility check ($\mathsf{Visible}_T$) |
+| Execution hyperedge $h_m$ & checkpoint ($\mathcal{E}$) | Mechanical (`$0` LLM) | Intra-session (across compactions) | Backward trace $\mathsf{Out}(m){\to}\mathsf{Vis}(m)$ & `last_message_ref`; isolates parallel siblings | Separates compressed prompt summary from true causal ancestry |
 | Hierarchical index & latest-state pins ($\mathcal{D}$) | Deterministic or per-batch `draft` | Cross-session (`L2`/`L1`) | Initial overview ($\le$96 kB inline `L1`, folded above 96 kB) + branch entry points | Ancestor visibility check; summaries never replace raw text |
 | Mandatory dependency edges ($L_{\mathsf{req}}, L_{\mathsf{corr}}, L_{\mathsf{supp}}$) | Declared or structured `slot-edges` | Cross-session (bidirectional) | Transitive closure $\mathrm{Cl}_T(S)$ & $O(1)$ latest-state consolidation | Group disclosure gate & task-scoped write guard (§3.3) |
 
