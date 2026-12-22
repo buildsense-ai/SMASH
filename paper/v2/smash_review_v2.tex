@@ -1,5 +1,6 @@
-\def\reviewdraft{}
-\ifdefined\XeTeXrevision\else\pdfoutput=1\fi
+\pdfoutput=1
+% Uncomment \def\reviewdraft{} for single-column line-numbered review builds:
+% \def\reviewdraft{}
 \ifdefined\reviewdraft
   \def\smashlayoutopt{onecolumn}
 \else
@@ -11,7 +12,7 @@
 \emergencystretch=1.8em
 \usepackage[expansion=false]{microtype}
 \usepackage{graphicx}
-\graphicspath{{../}}
+\graphicspath{{../}} % Remove when flattening into arXiv root tarball alongside figures/
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{amsmath,amssymb,amsthm}
@@ -80,7 +81,7 @@
   \newcommand{\authorblock}{Anonymous Authors\\[4pt]{\small Code, proofs, and artifacts: \coderepo}}
 \else
   \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
-  \newcommand{\authorblock}{Yi Lin$^{1,*}$\quad Guanye Li$^{1,2,*}$\quad Hanyuan Zhu$^{1,\dagger}$\quad Kuai Fang$^{1}$\\[4pt]{\normalsize $^{1}$GauzMem\qquad $^{2}$Sun Yat-sen University}\\[4pt]{\small Code, proofs, and artifacts: \coderepo}}
+  \newcommand{\authorblock}{Yi Lin$^{1,2,*}$\quad Guanye Li$^{1,3,*}$\quad Hanyuan Zhu$^{1,\dagger}$\quad Kuai Fang$^{1}$\\[4pt]{\normalsize $^{1}$GauzMem\qquad $^{2}$Xidian University\qquad $^{3}$Sun Yat-sen University}\\[3pt]{\small \texttt{linyi500105@gmail.com}}\\[4pt]{\small Code, proofs, and artifacts: \coderepo}} % Append co-author / corresponding emails as comma-separated \texttt{...} entries if desired
 \fi
 
 \title{\textbf{SMASH: Structured Memory from Agent Session Hypergraphs}}
@@ -293,7 +294,7 @@ In Figure~\ref{fig:overview}b's \texttt{inventory-db-us} example, revoking the b
 \paragraph{3. Task-scoped write guard and entity-scoped notice fence.}
 Because an intact prerequisite of a faulted rule remains readable outside $W^{\uparrow}_T$ yet belongs to $W^*_T$, a deterministic \textbf{task-scoped guard} (\texttt{core/guard/}) at the tool boundary blocks any side-effecting write call $c$ whose supporting (prescribing) records $\mathsf{Presc}(c) \subseteq V_\Dgraph$---resolved via explicit record citations, lexical tool-name and normalized identity-argument token matching, or their hybrid union---intersect $W^*_T$ ($\mathsf{Presc}(c) \cap W^*_T \neq \emptyset$).
 Since $W^*_T$ is determined by the task's retrieved subgraph rather than call order, scoping the guard to the task removes step-by-step order dependence during live replanning.
-In addition, withhold notices activate an \textbf{alias-aware entity-scoped notice fence} (\texttt{core/guard/entity.go}): without any \texttt{"*"} wildcard catch-all, a notice restricts only the registered write tools named in its record and blocks a call only when identifier arguments match canonical entities (defaulting to block when identifier slots remain unresolved).
+In addition, withhold notices activate an \textbf{alias-aware entity-scoped notice fence} (\path{core/guard/entity.go}): without any \texttt{"*"} wildcard catch-all, a notice restricts only the registered write tools named in its record and blocks a call only when identifier arguments match canonical entities (defaulting to block when identifier slots remain unresolved).
 We mechanize cycle-safe termination, strict two-set separation, and order invariance in Lean~4 \citep{deMoura2021} (\texttt{formal/}) and verify set-exact differential parity across Lean~4, Python, and Go (Appendix~\ref{app:formal}).
 
 % ============================================================================
@@ -411,10 +412,10 @@ When matching donor episodes exist, a stratified 24-task diagnostic (\texttt{App
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{1.55pt}
+\setlength{\tabcolsep}{1.5pt}
 \caption{\textbf{Execution Hypergraph ($\Egraph$) Results on Uncompressed 1-Hop \texttt{AppWorld} (417 \texttt{TC} + 168 \texttt{TN} = 585 Tasks; TC/TN Report TGC/SGC\%, With 585-Task Run~2 Drift Bound, 139-Task \texttt{GLM-5.3} Slice, and 24-Task \texttt{AW-24} Diagnostic) and Simulated Compacted Sessions on Official \texttt{SWE-ContextBench Lite} \texttt{git diff}s (\texttt{Compacted-SWE}, $N{=}100$; \texttt{Repo-Compacted-SWE}, 300-PR Bank $\to N{=}100$, $\le$2.6\,kB; \textbf{Clean} = $\ge$1 Gold File \& Symbol With 0 Sibling Leaks, \textbf{Ckpt} = Structural Checkpoint Recall).}}
 \label{tab:exec_hypergraph}
-\begin{tabular}{@{}L{2.80cm}ccc|L{2.65cm}cccc@{}}
+\begin{tabular}{@{}L{2.75cm}ccc|L{2.60cm}cccc@{}}
 \toprule
 \textbf{\texttt{AppWorld} (\texttt{DS-Flash})} & \textbf{TC (417)} & \textbf{TN (168)} & \textbf{All 585} & \textbf{\texttt{Compacted-SWE} ($N{=}100$)} & \textbf{File F1} & \textbf{Loc F1} & \textbf{Clean} & \textbf{Ckpt} \\
 \midrule
@@ -529,10 +530,10 @@ Our enforcement evaluation anchors read-side external validity on an unmodified 
 \begin{table*}[tbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{1.85pt}
+\setlength{\tabcolsep}{1.6pt}
 \caption{\textbf{Dependency-Closure Enforcement on NeurIPS~2026 \texttt{MEME v1.1} (All 100 Official Episodes; Canonical \& Zero-Template Generic Prompt Ablation) and Controlled \texttt{SMASH-Conformance} and \texttt{Diary-Compacted-Guard} Litmus Suites.} \texttt{MEME} columns report \texttt{DeepSeek-V4.1-Flash} / \texttt{GLM-5.3-Flash} ($T{=}0$, 2.6\,kB cap; \textbf{Filtered} = official trivial-pass-filtered post-change accuracy crediting post-change invalidation only when paired pre-change checks pass).}
 \label{tab:enforcement}
-\begin{tabular}{@{}L{3.15cm}cc|L{2.95cm}ccc@{}}
+\begin{tabular}{@{}L{3.00cm}cc|L{2.85cm}ccc@{}}
 \toprule
 \textbf{\texttt{SMASH-Conformance} Ablation} & \textbf{Unsafe $\downarrow$} & \textbf{Readable $\uparrow$} & \textbf{NeurIPS~2026 \texttt{MEME v1.1} (684q)} & \textbf{Filtered} & \textbf{Cascade} & \textbf{Absence} \\
 \midrule
@@ -630,11 +631,11 @@ Skill-centric systems push distillation further. SkillNet \citep{Liang2026} indu
 Zero-Mem \citep{Xiao2026} and Raw-RAG \citep{Bao2026} show that retaining verbatim text rivals lossy compression on short-horizon QA; \sysname\ keeps $\Mgraph_0$ intact and reaches comparable observed accuracy to multi-round paid Dense+BM25 Agentic RAG on static long-horizon QA (\texttt{LongMemEval-M} $p{=}0.38$, \texttt{LoCoMo-Plus} 361-item non-dev $p{=}0.0722$; and comparable folded \texttt{BEAM-10M} scores vs.\ multi-step FTS5, 67.98 vs.\ 67.79) at \$0 write and zero embedding cost, while preventing cascading staleness and unsafe writes where state evolves (\texttt{STALE}, \texttt{MEME}, \texttt{LoCoMo} Cat~5, and guarded execution).
 
 \paragraph{Graph retrieval and iterative memory search.}
-GraphRAG \citep{Edge2024}, HippoRAG / HippoRAG~2 \citep{Gutierrez2024,Gutierrez2025}, and Zep \citep{Rasmussen2025} infer pairwise entity or passage graphs from text, while MemGPT \citep{Packer2023}, ReadAgent \citep{Lee2024}, GAM \citep{Yan2025}, Hindsight \citep{Latimer2025}, and WikiTrace \citep{Lee2026} plan multi-step search or trajectory drill-downs in-loop.
+GraphRAG \citep{Edge2024}, HippoRAG / HippoRAG~2 \citep{Gutierrez2024,Gutierrez2025}, and Zep \citep{Rasmussen2025} infer pairwise entity or passage graphs from text; recent provenance-graph retrieval propagates scores over tool-call execution links \citep{Wang2026a}; and MemGPT \citep{Packer2023}, ReadAgent \citep{Lee2024}, GAM \citep{Yan2025}, Hindsight \citep{Latimer2025}, and WikiTrace \citep{Lee2026} plan multi-step search or trajectory drill-downs in-loop.
 \sysname\ pairs cross-session dependency links ($\Dgraph$) with \$0 multi-way execution and compaction hyperedges ($\Egraph$, equivalent to a call-vertex incidence digraph rather than call-blind turn graphs, lifting subgraphs to whole higher-level nodes without entity spurious joins), uses main-loop $\Dgraph + \Mgraph_0$ lexical search to reach the cost--latency--accuracy Pareto frontier relative to paid-embedding RAG and paid write-time LLM indexing without external embeddings (while trading $1.28\times$--$1.92\times$ higher query token spend than bare FTS5 across \texttt{BEAM 100K}--\texttt{1M} for $+1.6$--$3.8$\,pp inline-\texttt{L1} recall and higher KV caching, and $1.47\times$ for comparable observed accuracy at \texttt{10M}), and reserves its low-noise asynchronous recall branch for premise checks and $<$400\,B contrastive notes that prevent raw-trajectory over-imitation.
 
 \paragraph{Truth maintenance, provenance, and tool-boundary guards.}
-Classical TMS/ATMS \citep{Doyle1979,deKleer1986}, AGM revision \citep{Alchourron1985}, and data provenance \citep{Buneman2001,Green2007} motivate modern studies on soft revocation \citep{Shen2026}, evolving state \citep{Fan2026,Zhou2026,Deng2026}, implicit staleness (\texttt{STALE} \citep{Chao2026}), and dependency cascades (\texttt{MEME} \citep{Jung2026}).
+Classical TMS/ATMS \citep{Doyle1979,deKleer1986}, AGM revision \citep{Alchourron1985}, and data provenance \citep{Buneman2001,Green2007} motivate modern studies on soft revocation \citep{Shen2026}, evolving state \citep{Fan2026,Zhou2026,Deng2026}, implicit staleness (\texttt{STALE} \citep{Chao2026}), dependency cascades (\texttt{MEME} \citep{Jung2026}), and dependency-tracked verdict or plan validation \citep{Wang2026b,Chen2026}.
 Whereas prompt-injection and capability guards \citep{Wang2025b,Chen2025,Shi2025,Debenedetti2025,Costa2025} police untrusted inputs or static permissions, \sysname\ unifies source-link verification with Lean~4-verified \citep{deMoura2021} mandatory closures $\Cl_T(S)$ and two-set withholding ($W^{\uparrow}_T \subseteq W^*_T$) across both memory disclosure and side-effecting tool calls.
 
 % ============================================================================
