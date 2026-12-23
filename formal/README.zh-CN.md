@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-基于 **Lean 4（`v4.36.0`）** 对 **SMASH** 会话超图回溯、必披露依赖闭包、快照溯源核验、双集合扣留门控（$W^{\uparrow}_T \subseteq W^*_T$）、任务级工具边界写守卫及四项结构优化的零外部依赖机械化证明（对应 [`paper/smash_zh.tex`](../paper/smash_zh.tex) 第 2–3 节、附录 A 表 8 与 [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。
+基于 **Lean 4（`v4.36.0`）** 对 **SMASH** 会话超图回溯、必披露依赖闭包、快照溯源核验、双集合扣留门控（$W^{\uparrow}_T \subseteq W^*_T$）、任务级工具边界写守卫及四项结构优化的零外部依赖机械化证明（对应 [`paper/smash.tex`](../paper/smash.tex) 第 2–3 节、附录 A 表 8 与 [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)）。
 
 全部 6 个模块共 **38 条机器检验定理**仅依赖 Lean 4 标准库（无需 `mathlib`，**`0` `sorry`**，**`0` 自定义 `axiom`**）：其中 **31 条为全称量化的一般性定律**，**7 条为固定实例上的构造性见证**（`searchPostLimit_can_false_empty`、`rowLevel_leaks_while_closureAware_blocks`、`withheldUp_strict_subset_withheldUnion`、`rowLevelCount_leaks_faulted_closure_siblings`、`dependency_guard_order_dependent`、`polarized_eliminates_bridge_contagion`、`entryManifest_eliminates_same_day_false_drop`）。
 

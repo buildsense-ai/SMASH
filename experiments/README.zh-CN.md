@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-支撑论文 **SMASH: Structured Memory from Agent Session Hypergraphs**（[英文 PDF](../paper/smash.pdf) · [中文 PDF](../paper/smash_zh.pdf)）的全部自包含实验套件，围绕**锚定原始日志的会话超图** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$ 的四大操作组织。
+支撑论文 **SMASH: Structured Memory from Agent Session Hypergraphs**（[论文 PDF](../paper/smash.pdf) · [单栏带行号](../paper/smash_review.pdf)）的全部自包含实验套件，围绕**锚定原始日志的会话超图** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$ 的四大操作组织。
 
 归档一致性评测（`SMASH-Conformance`）的原始调用与证据保存在 [`../artifacts/`](../artifacts/README.zh-CN.md)，由 [`../reproduce/`](../reproduce/README.zh-CN.md) 确定性重放；Lean 4 机械化证明及 Lean/Python/Go 三方差分对拍位于 [`../formal/`](../formal/README.zh-CN.md)。在线运行产生的临时账本与原始缓存写入 `runs/<experiment>/`（已 gitignore），而每个实验目录均在版本库中提交了最终汇总 JSON、脱敏逐题评分 `reports/per_item_grades.json`、冻结划分清单与复现脚本。
 
@@ -54,7 +54,7 @@
 
 ## 自动化离线校验（`$0` API 成本）
 
-- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) —— 核验论文主稿全部 **75/75** 项表格指标、p 值、配对 95% 置信区间（含 `LoCoMo` 精确 10 会话聚类 CI）、Lean 4 定理、第 6 节事后边界对策、`MEME` $2{\times}2$ 呈现对照、域外 `slot-edges+qual`、四阶段 `Diary-Compacted-Guard` 4-图消融、`Repo-Compacted-SWE`、野生轨迹审计、端到端成本—准确率账本及中英文对称性。
+- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) —— 核验论文主稿全部 **72/72** 项表格指标、p 值、配对 95% 置信区间（含 `LoCoMo` 精确 10 会话聚类 CI）、Lean 4 定理、第 6 节事后边界对策、`MEME` $2{\times}2$ 呈现对照、域外 `slot-edges+qual`、四阶段 `Diary-Compacted-Guard` 4-图消融、`Repo-Compacted-SWE`、野生轨迹审计及端到端成本—准确率账本。
 - [`../paper/reproducibility/verify_per_item_recompute.py`](../paper/reproducibility/verify_per_item_recompute.py) —— 从全部 **20/20** 组实验的脱敏 `reports/per_item_grades.json` 离线逐题重算所有核心指标（**99/99** 项检查）。
 - [`../paper/reproducibility/audit_real_trace_hypergraph.py`](../paper/reproducibility/audit_real_trace_hypergraph.py) —— `$0` 野生轨迹超图拓扑审计（130 条 SWE 轨迹 **90.9%** 跨文件写前读、**0.0%** 参数传递、**6.37×** 扇出；1,469 份会话 **3.43** 调用/并行超边；60 PR 对 **26.7%** 零共享代码文件；[`real_trace_hypergraph_audit.json`](../paper/reproducibility/real_trace_hypergraph_audit.json)）。
 - [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py) —— 核验归档一致性套件（`SMASH-Conformance`）与边生成实验的全部 **60/60** 项数字。

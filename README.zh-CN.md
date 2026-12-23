@@ -1,6 +1,6 @@
 # SMASH
 
-[English](README.md) · [Paper (EN PDF)](paper/smash.pdf) ([Review 1-col](paper/smash_review.pdf)) · [论文 (中文 PDF)](paper/smash_zh.pdf) ([单栏带行号](paper/smash_zh_review.pdf)) · [定理—代码映射审计](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
+[English](README.md) · [论文 (PDF)](paper/smash.pdf)（[单栏带行号](paper/smash_review.pdf)）· [定理—代码映射审计](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
 
 **Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）。
 
@@ -27,7 +27,7 @@ mise run formal   # 编译 38 条零 sorry Lean 4 定理 + 3,240/3,240 守卫对
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # 已安装 PostgreSQL 时可加 PGSTORE_REQUIRE_PG=1
 
-# 2. 核验论文全部 75/75 项主稿指标、20/20 实验目录逐题离线重算（99/99）、闭环不变量（124/124）与归档一致性数字（60/60）
+# 2. 核验论文全部 72/72 项主稿指标、20/20 实验目录逐题离线重算（99/99）、闭环不变量（124/124）与归档一致性数字（60/60）
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -48,7 +48,7 @@ python3 -I formal/verify_closure_parity.py
 
 | 目标 | 推荐入口 |
 |---|---|
-| 阅读完整中英文论文与形式化审计 | [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（[单栏带行号](paper/smash_zh_review.pdf)，中文）· [`paper/smash.pdf`](paper/smash.pdf)（[单栏带行号](paper/smash_review.pdf)，英文）· [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| 阅读完整论文与形式化审计 | [`paper/smash.pdf`](paper/smash.pdf)（[单栏带行号](paper/smash_review.pdf)）· [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
 | 接入或查看 Go 依赖闭包与写守卫内核 | [`core/`](core/README.zh-CN.md)（`applicability/2`、`ReadReceipt`、任务级 `pledge-guard` 与实体作用域围栏；`0` 第三方依赖） |
 | 运行 PostgreSQL 会话超图参考存储 | [`pgstore/`](pgstore/README.zh-CN.md)（`Backtrace`、`BacktraceFromEntry`、`ReadClosure`、`ReadClosureFrontier`、`CountClosureAware`、`SearchFTS`、`SearchProjectionsFTS`） |
 | 核查 38 条零 `sorry` Lean 4 形式化证明 | [`formal/`](formal/README.zh-CN.md)（`SmashFormal/*.lean` + `3,240/3,240` 守卫对拍与 `520/520` Lean/Python/Go 三方对拍） |
@@ -68,7 +68,7 @@ python3 -I formal/verify_closure_parity.py
 
 ## 核心实证结果
 
-下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`75/75`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `20/20` 套实验共 `99/99` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
+下表所有指标均由 [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py)（`72/72`）与 [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py)（覆盖 `20/20` 套实验共 `99/99` 项检查）对照已提交逐题 JSON 报告自动核验。完整协议与成本账本见 [`paper/smash.pdf`](paper/smash.pdf)（第 4–6 节）与 [`experiments/README.zh-CN.md`](experiments/README.zh-CN.md)。
 
 | 操作与层级 | 评测基准与划分 | 核心实证发现 | 核验性质 |
 |---|---|---|---|
@@ -79,7 +79,7 @@ python3 -I formal/verify_closure_parity.py
 
 ## 适用边界与架构对策
 
-SMASH 的保证受以下四项明确边界约束，每项均配有经实证核验的架构对策（详见 [`paper/smash_zh.pdf`](paper/smash_zh.pdf) 第 6 节）：
+SMASH 的保证受以下四项明确边界约束，每项均配有经实证核验的架构对策（详见 [`paper/smash.pdf`](paper/smash.pdf) 第 6 节）：
 
 1. **会话内 $\mathcal{E}$ 范围与单窗口历史：** $\mathcal{E}$ 超边连接同一会话内（含跨压缩）的执行记录；主动 $\mathcal{E}$ 超边回溯配合 `< 400 B` 对比分支提示可将 `AppWorld-24` 多 API 陷阱修复率从 `2/12` 提升至 **10/12**（*p* = 0.0215）；当完整多轮轨迹（`<= 75K–125K` tokens）未触发窗口截断时，采用溢出触发的 $\mathcal{M}_0$ 原文直通可将 `CL-Bench` 6 环境宏平均归一化奖励从 `0.3593`（`ICL` `0.3355`）提升至 **0.3775**（[`cl_bench_remedy_summary.json`](experiments/cl-bench/reports/cl_bench_remedy_summary.json)）。
 2. **会话簇统计功效、千万 token 算术聚合与非平稳博弈：** `BEAM 100K–1M` 合并聚类置信区间贴近零界源于 `500K` 档仅 *K* = 4 段会话（全集 `16/24` 簇为正，`1M` 单档聚类 95% CI `[+1.05, +7.22] pp`）。在 `BEAM-10M` 下，`$0` $\mathcal{D}_{\text{det}}$ 与多步 FTS5 留出集点估计相近（`heldout-160` `67.98 vs 67.79`，聚类 95% CI `[-4.28, +4.24] pp`，KV 缓存 `+24.7 pp`）；引入带 `AggregateReceipt` 的 `$0` SQLite 逆序全量扫描（`latest_first`）可将 `full-200` 的 `KU` 从 `82.50%` 提升至 **88.75%**，而无 $\mathcal{D}$ 子计划/`corrects` 过滤的扁平词法扫描在 `MSR` 上会跨同名词旧草稿重复累加（`28.12% → 24.17%`），表明同名草稿需先按类型化子计划与槽位分组，再执行排除 $W^{\uparrow}_T$（保留完好共享前提可统计性）的 `CountClosureAware` 计数（[`beam_10m_sql_remedy_summary.json`](experiments/beam-10m/reports/beam_10m_sql_remedy_summary.json)）。在 120 手 `exploitable_poker` 上，`W = 8` 滑动近期衰减窗口可将切换适应期后的跨对手旧规则污染率从 `33.54%` 压降至 **0.73%**。
@@ -90,7 +90,7 @@ SMASH 的保证受以下四项明确边界约束，每项均配有经实证核�
 
 | 目录 | 职责说明 | 文档入口 |
 |---|---|---|
-| [`paper/`](paper/README.zh-CN.md) | 中文（[`smash_zh.pdf`](paper/smash_zh.pdf)）与英文（[`smash.pdf`](paper/smash.pdf)）论文、矢量图表与 `$0` 自动核验脚本 | [`paper/README.zh-CN.md`](paper/README.zh-CN.md) · [`THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| [`paper/`](paper/README.zh-CN.md) | 论文主稿（[`smash.pdf`](paper/smash.pdf)、[`smash_review.pdf`](paper/smash_review.pdf)）、矢量图表与 `$0` 自动核验脚本 | [`paper/README.zh-CN.md`](paper/README.zh-CN.md) · [`THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
 | [`core/`](core/README.zh-CN.md) | 零第三方依赖 Go 核心库：`applicability/2` 闭包编码器、轮次原子化 `ReadReceipt`、`ClosureReceipt` 与 `pledge-guard`（$W^*_T$ + 实体作用域提示围栏） | [`core/README.zh-CN.md`](core/README.zh-CN.md) |
 | [`pgstore/`](pgstore/README.zh-CN.md) | 独立 PostgreSQL 会话超图参考存储（PG ≥ 14，基准实测于 16.15），实现 $\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0$ 跨层 `Backtrace` / `BacktraceFromEntry`、`ReadClosure`、`ReadClosureFrontier`、`CountClosureAware`、`SearchFTS` 与 `SearchProjectionsFTS` | [`pgstore/README.zh-CN.md`](pgstore/README.zh-CN.md) |
 | [`formal/`](formal/README.zh-CN.md) | 6 模块共 38 条零 `sorry` Lean 4（`v4.36.0`）机械化定理 + `3,240/3,240` 守卫与 `520/520` Lean/Python/Go 三方闭包对拍工具 | [`formal/README.zh-CN.md`](formal/README.zh-CN.md) |

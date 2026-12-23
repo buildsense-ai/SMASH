@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Zero-API deterministic mechanism verification for the complete SMASH
-closed-loop architecture (paper/smash.tex & paper/smash_zh.tex, Sections 2, 3, 6).
+closed-loop architecture (paper/smash.tex, Sections 2, 3, 6).
 
 Verifies four deterministic mechanism contracts at $0 LLM cost without mutating
 the frozen Go package tree in core/knowledge/ (pinned by PROVENANCE.json):

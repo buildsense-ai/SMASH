@@ -30,7 +30,7 @@
    that p1-live-eval/pareto-audit/analysis_pareto_audit.json recorded for its inputs. Each of the
    three rows (Flat RAG from its own run, Diary-Only and Dual from the frozen run locomo-full-02) is
    re-derived from its 1,986 per-question grades: overall, per-category and F1 >= 0.5 scores and
-   status counts. The paper's tab:locomo (EN and ZH sources) equals the analysis to the paper's 3
+   status counts. The paper's tab:locomo (paper/smash.tex) equals the analysis to the paper's 3
    decimals for all three rows and every category, the Pareto audit's rows agree with it, and the
    81.1% evidence delivery and the 8 kB cap hold. Questions without an answer score 0 and stay in
    the denominator; their counts are reported, since the paper does not state them.
@@ -289,10 +289,10 @@ def check_locomo() -> dict:
                 d[k] != a[k] for k in ('meanF1', 'accuracyAtF1>=0.5')) or any(
                 d[f'cat{c}'] != {'n': a[f'cat{c}']['n'], 'meanF1': a[f'cat{c}']['meanF1']} for c in range(1, 6)):
             fails.append(f'{arm}: grades in {LOCOMO_FULL02} give {d}, analysis {a}')
-    # re-derive every archived LoCoMo arm from its 1,986 per-question grades and verify SMASH manuscript sources exist
-    texs = [ROOT / 'paper' / f'smash{s}.tex' for s in ('', '_zh')]
-    if any(not p.exists() or r'maharana2024locomo' not in p.read_text() for p in texs):
-        fails.append('smash.tex / smash_zh.tex missing LoCoMo reference')
+    # re-derive every archived LoCoMo arm from its 1,986 per-question grades and verify SMASH manuscript source exists
+    tex = ROOT / 'paper' / 'smash.tex'
+    if not tex.exists() or r'Maharana2024' not in tex.read_text(encoding='utf-8'):
+        fails.append('smash.tex missing LoCoMo reference')
     per_arm = {}
     for arm in LOCOMO_ROWS:
         a, r = scores[arm], rows.get(arm, {})

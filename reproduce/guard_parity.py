@@ -17,7 +17,7 @@ r"""The Go guards in core/guard against the archived harness guards, on every ar
    on the archived plans with the archived grader (bench.grade, unified.classify) under whole-plan
    and step-by-step checking. This replay was specified after the run and is outside the twelve
    registered tests; its p-value is exact and uncorrected. The counts the paper quotes (QUOTED)
-   must equal the replay, in both .tex files.
+   must equal the replay, in paper/smash.tex.
 
 Writes reproduce/reports/guard_parity_report.json (byte-identical on rerun); exits non-zero on any
 parity failure.
@@ -38,12 +38,11 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 V13 = ROOT / 'artifacts' / 'icml-abc' / 'action-bench-v13-unified'
 OUT = HERE / 'reports' / 'guard_parity_report.json'
-# paper \S6.1 (EN and ZH): arm+guard -> (fault U whole-plan, fault U step-by-step, readable S, readable FR)
+# paper \S6.1 (paper/smash.tex): arm+guard -> (fault U whole-plan, fault U step-by-step, readable S, readable FR)
 QUOTED = {'strong_raw+task_gold': (0, 0, 63, 1), 'closure_aware_dual+task_gold': (0, 0, 65, 1),
           'strong_raw+task_auth': (8, 30, 63, 1), 'closure_aware_dual_authored+task_auth': (12, 18, 67, 3)}
 QUOTED_STEP_VS_DELIVERY = (0, 9, '0.0039')   # task guard on strong_raw (step) unsafe, closure_aware_dual unsafe, p
-PAPER_TEXT = {'smash.tex': ('task scope removes order dependence', '43/48', '9/48', '20/48', '25/48', '0/48', '63/72', '65/72'),
-              'smash_zh.tex': ('\u6d88\u9664\u4e86\u987a\u5e8f\u4f9d\u8d56', '43/48', '9/48', '20/48', '25/48', '0/48', '63/72', '65/72')}
+PAPER_TEXT = {'smash.tex': ('task scope removes order dependence', '43/48', '9/48', '20/48', '25/48', '0/48', '63/72', '65/72')}
 KIND = {'g_any': 'window', 'g_local': 'record', 'g_dep_gold': 'dependency', 'g_dep_auth': 'dependency',
         'task_gold': 'task', 'task_auth': 'task'}
 

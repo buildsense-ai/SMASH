@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate publication-grade vector figures for SMASH (paper/smash.tex & paper/smash_zh.tex).
+Generate publication-grade vector figures for SMASH (paper/smash.tex).
 
 Architecture (informed by PaperDraw visual & print-quality standards):
   - Figures 1 & 2 (schematic/architecture): HTML/CSS/SVG rendered to exact 486 pt vector PDF
@@ -9,7 +9,7 @@ Architecture (informed by PaperDraw visual & print-quality standards):
     (saved WITHOUT bbox_inches='tight' for 1.00x LaTeX scaling), using the exact same bundled
     Roboto Serif (panel titles/letters) + Lexend (axes/labels/annotations) + STIX math typography,
     unified multi-depth mineral palette, and strict >= 7.0 pt readable text floor.
-  - All numbers match committed JSON artifacts and paper/smash.tex & paper/smash_zh.tex verbatim.
+  - All numbers match committed JSON artifacts and paper/smash.tex verbatim.
 
 Outputs (in paper/figures/):
   - fig1_overview.pdf / .png          (from fig1_overview.html)

@@ -50,9 +50,8 @@ run = [
 ]
 
 [tasks.pdf]
-description = "Compile English/Chinese two-column manuscripts and single-column line-numbered review drafts cleanly"
+description = "Compile English two-column manuscript and single-column line-numbered review draft cleanly"
 run = [
   'export PATH="$PATH:/Library/TeX/texbin" && cd paper && for f in smash smash_review; do pdflatex -interaction=nonstopmode $f && bibtex $f && pdflatex -interaction=nonstopmode $f && pdflatex -interaction=nonstopmode $f; done',
-  'export PATH="$PATH:/Library/TeX/texbin" && cd paper && for f in smash_zh smash_zh_review; do xelatex -interaction=nonstopmode $f && bibtex $f && xelatex -interaction=nonstopmode $f && xelatex -interaction=nonstopmode $f; done',
   "rm -f paper/*.aux paper/*.bbl paper/*.blg paper/*.log paper/*.out",
 ]

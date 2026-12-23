@@ -1,6 +1,6 @@
 # SMASH
 
-[中文](README.zh-CN.md) · [Paper (EN PDF)](paper/smash.pdf) ([Review 1-col](paper/smash_review.pdf)) · [论文 (中文 PDF)](paper/smash_zh.pdf) ([单栏带行号](paper/smash_zh_review.pdf)) · [Theorem-to-Code Audit](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
+[中文](README.zh-CN.md) · [Paper (PDF)](paper/smash.pdf) ([Review 1-col](paper/smash_review.pdf)) · [Theorem-to-Code Audit](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
 
 **Structured Memory from Agent Session Hypergraphs**.
 
@@ -27,7 +27,7 @@ mise run formal   # builds 38 zero-sorry Lean 4 theorems + 3,240/3,240 guard & 5
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # set PGSTORE_REQUIRE_PG=1 when PostgreSQL is installed
 
-# 2. Verify all 75/75 manuscript checks, 20/20 per-item recomputations (99/99), lifecycle invariants (124/124), & archived conformance numbers (60/60)
+# 2. Verify all 72/72 manuscript checks, 20/20 per-item recomputations (99/99), lifecycle invariants (124/124), & archived conformance numbers (60/60)
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -48,7 +48,7 @@ For full live benchmark re-runs with your own model keys, see [`experiments/READ
 
 | Goal | Entry Point |
 |---|---|
-| Read the full manuscript and formal audit | [`paper/smash.pdf`](paper/smash.pdf) ([1-col review](paper/smash_review.pdf), EN) · [`paper/smash_zh.pdf`](paper/smash_zh.pdf) ([1-col review](paper/smash_zh_review.pdf), ZH) · [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| Read the full manuscript and formal audit | [`paper/smash.pdf`](paper/smash.pdf) ([1-col review](paper/smash_review.pdf)) · [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
 | Embed or inspect the Go closure & guard kernel | [`core/`](core/README.md) (`applicability/2`, `ReadReceipt`, task-scoped `pledge-guard` & entity-scoped notice fence; `0` third-party deps) |
 | Run the PostgreSQL session-hypergraph store | [`pgstore/`](pgstore/README.md) (`Backtrace`, `BacktraceFromEntry`, `ReadClosure`, `ReadClosureFrontier`, `CountClosureAware`, `SearchFTS`, `SearchProjectionsFTS`) |
 | Check the 38 zero-`sorry` Lean 4 proofs | [`formal/`](formal/README.md) (`SmashFormal/*.lean` + `3,240/3,240` guard & `520/520` 3-way Lean/Python/Go parity) |
@@ -68,7 +68,7 @@ For full live benchmark re-runs with your own model keys, see [`experiments/READ
 
 ## Headline Results
 
-Every figure below is checked automatically against committed per-item JSON artifacts by [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (`75/75`) and [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py) (`99/99` across `20/20` suites). Full protocols and cost ledgers appear in [`paper/smash.pdf`](paper/smash.pdf) (§§4–6) and [`experiments/README.md`](experiments/README.md).
+Every figure below is checked automatically against committed per-item JSON artifacts by [`paper/reproducibility/verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (`72/72`) and [`paper/reproducibility/verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py) (`99/99` across `20/20` suites). Full protocols and cost ledgers appear in [`paper/smash.pdf`](paper/smash.pdf) (§§4–6) and [`experiments/README.md`](experiments/README.md).
 
 | Operation & Layer | Benchmarks & Splits | Key Empirical Findings | Verification |
 |---|---|---|---|
@@ -90,7 +90,7 @@ SMASH's guarantees are subject to four explicit scope boundaries, each paired wi
 
 | Directory | Role | Documentation |
 |---|---|---|
-| [`paper/`](paper/README.md) | English ([`smash.pdf`](paper/smash.pdf)) & Chinese ([`smash_zh.pdf`](paper/smash_zh.pdf)) manuscripts, vector figures, and `$0` reproducibility verifiers | [`paper/README.md`](paper/README.md) · [`THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
+| [`paper/`](paper/README.md) | Manuscript ([`smash.pdf`](paper/smash.pdf), [`smash_review.pdf`](paper/smash_review.pdf)), vector figures, and `$0` reproducibility verifiers | [`paper/README.md`](paper/README.md) · [`THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
 | [`core/`](core/README.md) | Zero-dependency Go library: `applicability/2` closure encoder, turn-atomic `ReadReceipt`, `ClosureReceipt`, and `pledge-guard` ($W^*_T$ + entity-scoped notice fence) | [`core/README.md`](core/README.md) |
 | [`pgstore/`](pgstore/README.md) | Standalone PostgreSQL reference store (PG ≥ 14; benchmarked on 16.15) implementing $\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0$ `Backtrace` / `BacktraceFromEntry`, `ReadClosure`, `ReadClosureFrontier`, `CountClosureAware`, `SearchFTS`, and `SearchProjectionsFTS` | [`pgstore/README.md`](pgstore/README.md) |
 | [`formal/`](formal/README.md) | 38 zero-`sorry` Lean 4 (`v4.36.0`) theorems across 6 modules + `3,240/3,240` guard and `520/520` three-way Lean/Python/Go parity harnesses | [`formal/README.md`](formal/README.md) |

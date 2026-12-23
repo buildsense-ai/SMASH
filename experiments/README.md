@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-Self-contained experimental suites behind **SMASH: Structured Memory from Agent Session Hypergraphs** ([EN PDF](../paper/smash.pdf) · [ZH PDF](../paper/smash_zh.pdf)), organized around the four operations of the **raw-log-anchored session hypergraph** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$.
+Self-contained experimental suites behind **SMASH: Structured Memory from Agent Session Hypergraphs** ([PDF](../paper/smash.pdf) · [1-col review](../paper/smash_review.pdf)), organized around the four operations of the **raw-log-anchored session hypergraph** $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$.
 
 Archived conformance (`SMASH-Conformance`) evidence lives in [`../artifacts/`](../artifacts/README.md) and is replayed by [`../reproduce/`](../reproduce/README.md); mechanized Lean 4 proofs and three-way Lean/Python/Go parity checks live in [`../formal/`](../formal/README.md). Working data (ledgers, caches, raw episodes) writes to `runs/<experiment>/` (gitignored), while every suite folder commits its summary JSON reports, sanitized `reports/per_item_grades.json`, frozen split manifests, and reproduction scripts.
 
@@ -54,7 +54,7 @@ Archived conformance (`SMASH-Conformance`) evidence lives in [`../artifacts/`](.
 
 ## Automated Verification (`$0` API Cost)
 
-- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) — checks all **75/75** manuscript tables, p-values, paired 95% CIs (including exact 10-conv `LoCoMo` cluster CIs), Lean 4 invariants, §6 boundary-remedy ablations, `MEME` $2{\times}2$ control, OOD `slot-edges+qual`, 4-stage `Diary-Compacted-Guard` 4-graph ablation, `Repo-Compacted-SWE`, wild-trajectory audit, cost–accuracy ledgers, and EN/ZH symmetry.
+- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) — checks all **72/72** manuscript tables, p-values, paired 95% CIs (including exact 10-conv `LoCoMo` cluster CIs), Lean 4 invariants, §6 boundary-remedy ablations, `MEME` $2{\times}2$ control, OOD `slot-edges+qual`, 4-stage `Diary-Compacted-Guard` 4-graph ablation, `Repo-Compacted-SWE`, wild-trajectory audit, and cost–accuracy ledgers.
 - [`../paper/reproducibility/verify_per_item_recompute.py`](../paper/reproducibility/verify_per_item_recompute.py) — recomputes every headline metric offline from sanitized `reports/per_item_grades.json` across all **20/20** experiment suites (**99/99** checks).
 - [`../paper/reproducibility/audit_real_trace_hypergraph.py`](../paper/reproducibility/audit_real_trace_hypergraph.py) — `$0` wild-trajectory hypergraph topology audit (`130` SWE trajectories: `90.9%` cross-file pre-edit reads, `0.0%` arg links, `6.37×` fan-out; `1,469` sessions: `3.43` calls/parallel hyperedge; `60` PR pairs: `26.7%` zero-shared-file; [`real_trace_hypergraph_audit.json`](../paper/reproducibility/real_trace_hypergraph_audit.json)).
 - [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py) — checks **60/60** archived conformance (`SMASH-Conformance`) and edge-authoring numbers.
