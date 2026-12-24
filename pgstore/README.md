@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md)
 
-Standalone **PostgreSQL** reference store for **SMASH** (§§2.2, 3.2–3.3, 4.4–4.5, and [`../paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md); PostgreSQL ≥ 14, benchmarked on 16.15 in [`eval_report.json`](eval_report.json)), implementing append-only byte-anchored provenance ($\mathrm{Visible}_T$), session execution hypergraph backtracking ($\mathcal{E}$), all-or-nothing dependency closures ($\mathrm{Cl}_T(S)$), closure-aware cross-track & count gating ($W^{\uparrow}_T$), and zero-embedding full-text search (`SearchFTS`).
+Standalone **PostgreSQL** reference store for **SMASH** (§§2.2, 3.2–3.3, 4.4–4.5, and [`../paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md); PostgreSQL ≥ 14, benchmarked on 16.15 in [`eval_report.json`](eval_report.json)), implementing append-only byte-anchored provenance ($\mathrm{Visible}_T$), session execution hypergraph backtracking ($\mathcal{E}$), all-or-nothing dependency closures ($`\mathrm{Cl}_T(S)`$), closure-aware cross-track & count gating ($`W^{\uparrow}_T`$), and zero-embedding full-text search (`SearchFTS`).
 
 ## Run & Test
 
@@ -25,7 +25,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | SMASH Manuscript Contract | PostgreSQL / Go Implementation |
 |---|---|
 | **Append-only $\mathcal{M}_0$ & $\mathcal{D}$ store** (§2.2 Def. 1 & 3) | `schema.sql`: raw sources may drift or be withdrawn; projections pin exact byte spans by SHA-256; revisions, entries, links, and manifests reject `UPDATE`/`DELETE` via triggers. |
-| **Execution hypergraph $\mathcal{E}$ & `Backtrace` / `BacktraceFromEntry`** (§2.2 Def. 2, §3.2, Fig. 1a) | `hypergraph.go` (`PutArtifact` with optional `ProjectionID`, `AppendHyperedge`, `AppendCheckpoint`, `Backtrace`, `BacktraceFromEntry`) + `pm_hg_*` tables: multi-way hyperedges $\mathrm{Vis}(m) \to \mathrm{Out}(m)$, paired $F_{\mathcal{E}}$ edges, SHA-256 compaction checkpoints, sibling isolation, `Visible_T` verification of `M_0`-anchored artifacts, and end-to-end $\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0$ backtracking gated by $W^{\uparrow}_T$. |
+| **Execution hypergraph $\mathcal{E}$ & `Backtrace` / `BacktraceFromEntry`** (§2.2 Def. 2, §3.2, Fig. 1a) | `hypergraph.go` (`PutArtifact` with optional `ProjectionID`, `AppendHyperedge`, `AppendCheckpoint`, `Backtrace`, `BacktraceFromEntry`) + `pm_hg_*` tables: multi-way hyperedges $`\mathrm{Vis}(m) \to \mathrm{Out}(m)`$, paired $`F_{\mathcal{E}}`$ edges, SHA-256 compaction checkpoints, sibling isolation, `Visible_T` verification of `M_0`-anchored artifacts, and end-to-end $`\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0`$ backtracking gated by $`W^{\uparrow}_T`$. |
 | **Source-link verification $\mathrm{Visible}_T$** (§3.3) | `pm_projection_reason`, `pm_revision_reason` in `schema.sql`: re-hash every pinned byte window, verify parent-projection chains up to strict depth `< 16`, and fail closed on overflow or withdrawal. |
 | **All-or-nothing closure $\mathrm{Cl}_T(S)$** (§2.2 Def. 3, §3.3 Sys. Invariant 1) | `closure.go` `ReadClosure`: bounded deduplicating BFS inside one read-only `REPEATABLE READ` transaction over outgoing `requires` and incoming head `corrects`/`supplements`, followed by batched union reproof. Returns the complete closure or zero partial nodes. |
 | **Multi-seed partial withholding** (§3.3, App. A) | `closure.go` `ReadDelivery`: withholds each faulted seed's closure whole (returning only identifiers and closed reason codes) while delivering the closed union of healthy seeds. |

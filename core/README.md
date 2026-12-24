@@ -13,8 +13,8 @@ cd core
 go vet ./...
 go test ./...
 
-# Run the standalone tool-boundary guard CLI on a JSON evaluation payload
-go run ./cmd/pledge-guard --help
+# Evaluate a JSONL write-guard request on stdin
+echo '{"kind":"task","tools":{"restore_snapshot":"write"},"ident_args":["cluster"],"store":{"records":[{"id":"e1","text":"restore_snapshot db1","valid":false}]},"calls":[{"tool":"restore_snapshot","args":{"cluster":"db1"}}]}' | go run ./cmd/pledge-guard
 ```
 
 For a complete Go caller building daily documents and running `EncodeGraphDeliveryView`, `MergeWithheld`, and `DeriveWitnessLineage`, see [`../artifacts/icml-abc/action-bench/graphhelper/main.go`](../artifacts/icml-abc/action-bench/graphhelper/main.go).
@@ -25,7 +25,7 @@ For a complete Go caller building daily documents and running `EncodeGraphDelive
 
 | File | Contract & Role in SMASH |
 |---|---|
-| `graph.go` | `memory-graph/1` typed dependency-closure contract ($\mathrm{Cl}_T(S)$) and node/edge/byte budget caps (§2.2 Def. 3, §3.3 Invariant 1). |
+| `graph.go` | `memory-graph/1` typed dependency-closure contract ($`\mathrm{Cl}_T(S)`$) and node/edge/byte budget caps (§2.2 Def. 3, §3.3 Invariant 1). |
 | `graph_delivery.go` | `EncodeGraphDeliveryView`: all-or-nothing closure delivery (fail-closed on any budget or provenance fault). `MergeWithheld` and `DeriveWitnessLineage` emit `withheld-reasons/1` and `witness-lineage/1`. |
 | `applicability.go` | `EncodeApplicabilityCompact` (`applicability/2`): lossless tuple-interned prompt serialization (§3.3, Fig. 5b); `EncodeApplicabilityInterned` (`applicability/3`) adds per-closure interning. |
 | `withheld.go` | Leak-free closed reason codes for withheld closures (identifiers and reason codes only, zero payload text). |

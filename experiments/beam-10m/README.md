@@ -1,12 +1,12 @@
 # BEAM-10M Full 10-Conversation / 200-Probe Evaluation (`D_det + M0 FTS5 + Watchdog`)
 
-Full 10-conversation, 200-probe **BEAM-10M** (~100M total corpus tokens across `conv_1`..`conv_10`) evaluation using a **`$0.00`-write-time-LLM, zero-embedding Deterministic Segmented-`L2` Spine ($\mathcal{D}_{\text{det}}$) + Turn-Atomic SQLite FTS5 $\mathcal{M}_0$ Pull + Silence-by-Default Watchdog** architecture over the Session Hypergraph $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D}_{\text{det}})$.
+Full 10-conversation, 200-probe **BEAM-10M** (~100M total corpus tokens across `conv_1`..`conv_10`) evaluation using a **`$0.00`-write-time-LLM, zero-embedding Deterministic Segmented-`L2` Spine ($`\mathcal{D}_{\text{det}}`$) + Turn-Atomic SQLite FTS5 $`\mathcal{M}_0`$ Pull + Silence-by-Default Watchdog** architecture over the Session Hypergraph $`\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D}_{\text{det}})`$.
 
 ## Why Deterministic $\mathcal{D}_{\text{det}}$ Replaces Multi-Wave LLM Diaries at 10M
 
 In our 40-probe `conv_1..2` pilot (`runs/beam-r51-10m`, `runs/beam-r52b-10m`), 20-wave LLM diary synthesis cost `$6.82` at write time and suffered cross-subplan synonym merge collisions across 10 parallel subplans (`71.47` Per-Item / `67.94` Official in R51; `70.01` / `64.83` in R52b).
 
-Instead, `experiments/beam-10m/` constructs $\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D}_{\text{det}})$ mechanically at **`$0.0000` write-time LLM cost** and **`0` external embeddings**:
+Instead, `experiments/beam-10m/` constructs $`\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D}_{\text{det}})`$ mechanically at **`$0.0000` write-time LLM cost** and **`0` external embeddings**:
 1. **Lossless $\mathcal{M}_0$ SQLite FTS5 Substrate (`beam10m_core.py`, `beam10m_spine.py`)**: Indexes every turn losslessly (`user`, `asst`, `b_num`, `ti`, `_norm_u` unit-splitting) plus an `instr_fts` table over explicit User standing instructions/preferences.
 2. **Deterministic Segmented-`L2` Spine ($\mathcal{D}_{\text{det}}$)**: Partitions each 10M conversation's 100 chronological batches (`B1..B100`) into `20` Macro-Epochs (`E01..E20`) and `500` `L1` sub-blocks (`S001..S500`), extracting verbatim quoted strings, proper nouns, versions, error names, and corpus TF-IDF terms into a `~15.9 KB` (`<= 28 KB`) prefix-cached `SPINE FRAME` (100% byte-identical across all 20 probes of a conversation).
 3. **Pull Tools**: `browse_spine`, `list_matching_sessions`, `search_m0`, `read_turns` (turn-atomic `ReadReceipt`, 24 KB pages), `scan_timeline`, and `date_diff`.

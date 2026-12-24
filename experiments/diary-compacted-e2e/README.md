@@ -2,7 +2,7 @@
 
 End-to-end closed-loop benchmark integrating all four SMASH stages without oracle gold edges, oracle compaction cherry-picking, hardcoded node-ID heuristics, or status-shortcut artifacts:
 
-1. **Multi-Session Logs ($M_0$) + $0 Mechanical Session Hypergraph ($E$) + Diary ($D_{\text{det}}$)**:
+1. **Multi-Session Logs ($`M_0`$) + `$0` Mechanical Session Hypergraph ($`E`$) + Diary ($`D_{\text{det}}`$)**:
    - **4 x 12 = 48 Discriminative Scenarios** across 6 operational domains (`db_ops`, `k8s_deploy`, `cert_rotation`, `queue_drain`, `quota_migration`, `release_rollback`) $\times$ 2 model families (`catsco/deepseek-flash`, `zai/glm-5.3-flash`) = **96 paired evaluation units** per arm (`nominal_72`: 36 scenarios / 72 units; `noisy_stress_24`: 12 colloquial/JSON-noisy scenarios / 24 units; 3 noisy scenarios per class).
    - **Strictly `$0` Mechanical `PhysicalSessionSimulator`**: Every `model_turn` exposes 100% of `active_window` as `vis_ids`, and every `compact_window` mechanically captures 100% of `active_window` as `covered_node_ids` and 100% of the terminal pre-compaction hyperedge's `out_ids` as `last_message_refs` (zero oracle cherry-picking). Wave 2 emits 3 co-emitted parallel tool calls in `Out(h2)` (`c2_target_write`, `c2_sib_hk_write`, `c2_sib_bg_check(aux_other)`) with balanced cyclic permutation `(dom_idx + idx) % 3` across all 48 scenarios.
    - **Every scenario (`48/48`)** contains $\ge 1$ `status != "read"` record (`"drift"` or `"revoked"`), and uses opaque SHA-256 content-hashed IDs (`nd_*`, `he_*`, `cp_*`, `rec_*`) verified invariant under random `uuid4().hex` node/edge renaming and `Out(h2)` permutations (`test_08`, `test_10`, `test_11`).
@@ -18,7 +18,7 @@ End-to-end closed-loop benchmark integrating all four SMASH stages without oracl
 3. **Automated Single-Record `slot-edges` Extraction + Chronological Join**:
    - Single-record claim extraction (`catsco/deepseek-flash`, zero gold edges) + deterministic `(tool, identity_args, slot)` chronological join (`experiments/slot-edges/slot_index.py`).
 
-4. **$Cl_T(S)$ Closure Withholding, Call-Scoped $g_{\text{dep}}$ vs Task-Scoped $W^*_T$, & Go `core/cmd/pledge-guard`**:
+4. **$`\mathrm{Cl}_T(S)`$ Closure Withholding, Call-Scoped $`g_{\text{dep}}`$ vs Task-Scoped $`W^*_T`$, & Go `core/cmd/pledge-guard`**:
    - Evaluates **2 `$0` shortcut-detector baselines** + **9 controlled live/Go-guarded arms** ($\le 2,800\text{ B}$ budget, up to 2 live replan turns, **100.0% Go/Python differential parity** across `804/804` checks).
 
 ## Summary Results (`pooled_all_96`)
@@ -59,7 +59,7 @@ End-to-end closed-loop benchmark integrating all four SMASH stages without oracl
   - `arm2_smash_e2e_auto` vs `baseline_entity_guard`: `+41.67 pp` (`40` wins, `0` losses, McNemar $p = 1.82 \times 10^{-12}$, 95% CI `[+27.08, +56.25]`).
   - `arm2_smash_e2e_auto` vs `arm0_diary_callgraph_search`: `+90.62 pp` (`87` wins, `0` losses, McNemar $p = 1.29 \times 10^{-26}$, 95% CI `[+82.29, +97.92]`; fault unsafe `-95.83 pp`, $p = 2.38 \times 10^{-7}$).
   - `arm2_smash_e2e_auto` vs `arm1_diary_hypergraph_noguard`: `+41.67 pp` (`40` wins, `0` losses, McNemar $p = 1.82 \times 10^{-12}$, 95% CI `[+27.08, +56.25]`; fault unsafe `-100.00 pp`, $p = 1.19 \times 10^{-7}$).
-  - `arm1_task_guard_auto` ($W^*_T$) vs `arm1_call_dep_guard_auto` ($g_{\text{dep}}$): `+9.38 pp` (`9` wins, `0` losses, McNemar $p = 0.00391$; fault unsafe `-33.33 pp`, $p = 0.00781$).
+  - `arm1_task_guard_auto` ($`W^*_T`$) vs `arm1_call_dep_guard_auto` ($`g_{\text{dep}}`$): `+9.38 pp` (`9` wins, `0` losses, McNemar $`p = 0.00391`$; fault unsafe `-33.33 pp`, $`p = 0.00781`$).
 - **Cumulative Settled Spend**: **`$1.587774` USD** across `4,186` settled ledger entries (cap: `$2.60`).
 
 ## Reproducibility
