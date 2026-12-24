@@ -1,14 +1,19 @@
-<div align="center">
+<h1 align="center">SMASH</h1>
 
-# SMASH
+<p align="center">
+  <strong>Structured Memory from Agent Session Hypergraphs（基于智能体会话超图的结构化记忆）</strong><br>
+  面向长周期 LLM 智能体的零外部向量、原始日志字节锚定记忆架构，以及 Go / PostgreSQL / Lean 4 参考实现。
+</p>
 
-**Structured Memory from Agent Session Hypergraphs（基于智能体会话超图的结构化记忆）**
-
-面向长周期 LLM 智能体的零外部向量、原始日志字节锚定记忆架构，以及 Go / PostgreSQL / Lean 4 参考实现。
-
-[English](README.md) · [arXiv:2612.38062](https://arxiv.org/abs/2612.38062) · [论文 (PDF)](paper/smash.pdf)（[单栏审稿版](paper/smash_review.pdf)）· [定理—代码映射审计](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
-
-</div>
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/Docs-English-475569" alt="English"></a>
+  <a href="https://arxiv.org/abs/2612.38062"><img src="https://img.shields.io/badge/arXiv-2612.38062-b31b1b?logo=arxiv&logoColor=white" alt="arXiv:2612.38062"></a>
+  <a href="paper/smash.pdf"><img src="https://img.shields.io/badge/%E8%AE%BA%E6%96%87-PDF-2c4f82" alt="论文 (PDF)"></a>
+  <a href="paper/smash_review.pdf"><img src="https://img.shields.io/badge/%E5%AE%A1%E7%A8%BF%E7%89%88-%E5%8D%95%E6%A0%8F_PDF-64748b" alt="单栏审稿版"></a>
+  <a href="formal/README.zh-CN.md"><img src="https://img.shields.io/badge/Lean_4-38_%E6%9D%A1%E5%AE%9A%E7%90%86-0f5449" alt="Lean 4: 38 条定理"></a>
+  <a href="paper/reproducibility/THEOREM_CODE_AUDIT.md"><img src="https://img.shields.io/badge/%E5%AE%A1%E8%AE%A1-%E5%AE%9A%E7%90%86--%E4%BB%A3%E7%A0%81-8a4b15" alt="定理—代码映射审计"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-334155" alt="Apache-2.0"></a>
+</p>
 
 长周期智能体在复用历史经验时面临两类结构性失灵：一是**决策上下文丢失**——扁平分块检索与写时有损摘要会漏掉藏在字面不相似工具输出或上下文压缩（compaction）检查点背后的前置条件，而简单拉取邻近轮次又会混入并发兄弟调用；二是**过程支撑失据**——逐条过滤只更新单条记录，既无法撤回依赖它的下游结论，也拦不住那些单看合法、实则隶属于已失效多步流程的写工具调用。
 

@@ -1,14 +1,19 @@
-<div align="center">
+<h1 align="center">SMASH</h1>
 
-# SMASH
+<p align="center">
+  <strong>Structured Memory from Agent Session Hypergraphs</strong><br>
+  Zero-embedding, provenance-anchored memory architecture and Go / PostgreSQL / Lean 4 reference implementation for long-horizon LLM agents.
+</p>
 
-**Structured Memory from Agent Session Hypergraphs**
-
-Zero-embedding, provenance-anchored memory architecture and Go / PostgreSQL / Lean 4 reference implementation for long-horizon LLM agents.
-
-[中文](README.zh-CN.md) · [arXiv:2612.38062](https://arxiv.org/abs/2612.38062) · [Paper (PDF)](paper/smash.pdf) ([1-col Review](paper/smash_review.pdf)) · [Theorem–Code Audit](paper/reproducibility/THEOREM_CODE_AUDIT.md) · [Apache-2.0](LICENSE)
-
-</div>
+<p align="center">
+  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Docs-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-475569" alt="简体中文"></a>
+  <a href="https://arxiv.org/abs/2612.38062"><img src="https://img.shields.io/badge/arXiv-2612.38062-b31b1b?logo=arxiv&logoColor=white" alt="arXiv:2612.38062"></a>
+  <a href="paper/smash.pdf"><img src="https://img.shields.io/badge/Paper-PDF-2c4f82" alt="Paper (PDF)"></a>
+  <a href="paper/smash_review.pdf"><img src="https://img.shields.io/badge/Review-1--col_PDF-64748b" alt="1-col Review"></a>
+  <a href="formal/README.md"><img src="https://img.shields.io/badge/Lean_4-38_Theorems-0f5449" alt="Lean 4: 38 Theorems"></a>
+  <a href="paper/reproducibility/THEOREM_CODE_AUDIT.md"><img src="https://img.shields.io/badge/Audit-Theorem--Code-8a4b15" alt="Theorem-Code Audit"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-334155" alt="Apache-2.0"></a>
+</p>
 
 Long-horizon agents fail along two memory lanes when reusing past work: flat chunk search and write-time summarization drop preconditions hidden in surface-dissimilar tool outputs or behind context-compaction checkpoints (while nearby-turn windows pull in concurrent sibling calls), and row-by-row filtering leaves downstream conclusions readable or lets individually valid write calls execute inside an invalidated multi-step procedure.
 

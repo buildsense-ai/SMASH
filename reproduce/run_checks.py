@@ -97,6 +97,13 @@ def check_docs() -> int:
                 rel = t.split("#")[0]
                 if rel and not (p.parent / rel).resolve().exists():
                     bad.append(f"{rel_str}:{idx}: broken link {t}")
+            for m in re.finditer(r'\b(?:href|src)="([^"]+)"', no_code):
+                t = m.group(1).strip()
+                if t.startswith(("http://", "https://", "mailto:", "#", "data:")):
+                    continue
+                rel = t.split("#")[0]
+                if rel and not (p.parent / rel).resolve().exists():
+                    bad.append(f"{rel_str}:{idx}: broken HTML link/asset {t}")
             raw_math_spans = list(re.finditer(r"\$([^$\n]+)\$", no_code))
             if line.lstrip().startswith("|"):
                 for m in raw_math_spans:
