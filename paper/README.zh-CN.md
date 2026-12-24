@@ -2,13 +2,13 @@
 
 [English](README.md)
 
-**SMASH: Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆）
+**SMASH: Structured Memory from Agent Session Hypergraphs**（基于智能体会话超图的结构化记忆，[arXiv:2612.38062](https://arxiv.org/abs/2612.38062)）
 
 | 文件 | 内容 |
 |---|---|
 | [`smash.pdf`](smash.pdf)（[`smash.tex`](smash.tex)） | 最新权威论文主稿，双栏版（30 页，含参考文献与附录 A；与 `v2` arXiv 发布版同源对齐） |
 | [`smash_review.pdf`](smash_review.pdf)（[`smash_review.tex`](smash_review.tex)） | 审稿草稿，单栏带连续行号版（34 页，与 `smash.tex` 同源编译） |
-| [`arxiv_abstract.txt`](arxiv_abstract.txt) | 去自定义宏的 arXiv 元数据纯文本摘要（兼容 MathJax，$\le 1{,}920$ 字符） |
+| [`arxiv_abstract.txt`](arxiv_abstract.txt) | 去自定义宏的 arXiv 元数据纯文本摘要（兼容 MathJax，$`\le 1{,}920`$ 字符） |
 | [`references.bib`](references.bib) | 参考文献（`AuthorYear` 引用键，共 61 条） |
 | [`v1/`](v1/) | 冻结 `v1` 修订里程碑归档（`smash_review_v1.{tex,pdf}`、`references_v1.bib`、[`diff_orig_vs_v1.md`](v1/diff_orig_vs_v1.md)） |
 | [`v2/`](v2/) | 冻结 `v2` arXiv 发布里程碑与 `v1 → v2` 差异对照归档（`smash_review_v2.{tex,pdf}`、`references_v2.bib`、`diff_v2.{tex,pdf}`） |
