@@ -1,12 +1,12 @@
 # SMASH-CL: Session-Hypergraph Continual Learning on CL-Bench (6 Environments)
 
-Unified, **strictly domain-agnostic, zero-leakage** evaluation of SMASH's Session-Hypergraph Continual Learning architecture ($\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$) across all 6 Continual Learning Bench (CL-Bench) environments on `catsco/deepseek-flash`.
+Unified, **strictly domain-agnostic, zero-leakage** evaluation of SMASH's Session-Hypergraph Continual Learning architecture ($`\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})`$) across all 6 Continual Learning Bench (CL-Bench) environments on `catsco/deepseek-flash`.
 
 ## Headline Results (6 Environments, 301 Paired Instances)
 
 | System | Backbone | Norm. Reward | Norm. Gain | Protocol / Notes |
 |---|---|---:|---:|---|
-| **SMASH-CL ($\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$)** | `catsco/deepseek-flash` | **0.3593** | **0.3298** | 1 full rollout + paired stateless baseline (`n=301`); leak-free `codebase_adaptation` |
+| **SMASH-CL ($`\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})`$)** | `catsco/deepseek-flash` | **0.3593** | **0.3298** | 1 full rollout + paired stateless baseline (`n=301`); leak-free `codebase_adaptation` |
 | Official `ICL` (same backbone) | `catsco/deepseek-flash` | 0.3355 | 0.2896 | 1 full rollout + paired stateless baseline (`n=301`); leak-free `codebase_adaptation` |
 | Official Leaderboard #1 (`ICL`) | `Claude Sonnet 4.6` | 0.1960 | 0.2406 | Official 5-run reference (`$30.43`) |
 | Official Leaderboard #2 (`ICL`) | `GPT-5.4` | 0.1890 | 0.1890 | Official 5-run reference (`$18.39`) |
@@ -30,7 +30,7 @@ Unified, **strictly domain-agnostic, zero-leakage** evaluation of SMASH's Sessio
 - On `sales_prediction`, `SMASH-CL` doubles same-backbone `ICL` (`0.8271` vs `0.4094`, `11/12` wins, `p = 0.0029`) and beats `ICL · Claude Sonnet 4.6` (`0.6904`).
 - On `database_exploration`, `SMASH-CL` beats both same-backbone `ICL` (`0.3540` vs `0.2882`) and `Mem0 · GPT-5.4` (`0.3397`).
 
-## Architecture ($\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})$)
+## Architecture ($`\mathcal{H} = (\mathcal{M}_0, \mathcal{E}, \mathcal{D})`$)
 
 1. **$\mathcal{M}_0 + \mathcal{E}$ (`EpisodeStore`, `$0` write-time LLM)**: Losslessly persists every `(query, action, feedback)` turn with SHA-256 integrity digests in SQLite + FTS5 (`turns_fts`), plus mechanical execution hyperedges (`exec_edges`) classifying each step into `terminal_outcome`, `clean_observation`, `error_or_failure`, or `redundant_retry`.
 2. **$\mathcal{D}$ (`SessionHypergraph` + Fail-Closed Closure $\mathrm{Cl}_T$)**: Extracts episode-anchored nodes (`VERIFIED` / `FALSIFIED` with verified transcript quotes & turn indices) and typed hyperedges (`corrects`, `requires`, `supplements`). Fail-closed closure $\mathrm{Cl}_T$ demotes `corrects`-superseded hypotheses into explicit `[FALSIFIED — DO NOT REPEAT]` contrastive warnings while recursively pulling `requires` / `supplements` closures without ever resurrecting a falsified node.

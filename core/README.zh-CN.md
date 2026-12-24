@@ -13,8 +13,8 @@ cd core
 go vet ./...
 go test ./...
 
-# 运行独立的工具边界写守卫 CLI
-go run ./cmd/pledge-guard --help
+# 通过标准输入运行独立的工具边界写守卫 CLI（每行一条 JSON 请求）
+echo '{"kind":"task","tools":{"restore_snapshot":"write"},"ident_args":["cluster"],"store":{"records":[{"id":"e1","text":"restore_snapshot db1","valid":false}]},"calls":[{"tool":"restore_snapshot","args":{"cluster":"db1"}}]}' | go run ./cmd/pledge-guard
 ```
 
 构建按日文档并调用 `EncodeGraphDeliveryView`、`MergeWithheld` 与 `DeriveWitnessLineage` 的完整 Go 示例见 [`../artifacts/icml-abc/action-bench/graphhelper/main.go`](../artifacts/icml-abc/action-bench/graphhelper/main.go)。
@@ -25,11 +25,11 @@ go run ./cmd/pledge-guard --help
 
 | 文件 | 契约与在 SMASH 中的职责 |
 |---|---|
-| `graph.go` | `memory-graph/1` 类型化依赖闭包契约（$\mathrm{Cl}_T(S)$）及节点/边/字节预算上限（§2.2 定义 3、§3.3 系统不变量 1）。 |
+| `graph.go` | `memory-graph/1` 类型化依赖闭包契约（$`\mathrm{Cl}_T(S)`$）及节点/边/字节预算上限（§2.2 定义 3、§3.3 系统不变量 1）。 |
 | `graph_delivery.go` | `EncodeGraphDeliveryView`：全有或全无原子闭包交付（任一预算超限或溯源失败即整体扣留）。`MergeWithheld` 与 `DeriveWitnessLineage` 生成 `withheld-reasons/1` 与 `witness-lineage/1`。 |
 | `applicability.go` | `EncodeApplicabilityCompact`（`applicability/2`）：驻留二元组紧凑无损编码（§3.3、图 5b）；`EncodeApplicabilityInterned`（`applicability/3`）提供按闭包驻留变体。 |
 | `withheld.go` | 零内容泄漏的封闭扣留原因码（仅返回原因码、所需补充证据与标识符）。 |
-| `read_receipt.go` | `PageTurns`、`RenderReadPage`、`VerifyReadReceipt`：$\mathcal{M}_0$ 轮次原子化分页（§3.2），无静默截断，恢复游标绑定请求 SHA-256 哈希。 |
+| `read_receipt.go` | `PageTurns`、`RenderReadPage`、`VerifyReadReceipt`：$`\mathcal{M}_0`$ 轮次原子化分页（§3.2），无静默截断，恢复游标绑定请求 SHA-256 哈希。 |
 | `closure_receipt.go` | `ClosureReceipt`：多种子闭包组装分类收据（`admitted`、`dropped_budget`、`withheld`、`top5_dropped`；§3.3）。 |
 | `corrects_gate.go` | `EvaluateCorrectsGate`：对自动抽取 `corrects` 边执行确定性声明式取代核验（§4.1 脚注）。 |
 | `validate.go`, `types.go`, `ids.go`, `daykey.go`, `okf*.go`, `vocab/` | 文档、边与字节区间锚点校验；类型化边词表（`requires`、`corrects`、`supplements`、`continues`、`related`）。 |
@@ -38,11 +38,11 @@ go run ./cmd/pledge-guard --help
 
 `guard/` 实现 SMASH §3.3、§4.4（表 6）与附录 A（表 8）评测的写调用执行前确定性拦截机制：
 
-- **守卫作用域：** `Window`（`g_any`）、`Record`（`g_local`）、单调用 `Dependency`（`g_dep`）以及顺序无关的任务级 **`Task`**（$W^*_T$，拦截支撑依据与失效闭包并集相交的一切写调用），支持整份计划审查与逐步执行审查。
+- **守卫作用域：** `Window`（`g_any`）、`Record`（`g_local`）、单调用 `Dependency`（`g_dep`）以及顺序无关的任务级 **`Task`**（$`W^*_T`$，拦截支撑依据与失效闭包并集相交的一切写调用），支持整份计划审查与逐步执行审查。
 - **归因模式：** `Lexical`（工具名与标识参数词元边界匹配）、`Cited`（显式引用授权）与 `Hybrid`（`Lexical ∪ Cited` 叠加对 `Destructive` 高危调用强制要求携带位于 $W^*_T$ 之外的健康引用，对应 [`../formal/SmashFormal/Optimizations.lean`](../formal/SmashFormal/Optimizations.lean)）。
 - **实体作用域提示围栏（`guard/entity.go`）：** 不含 `"*"` 通配符的别名感知围栏——仅约束扣留提示中指明的已登记写工具，并在参数匹配规范实体别名或槽位指向不明时实施拦截（对应 [`../experiments/guard-perturbation/`](../experiments/guard-perturbation/README.md) 中的 `P0–P5` 扰动矩阵）。
 
-[`../reproduce/guard_parity.py`](../reproduce/guard_parity.py) 与 [`../formal/verify_guard_parity.py`](../formal/verify_guard_parity.py) 驱动 `cmd/pledge-guard` 在全部 `3,240 / 3,240` 项归档评测上完成 `0` 偏差对拍。PostgreSQL 存储与跨轨披露门控（$W^{\uparrow}_T$）位于 [`../pgstore/`](../pgstore/README.zh-CN.md)。
+[`../reproduce/guard_parity.py`](../reproduce/guard_parity.py) 与 [`../formal/verify_guard_parity.py`](../formal/verify_guard_parity.py) 驱动 `cmd/pledge-guard` 在全部 `3,240 / 3,240` 项归档评测上完成 `0` 偏差对拍。PostgreSQL 存储与跨轨披露门控（$`W^{\uparrow}_T`$）位于 [`../pgstore/`](../pgstore/README.zh-CN.md)。
 
 ## 溯源锁定与归档编码器版本
 

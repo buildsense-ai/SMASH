@@ -69,13 +69,18 @@ def check_docs() -> int:
     local_scheme = "file:" + "///"
     local_users = "/" + "Users/"
     bad: list[str] = []
+    provenance_pinned_md = {
+        "paper/reproducibility/README.md",
+        "paper/reproducibility/THEOREM_CODE_AUDIT.md",
+    }
     for p in sorted(ROOT.rglob("*.md")):
+        rel_str = p.relative_to(ROOT).as_posix()
         rel_parts = p.relative_to(ROOT).parts
         if any(s in rel_parts for s in skip):
             continue
         txt = p.read_text(encoding="utf-8")
         if local_scheme in txt or local_users in txt:
-            bad.append(f"{p.relative_to(ROOT)}: contains local path")
+            bad.append(f"{rel_str}: contains local path")
         in_fence = False
         for idx, line in enumerate(txt.splitlines(), 1):
             if line.lstrip().startswith("```"):
@@ -83,18 +88,49 @@ def check_docs() -> int:
                 continue
             if in_fence:
                 continue
-            no_code = re.sub(r"`[^`]*`", "", line)
+            no_math_code = re.sub(r"\$`[^`]+`\$", "[MATH]", line)
+            no_code = re.sub(r"`[^`]*`", "", no_math_code)
             for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", no_code):
                 t = m.group(1).strip()
                 if t.startswith(("http://", "https://", "mailto:", "#")):
                     continue
                 rel = t.split("#")[0]
                 if rel and not (p.parent / rel).resolve().exists():
-                    bad.append(f"{p.relative_to(ROOT)}:{idx}: broken link {t}")
+                    bad.append(f"{rel_str}:{idx}: broken link {t}")
+            for m in re.finditer(r'\b(?:href|src)="([^"]+)"', no_code):
+                t = m.group(1).strip()
+                if t.startswith(("http://", "https://", "mailto:", "#", "data:")):
+                    continue
+                rel = t.split("#")[0]
+                if rel and not (p.parent / rel).resolve().exists():
+                    bad.append(f"{rel_str}:{idx}: broken HTML link/asset {t}")
+            raw_math_spans = list(re.finditer(r"\$([^$\n]+)\$", no_code))
             if line.lstrip().startswith("|"):
-                for m in re.finditer(r"\$([^$]+)\$", no_code):
+                for m in raw_math_spans:
                     if "|" in m.group(1):
-                        bad.append(f"{p.relative_to(ROOT)}:{idx}: unescaped currency $ breaks table pipe: {m.group(0)}")
+                        bad.append(f"{rel_str}:{idx}: unescaped currency $ breaks table pipe: {m.group(0)}")
+            if rel_str in provenance_pinned_md:
+                continue
+            if sum(1 for m in raw_math_spans if "*" in m.group(1)) >= 2:
+                bad.append(
+                    f"{rel_str}:{idx}: multiple raw $...*...$ spans collide with GFM <em>; wrap with $`...`$"
+                )
+            if sum(1 for m in raw_math_spans if "_" in m.group(1)) >= 2 and any("_{" in m.group(1) for m in raw_math_spans):
+                bad.append(
+                    f"{rel_str}:{idx}: multiple raw $..._...$ spans with '_{{' collide with GFM <em>; wrap with $`...`$"
+                )
+            for m in raw_math_spans:
+                s, e = m.span()
+                before = no_code[s - 1] if s > 0 else ""
+                after = no_code[e] if e < len(no_code) else ""
+                if before == "(" and after == ")" and m.group(1).endswith(")"):
+                    bad.append(f"{rel_str}:{idx}: ($...)$) breaks GFM inline math; wrap with $`...`$: {m.group(0)}")
+                if before and ord(before) >= 0x80:
+                    bad.append(
+                        f"{rel_str}:{idx}: raw $...$ preceded by non-ASCII char fails GFM math; wrap with $`...`$: {m.group(0)}"
+                    )
+            if r".\ " in no_code:
+                bad.append(f"{rel_str}:{idx}: stray LaTeX '.\\ ' in Markdown")
     for en_rel, zh_rel in README_PAIRS:
         en = (ROOT / en_rel).read_text(encoding="utf-8")
         zh = (ROOT / zh_rel).read_text(encoding="utf-8")

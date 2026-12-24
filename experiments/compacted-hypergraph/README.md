@@ -40,7 +40,7 @@ Self-contained implementation and live real-LLM evaluation of two closed-loop SM
 
 - **Held-Out Paired Statistical Tests (`arm3` vs Baselines)**:
   - **vs `arm0_summary` (Pooled `N=100`)**: Clean Pass `17W / 6L` (`+11` net, **exact McNemar $p = 0.0347$**); Combined Loc F1 **`+9.32 pp` (`95% CI [+3.64, +15.21]`)**; Rubric **`+4.95 pp` (`95% CI [+0.44, +9.48]`)**.
-  - **vs `arm1_unisolated_window` (Pooled `N=100`)**: Clean Pass `12W / 7L` (`+5` net, McNemar $p = 0.3593$); Combined Loc F1 `+6.19 pp` (`95% CI [-0.10, +12.35]`); on `zai/glm-5.3-flash` (`N=50`), Combined Loc F1 **`+8.11 pp` (`95% CI [+1.95, +14.59]`)** and Rubric **`+5.79 pp` (`95% CI [+0.63, +11.42]`)** while cutting sibling contamination 4$\times$ (`2.0%` vs `8.0%`).
+  - **vs `arm1_unisolated_window` (Pooled `N=100`)**: Clean Pass `12W / 7L` (`+5` net, McNemar $p = 0.3593$); Combined Loc F1 `+6.19 pp` (`95% CI [-0.10, +12.35]`); on `zai/glm-5.3-flash` (`N=50`), Combined Loc F1 **`+8.11 pp` (`95% CI [+1.95, +14.59]`)** and Rubric **`+5.79 pp` (`95% CI [+0.63, +11.42]`)** while cutting sibling contamination $`4\times`$ (`2.0%` vs `8.0%`).
   - **vs `arm2_lexical_pull` (Pooled `N=100`)**: Statistically indistinguishable on Combined Loc F1 (`-0.32 pp`, `95% CI [-5.65, +4.58]`, McNemar $p = 0.4545$), while `arm3` achieves the **#1 File F1 (`63.59%` pooled, `60.31%` DeepSeek, `66.87%` GLM)** and **#1 Combined Loc F1 on GLM (`52.00%`)** with `100%` quote-verified `<400 B` cards (`mean = 314.9 B`, `max = 374 B <= 400 B`).
 
 #### Dev Gate Summary (`10` Pairs $\times$ `2` Models = `20` Paired Units)
@@ -91,7 +91,7 @@ Self-contained implementation and live real-LLM evaluation of two closed-loop SM
   - vs `g1_dataflow_cp`: Strict Clean Pass **`+16.0 pp`** (`21W/5L`, exact McNemar **$p = 0.00249$**), Combined Loc F1 **`+12.56 pp`** (PR-cluster 95% CI `[+5.50, +20.38]`).
   - vs `g2_seq_turn_cp`: Strict Clean Pass **`+10.0 pp`** (`16W/6L`, exact McNemar $p = 0.0525$), Combined Loc F1 **`+5.71 pp`** (PR-cluster 95% CI **`[+0.71, +11.00]`**), Symbol F1 **`+9.50 pp`** (`[+2.86, +16.88]`).
   - vs `arm1_active_fts5_2round`: Matches 2-round live LLM search (`-0.16 pp` Comb Loc F1, PR-cluster 95% CI `[-8.08, +7.75]`; `+2.0 pp` Clean Pass, $p = 0.8388$) at `$0` index cost and `0` search turns.
-- **Spend Ledger**: `runs/compacted-hypergraph-repo-swe/ledger.jsonl` (`$1.087368` settled $\le \$1.60$ cap).
+- **Spend Ledger**: `runs/compacted-hypergraph-repo-swe/ledger.jsonl` (`$1.087368` settled, `<= $1.60` cap).
 
 ---
 
@@ -117,7 +117,7 @@ python3 -I experiments/compacted-hypergraph/repo_swe_hypergraph.py analyze
 
 - Pre-dispatch flock-safe spend ledger: `runs/compacted-hypergraph/ledger_chg.jsonl`
   - **Verified Cumulative Spend**: **`$2.276751`** (`<= $2.60` `CODE_CAP`, `<= $2.80` `OWNER_CAP`; `catsco/deepseek-flash`: `$2.118195`, `zai/glm-5.3-flash`: `$0.158556`; `dry=True` default in unit tests).
-  - Study 3 ledger: `runs/compacted-hypergraph-repo-swe/ledger.jsonl` (**`$1.087368`** settled $\le \$1.60$ `SPEND_CAP`).
+  - Study 3 ledger: `runs/compacted-hypergraph-repo-swe/ledger.jsonl` (**`$1.087368`** settled, `<= $1.60` `SPEND_CAP`).
   - Frozen `experiments/beam-unified/cmd/catslog-graph/main.go` SHA-256: `75b8fe6def54466689a5839874c6a6d7e96f249160dfbe0005c61b8426f1af0b`.
 - Core modules & tests: `chg_core.py`, `chg_branch.py` (`Compacted-SWE`); `aw_u_core.py`, `aw_u_store.py`, `aw_u_arm.py`, `aw_contrastive.py`, `bank.py` (`AppWorld-24`); `repo_swe_hypergraph.py`, `test_repo_swe_hypergraph.py` (`Repo-Compacted-SWE`); `test_chg.py`.
 - Summary JSON reports:
