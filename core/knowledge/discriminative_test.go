@@ -347,6 +347,107 @@ func TestCompactSupplementClusterPreservesAnchorsAndCollapsesMergeChains(t *test
 	}
 }
 
+func TestCompactSupplementClusterBoundsPerEntrySourcesToMaxEntrySources(t *testing.T) {
+	dk := testDayKey()
+	docID, err := DeriveDocumentID(dk)
+	if err != nil {
+		t.Fatalf("DeriveDocumentID: %v", err)
+	}
+	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+
+	// Build 1 root + 39 supplements = 40 distinct organic sources (> MaxEntrySources = 32),
+	// mirroring the 120-hand exploitable_poker real trace.
+	const totalNodes = 40
+	var manifestItems []Evidence
+	var offered []OfferedSource
+	var entries []Entry
+	var links []Link
+	localEntry := func(eid string) Anchor {
+		return Anchor{Kind: AnchorKindKnowledgeEntry, DocumentID: docID, ID: eid}
+	}
+	rootID := "ake-000000000000000000001000"
+	for i := 0; i < totalNodes; i++ {
+		src := testResultAnchor("sess_poker", "main", int64(i*32), 32, "src_p_"+aliasForIndex(i+1))
+		h := HashText(src.ID)
+		manifestItems = append(manifestItems, Evidence{
+			Alias:       aliasForIndex(i + 1),
+			Anchor:      src,
+			Role:        SourceRoleOrganic,
+			ContentHash: h,
+			Coverage:    DisclosureComplete,
+			ServedAt:    now,
+		})
+		offered = append(offered, OfferedSource{Anchor: src, Role: SourceRoleOrganic, ContentHash: h})
+		eid := rootID
+		if i > 0 {
+			eid = "ake-0000000000000000000010" + string(rune('0'+i/10)) + string(rune('0'+i%10))
+		}
+		entries = append(entries, Entry{
+			ID:            eid,
+			Title:         "Poker note",
+			Text:          "Hand observation",
+			SourceAnchors: []Anchor{src},
+			Status:        EntryStatusDraft,
+		})
+		if i > 0 {
+			links = append(links, Link{
+				Kind:       LinkKindSupplements,
+				Source:     localEntry(eid),
+				Target:     localEntry(rootID),
+				Supporting: []Anchor{src},
+			})
+		}
+	}
+	doc, err := FinalizeDocument(Document{
+		DayKey:      dk,
+		Entries:     entries,
+		Links:       links,
+		Manifest:    SourceManifest{ContractVersion: ManifestContractVersion, Items: manifestItems},
+		GeneratedAt: now,
+		GeneratedBy: "smash-poker/1",
+	})
+	if err != nil {
+		t.Fatalf("FinalizeDocument: %v", err)
+	}
+
+	res, err := CompactSupplementCluster(SupplementCompactionSpec{
+		Document:       doc,
+		RootEntryID:    rootID,
+		MergedEntryID:  "ake-000000000000000000001999",
+		MergedTitle:    "Compacted poker cluster",
+		MergedText:     "Compacted hand observations within MaxEntrySources.",
+		MaxSupplements: 2,
+		Offered:        offered,
+		GeneratedAt:    now.Add(time.Minute),
+		GeneratedBy:    "smash-compactor/1",
+	})
+	if err != nil {
+		t.Fatalf("CompactSupplementCluster failed on >32-source cluster: %v", err)
+	}
+	if !res.Compacted {
+		t.Fatalf("expected Compacted=true")
+	}
+	if err := ValidateWriteRequest(res.WriteRequest); err != nil {
+		t.Fatalf("ValidateWriteRequest failed: %v", err)
+	}
+	// Every active/draft entry must satisfy <= MaxEntrySources (32), while the union of active/draft
+	// SourceAnchors across the document must still preserve all 40/40 organic sources!
+	activeSources := map[Anchor]bool{}
+	for _, e := range res.WriteRequest.Document.Entries {
+		if e.Status == EntryStatusDraft {
+			if len(e.SourceAnchors) > MaxEntrySources {
+				t.Fatalf("entry %s has %d sources > MaxEntrySources=%d", e.ID, len(e.SourceAnchors), MaxEntrySources)
+			}
+			for _, a := range e.SourceAnchors {
+				activeSources[a] = true
+			}
+		}
+	}
+	if len(activeSources) != totalNodes {
+		t.Fatalf("active organic sources preserved = %d, want %d", len(activeSources), totalNodes)
+	}
+}
+
 func TestSelectInlineEntriesDemotesLowYieldDraftsAndPacksAtomically(t *testing.T) {
 	dk := testDayKey()
 	docID, err := DeriveDocumentID(dk)

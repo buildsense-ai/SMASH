@@ -323,23 +323,103 @@ func CompactSupplementCluster(spec SupplementCompactionSpec) (SupplementCompacti
 		}
 	}
 
-	var foldedIDs []string
-	clusterBytes := 0
-	var unionSources []Anchor
+	var fullClusterIDs []string
+	fullClusterBytes := 0
+	for _, e := range spec.Document.Entries {
+		if !cluster[e.ID] {
+			continue
+		}
+		fullClusterIDs = append(fullClusterIDs, e.ID)
+		fullClusterBytes += len(e.Text)
+	}
+
+	supplementCount := len(fullClusterIDs) - 1
+	overCount := spec.MaxSupplements > 0 && supplementCount > spec.MaxSupplements
+	overBytes := spec.MaxClusterTextBytes > 0 && fullClusterBytes > spec.MaxClusterTextBytes
+	if !overCount && !overBytes {
+		return SupplementCompactionResult{
+			Compacted:            false,
+			FoldedEntryIDs:       []string{},
+			PreservedSourceCount: len(root.SourceAnchors),
+		}, nil
+	}
+
+	// Greedily admit connected supplements into the folded batch up to MaxEntrySources (32)
+	// so mega-clusters (>32 sources across 100+ episodes) fold cleanly without violating
+	// Entry.SourceAnchors bounds while leaving overflow supplements attached to mergedID.
+	foldedSet := map[string]bool{spec.RootEntryID: true}
 	seenSources := map[Anchor]bool{}
+	var unionSources []Anchor
+	for _, a := range root.SourceAnchors {
+		if !seenSources[a] {
+			seenSources[a] = true
+			unionSources = append(unionSources, a)
+		}
+	}
+	admittedMore := true
+	for admittedMore {
+		admittedMore = false
+		for _, l := range spec.Document.Links {
+			if l.Kind != LinkKindSupplements {
+				continue
+			}
+			if l.Source.Kind != AnchorKindKnowledgeEntry || l.Target.Kind != AnchorKindKnowledgeEntry {
+				continue
+			}
+			if l.Source.DocumentID != spec.Document.ID || l.Target.DocumentID != spec.Document.ID {
+				continue
+			}
+			if l.Source.Revision != "" || l.Target.Revision != "" {
+				continue
+			}
+			if !foldedSet[l.Target.ID] || foldedSet[l.Source.ID] || !cluster[l.Source.ID] {
+				continue
+			}
+			cand := entryByID[l.Source.ID]
+			newSources := 0
+			for _, a := range cand.SourceAnchors {
+				if !seenSources[a] {
+					newSources++
+				}
+			}
+			if len(unionSources)+newSources > MaxEntrySources {
+				continue
+			}
+			foldedSet[cand.ID] = true
+			for _, a := range cand.SourceAnchors {
+				if !seenSources[a] {
+					seenSources[a] = true
+					unionSources = append(unionSources, a)
+				}
+			}
+			admittedMore = true
+		}
+	}
+
+	if len(foldedSet) <= 1 {
+		// Root already sits at MaxEntrySources; no additional supplement fits into this entry shard.
+		return SupplementCompactionResult{
+			Compacted:            false,
+			FoldedEntryIDs:       []string{},
+			PreservedSourceCount: len(unionSources),
+		}, nil
+	}
+
+	var foldedIDs []string
 	var unionTags []string
 	seenTags := map[string]bool{}
 	for _, t := range cleanStrings(spec.MergedTags) {
 		seenTags[t] = true
 		unionTags = append(unionTags, t)
 	}
-
+	// Preserve canonical document order for foldedIDs, unionSources, and unionTags.
+	seenSources = map[Anchor]bool{}
+	unionSources = nil
 	for _, e := range spec.Document.Entries {
-		if !cluster[e.ID] {
+		if !foldedSet[e.ID] {
 			continue
 		}
 		foldedIDs = append(foldedIDs, e.ID)
-		clusterBytes += len(e.Text)
 		for _, a := range e.SourceAnchors {
 			if !seenSources[a] {
 				seenSources[a] = true
@@ -353,17 +433,7 @@ func CompactSupplementCluster(spec SupplementCompactionSpec) (SupplementCompacti
 			}
 		}
 	}
-
-	supplementCount := len(foldedIDs) - 1
-	overCount := spec.MaxSupplements > 0 && supplementCount > spec.MaxSupplements
-	overBytes := spec.MaxClusterTextBytes > 0 && clusterBytes > spec.MaxClusterTextBytes
-	if !overCount && !overBytes {
-		return SupplementCompactionResult{
-			Compacted:            false,
-			FoldedEntryIDs:       []string{},
-			PreservedSourceCount: len(unionSources),
-		}, nil
-	}
+	cluster = foldedSet
 
 	title := strings.TrimSpace(spec.MergedTitle)
 	text := strings.TrimSpace(spec.MergedText)

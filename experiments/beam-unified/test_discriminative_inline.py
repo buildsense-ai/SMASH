@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Offline unit tests for the BEAM 60-probe discriminative 16 KiB inline + compacted supplements benchmark."""
+from __future__ import annotations
+
+import importlib
+import json
+from pathlib import Path
+import sys
+import unittest
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+REPORT = HERE / "reports" / "discriminative_inline_benchmark_summary.json"
+
+
+class TestDiscriminativeInlineBenchmark(unittest.TestCase):
+    def test_supplement_compaction_preserves_turn_anchors_and_bounds_chains(self) -> None:
+        mod = importlib.import_module("experiments.beam-unified.run_discriminative_inline_benchmark")
+        diary = {
+            "conv_id": "test_1",
+            "nodes": [
+                {"nid": "n1", "batch_num": 1, "title": "Deploy policy", "text": "Base rule.", "turns": [1, 2], "tags": ["rule"]},
+                {"nid": "n2", "batch_num": 2, "title": "Sup 1", "text": "Cond A.", "turns": [5], "tags": ["detail"]},
+                {"nid": "n3", "batch_num": 3, "title": "Sup 2", "text": "Cond B.", "turns": [9], "tags": ["detail"]},
+                {"nid": "n4", "batch_num": 4, "title": "Sup 3", "text": "Cond C.", "turns": [14], "tags": ["preference"]},
+            ],
+            "edges": [
+                {"src": "n2", "dst": "n1", "kind": "supplements"},
+                {"src": "n3", "dst": "n1", "kind": "supplements"},
+                {"src": "n4", "dst": "n3", "kind": "supplements"},
+            ],
+        }
+        compacted, stats = mod.compact_diary_supplements(diary, max_supplements=2)
+        self.assertEqual(stats["compacted_clusters"], 1)
+        self.assertEqual(stats["folded_nodes"], 4)
+        self.assertEqual(stats["anchor_turns_before"], stats["anchor_turns_after"])
+        self.assertEqual(len(compacted["nodes"]), 1)
+        self.assertEqual(sorted(compacted["nodes"][0]["turns"]), [1, 2, 5, 9, 14])
+
+    def test_committed_60probe_report_integrity_and_token_savings(self) -> None:
+        self.assertTrue(REPORT.is_file(), f"missing {REPORT}")
+        data = json.loads(REPORT.read_text(encoding="utf-8"))
+        self.assertEqual(data["schema_version"], "smash.discriminative_inline_benchmark.v1")
+        self.assertEqual(data["sampling_protocol"]["n_total"], 60)
+
+        arms = data["pooled_60"]["arms"]
+        no_d = arms["1_no_d_m0_fts5"]
+        full_96k = arms["2_full_llm_dgraph_96k_inline"]
+        disc_llm = arms["3_discriminative_16k_inline_llm_d_search"]
+        disc_det = arms["4_discriminative_16k_inline_det_d_search"]
+
+        # Step-0 inline L1 rate must be strictly 0.0% on both #43 discriminative inline arms,
+        # cutting Step-0 bytes and total prompt tokens sharply relative to 96 kB inline L1.
+        self.assertEqual(disc_llm["telemetry"]["l1_inline_rate_pct"], 0.0)
+        self.assertEqual(disc_det["telemetry"]["l1_inline_rate_pct"], 0.0)
+        self.assertLess(disc_llm["telemetry"]["step0_bytes_mean"], 20_000.0)
+        self.assertLess(disc_det["telemetry"]["step0_bytes_mean"], 15_000.0)
+        self.assertLess(disc_llm["telemetry"]["prompt_tokens"], 0.60 * full_96k["telemetry"]["prompt_tokens"])
+        self.assertLess(disc_det["telemetry"]["prompt_tokens"], 0.60 * full_96k["telemetry"]["prompt_tokens"])
+
+        # Discriminative <=16 KiB inline D_llm cures the 96 kB inline L1 dilution (pooled, ABS, 500K, and 1M)
+        # and achieves the highest pooled official BEAM score across all 4 arms.
+        self.assertGreater(disc_llm["per_item"], full_96k["per_item"])
+        self.assertGreater(disc_llm["official"], full_96k["official"])
+        self.assertGreater(disc_llm["official"], no_d["official"])
+        self.assertEqual(disc_llm["cats_per_item"]["ABS"], 100.0)
+        self.assertGreater(disc_llm["cats_per_item"]["ABS"], full_96k["cats_per_item"]["ABS"])
+
+        for scale in ("500k", "1m"):
+            s_arms = data["by_scale"][scale]
+            self.assertGreater(
+                s_arms["3_discriminative_16k_inline_llm_d_search"]["per_item"],
+                s_arms["2_full_llm_dgraph_96k_inline"]["per_item"],
+            )
+            self.assertGreater(
+                s_arms["3_discriminative_16k_inline_llm_d_search"]["per_item"],
+                s_arms["1_no_d_m0_fts5"]["per_item"],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,657 @@
+#!/usr/bin/env python3
+"""Live BEAM 60-probe paired A/B benchmark for Issue #43 discriminative 16 KiB inline core & supplement compaction.
+
+Evaluates 4 paired arms head-to-head on the exact 60-probe stratified held-out BEAM slice
+(`100K / 500K / 1M`, 20 probes/scale, 2 probes/category/scale across all 10 categories, fixed seed
+20261209) using deterministic `catsco/deepseek-flash` (`T=0`) as both reader and official BEAM judge:
+
+  1. `1_no_d_m0_fts5`                           : Bare M0-FTS5 search ($0 write, 0 D-Graph)
+  2. `2_full_llm_dgraph_96k_inline`             : Uncompacted D_llm with 96 kB inline descriptive L1 (~57.2 kB Step-0)
+  3. `3_discriminative_16k_inline_llm_d_search` : Issue #43 <=16 KiB High-SNR Core (0% inline L1 dump + anchor-union
+                                                  supplement compaction `max_supplements=2` + L2/frame on-demand D_llm search)
+  4. `4_discriminative_16k_inline_det_d_search` : Issue #43 <=16 KiB High-SNR Core on $0 write-time deterministic D_det
+                                                  (0% inline L1 dump + anchor-union supplement compaction + on-demand D_det search)
+
+Defaults to `$0` offline verification of committed `reports/discriminative_inline_benchmark_summary.json`;
+pass `--live` to execute against local Magpie (`http://127.0.0.1:3425/v1/chat/completions`, hard cap $1.80).
+"""
+from __future__ import annotations
+
+import collections
+import concurrent.futures
+import copy
+import datetime as dt
+import importlib
+import json
+from pathlib import Path
+import sys
+import threading
+import time
+from typing import Callable
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+UC = importlib.import_module("experiments.beam-unified.unified_core")
+UP = importlib.import_module("experiments.beam-unified.unified_pull")
+BES = importlib.import_module("experiments.beam-unified.beam_eval_shared")
+WB = importlib.import_module("experiments.beam-watchdog.watchdog_branch")
+RDA = importlib.import_module("experiments.beam-unified.run_dgraph_ablation")
+RDV = importlib.import_module("experiments.beam-unified.run_det_vs_llm_spine")
+
+RUN_DIR = BES.RUN_DIR
+LEDGER_PATH = RUN_DIR / "ledger_discriminative_inline.jsonl"
+CACHE_DIR = RUN_DIR / "cache_discriminative_inline"
+LOCK_PATH = CACHE_DIR / "ledger.lock"
+SUMMARY_OUT = HERE / "reports" / "discriminative_inline_benchmark_summary.json"
+
+HARD_CAP_USD = 1.80
+WORKERS = 12
+SEED = 20261209
+READER_MODEL = BES.DS
+
+
+def make_ds_reader_body(messages: list[dict], max_tokens: int = 4096) -> dict:
+    return {
+        "model": READER_MODEL,
+        "temperature": 0,
+        "max_tokens": max_tokens,
+        "messages": messages,
+        "response_format": {"type": "json_object"},
+    }
+
+
+def _edge_endpoints(e: dict) -> tuple[str, str]:
+    src = str(e.get("source_nid") or e.get("src") or "")
+    dst = str(e.get("target_nid") or e.get("dst") or "")
+    return src, dst
+
+
+def _set_edge_endpoints(e: dict, src: str, dst: str) -> dict:
+    cp = dict(e)
+    if "source_nid" in cp or "target_nid" in cp:
+        cp["source_nid"] = src
+        cp["target_nid"] = dst
+    if "src" in cp or "dst" in cp:
+        cp["src"] = src
+        cp["dst"] = dst
+    return cp
+
+
+def _node_turns(n: dict) -> list[int]:
+    raw = n.get("turn_indices") if "turn_indices" in n else n.get("turns")
+    return [int(x) for x in (raw or [])]
+
+
+def compact_diary_supplements(diary: dict, max_supplements: int = 2) -> tuple[dict, dict]:
+    """Fold active `supplements` trees exceeding `max_supplements` while preserving 100% of turn & source anchors."""
+    nodes = [copy.deepcopy(n) for n in (diary.get("nodes") or [])]
+    edges = [copy.deepcopy(e) for e in (diary.get("edges") or [])]
+    by_nid = {str(n["nid"]): n for n in nodes}
+
+    anchor_turns_before = sorted({t for n in nodes for t in _node_turns(n)})
+
+    corrected_targets: set[str] = set()
+    for e in edges:
+        if e.get("kind") == "corrects":
+            _, dst = _edge_endpoints(e)
+            if dst:
+                corrected_targets.add(dst)
+
+    compacted_clusters = 0
+    folded_nodes_total = 0
+
+    while True:
+        incoming_sup: dict[str, list[str]] = collections.defaultdict(list)
+        outgoing_sup: set[str] = set()
+        for e in edges:
+            if e.get("kind") != "supplements":
+                continue
+            src, dst = _edge_endpoints(e)
+            if src in by_nid and dst in by_nid and src != dst and dst not in corrected_targets:
+                incoming_sup[dst].append(src)
+                outgoing_sup.add(src)
+
+        roots = [str(n["nid"]) for n in nodes if str(n["nid"]) in incoming_sup and str(n["nid"]) not in outgoing_sup]
+        did_fold = False
+        for root_id in roots:
+            cluster = {root_id}
+            q = [root_id]
+            while q:
+                cur = q.pop(0)
+                for sup_id in incoming_sup.get(cur, []):
+                    if sup_id not in cluster:
+                        cluster.add(sup_id)
+                        q.append(sup_id)
+
+            if len(cluster) - 1 <= max_supplements:
+                continue
+
+            ordered = [n for n in nodes if str(n["nid"]) in cluster]
+            root_node = copy.deepcopy(by_nid[root_id])
+
+            union_turns: list[int] = []
+            seen_t: set[int] = set()
+            union_tags: list[str] = []
+            seen_tag: set[str] = set()
+            union_anchors: list[dict] = []
+            seen_anc: set[str] = set()
+            union_spans: list[dict] = []
+            seen_span: set[str] = set()
+            qualifiers: list[str] = []
+
+            for fn in ordered:
+                for t in _node_turns(fn):
+                    if t not in seen_t:
+                        seen_t.add(t)
+                        union_turns.append(t)
+                for tg in (fn.get("tags") or []):
+                    if tg not in seen_tag:
+                        seen_tag.add(tg)
+                        union_tags.append(tg)
+                for anc in (fn.get("source_anchors") or []):
+                    ak = json.dumps(anc, sort_keys=True)
+                    if ak not in seen_anc:
+                        seen_anc.add(ak)
+                        union_anchors.append(anc)
+                for sp in (fn.get("source_spans") or []):
+                    sk = json.dumps(sp, sort_keys=True)
+                    if sk not in seen_span:
+                        seen_span.add(sk)
+                        union_spans.append(sp)
+                if str(fn["nid"]) != root_id:
+                    short = str(fn.get("title") or fn.get("text") or "").strip()
+                    if short:
+                        qualifiers.append(short[:120])
+
+            if "turn_indices" in root_node:
+                root_node["turn_indices"] = sorted(union_turns)
+            if "turns" in root_node or "turn_indices" not in root_node:
+                root_node["turns"] = sorted(union_turns)
+            if union_tags:
+                root_node["tags"] = union_tags
+            if union_anchors:
+                root_node["source_anchors"] = union_anchors
+            if union_spans:
+                root_node["source_spans"] = union_spans
+            if qualifiers:
+                base_txt = str(root_node.get("text") or "").rstrip()
+                qual_str = " [Compacted conditions: " + "; ".join(qualifiers[:6]) + "]"
+                root_node["text"] = (base_txt + qual_str)[:1200]
+
+            folded_others = cluster - {root_id}
+            next_nodes: list[dict] = []
+            for n in nodes:
+                nid = str(n["nid"])
+                if nid == root_id:
+                    next_nodes.append(root_node)
+                elif nid in folded_others:
+                    continue
+                else:
+                    next_nodes.append(n)
+
+            next_edges: list[dict] = []
+            seen_ekey: set[tuple[str, str, str]] = set()
+            for e in edges:
+                src, dst = _edge_endpoints(e)
+                if src in cluster and dst in cluster:
+                    continue
+                nsrc = root_id if src in cluster else src
+                ndst = root_id if dst in cluster else dst
+                if nsrc == ndst:
+                    continue
+                ekey = (str(e.get("kind")), nsrc, ndst)
+                if ekey in seen_ekey:
+                    continue
+                seen_ekey.add(ekey)
+                next_edges.append(_set_edge_endpoints(e, nsrc, ndst))
+
+            nodes = next_nodes
+            edges = next_edges
+            by_nid = {str(n["nid"]): n for n in nodes}
+            compacted_clusters += 1
+            folded_nodes_total += len(cluster)
+            did_fold = True
+            break
+
+        if not did_fold:
+            break
+
+    anchor_turns_after = sorted({t for n in nodes for t in _node_turns(n)})
+    out_diary = {**diary, "nodes": nodes, "edges": edges}
+    return out_diary, {
+        "nodes_before": len(diary.get("nodes") or []),
+        "nodes_after": len(nodes),
+        "compacted_clusters": compacted_clusters,
+        "folded_nodes": folded_nodes_total,
+        "anchor_turns_before": len(anchor_turns_before),
+        "anchor_turns_after": len(anchor_turns_after),
+    }
+
+
+def answer_no_d_m0_fts5(
+    m0_rt: WB.M0FTS5Runtime,
+    probe: dict,
+    model_call: Callable[[int, list[dict], Callable[[str], str | None]], dict],
+) -> tuple[str, dict]:
+    """Run bare M0-FTS5 without any D-Graph spine or pins (paired same-reader baseline)."""
+    st = {
+        "default_scope": "all" if WB.YOU_ASST_RE.search(probe["question"]) else "user",
+        "question": probe["question"],
+    }
+    qframe, frame_turns = m0_rt.question_frame(probe["question"])
+    user_s0 = f"{m0_rt.m0['manifest']}\n\n{qframe}\n\n=== USER QUESTION ===\n{probe['question']}"
+    msgs = [
+        {"role": "system", "content": WB.SYSTEM_M0_FTS5},
+        {"role": "user", "content": user_s0},
+    ]
+    step0_bytes = UC.nb(user_s0)
+    prefix_bytes = UC.nb(WB.SYSTEM_M0_FTS5) + UC.nb(m0_rt.m0["manifest"]) + 2
+
+    trace: list[dict] = []
+    delivered: list[int] = []
+    recs: list[dict] = []
+    final: dict | None = None
+    forced = False
+
+    def _make_val(step: int) -> Callable[[str], str | None]:
+        def _v(txt: str) -> str | None:
+            try:
+                obj = UC.parse_json_loose(txt)
+            except Exception as e:  # noqa: BLE001
+                return f"bad_json:{e}"
+            if not isinstance(obj, dict):
+                return "not_dict"
+            act = obj.get("action")
+            if act not in WB.M0_ACTIONS:
+                return f"bad_action:{act}"
+            if act == "final" and step > 0 and not str(obj.get("response") or "").strip():
+                return "empty_final_response"
+            return None
+
+        return _v
+
+    for step in range(UP.MAX_TOOL_ROUNDS + 1):
+        rec = model_call(step, msgs, _make_val(step))
+        recs.append(rec)
+        try:
+            obj = UC.parse_json_loose(rec.get("content") or "")
+        except Exception:  # noqa: BLE001
+            obj = {}
+        obj = obj if isinstance(obj, dict) else {}
+
+        if step == 0 and obj.get("action") == "final":
+            msgs = msgs + [
+                {"role": "assistant", "content": rec.get("content") or ""},
+                {
+                    "role": "user",
+                    "content": 'Step-0 final is disallowed: verify evidence with search_m0, read_turns, or scan_timeline before emitting "final".',
+                },
+            ]
+            trace.append({"step": step, "action": "rejected_step0_final", "args": {}, "obs_bytes": 0, "turns": []})
+            continue
+
+        if obj.get("action") == "final":
+            final = obj
+            break
+
+        msgs = msgs + [{"role": "assistant", "content": rec.get("content") or ""}]
+        if step == UP.MAX_TOOL_ROUNDS:
+            rec_f = model_call(step + 1, msgs + [{"role": "user", "content": UP.FORCE_FINAL}], _make_val(step + 1))
+            recs.append(rec_f)
+            forced = True
+            try:
+                final = UC.parse_json_loose(rec_f.get("content") or "")
+            except Exception:  # noqa: BLE001
+                final = {}
+            break
+
+        obs, shown = m0_rt.tool(obj, st)
+        delivered += shown
+        trace.append(
+            {
+                "step": step,
+                "action": obj.get("action"),
+                "args": {k: v for k, v in obj.items() if k != "action"},
+                "obs_bytes": UC.nb(obs),
+                "turns": shown,
+            }
+        )
+        left = UP.MAX_TOOL_ROUNDS - step - 1
+        msgs = msgs + [
+            {
+                "role": "user",
+                "content": (
+                    f"### Tool result ({step + 1}/{UP.MAX_TOOL_ROUNDS} tool steps used)\n{obs}\n\n"
+                    + (
+                        'Continue: emit ONE JSON object (a tool call or "final").'
+                        if left
+                        else 'No tool steps left: emit the "final" JSON object now.'
+                    )
+                ),
+            }
+        ]
+
+    final = final if isinstance(final, dict) else {}
+    mode = str(final.get("mode") or "direct")
+    mode = mode if mode in UC.VALID_MODES else "direct"
+    resp = str(final.get("response") or "").strip()
+    ans = UC.format_final_response(resp, mode, probe["question"])
+    usage = [r.get("usage") or {} for r in recs]
+    tele = {
+        "steps": len(recs),
+        "tool_calls": len(trace),
+        "tools": [t["action"] for t in trace],
+        "trace": trace,
+        "delivered_turns": sorted(set(delivered)),
+        "forced_final": forced,
+        "mode": mode,
+        "has_checklist": isinstance(final.get("checklist"), list),
+        "asks": str(final.get("asks")) if final.get("asks") in ("past_user_fact", "other") else None,
+        "draft_response": resp,
+        "frame_turns": frame_turns,
+        "l1_inline": False,
+        "l1_bytes": 0,
+        "pin_bytes": 0,
+        "step0_bytes": step0_bytes,
+        "prefix_bytes": prefix_bytes,
+        "prompt_tokens": sum(int(u.get("prompt_tokens", 0) or 0) for u in usage),
+        "cached_tokens": sum(int((u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0) for u in usage),
+        "completion_tokens": sum(int(u.get("completion_tokens", 0) or 0) for u in usage),
+        "usd": round(sum(float(r.get("usd") or 0.0) for r in recs), 6),
+    }
+    return ans, tele
+
+
+def _run_arm_scale(
+    arm_key: str,
+    scale: str,
+    target_pids: list[str],
+    *,
+    mode: str,
+    ledger: BES.AblationLedger,
+    stats: collections.Counter,
+    workers: int = WORKERS,
+) -> tuple[dict, dict | None]:
+    out_path = CACHE_DIR / "results" / f"{arm_key}_{scale}_ds.json"
+    convs = BES.load_beam_convs(scale, BES.VIRGIN_SPLITS[scale])
+    all_probes = {p["probe_id"]: p for p in UC.extract_probes(convs)}
+    probes = [all_probes[pid] for pid in target_pids]
+    needed_cids = sorted({p["conv_id"] for p in probes}, key=int)
+    convs_sub = [c for c in convs if str(c["conversation_id"]) in set(needed_cids)]
+
+    agg_comp: dict | None = None
+    if mode in ("disc16k_llm", "disc16k_det"):
+        compaction_stats: list[dict] = []
+        for c in convs_sub:
+            cid = str(c["conversation_id"])
+            raw_diary = RDV.build_deterministic_dgraph(c) if mode == "disc16k_det" else BES.load_beam_diary(scale, cid)
+            _, c_st = compact_diary_supplements(raw_diary, max_supplements=2)
+            compaction_stats.append({"cid": cid, **c_st})
+        agg_comp = {
+            "nodes_before": sum(x["nodes_before"] for x in compaction_stats),
+            "nodes_after": sum(x["nodes_after"] for x in compaction_stats),
+            "compacted_clusters": sum(x["compacted_clusters"] for x in compaction_stats),
+            "folded_nodes": sum(x["folded_nodes"] for x in compaction_stats),
+            "anchor_turns_before": sum(x["anchor_turns_before"] for x in compaction_stats),
+            "anchor_turns_after": sum(x["anchor_turns_after"] for x in compaction_stats),
+        }
+
+    if out_path.exists():
+        existing = json.loads(out_path.read_text(encoding="utf-8"))
+        if existing.get("status") == "complete" and sorted(existing.get("rows", {}).keys()) == sorted(target_pids):
+            print(f"[{arm_key} {scale} ds] cached complete ({len(target_pids)} probes)", flush=True)
+            return existing, agg_comp
+
+    phase = f"{arm_key}_{scale}_ds"
+    ledger.phase = phase
+    call_dir = CACHE_DIR / "calls" / phase
+
+    m0_rts: dict[str, WB.M0FTS5Runtime] = {}
+    dg_rts: dict[str, RDA.ConfigurableDGraphRuntime] = {}
+    t0 = time.monotonic()
+    try:
+        for c in convs_sub:
+            cid = str(c["conversation_id"])
+            if mode == "no_d":
+                m0_rts[cid] = WB.M0FTS5Runtime(c)
+            elif mode == "full96k_llm":
+                dg_rts[cid] = RDA.ConfigurableDGraphRuntime(c, BES.load_beam_diary(scale, cid), include_pins=True, l1_inline_budget=96_000)
+            elif mode == "disc16k_llm":
+                comp_diary, _ = compact_diary_supplements(BES.load_beam_diary(scale, cid), max_supplements=2)
+                dg_rts[cid] = RDA.ConfigurableDGraphRuntime(c, comp_diary, include_pins=True, l1_inline_budget=0)
+            elif mode == "disc16k_det":
+                comp_diary, _ = compact_diary_supplements(RDV.build_deterministic_dgraph(c), max_supplements=2)
+                dg_rts[cid] = RDA.ConfigurableDGraphRuntime(c, comp_diary, include_pins=True, l1_inline_budget=0)
+            else:
+                raise ValueError(f"unknown mode {mode}")
+
+        answers: dict[str, str] = {}
+        teles: dict[str, dict] = {}
+        errors: dict[str, str] = {}
+        stop = threading.Event()
+
+        first_by_cid: dict[str, dict] = {}
+        for p in probes:
+            first_by_cid.setdefault(p["conv_id"], p)
+        warm_pids = {p["probe_id"] for p in first_by_cid.values()}
+
+        def _one(p: dict) -> None:
+            pid = p["probe_id"]
+            if stop.is_set():
+                errors[pid] = "skipped_after_stop"
+                return
+            cid = p["conv_id"]
+
+            def _mc(step: int, msgs: list[dict], validator: Callable[[str], str | None]) -> dict:
+                body = make_ds_reader_body(msgs, max_tokens=4096)
+                fname = f"{pid}_s{step}_{UC.sha256_hex(json.dumps(body))[:12]}.json"
+                return BES.call_cached_llm_impl(
+                    call_dir / fname,
+                    body,
+                    ledger=ledger,
+                    stats=stats,
+                    validator=validator,
+                    tries=4,
+                    timeout=60,
+                )
+
+            try:
+                if mode == "no_d":
+                    ans, tele = answer_no_d_m0_fts5(m0_rts[cid], p, _mc)
+                else:
+                    ans, tele = RDA.answer_configurable_dgraph(dg_rts[cid], p, _mc)
+                tele["is_warmup_probe"] = pid in warm_pids
+                answers[pid] = ans
+                teles[pid] = tele
+            except (UC.BudgetStop, UC.DryRunCall) as exc:
+                errors[pid] = f"{type(exc).__name__}: {exc}"
+                stop.set()
+            except Exception as exc:  # noqa: BLE001
+                errors[pid] = repr(exc)[:300]
+
+        print(f"[{phase}] running {len(probes)} probes (workers={workers})...", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, max(1, len(first_by_cid)))) as ex:
+            list(ex.map(_one, first_by_cid.values()))
+        rest = [p for p in probes if p["probe_id"] not in warm_pids]
+        if rest:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+                list(ex.map(_one, rest))
+
+        if errors:
+            raise RuntimeError(f"Errors in {phase}: {dict(list(errors.items())[:5])}")
+
+        ledger.phase = f"{phase}_judge"
+        ro_nug_100 = (
+            RUN_DIR / "cache_dgraph_ablation" / "judge_beam" / "100k_official_nuggets",
+            RUN_DIR / "cache_det_vs_llm" / "judge_beam" / "100k_official_nuggets",
+        ) + BES.BASE_READONLY_100K_NUGGET_DIRS
+        ro_eq_100 = (
+            RUN_DIR / "cache_dgraph_ablation" / "judge_beam" / "100k_official_eq",
+            RUN_DIR / "cache_det_vs_llm" / "judge_beam" / "100k_official_eq",
+        ) + BES.BASE_READONLY_100K_EQ_DIRS
+        ro_scale = (
+            RUN_DIR / "cache_dgraph_ablation" / "judge_beam",
+            RUN_DIR / "cache_det_vs_llm" / "judge_beam",
+        ) + BES.READONLY_SCALE_JUDGE_ROOTS
+
+        scored = BES.score_probes_beam_impl(
+            scale,
+            probes,
+            answers,
+            cache_dir=CACHE_DIR,
+            readonly_100k_nugget_dirs=ro_nug_100,
+            readonly_100k_eq_dirs=ro_eq_100,
+            readonly_scale_roots=ro_scale,
+            ledger=ledger,
+            stats=stats,
+            workers=workers,
+        )
+        rows: dict[str, dict] = {}
+        for p in probes:
+            pid = p["probe_id"]
+            rows[pid] = {
+                **scored[pid],
+                **teles[pid],
+                "answer": answers[pid],
+                "question": p["question"],
+                "scale": scale,
+                "cluster_id": f"{scale}:c{scored[pid]['cid']}",
+            }
+        summ = RDA.summarize_beam_rows(rows)
+        doc = {
+            "status": "complete",
+            "arm": arm_key,
+            "scale": scale,
+            "n_probes": len(rows),
+            "elapsed_s": round(time.monotonic() - t0, 2),
+            "settled_total_usd": round(ledger.settled(), 4),
+            "rows": rows,
+        }
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+        print(
+            f"[{phase}] COMPLETE in {doc['elapsed_s']}s | item={summ['per_item']:.2f}% off={summ['official']:.2f}% "
+            f"| step0={summ['telemetry']['step0_bytes_mean']:.0f}B | settled=${ledger.settled():.4f}",
+            flush=True,
+        )
+        return doc, agg_comp
+    finally:
+        for r in m0_rts.values():
+            r.close()
+        for r in dg_rts.values():
+            r.close()
+
+
+def run_benchmark(*, live: bool = False) -> dict:
+    if not live:
+        if not SUMMARY_OUT.is_file():
+            raise RuntimeError(f"{SUMMARY_OUT} missing; run with --live first")
+        return json.loads(SUMMARY_OUT.read_text(encoding="utf-8"))
+
+    selected_pids = RDA.select_beam_stratified_probes(per_cat_per_scale=2, seed=SEED)
+    ledger = BES.AblationLedger(
+        path=LEDGER_PATH,
+        lock_path=LOCK_PATH,
+        cap=HARD_CAP_USD,
+        dry=False,
+        price={BES.DS: BES.PRICE[BES.DS]},
+    )
+    stats: collections.Counter = collections.Counter()
+
+    arm_specs = (
+        ("1_no_d_m0_fts5", "no_d"),
+        ("2_full_llm_dgraph_96k_inline", "full96k_llm"),
+        ("3_discriminative_16k_inline_llm_d_search", "disc16k_llm"),
+        ("4_discriminative_16k_inline_det_d_search", "disc16k_det"),
+    )
+
+    by_arm_scale: dict[str, dict[str, dict[str, dict]]] = {k: {} for k, _ in arm_specs}
+    comp_llm_by_scale: dict[str, dict] = {}
+    comp_det_by_scale: dict[str, dict] = {}
+
+    for scale in ("100k", "500k", "1m"):
+        for arm_name, mode in arm_specs:
+            doc, comp = _run_arm_scale(
+                arm_name,
+                scale,
+                selected_pids[scale],
+                mode=mode,
+                ledger=ledger,
+                stats=stats,
+                workers=WORKERS,
+            )
+            by_arm_scale[arm_name][scale] = doc["rows"]
+            if mode == "disc16k_llm" and comp is not None:
+                comp_llm_by_scale[scale] = comp
+            elif mode == "disc16k_det" and comp is not None:
+                comp_det_by_scale[scale] = comp
+
+    pooled_rows = {arm_name: BES.pool_beam_rows(by_arm_scale[arm_name]) for arm_name, _ in arm_specs}
+    p_no_d = pooled_rows["1_no_d_m0_fts5"]
+    p_full_96k = pooled_rows["2_full_llm_dgraph_96k_inline"]
+    p_disc_llm = pooled_rows["3_discriminative_16k_inline_llm_d_search"]
+    p_disc_det = pooled_rows["4_discriminative_16k_inline_det_d_search"]
+
+    report = {
+        "schema_version": "smash.discriminative_inline_benchmark.v1",
+        "experiment": "beam-60probe-discriminative-16k-inline-and-supplement-compaction-ds",
+        "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "issue_ref": "buildsense-ai/SMASH#43",
+        "sampling_protocol": {
+            "seed": SEED,
+            "n_total": 60,
+            "per_scale": 20,
+            "per_category_total": 6,
+            "reader_model": READER_MODEL,
+            "reader_temperature": 0,
+            "official_judge_model": BES.DS,
+            "judge_temperature": 0,
+            "l1_inline_budget_bytes": 0,
+            "pin_budget_bytes": 16000,
+            "max_supplements_per_cluster": 2,
+        },
+        "supplement_compaction_audit": {
+            "llm_dgraph": comp_llm_by_scale,
+            "det_dgraph": comp_det_by_scale,
+        },
+        "pooled_60": {
+            "arms": {arm_name: RDA.summarize_beam_rows(pooled_rows[arm_name]) for arm_name, _ in arm_specs},
+            "paired_comparisons": {
+                "disc_llm_vs_full_96k_per_item": BES.paired_beam_bootstrap(p_disc_llm, p_full_96k, "item", seed=SEED),
+                "disc_llm_vs_full_96k_official": BES.paired_beam_bootstrap(p_disc_llm, p_full_96k, "off", seed=SEED),
+                "disc_llm_vs_no_d_per_item": BES.paired_beam_bootstrap(p_disc_llm, p_no_d, "item", seed=SEED),
+                "disc_det_vs_full_96k_per_item": BES.paired_beam_bootstrap(p_disc_det, p_full_96k, "item", seed=SEED),
+                "disc_det_vs_full_96k_official": BES.paired_beam_bootstrap(p_disc_det, p_full_96k, "off", seed=SEED),
+                "disc_det_vs_no_d_per_item": BES.paired_beam_bootstrap(p_disc_det, p_no_d, "item", seed=SEED),
+            },
+        },
+        "by_scale": {
+            scale: {arm_name: RDA.summarize_beam_rows(by_arm_scale[arm_name][scale]) for arm_name, _ in arm_specs}
+            for scale in ("100k", "500k", "1m")
+        },
+        "ledger_settled_usd": round(ledger.settled(), 4),
+        "call_stats": dict(stats),
+    }
+    SUMMARY_OUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def main() -> int:
+    live = "--live" in sys.argv[1:]
+    rep = run_benchmark(live=live)
+    arms = rep["pooled_60"]["arms"]
+    for name, s in arms.items():
+        print(
+            f"{name:44s} | item={s['per_item']:6.2f}% | off={s['official']:6.2f}% "
+            f"| step0={s['telemetry']['step0_bytes_mean']:7.1f}B | ptok={s['telemetry']['prompt_tokens']:,}",
+            flush=True,
+        )
+    print(f"settled_usd=${rep.get('ledger_settled_usd', 0.0):.4f}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
