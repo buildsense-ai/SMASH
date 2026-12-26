@@ -1,0 +1,36 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Write-time compression, skills, and raw logs.}
+Memory frameworks such as Generative Agents \citep{Park2023}, Reflexion \citep{Shinn2023}, MemoryBank \citep{Zhong2024}, ExpeL \citep{Zhao2024}, Voyager \citep{Wang2024}, AWM \citep{Wang2025a}, Mem0 \citep{Chhikara2025}, and EverMemOS \citep{EverMind2026} distill interactions into write-time notes or workflows.
+Skill systems push distillation further: SkillNet \citep{Liang2026} links skills by static scores, WikiSkill \citep{Tang2026} gates wiki edits on held-out validation, and Ctx2Skill \citep{Si2026} evolves skills via self-play.
+\sysname\ shares layered routing over raw traces, but differs in \emph{when} validity is verified: skill libraries certify units once at creation time, whereas \sysname\ anchors views to $\Mgraph_0$ and re-checks preconditions at read and write time without labeled validation suites.
+Zero-Mem \citep{Xiao2026} and Raw-RAG \citep{Bao2026} show verbatim logs rival summaries on static QA; \sysname\ extends lossless retention to compacted tool execution and cross-session invalidation without embeddings.
+
+\paragraph{Graph retrieval, provenance, and agentic search.}
+GraphRAG \citep{Edge2024}, HippoRAG / HippoRAG~2 \citep{Gutierrez2024,Gutierrez2025}, A-MEM \citep{Xu2025}, Mem0$^g$ \citep{Chhikara2025}, and Zep \citep{Rasmussen2025} infer pairwise text graphs, while MemGPT \citep{Packer2023}, ReadAgent \citep{Lee2024}, GAM \citep{Yan2025}, Hindsight \citep{Latimer2025}, and WikiTrace \citep{Lee2026} plan multi-step search in-loop.
+Closest to our $\Egraph$ layer, EPGM \citep{Wang2026a} builds LLM-free execution provenance over log coordinates.
+However, EPGM models literal dataflow inside uncompacted traces and relies on supervised dense fine-tuning plus an R-GCN for probabilistic ranking; it misses zero-argument-overlap cross-file reads (90.9\% of audited SWE edits) and omits compaction checkpoints, sibling isolation, and write guards.
+\sysname\ instead models prompt-visibility hyperedges $h_m = (\mathsf{Vis}(m){\to}\mathsf{Out}(m))$ with zero embeddings or training and reserves its silent recall branch for premise checks and $<$400\,B contrastive notes.
+
+\paragraph{Truth maintenance and tool-boundary guards.}
+Classical TMS/ATMS \citep{Doyle1979,deKleer1986}, AGM revision \citep{Alchourron1985}, and provenance \citep{Buneman2001,Green2007} motivate recent work on soft revocation \citep{Shen2026}, evolving state \citep{Fan2026,Zhou2026,Deng2026}, staleness (\texttt{STALE} \citep{Chao2026}), dependency cascades (\texttt{MEME} \citep{Jung2026}), and plan validation \citep{Wang2026b,Chen2026}.
+Meanwhile, capability and IFC guards \citep{Wang2025b,Chen2025,Shi2025,Debenedetti2025,Costa2025} police untrusted inputs rather than stale previously trusted memory.
+\sysname\ unifies cryptographic anchor checks with Lean~4-verified \citep{deMoura2021} closures $\Cl_T(S)$ and two-set withholding ($W^{\uparrow}_T \subsetneq W^*_T$) across reads, counts, and side-effecting writes.
+
+% ============================================================================
+\section{Scope Boundaries and Conclusion}
+\label{sec:limitations}
+
+\paragraph{Scope boundaries.}
+Three boundaries delimit \sysname's deployment trade-offs (post-hoc remedies in Appendix~\ref{app:cases}):
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \emph{Execution-hypergraph ($\Egraph$) and simulator scope:} $\Egraph$ requires harness-level visibility and checkpoint logging and helps only where prompt visibility diverges from linear prefixes (collapsing to 1-hop $F_\Egraph$ on uncompressed \texttt{AppWorld}). Observed visibility upper-bounds---rather than proves---causal necessity, cannot recover unobserved facts, and ranks in-window hits lexically; thus $\Egraph$ saves active turns at \$0 write cost (though injected notes consume reader tokens) rather than beating multi-round FTS5 recall. Wild audits calibrate Physical\-Session\-Simulator rather than measuring wild deltas, and \texttt{Compacted-}\allowbreak\texttt{SWE} and \texttt{Repo-}\allowbreak\texttt{Compacted-}\allowbreak\texttt{SWE} pair simulated compactions with official \texttt{git diff}s.
+    \item \emph{Scale and window boundaries:} At $10^7$ tokens/conv (\texttt{BEAM-10M}), folded \texttt{L2} routing matches FTS5 accuracy at $1.47\times$ token cost ($15.4\%$ faster wall-clock). When full histories fit in one window or regimes shift unannounced (\texttt{CL-Bench}), raw in-context reading remains competitive.
+    \item \emph{Encoded-dependency scope and co-design:} $\Cl_T(S)$ and $W^*_T$ verify log provenance ($\mathsf{Visible}_T$) rather than external truth \citep{Wen2025} under fixed encoded edges and call attribution. Frozen \texttt{slot-edges} omits \texttt{supplements} qualifiers (11--14/48 unsafe; post-hoc 2/48, Appendix~\ref{app:cases}), and unregistered nicknames require registry verification plus \texttt{P3} fencing. Both write-guard suites (SMASH-Conformance and Diary-Compacted-Guard) are author-designed litmus tests over structured write tools; evaluating organically compacted sandboxes and Turing-complete shell or SQL writes \citep{Zhao2026,He2026} remains future work.
+\end{enumerate}
+
+\paragraph{Conclusion.}
+Safe experience reuse requires surfacing what made an earlier action valid and blocking writes once recorded preconditions fail.
+By layering minimal execution hyperedges ($\Egraph$) and three mandatory dependency relations ($\Dgraph$) above immutable logs ($\Mgraph_0$), \sysname\ matches paid-embedding RAG on static QA at lower cost and latency while eliminating cascading staleness and order-dependent unsafe writes under Lean~4 guarantees.
+Code, proofs, and \$0 verifiers are available at \coderepo.

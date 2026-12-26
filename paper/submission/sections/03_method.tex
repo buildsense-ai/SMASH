@@ -1,0 +1,118 @@
+\section{\texorpdfstring{\sysname}{SMASH} Operations Over \texorpdfstring{$\Hgraph$}{H}}
+\label{sec:method}
+
+Figure~\ref{fig:architecture} illustrates how \sysname\ runs Construct, Traverse, and Enforce across three decoupled layers:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Core semantic layer (\$0 write, zero embeddings):} mechanical projection populates $\Mgraph_0$ and $\Egraph$ (degenerating to one-hop $F_\Egraph$ on uncompressed single-call loops and $\Egraph{=}\emptyset$ on pure dialogues). Deterministic headers/epochs ($\Dgraph_{\text{det}}$) route search, and boundary gates ($\mathsf{Visible}_T, \Cl_T(S), W^{\uparrow}_T \subseteq W^*_T$) enforce encoded dependencies.
+    \item \textbf{Optional non-mutating extractors:} bounded LLM modules layer above $\Mgraph_0$ when prose omits explicit tags---single-record \texttt{slot-edges}, optional \texttt{draft} diaries ($\Dgraph_{\text{llm}}$), and a hypothesis reflector---without altering graph semantics.
+    \item \textbf{System realization:} single-node runs pair SQLite FTS5, in-memory BFS, and a Go guard verified for three-way parity with Lean~4. Multi-tenant deployments use PostgreSQL Levi tables and \texttt{REPEATABLE READ} gates (32/32 tests; schemas and module layout in Appendix~\ref{app:formal}).
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig2_architecture.pdf}
+\caption{\textbf{\sysname\ three-stage architecture over $\Hgraph=(\Mgraph_0,\Egraph,\Dgraph)$.} \textbf{1.~Construct:} mechanical $\Mgraph_0$ and $\Egraph$ (\$0 write) plus source-anchored $\Dgraph$. \textbf{2.~Traverse:} zero-embedding main-loop FTS5 search with an isolated recall branch (silent on 68--99\% of gated steps) returning $<$400\,B verified notes. \textbf{3.~Enforce:} fail-closed $\mathsf{Visible}_T$, atomic $\Cl_T(S)$ ($W^{\uparrow}_T$), and task-scoped write guard ($W^*_T$).}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Construct: Log Anchors and Dependency Links}
+\label{sec:construct}
+
+\sysname\ derives $\Mgraph_0$ and $\Egraph$ mechanically at \$0 model/embedding cost, marking unpaired calls \texttt{unknown} and stripping telemetry while keeping $\mathsf{Out}(m)$ batches and compaction checkpoints.
+Above $\Mgraph_0$, $\Dgraph$ builds a two-level routing index pairing \texttt{L2} session/epoch overviews (dates, entities, TF-IDF keywords, turn spans, anchors) with $\le$3-turn \texttt{L1} blocks and $\le$16\,kB latest-state pins consolidated along \texttt{corrects} links.
+By default, $\Dgraph_{\text{det}}$ builds at \$0; optional \texttt{draft} summaries ($\Dgraph_{\text{llm}}$) trade bounded write spend for fewer steps (\$0.20/conv on \texttt{BEAM 100K--1M}, 23\% fewer steps; \$0.0039/history on \texttt{STALE}; \S\ref{sec:eval}).
+Instead of quadratic pairwise prompting, \sysname\ extracts single-record closed-schema slot claims (\texttt{plan}/\texttt{set}, \texttt{retract}/\texttt{delete}, \texttt{rule}, \texttt{event}; \$0.0028--\$0.0046/ep on \texttt{MEME v1.1}).
+Chronological joins on (\texttt{tool}, \texttt{id\_args}, \texttt{slot}) keys emit $L_{\mathsf{corr}}$ and $L_{\mathsf{req}}$ edges with a clause-local alias check; adding \texttt{qualifier} claims extends the join to $L_{\mathsf{supp}}$.
+On continual learning (\sysname-CL), a reflector links \texttt{verified} and \texttt{falsified} hypotheses so $\Cl_T$ flags falsified beliefs as do-not-copy warnings.
+
+\subsection{Traverse: Zero-Embedding Search and Recall Branch}
+\label{sec:traverse}
+
+Front-loading long prose causes premature answers \citep{Liu2024}, while pasting raw donor code induces episodic over-imitation (\S\ref{sec:eval}).
+\sysname\ therefore separates main-loop lexical reading from a selective off-loop recall branch.
+
+\paragraph{Main-loop lexical search.}
+Step~0 exposes consolidated pins ($\le$16\,kB) and \texttt{L2} with inline \texttt{L1} when $\text{bytes}(\texttt{L1}) \le 96$\,kB, folding larger histories into \texttt{L2} plus a query preview; immutable prefixes also yield high KV-cache reuse (\S\ref{sec:eval}).
+In-loop tools read $\Mgraph_0$ via SQLite FTS5 ($<$3\,ms), closure inspection (\texttt{inspect\_d\_closure}), timeline scans, and turn-atomic \texttt{ReadReceipt} paging.
+On uncompressed single-block loops (\texttt{AppWorld}), \sysname-Exec indexes \$0 one-hop $F_\Egraph$ transitions across six SHA-256-anchored patterns (precondition 4xx$\to$200, auth, pagination, handle flow, consequence, completion), whereas compacted sessions run full $\mathsf{Out}(m){\to}\mathsf{Vis}(m)$ and checkpoint backtracking.
+
+\paragraph{Selective asynchronous recall branch.}
+At pre-write or pre-commit barriers, an isolated branch inspects pinned $\Mgraph_0$ spans directly---never narrative summaries---ranking $\mathsf{Vis}(m)$ candidates by argument/entity overlap (\textbf{Signal~1}), parallel-sibling isolation $o' \in \mathsf{Out}(m) \setminus \{o\}$ (\textbf{Signal~2}), and checkpoint ancestry (\textbf{Signal~3}).
+A \$0 predicate over read receipts, FTS5 hits, and pending tools keeps the branch silent on 67.5--98.8\% of gated steps (with upfront audits on adversarial QA).
+When triggered, it emits a $<$400\,B quote-verified \textbf{contrastive note} separating \texttt{INVARIANT}, \texttt{DO\_NOT\_COPY}, and \texttt{POINTER} spans.
+
+\subsection{Enforce: Closure Withholding and Write Guards}
+\label{sec:enforce}
+
+Why is one invalidation set insufficient at the tool boundary?
+In Figure~\ref{fig:overview}b, runbook $e_1$ requires revoked lag check $e_4$ ($e_5$ withdrawn) and intact snapshot $e_2$ (\texttt{snap-0815}).
+Is $e_2$ still \emph{readable} for benign lookup?
+Yes---$e_2$'s own closure is intact.
+Is $e_2$ still \emph{writable} inside $e_1$'s restore procedure?
+No---$e_1$ has failed, so restoring $e_2$ is unsafe even before checking $e_4$.
+This asymmetry forces two distinct sets:
+\begin{equation}
+W^{\uparrow}_T = \{e \in V_\Dgraph : \Cl_T(\{e\})\ \text{fails}\},\qquad
+W^*_T = \textstyle\bigcup_{e \in W^{\uparrow}_T} \Cl_T(\{e\}).
+\label{eq:twoset}
+\end{equation}
+Thus $e_4, e_1 \in W^{\uparrow}_T$ are withheld from context, cross-track retrieval, and SQL counts, whereas intact prerequisite $e_2 \notin W^{\uparrow}_T$ stays readable yet enters $W^*_T$ via $e_1 \req e_2$, yielding $W^{\uparrow}_T \subsetneq W^*_T$.
+
+\begin{algorithm}[t]
+\caption{SMASH Snapshot Closure and Task Write Guard}
+\label{alg:guard}
+\KwIn{Snapshot $T$, seeds $S$, budgets $B{=}(B_V,B_E,B_{\text{bytes}},B_{\text{doc}})$, write call $c$, prescribing set $\mathsf{Presc}(c)$}
+\KwOut{Read output $\mathsf{res}$; write verdict $\{\textsc{Allow}, \textsc{Block}\}$}
+$V^*{\leftarrow}\emptyset,\ E^*{\leftarrow}\emptyset,\ Q{\leftarrow}\text{dedup}(S),\ \mathsf{ok}{\leftarrow}\text{true}$ \Comment{Phase 1: BFS}
+\While{$Q \neq \emptyset$ \textbf{and} $\mathsf{ok}$}{
+    Pop $u$ from $Q$;\ $V^* \leftarrow V^* \cup \{u\}$\;
+    \If{$|V^*|{+}|Q| > B_V$ \textbf{or} $B$ exceeded \textbf{or} $\neg\mathsf{Visible}_T(u)$}{
+        $\mathsf{ok} \leftarrow \text{false}$ \Comment{Fail closed on drift/overflow}
+    }
+    \Else{
+        $\Delta E \leftarrow$ mandatory edges $L_{\mathsf{mand}}$ of $u$ (Def.~\ref{def:closure})\;
+        $E^*{\leftarrow}E^* \cup \Delta E$;\ enqueue unseen endpoints in $Q$\;
+    }
+}
+\If{$\mathsf{ok}$ \textbf{and} $\forall v \in V^*$: live-head \& $\mathsf{Visible}_T(v)$}{
+    $\mathsf{res} \leftarrow \text{PackApplicability}(V^*, E^*)$ \Comment{Full $\Cl_T(S)$}
+}
+\Else{
+    $\mathsf{res} \leftarrow \text{TypedNotice}(S)$ \Comment{Zero partial leaks}
+}
+Update $W^{\uparrow}_T, W^*_T$ via Eq.~\eqref{eq:twoset} \Comment{Phase 2: Guard}
+\If{$\mathsf{Presc}(c) \cap W^*_T \neq \emptyset$ \textbf{or} entity fence hits notice}{
+    \Return{$(\mathsf{res}, \textsc{Block})$} \Comment{Order-independent}
+}
+\Return{$(\mathsf{res}, \textsc{Allow})$}
+\end{algorithm}
+
+Algorithm~\ref{alg:guard} formalizes both phases under snapshot $T$.
+Source proof $\mathsf{Visible}_T(x)$ holds iff $x$'s $\Mgraph_0$ source is live in scope $\sigma$, $[b_{\text{start}}, b_{\text{end}})$ lies in bounds and matches SHA-256, and derivation lineage terminates within depth $<16$.
+Phase~1 (Lines~1--12) expands $L_{\mathsf{mand}}$ (skipping $L_{\mathsf{weak}}$) and packs deduplicated tuples (\texttt{applicability/2}) only if every node passes live-head and $\mathsf{Visible}_T$ reproof; any failure emits a leak-free notice.
+Cross-track retrieval admits $c'$ iff $\mathsf{Visible}_T(c')$ holds and no active head citing $c'$'s span lies in $W^{\uparrow}_T$, while closure-aware counts include $e$ iff $e \notin W^{\uparrow}_T$.
+Phase~2 (Lines~13--16) resolves $c$'s prescribing records $\mathsf{Presc}(c)$ (via citations, lexical tool/argument matching, or their union) and blocks $c$ whenever $\mathsf{Presc}(c) \cap W^*_T \neq \emptyset$.
+Active notices also engage an alias-aware \textbf{entity-scoped notice fence}: without any \texttt{"*"} wildcard catch-all, it restricts only registered tools named in the notice and blocks matching canonical entities, failing closed when identifier slots stay unresolved.
+
+\begin{theorem}[Closure Integrity and Order-Independent Guarding]
+\label{thm:enforcement}
+Over immutable snapshot $T$ with fixed encoded dependencies $E_\Dgraph$, fixed call attribution $\mathsf{Presc}(\cdot)$, and finite budgets $B = (B_V, B_E, B_{\text{bytes}}, B_{\text{doc}})$, Algorithm~\ref{alg:guard} satisfies four properties mechanized in Lean~4 \citep{deMoura2021} (Appendix~\ref{app:formal}):
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \emph{Bounded cyclic termination:} Phase~1 halts in $\le B_V$ pops even on cyclic or diamond graphs.
+    \item \emph{All-or-nothing integrity:} delivered payloads equal $\Cl_T(S)$, while any overflow or $\mathsf{Visible}_T$ failure leaks zero partial records.
+    \item \emph{Strict two-set separation:} $W^{\uparrow}_T \subseteq W^*_T$, with $W^{\uparrow}_T \subsetneq W^*_T$ on intact shared prerequisites, preventing cross-track and count leaks.
+    \item \emph{Order-independent blocking:} for any permutation of task calls, blocking depends solely on $\mathsf{Presc}(c) \cap W^*_T \neq \emptyset$ and is invariant to execution order.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Interpretation.}
+Theorem~\ref{thm:enforcement} gives three operational guarantees.
+Cyclic dependencies never stall retrieval, and context caps never leak half-valid rules.
+Benign queries still inspect intact shared facts ($e_2 \notin W^{\uparrow}_T$) without leaking faulted runbooks ($e_1 \in W^{\uparrow}_T$) through secondary tracks or counts.
+Finally, scoping $W^*_T$ to the task's retrieved subgraph ensures reordering calls during replanning cannot bypass write protection.
+
+\paragraph{Assumptions and Verification Scope.}
+Theorem~\ref{thm:enforcement} holds \emph{under fixed encoded dependencies and fixed call attribution}: it verifies log provenance ($\mathsf{Visible}_T$) rather than external world truth \citep{Wen2025}, so edges omitted by automated extractors fall outside the formal guarantee (\S\ref{sec:eval}).
+Our Lean~4 suite (38 zero-\texttt{sorry} theorems) mechanizes the pure functional specification rather than Go, Python, or SQL source code directly.
+Implementation fidelity instead rests on set-exact differential parity (520/520 three-way closure/gate checks; 3,240/3,240 Go--Lean guard checks) under PostgreSQL \texttt{REPEATABLE READ} isolation and SHA-256 collision resistance.
+Runtime entity-scoped notice fencing is verified empirically via \texttt{P0}--\texttt{P5} perturbation replay rather than mechanized in Lean~4 (Appendix~\ref{app:formal}).

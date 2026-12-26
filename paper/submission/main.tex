@@ -1,0 +1,166 @@
+\documentclass[sigconf,review]{acmart}
+% For final double-blind KDD 2027 submission, switch to:
+% \documentclass[sigconf,review,anonymous]{acmart}
+
+% ---- Conference Metadata (Draft 1 for Advisor Review) ----
+\setcopyright{none}
+\acmConference[KDD '27]{Proceedings of the 33rd ACM SIGKDD Conference on Knowledge Discovery and Data Mining}{August 2027}{Under Review}
+\acmBooktitle{Proceedings of the 33rd ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD '27)}
+\acmYear{2027}
+\acmDOI{}
+\acmISBN{}
+
+% ---- ACM-Approved Packages (no geometry/font/spacing/hyperref/natbib clashes) ----
+\usepackage{mathtools}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{enumitem}
+\usepackage[ruled,linesnumbered,vlined]{algorithm2e}
+
+% ---- Algorithm2e Setup (KDD SCOPE-style single-column pseudocode) ----
+\DontPrintSemicolon
+\SetAlFnt{\small}
+\SetAlCapFnt{\small}
+\SetAlCapNameFnt{\small}
+\SetKwInput{KwIn}{Input}
+\SetKwInput{KwOut}{Output}
+\SetKwComment{Comment}{$\triangleright$\ }{}
+\SetCommentSty{footnotesize}
+\setlength{\algomargin}{1.2em}
+
+% ---- Figures Path (reuses existing PDF figures in paper/figures/) ----
+\graphicspath{{../}}
+
+% ---- Theorem-Like Environments (acmart already defines definition, theorem, proposition, lemma, corollary, remark) ----
+\theoremstyle{acmplain}
+\newtheorem{invariant}{System Invariant}
+
+% ---- Semantic Macros ----
+\newcommand{\sysname}{\textsc{SMASH}}
+\newcommand{\Hgraph}{\mathcal{H}}
+\newcommand{\Egraph}{\mathcal{E}}
+\newcommand{\Mgraph}{\mathcal{M}}
+\newcommand{\Dgraph}{\mathcal{D}}
+\newcommand{\Cl}{\mathsf{Cl}}
+\newcommand{\req}{\xrightarrow{\mathsf{req}}}
+\newcommand{\supp}{\xrightarrow{\mathsf{supp}}}
+\newcommand{\corr}{\xrightarrow{\mathsf{corr}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% Automatically adapts to acmart's [anonymous] option
+\makeatletter
+\if@ACM@anonymous
+  \newcommand{\coderepo}{\emph{[anonymized repository URL]}}
+\else
+  \newcommand{\coderepo}{\url{https://github.com/buildsense-ai/SMASH}}
+\fi
+\makeatother
+
+\begin{document}
+
+\title[SMASH: Minimal Session Hypergraphs for Agent Memory]{SMASH: Minimal Session Hypergraphs for Zero-Embedding Retrieval and Dependency-Safe Agent Memory}
+
+% ---- Authors ----
+\author{Yi Lin}
+\authornote{Both authors contributed equally to this research.}
+\email{linyi500105@gmail.com}
+\affiliation{%
+  \institution{GauzMem}
+  \city{}
+  \country{}
+}
+\affiliation{%
+  \institution{Xidian University}
+  \city{}
+  \country{}
+}
+
+\author{Guanye Li}
+\authornotemark[2]
+\email{hi@pi-dal.com}
+\affiliation{%
+  \institution{GauzMem}
+  \city{}
+  \country{}
+}
+\affiliation{%
+  \institution{Sun Yat-sen University}
+  \city{}
+  \country{}
+}
+
+\author{Hanyuan Zhu}
+\authornote{Corresponding author.}
+\email{hanyuan@gauzmem.com}
+\affiliation{%
+  \institution{GauzMem}
+  \city{}
+  \country{}
+}
+
+\author{Kuai Fang}
+\affiliation{%
+  \institution{GauzMem}
+  \city{}
+  \country{}
+}
+
+\renewcommand{\shortauthors}{Lin et al.}
+
+% ---- Abstract (must appear before \maketitle in acmart) ----
+\begin{abstract}
+\input{sections/00_abstract}
+\end{abstract}
+
+% ---- ACM CCS Concepts ----
+\begin{CCSXML}
+<ccs2012>
+   <concept>
+       <concept_id>10002951.10003317</concept_id>
+       <concept_desc>Information systems~Information retrieval</concept_desc>
+       <concept_significance>500</concept_significance>
+       </concept>
+   <concept>
+       <concept_id>10010147.10010178.10010187</concept_id>
+       <concept_desc>Computing methodologies~Knowledge representation and reasoning</concept_desc>
+       <concept_significance>500</concept_significance>
+       </concept>
+   <concept>
+       <concept_id>10002951.10002952</concept_id>
+       <concept_desc>Information systems~Data management systems</concept_desc>
+       <concept_significance>300</concept_significance>
+       </concept>
+   <concept>
+       <concept_id>10011007.10010940.10010992.10010998</concept_id>
+       <concept_desc>Software and its engineering~Formal software verification</concept_desc>
+       <concept_significance>100</concept_significance>
+       </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Information systems~Information retrieval}
+\ccsdesc[500]{Computing methodologies~Knowledge representation and reasoning}
+\ccsdesc[300]{Information systems~Data management systems}
+\ccsdesc[100]{Software and its engineering~Formal software verification}
+
+\keywords{LLM agents, agent memory, session hypergraphs, zero-embedding retrieval, dependency closure, runtime write guard}
+
+\maketitle
+
+% ---- Main Paper Sections ----
+\input{sections/01_intro}
+\input{sections/02_model}
+\input{sections/03_method}
+\input{sections/04_eval}
+\input{sections/05_related_limits}
+
+% ---- Bibliography ----
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references_kdd}
+
+% ---- Appendix ----
+\clearpage
+\appendix
+\input{sections/99_appendix}
+
+\end{document}
