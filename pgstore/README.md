@@ -34,6 +34,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | **Monotonic timeline & range scans** (§3.2, App. A) | `primitives.go` `ScanEntriesRange` & `ScanProjectionsTimeline`: strict monotonic `seq bigserial` scans excluding drifted or withdrawn rows before `ORDER BY seq ASC LIMIT`. |
 | **Closure-aware SQL aggregation** (§3.3, App. A) | `primitives.go` `CountClosureAware` & `GroupCountByDocClosureAware`: count only $\mathrm{Visible}_T$ active head entries outside $W^{\uparrow}_T$ inside one snapshot (`CountRowLevel` is the sibling-leaking ablation). |
 | **Lean-verified structural optimizations** (§4.4, App. A Table 8) | `optimizations.go`: `ReadPolarizedClosure` (eliminates shared-modifier bridge contagion), `CommitEntries` / `ReadEntryClosure` (eliminates same-day co-tenancy drops), and `ReadClosureFrontier` ($O(1)$ `< 1 kB` active frontier across 365-day supersession chains). |
+| **Contrastive backtrace & supplement compaction** (§2.2, §3.2–3.3) | `discriminative.go`: `ContrastBacktrace` (compaction-crossing, sibling-isolated, $`W^{\uparrow}_T`$-gated symmetric visibility diff) and `CompactSupplementChain` (anchor-union `supplements` folding into $O(1)$ `ReadClosureFrontier` with in-place co-tenant isolation). |
 
 ## Test Coverage
 

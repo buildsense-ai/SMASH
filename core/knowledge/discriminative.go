@@ -1,0 +1,729 @@
+package knowledge
+
+import (
+	"strings"
+	"time"
+)
+
+// DefaultInlineByteBudget caps Step-0 inline memory injection to the 16 KiB
+// high-signal envelope (keeping larger descriptive L1/L2 directories behind
+// on-demand search/read rather than diluting prompt attention).
+const (
+	DefaultInlineByteBudget             = 16 << 10
+	DefaultMinDeliveriesForDraftDemote  = 3
+	DefaultMinFailedRunsForDraftDemote  = 2
+	InlineSelectionReceiptVersion       = "inline-selection/1"
+)
+
+// CallVisibilityDiff partitions two execution-hyperedge visibility sets
+// (e.g., a succeeded vs. failed or pre- vs. post-correction model call)
+// after isolating co-emitted parallel sibling outputs.
+type CallVisibilityDiff struct {
+	OnlyInPositive []Anchor `json:"only_in_positive"`
+	OnlyInNegative []Anchor `json:"only_in_negative"`
+	SharedVisible  []Anchor `json:"shared_visible"`
+}
+
+// DiffCallVisibility computes the sibling-isolated symmetric visibility
+// difference between a positive invocation (posVis -> posOut) and a negative
+// invocation (negVis -> negOut). Any anchor appearing in an invocation's own
+// co-emitted output batch is excluded from that invocation's visible input set.
+func DiffCallVisibility(posVis, posOut, negVis, negOut []Anchor) (CallVisibilityDiff, error) {
+	cleanSet := func(vis, out []Anchor) ([]Anchor, map[Anchor]bool, error) {
+		excluded := make(map[Anchor]bool, len(out))
+		for _, o := range out {
+			if err := ValidateAnchor(o); err != nil {
+				return nil, nil, err
+			}
+			excluded[o] = true
+		}
+		seen := make(map[Anchor]bool, len(vis))
+		ordered := make([]Anchor, 0, len(vis))
+		for _, v := range vis {
+			if err := ValidateAnchor(v); err != nil {
+				return nil, nil, err
+			}
+			if excluded[v] || seen[v] {
+				continue
+			}
+			seen[v] = true
+			ordered = append(ordered, v)
+		}
+		return ordered, seen, nil
+	}
+
+	posClean, posMap, err := cleanSet(posVis, posOut)
+	if err != nil {
+		return CallVisibilityDiff{}, err
+	}
+	negClean, negMap, err := cleanSet(negVis, negOut)
+	if err != nil {
+		return CallVisibilityDiff{}, err
+	}
+
+	out := CallVisibilityDiff{
+		OnlyInPositive: []Anchor{},
+		OnlyInNegative: []Anchor{},
+		SharedVisible:  []Anchor{},
+	}
+	for _, a := range posClean {
+		if negMap[a] {
+			out.SharedVisible = append(out.SharedVisible, a)
+		} else {
+			out.OnlyInPositive = append(out.OnlyInPositive, a)
+		}
+	}
+	for _, a := range negClean {
+		if !posMap[a] {
+			out.OnlyInNegative = append(out.OnlyInNegative, a)
+		}
+	}
+	return out, nil
+}
+
+// ContrastiveDraftSpec parameterizes an original-design-compliant contrastive
+// learning draft derived from paired execution outcomes.
+type ContrastiveDraftSpec struct {
+	DayKey           DayKey
+	ExpectedRevision string
+	PreviousEntries  []Entry
+	PreviousLinks    []Link
+	EntryID          string
+	Title            string
+	Summary          string
+	Conditions       []string
+	Omissions        []string
+	ProjectionNodes  []SourceProjectionNode
+	PositiveAnchors  []Anchor
+	NegativeAnchors  []Anchor
+	LearningAnchor   *Anchor
+	Tags             []string
+	Offered          []OfferedSource
+	Coverage         DayCoverage
+	GeneratedAt      time.Time
+	GeneratedBy      string
+}
+
+// ContrastiveDraftResult holds the validated draft entry, canonical projection
+// qualifiers, and ready-to-commit CAS WriteRequest.
+type ContrastiveDraftResult struct {
+	Entry        Entry                      `json:"entry"`
+	Qualifiers   SourceProjectionQualifiers `json:"qualifiers"`
+	WriteRequest WriteRequest               `json:"write_request"`
+}
+
+// BuildContrastiveLearningDraft constructs a draft Entry and CAS WriteRequest
+// from paired positive/negative evidence while enforcing three core invariants:
+//  1. Zero unanchored fabrication: every cited source anchor must be in Offered.
+//  2. Discriminative bottleneck: at least one Condition or Omission is required.
+//  3. Draft posture: machine-generated knowledge is always EntryStatusDraft.
+func BuildContrastiveLearningDraft(spec ContrastiveDraftSpec) (ContrastiveDraftResult, error) {
+	conds := cleanStrings(spec.Conditions)
+	omits := cleanStrings(spec.Omissions)
+	if len(conds) == 0 && len(omits) == 0 {
+		return ContrastiveDraftResult{}, Invalidf("contrastive draft requires at least one distinguishing condition or omission")
+	}
+	if len(spec.PositiveAnchors) == 0 || len(spec.NegativeAnchors) == 0 {
+		return ContrastiveDraftResult{}, Invalidf("contrastive draft requires both positive and negative evidence anchors")
+	}
+	title := strings.TrimSpace(spec.Title)
+	summary := strings.TrimSpace(spec.Summary)
+	if title == "" || summary == "" {
+		return ContrastiveDraftResult{}, Invalidf("contrastive draft requires non-empty title and summary")
+	}
+
+	offeredByAnchor := make(map[Anchor]OfferedSource, len(spec.Offered))
+	for _, o := range spec.Offered {
+		if err := ValidateAnchor(o.Anchor); err != nil {
+			return ContrastiveDraftResult{}, err
+		}
+		offeredByAnchor[o.Anchor] = o
+	}
+
+	var entryAnchors []Anchor
+	seenAnchor := map[Anchor]bool{}
+	addAnchor := func(a Anchor, requireRole SourceRole) error {
+		if err := ValidateAnchor(a); err != nil {
+			return err
+		}
+		off, ok := offeredByAnchor[a]
+		if !ok {
+			return Invalidf("contrastive draft cites unoffered source anchor %s", a.ID)
+		}
+		if requireRole != "" && off.Role != requireRole {
+			return Invalidf("contrastive anchor %s has role %q, want %q", a.ID, off.Role, requireRole)
+		}
+		if !seenAnchor[a] {
+			seenAnchor[a] = true
+			entryAnchors = append(entryAnchors, a)
+		}
+		return nil
+	}
+
+	for _, a := range spec.PositiveAnchors {
+		if err := addAnchor(a, ""); err != nil {
+			return ContrastiveDraftResult{}, err
+		}
+	}
+	for _, a := range spec.NegativeAnchors {
+		if err := addAnchor(a, ""); err != nil {
+			return ContrastiveDraftResult{}, err
+		}
+	}
+	if spec.LearningAnchor != nil {
+		if err := addAnchor(*spec.LearningAnchor, SourceRoleLearning); err != nil {
+			return ContrastiveDraftResult{}, err
+		}
+	}
+
+	var body strings.Builder
+	body.WriteString(summary)
+	if len(conds) > 0 {
+		body.WriteString("\nConditions: ")
+		body.WriteString(strings.Join(conds, "; "))
+	}
+	if len(omits) > 0 {
+		body.WriteString("\nOmissions: ")
+		body.WriteString(strings.Join(omits, "; "))
+	}
+	bodyText := body.String()
+
+	docID, err := DeriveDocumentID(spec.DayKey)
+	if err != nil {
+		return ContrastiveDraftResult{}, err
+	}
+	eid := spec.EntryID
+	if eid == "" {
+		eid, err = DeriveEntryID(docID, len(spec.PreviousEntries), HashText(title+"\x00"+bodyText))
+		if err != nil {
+			return ContrastiveDraftResult{}, err
+		}
+	}
+
+	entry := Entry{
+		ID:            eid,
+		Title:         title,
+		Text:          bodyText,
+		SourceAnchors: entryAnchors,
+		Tags:          cleanStrings(spec.Tags),
+		Status:        EntryStatusDraft,
+	}
+
+	entries := make([]Entry, 0, len(spec.PreviousEntries)+1)
+	entries = append(entries, spec.PreviousEntries...)
+	entries = append(entries, entry)
+
+	manifest, err := buildManifestFromOffered(entries, spec.PreviousLinks, offeredByAnchor, spec.GeneratedAt)
+	if err != nil {
+		return ContrastiveDraftResult{}, err
+	}
+
+	doc, err := FinalizeDocument(Document{
+		DayKey:           spec.DayKey,
+		PreviousRevision: spec.ExpectedRevision,
+		Entries:          entries,
+		Links:            spec.PreviousLinks,
+		Manifest:         manifest,
+		GeneratedAt:      spec.GeneratedAt,
+		GeneratedBy:      spec.GeneratedBy,
+		Coverage:         spec.Coverage,
+	})
+	if err != nil {
+		return ContrastiveDraftResult{}, err
+	}
+	wr := WriteRequest{
+		Document:         doc,
+		ExpectedRevision: spec.ExpectedRevision,
+		Offered:          spec.Offered,
+	}
+	if err := ValidateWriteRequest(wr); err != nil {
+		return ContrastiveDraftResult{}, err
+	}
+	return ContrastiveDraftResult{
+		Entry:        entry,
+		Qualifiers:   CanonicalProjectionQualifiers(conds, omits, spec.ProjectionNodes),
+		WriteRequest: wr,
+	}, nil
+}
+
+// SupplementCompactionSpec parameterizes bounded CAS compaction of a local
+// supplements cluster inside a day document.
+type SupplementCompactionSpec struct {
+	Document            Document
+	RootEntryID         string
+	MergedEntryID       string
+	MergedTitle         string
+	MergedText          string
+	MergedTags          []string
+	MaxSupplements      int
+	MaxClusterTextBytes int
+	Offered             []OfferedSource
+	UsedAnchors         []UsedEvidence
+	GeneratedAt         time.Time
+	GeneratedBy         string
+}
+
+// SupplementCompactionResult reports whether compaction triggered and carries
+// the resulting CAS WriteRequest when Compacted is true.
+type SupplementCompactionResult struct {
+	Compacted            bool         `json:"compacted"`
+	FoldedEntryIDs       []string     `json:"folded_entry_ids"`
+	PreservedSourceCount int          `json:"preserved_source_count"`
+	WriteRequest         WriteRequest `json:"write_request,omitempty"`
+}
+
+// CompactSupplementCluster folds an oversized local supplements chain into a
+// single EntryStatusDraft successor while:
+//  1. preserving the exact union of constituent SourceAnchors (so Visible_T,
+//     WitnessLineage, Cl_T, and pledge-guard cascade withholding never weaken),
+//  2. transitioning folded entries to EntryStatusSuperseded + MergedInto, and
+//  3. collapsing any pre-existing superseded entries that pointed into the
+//     folded cluster directly to MergedEntryID (one-hop merge-chain invariant).
+func CompactSupplementCluster(spec SupplementCompactionSpec) (SupplementCompactionResult, error) {
+	if err := ValidateDocument(spec.Document); err != nil {
+		return SupplementCompactionResult{}, err
+	}
+	entryByID := make(map[string]Entry, len(spec.Document.Entries))
+	for _, e := range spec.Document.Entries {
+		entryByID[e.ID] = e
+	}
+	root, ok := entryByID[spec.RootEntryID]
+	if !ok {
+		return SupplementCompactionResult{}, Invalidf("supplement compaction root %q not found in document %s", spec.RootEntryID, spec.Document.ID)
+	}
+	if root.Status == EntryStatusSuperseded || root.Status == EntryStatusRetired {
+		return SupplementCompactionResult{}, Invalidf("supplement compaction root %q has inactive status %q", spec.RootEntryID, root.Status)
+	}
+
+	cluster := map[string]bool{spec.RootEntryID: true}
+	changed := true
+	for changed {
+		changed = false
+		for _, l := range spec.Document.Links {
+			if l.Kind != LinkKindSupplements {
+				continue
+			}
+			if l.Source.Kind != AnchorKindKnowledgeEntry || l.Target.Kind != AnchorKindKnowledgeEntry {
+				continue
+			}
+			if l.Source.DocumentID != spec.Document.ID || l.Target.DocumentID != spec.Document.ID {
+				continue
+			}
+			if l.Source.Revision != "" || l.Target.Revision != "" {
+				continue
+			}
+			srcEntry, ok := entryByID[l.Source.ID]
+			if !ok || srcEntry.Status == EntryStatusSuperseded || srcEntry.Status == EntryStatusRetired {
+				continue
+			}
+			if cluster[l.Target.ID] && !cluster[l.Source.ID] {
+				cluster[l.Source.ID] = true
+				changed = true
+			}
+		}
+	}
+
+	var foldedIDs []string
+	clusterBytes := 0
+	var unionSources []Anchor
+	seenSources := map[Anchor]bool{}
+	var unionTags []string
+	seenTags := map[string]bool{}
+	for _, t := range cleanStrings(spec.MergedTags) {
+		seenTags[t] = true
+		unionTags = append(unionTags, t)
+	}
+
+	for _, e := range spec.Document.Entries {
+		if !cluster[e.ID] {
+			continue
+		}
+		foldedIDs = append(foldedIDs, e.ID)
+		clusterBytes += len(e.Text)
+		for _, a := range e.SourceAnchors {
+			if !seenSources[a] {
+				seenSources[a] = true
+				unionSources = append(unionSources, a)
+			}
+		}
+		for _, t := range e.Tags {
+			if !seenTags[t] {
+				seenTags[t] = true
+				unionTags = append(unionTags, t)
+			}
+		}
+	}
+
+	supplementCount := len(foldedIDs) - 1
+	overCount := spec.MaxSupplements > 0 && supplementCount > spec.MaxSupplements
+	overBytes := spec.MaxClusterTextBytes > 0 && clusterBytes > spec.MaxClusterTextBytes
+	if !overCount && !overBytes {
+		return SupplementCompactionResult{
+			Compacted:            false,
+			FoldedEntryIDs:       []string{},
+			PreservedSourceCount: len(unionSources),
+		}, nil
+	}
+
+	title := strings.TrimSpace(spec.MergedTitle)
+	text := strings.TrimSpace(spec.MergedText)
+	if title == "" || text == "" {
+		return SupplementCompactionResult{}, Invalidf("supplement compaction requires non-empty merged title and text")
+	}
+
+	mergedID := spec.MergedEntryID
+	if mergedID == "" {
+		var err error
+		mergedID, err = DeriveEntryID(spec.Document.ID, len(spec.Document.Entries), HashText(title+"\x00"+text))
+		if err != nil {
+			return SupplementCompactionResult{}, err
+		}
+	}
+	if _, exists := entryByID[mergedID]; exists {
+		return SupplementCompactionResult{}, Invalidf("merged entry id %q already exists in document %s", mergedID, spec.Document.ID)
+	}
+
+	offeredByAnchor := make(map[Anchor]OfferedSource, len(spec.Offered))
+	for _, o := range spec.Offered {
+		if err := ValidateAnchor(o.Anchor); err != nil {
+			return SupplementCompactionResult{}, err
+		}
+		offeredByAnchor[o.Anchor] = o
+	}
+	for _, a := range unionSources {
+		if _, ok := offeredByAnchor[a]; !ok {
+			return SupplementCompactionResult{}, Invalidf("supplement compaction missing constituent source anchor %s from offered set", a.ID)
+		}
+	}
+
+	nextEntries := make([]Entry, 0, len(spec.Document.Entries)+1)
+	for _, e := range spec.Document.Entries {
+		switch {
+		case cluster[e.ID]:
+			cp := e
+			cp.Status = EntryStatusSuperseded
+			cp.MergedInto = mergedID
+			nextEntries = append(nextEntries, cp)
+		case e.Status == EntryStatusSuperseded && cluster[e.MergedInto]:
+			cp := e
+			cp.MergedInto = mergedID
+			nextEntries = append(nextEntries, cp)
+		default:
+			nextEntries = append(nextEntries, e)
+		}
+	}
+	nextEntries = append(nextEntries, Entry{
+		ID:            mergedID,
+		Title:         title,
+		Text:          text,
+		SourceAnchors: unionSources,
+		Tags:          unionTags,
+		Status:        EntryStatusDraft,
+	})
+
+	isFoldedLocal := func(a Anchor) bool {
+		return a.Kind == AnchorKindKnowledgeEntry && a.DocumentID == spec.Document.ID && a.Revision == "" && cluster[a.ID]
+	}
+	mergedLocalAnchor := Anchor{
+		Kind:       AnchorKindKnowledgeEntry,
+		DocumentID: spec.Document.ID,
+		ID:         mergedID,
+	}
+
+	var nextLinks []Link
+	seenLinkID := map[string]bool{}
+	for _, l := range spec.Document.Links {
+		srcFolded := isFoldedLocal(l.Source)
+		dstFolded := isFoldedLocal(l.Target)
+		if srcFolded && dstFolded {
+			continue
+		}
+		cp := l
+		cp.ID = ""
+		if srcFolded {
+			cp.Source = mergedLocalAnchor
+		}
+		if dstFolded {
+			cp.Target = mergedLocalAnchor
+		}
+		if AnchorEqual(cp.Source, cp.Target) {
+			continue
+		}
+		lid, err := DeriveLinkID(cp)
+		if err != nil {
+			return SupplementCompactionResult{}, err
+		}
+		if seenLinkID[lid] {
+			continue
+		}
+		seenLinkID[lid] = true
+		cp.ID = lid
+		nextLinks = append(nextLinks, cp)
+	}
+
+	manifest, err := buildManifestFromOffered(nextEntries, nextLinks, offeredByAnchor, spec.GeneratedAt)
+	if err != nil {
+		return SupplementCompactionResult{}, err
+	}
+
+	nextDoc, err := FinalizeDocument(Document{
+		DayKey:           spec.Document.DayKey,
+		PreviousRevision: spec.Document.Revision,
+		Entries:          nextEntries,
+		Links:            nextLinks,
+		Manifest:         manifest,
+		GeneratedAt:      spec.GeneratedAt,
+		GeneratedBy:      spec.GeneratedBy,
+		Coverage:         spec.Document.Coverage,
+	})
+	if err != nil {
+		return SupplementCompactionResult{}, err
+	}
+	wr := WriteRequest{
+		Document:         nextDoc,
+		ExpectedRevision: spec.Document.Revision,
+		Offered:          spec.Offered,
+		UsedAnchors:      spec.UsedAnchors,
+	}
+	if err := ValidateWriteRequest(wr); err != nil {
+		return SupplementCompactionResult{}, err
+	}
+	return SupplementCompactionResult{
+		Compacted:            true,
+		FoldedEntryIDs:       foldedIDs,
+		PreservedSourceCount: len(unionSources),
+		WriteRequest:         wr,
+	}, nil
+}
+
+// InlineCandidate pairs one entry with its pinned knowledge_entry anchor for
+// Step-0 inline prompt packing and FeedbackEvent utility demotion.
+type InlineCandidate struct {
+	Anchor Anchor `json:"anchor"`
+	Entry  Entry  `json:"entry"`
+}
+
+// InlineBudgetPolicy configures Step-0 inline packing and FeedbackEvent-based
+// low-yield draft demotion.
+type InlineBudgetPolicy struct {
+	ByteBudget               int `json:"byte_budget"`
+	MinDeliveriesForDemotion int `json:"min_deliveries_for_demotion"`
+	MinFailedForDemotion     int `json:"min_failed_for_demotion"`
+}
+
+// FeedbackUtilityStats summarizes observed/delivered/cited/retained funnel
+// counts for one canonical FeedbackRef.
+type FeedbackUtilityStats struct {
+	Observed            int `json:"observed"`
+	Delivered           int `json:"delivered"`
+	Cited               int `json:"cited"`
+	Retained            int `json:"retained"`
+	CompletedDeliveries int `json:"completed_deliveries"`
+	FailedDeliveries    int `json:"failed_deliveries"`
+}
+
+// InlineSelectionReceipt accounts for every Step-0 inline candidate without
+// silent truncation.
+type InlineSelectionReceipt struct {
+	Version         string            `json:"version"`
+	BudgetBytes     int               `json:"budget_bytes"`
+	UsedBytes       int               `json:"used_bytes"`
+	Admitted        []InlineCandidate `json:"admitted"`
+	DemotedLowYield []string          `json:"demoted_low_yield"`
+	SkippedInactive []string          `json:"skipped_inactive"`
+	DeferredBudget  []string          `json:"deferred_budget"`
+}
+
+// InlineEntryBytes computes the exact atomic byte footprint of an entry
+// ("<title>\n<text>" when Title is non-empty, else "<text>").
+func InlineEntryBytes(e Entry) int {
+	if e.Title == "" {
+		return len(e.Text)
+	}
+	return len(e.Title) + 1 + len(e.Text)
+}
+
+// AggregateFeedbackUtility validates events and tallies per-ref funnel counts.
+func AggregateFeedbackUtility(events []FeedbackEvent) (map[string]FeedbackUtilityStats, error) {
+	stats := make(map[string]FeedbackUtilityStats)
+	for _, ev := range events {
+		if err := ValidateFeedbackEvent(ev); err != nil {
+			return nil, err
+		}
+		for _, obs := range ev.Observed {
+			s := stats[obs.Ref]
+			s.Observed++
+			stats[obs.Ref] = s
+		}
+		for _, del := range ev.Delivered {
+			s := stats[del.Ref]
+			s.Delivered++
+			switch ev.Outcome {
+			case "completed":
+				s.CompletedDeliveries++
+			case "failed":
+				s.FailedDeliveries++
+			}
+			stats[del.Ref] = s
+		}
+		for _, ref := range ev.Cited {
+			s := stats[ref]
+			s.Cited++
+			stats[ref] = s
+		}
+		for _, ref := range ev.Retained {
+			s := stats[ref]
+			s.Retained++
+			stats[ref] = s
+		}
+	}
+	return stats, nil
+}
+
+// SelectInlineEntries filters inactive and low-yield draft entries using
+// recorded FeedbackEvents and packs surviving candidates block-atomically
+// within policy.ByteBudget (never truncating entry prose).
+func SelectInlineEntries(candidates []InlineCandidate, events []FeedbackEvent, policy InlineBudgetPolicy) (InlineSelectionReceipt, error) {
+	budget := policy.ByteBudget
+	if budget <= 0 {
+		budget = DefaultInlineByteBudget
+	}
+	minDel := policy.MinDeliveriesForDemotion
+	if minDel <= 0 {
+		minDel = DefaultMinDeliveriesForDraftDemote
+	}
+	minFail := policy.MinFailedForDemotion
+	if minFail <= 0 {
+		minFail = DefaultMinFailedRunsForDraftDemote
+	}
+
+	statsByRef, err := AggregateFeedbackUtility(events)
+	if err != nil {
+		return InlineSelectionReceipt{}, err
+	}
+
+	out := InlineSelectionReceipt{
+		Version:         InlineSelectionReceiptVersion,
+		BudgetBytes:     budget,
+		Admitted:        []InlineCandidate{},
+		DemotedLowYield: []string{},
+		SkippedInactive: []string{},
+		DeferredBudget:  []string{},
+	}
+
+	for _, c := range candidates {
+		if err := ValidateAnchor(c.Anchor); err != nil {
+			return InlineSelectionReceipt{}, err
+		}
+		if c.Entry.Status != EntryStatusActive && c.Entry.Status != EntryStatusDraft {
+			out.SkippedInactive = append(out.SkippedInactive, c.Entry.ID)
+			continue
+		}
+		if c.Entry.Status == EntryStatusDraft {
+			ref, err := FeedbackRef(FeedbackSource{Anchor: c.Anchor, Disclosure: "text"})
+			if err != nil {
+				return InlineSelectionReceipt{}, err
+			}
+			st := statsByRef[ref]
+			zeroYield := st.Delivered >= minDel && st.Cited == 0 && st.Retained == 0
+			netFailed := st.FailedDeliveries >= minFail && st.FailedDeliveries > st.CompletedDeliveries && st.Retained == 0
+			if zeroYield || netFailed {
+				out.DemotedLowYield = append(out.DemotedLowYield, c.Entry.ID)
+				continue
+			}
+		}
+		cost := InlineEntryBytes(c.Entry)
+		if out.UsedBytes+cost > budget {
+			out.DeferredBudget = append(out.DeferredBudget, c.Entry.ID)
+			continue
+		}
+		out.Admitted = append(out.Admitted, c)
+		out.UsedBytes += cost
+	}
+	return out, nil
+}
+
+func cleanStrings(in []string) []string {
+	out := make([]string, 0, len(in))
+	seen := make(map[string]bool, len(in))
+	for _, raw := range in {
+		s := strings.TrimSpace(raw)
+		if s == "" || seen[s] {
+			continue
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	return out
+}
+
+func buildManifestFromOffered(entries []Entry, links []Link, offered map[Anchor]OfferedSource, servedAt time.Time) (SourceManifest, error) {
+	var ordered []Anchor
+	seen := map[Anchor]bool{}
+	requireOffered := func(a Anchor) error {
+		if seen[a] {
+			return nil
+		}
+		if _, ok := offered[a]; !ok {
+			return Invalidf("cited anchor %s is missing from offered set", a.ID)
+		}
+		seen[a] = true
+		ordered = append(ordered, a)
+		return nil
+	}
+	for _, e := range entries {
+		for _, a := range e.SourceAnchors {
+			if err := requireOffered(a); err != nil {
+				return SourceManifest{}, err
+			}
+		}
+	}
+	for _, l := range links {
+		for _, a := range l.Supporting {
+			if err := requireOffered(a); err != nil {
+				return SourceManifest{}, err
+			}
+		}
+	}
+	items := make([]Evidence, 0, len(ordered))
+	for i, a := range ordered {
+		off := offered[a]
+		cov := DisclosureComplete
+		var bo, bl int64
+		if a.Kind == AnchorKindSessionResult || a.Kind == AnchorKindSessionQuery {
+			if a.ByteLength > 0 && a.ByteOffset > 0 {
+				cov = DisclosurePartial
+				bo = a.ByteOffset
+				bl = a.ByteLength
+			}
+		}
+		items = append(items, Evidence{
+			Alias:       aliasForIndex(i + 1),
+			Anchor:      a,
+			Role:        off.Role,
+			ContentHash: off.ContentHash,
+			Coverage:    cov,
+			ByteOffset:  bo,
+			ByteLength:  bl,
+			ServedAt:    servedAt,
+		})
+	}
+	return SourceManifest{
+		ContractVersion: ManifestContractVersion,
+		Items:           items,
+	}, nil
+}
+
+func aliasForIndex(n int) string {
+	if n <= 0 {
+		return "E1"
+	}
+	var digits [20]byte
+	pos := len(digits)
+	for n > 0 {
+		pos--
+		digits[pos] = byte('0' + (n % 10))
+		n /= 10
+	}
+	return "E" + string(digits[pos:])
+}
