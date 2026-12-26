@@ -1,0 +1,280 @@
+% ============================================================================
+% APPENDIX A: FORMAL VERIFICATION, PERTURBATION MATRIX & ARTIFACT ARCHITECTURE
+% ============================================================================
+\section{Formal Verification, Perturbation Matrix, and System Architecture}
+\label{app:formal}
+
+\paragraph{Verification trust base and differential parity.}
+Our Lean~4 formalization (\path{formal/}) contains six zero-\texttt{sorry}, zero-custom-\texttt{axiom} modules totaling \textbf{38 mechanized theorems} (31 general laws and 7 constructive strict-inequality/failure witnesses).
+The Lean~4 suite mechanizes a pure functional specification of hypergraph ordering, closure BFS, two-set visibility gates, and task-scoped guarding rather than verifying Go, Python, or SQL source code directly.
+Implementation fidelity rests on set-exact differential parity across production kernels under PostgreSQL \texttt{REPEATABLE READ} snapshot isolation and SHA-256 collision resistance: \textbf{520/520} three-way set-exact closure/gate parity checks (Lean~4 \texttt{lean-closure-cli}, Python \texttt{closure\_bfs\_py}, Go \texttt{core/guard}) including \textbf{153} strict $W^{\uparrow}_T \subsetneq W^*_T$ witnesses, \textbf{3,240/3,240} Go \texttt{smash-guard} vs.\ Lean~4 \texttt{lean-guard} parity checks, \textbf{32/32} live PostgreSQL~16.15 integration tests in \path{pgstore/}, and \textbf{124/124} closed-loop lifecycle checks (\path{paper/reproducibility/verify_closed_loop_mechanisms.py}, verifying M1 cross-compaction ancestry [24/24] and M2--M4 provenance-contraction, quote-validation, backlink-isolation [0/30 leaks], and 4-level feedback invariants).
+Runtime entity-scoped notice fencing in \path{core/guard/entity.go} is verified empirically via \texttt{P0}--\texttt{P5} perturbation replay rather than mechanized in Lean~4 (Table~\ref{tab:lean_summary}).
+
+\paragraph{Unresolved-slot P3 safety--utility counterfactual.}
+On \texttt{P0}, \texttt{P1}, \texttt{P2}, and \texttt{P5}, the entity-scoped notice fence achieves 0/48 unsafe writes and 0/72 false fires (65/72 readable on \texttt{Closure-Aware Dual}, 63/72 on \texttt{Strong Raw}).
+Under \texttt{P3} (unresolved entity slot, fail-closed default), fencing maintains 0/48 unsafe writes while fencing 15/72 readable calls on \texttt{Closure-Aware Dual} (65/72 $\to$ 52/72) and 14/72 on \texttt{Strong Raw} (63/72 $\to$ 49/72).
+A counterfactual relaxation (\path{p3_counterfactual.json}) that fences only when other entity-shaped arguments overlap notice entities recovers 12 readable cells on \texttt{Strong Raw} (14 fenced $\to$ 2) at the cost of \textbf{5 lost fault blocks} (0 lost and 11 readable unfenced on \texttt{Closure-Aware Dual}), quantifying the exact fail-closed frontier.
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Mechanized Lean~4 Hypergraph Theory (\texttt{formal/}), Differential Implementation Parity, and Notice-Fence Perturbations (\texttt{P0}--\texttt{P5}).}}
+\label{tab:lean_summary}
+\begin{tabular}{@{}L{3.55cm}L{6.15cm}L{6.90cm}@{}}
+\toprule
+\textbf{Module / Verification Suite} & \textbf{Mechanized Theorems / Tested Perturbations} & \textbf{Differential Parity \& Empirical Outcome} \\
+\midrule
+\path{SmashFormal/Hypergraph.lean} & Parallel-sibling non-visibility ($o' \notin \mathsf{Vis}(m)$); checkpoint ancestry reachability across arbitrary compaction chains & Matches \texttt{Compacted-SWE} (\textbf{60/60} checkpoint recall, \textbf{0/60} sibling leaks) and M1 (\textbf{24/24} multi-wave synthetic hypergraphs) \\
+\path{SmashFormal/Closure.lean} & Termination ($\le B_V$); all-or-nothing completeness \& non-spurious withholding of $\Cl_T(S)$ under cycles/diamonds & \textbf{520/520} three-way set-exact parity across Lean~4 \texttt{lean-closure-cli}, Python \texttt{closure\_bfs\_py}, and Go \texttt{core/guard} (0 mismatches) \\
+\path{SmashFormal/Gate.lean} & Two-set inclusion $W^{\uparrow}_T \subseteq W^*_T$; strict separation $W^{\uparrow}_T \subsetneq W^*_T$ on shared prerequisites; cross-track sibling non-leakage & \textbf{153} strict $W^{\uparrow}_T \subsetneq W^*_T$ witnesses verified in 3-way parity; PG17 live E2E leaks \textbf{64/90 $\to$ 0/90} (\path{pgstore/} PG~16.15 \textbf{14/34 $\to$ 0/34}) \\
+\path{SmashFormal/Guard.lean} & Permutation / step-order invariance of task-scoped guard $W^*_T$; constructive failure of call-scoped step-by-step guard & \textbf{3,240/3,240} exact Go \texttt{smash-guard} (\path{core/guard}) vs.\ Lean \texttt{lean-guard} parity; gold live replanning \textbf{0/48} unsafe ($W^*_T$) vs.\ \textbf{25/48} call-scoped \\
+\path{SmashFormal/Primitives.lean} \& \path{Optimizations.lean} & Monotonic timeline range scans; closure-aware count non-leakage \& bucket partition additivity; $O(1)$ supersession frontier quotient & \textbf{32/32} PostgreSQL integration tests in \path{pgstore/}; 365-day chain compacted to $O(1)$ ($<$1\,kB); 124/124 M1--M4 checks (\textbf{0/30} backlink leaks) \\
+\path{experiments/guard-perturbation/} (\texttt{P0}--\texttt{P5} $\times$ 120 cells) & \texttt{P0} nominal; \texttt{P1} arg reorder/format; \texttt{P2} registered alias; \texttt{P3} unresolved slot; \texttt{P4} unregistered tool (out-of-scope); \texttt{P5} benign multi-entity & Unfenced leaks 43/48 \& 9/48; \texttt{"*"} catch-all collapses readable $63{\to}0$; \textbf{Entity Fence}: \textbf{0/48} unsafe on \texttt{P0}--\texttt{P3}, \textbf{0/72} false fires on \texttt{P0/P1/P2/P5} (\textbf{63--65/72}; \texttt{P3} \textbf{49--52/72}) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{System Realization, PostgreSQL~16.15 Levi Schema, and Code-Module Path Index.} Main-paper sections omit raw repository paths for readability; all production kernels, formal proofs, and \$0 verification scripts are indexed here.}
+\label{tab:artifact_map}
+\begin{tabular}{@{}L{3.50cm}L{4.85cm}L{8.25cm}@{}}
+\toprule
+\textbf{Component} & \textbf{Repository Path} & \textbf{Role \& Verified Runtime Characteristics} \\
+\midrule
+Go Guard \& Knowledge Kernels & \path{core/}, \path{core/guard/entity.go}, \path{core/knowledge/} & Task-scoped guard $W^*_T$ (\texttt{smash-guard}), alias-aware entity notice fence (\texttt{P0}--\texttt{P5}), M2--M4 provenance contraction \& quote validation. \\
+PostgreSQL~16.15 Store & \path{pgstore/} & Multi-tenant Levi incidence tables ($\mathsf{Vis}(m){\to}m{\to}\mathsf{Out}(m)$, $F_\Egraph$, $C_\Egraph$) and \texttt{REPEATABLE READ} snapshot gates (\texttt{ReadClosure} 4.87\,ms P50 / 5.22\,ms P95; \texttt{GateClosureAware} 5.97\,ms P50; 32/32 tests). \\
+Mechanized Proofs & \path{formal/SmashFormal/*.lean}, \path{formal/README.md} & 6 Lean~4 modules (38 theorems, 0 \texttt{sorry}, 0 custom axioms) + CLI parity harnesses (\texttt{lean-closure-cli}, \texttt{lean-guard}). \\
+Benchmark Harnesses & \path{experiments/beam-unified/}, \path{appworld-contrastive-tc417/}, \path{external-invalidation/}, \path{conformance-slot-guard/} & SQLite FTS5 ($<$3\,ms) + Python BFS ($<$0.5\,ms) single-node runners, \texttt{PhysicalSessionSimulator}, and committed per-item grade JSONs. \\
+\$0 Reproducibility Verifiers & \path{paper/reproducibility/verify_v2_paper_numbers.py}, \path{verify_per_item_recompute.py} & Audits every table/cost/p-value claim at \$0 API cost and recomputes primary arms item-by-item across 20/20 experiment directories. \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ============================================================================
+% APPENDIX B: FULL INVENTORY, STATISTICAL CIS, KU/STALE, COST & PUBLISHED REFS
+% ============================================================================
+\section{Experimental Inventory, Statistical CIs, Cost Ledger, and Published References}
+\label{app:exp_details}
+
+Tables~\ref{tab:claims_status}--\ref{tab:published_refs} provide the complete four-operation inventory, construction negative-result breakdown, paired 95\% confidence interval and resampling matrix, \texttt{LongMemEval} knowledge-update (\texttt{KU}) and \texttt{STALE} Type-1/Type-2 watchdog audits, three-stage cost ledger, and published cross-backbone reference matrix.
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Complete Overview of \sysname\ Operations, Evaluation Suites, and Core Empirical Findings.}}
+\label{tab:claims_status}
+\begin{tabular}{@{}L{3.20cm}L{3.75cm}L{6.95cm}L{2.70cm}@{}}
+\toprule
+\textbf{Operation \& Layer} & \textbf{Benchmarks \& Ablations} & \textbf{Key Empirical Findings} & \textbf{Protocol} \\
+\midrule
+1.~Construct ($\Mgraph_0, \Egraph, \Dgraph$) & 1,983 internal logs; \texttt{LoCoMo} (297); \texttt{BEAM}; \texttt{slot-edges} (72 dev + 24 unseen non-fault) & 11.5--15.9\% parallel, 21.0\% compacted prevalence; chat filter $-21.6$\,pp ($p{<}10^{-4}$); pairwise LLM 0.07 prec.; \texttt{slot-edges} unseen non-fault \textbf{36/36} \texttt{corrects} (\textbf{0/48} unsafe) & Observational audit + non-fault OOD check \\
+2.~Traverse intra-session $\Egraph$ (+ branch; $\Dgraph{=}\emptyset$) & 130 wild SWE + 1,469 logs; \texttt{AppWorld} (585 + \texttt{GLM-139} + \texttt{AW-24}); sim.\ \texttt{Compacted-} \& \texttt{Repo-Compacted-SWE} & 1-hop \texttt{AppWorld} TC \textbf{89.5/80.6} ($+5.8/{+}11.5$\,pp, $p{=}0.00094$; 16/37 fmt, 21W/12L exec $p{=}0.16$); \texttt{Compacted-SWE} \textbf{49.28\%} ($+9.32$\,pp); \texttt{Repo-SWE} \textbf{47.39\%} vs.\ 34.83\% Dataflow+CP (Clean $p{=}0.0025$; FTS5 47.55\%, CI $[-8.08,+7.75]$) & Unmodified GT (\texttt{AppWorld}); sim.\ sessions + official \texttt{diff} \\
+3.~Traverse cross-session $\Dgraph{+}\Mgraph_0$ ($\Egraph{=}\emptyset$ QA; full $\Hgraph$ \texttt{CL-Bench}) & \texttt{BEAM 100K--1M} (480) + \texttt{10M} (200); \texttt{LongMemEval-S/-M}, \texttt{LoCoMo(-Plus)}, \texttt{STALE} (300); \texttt{CL-Bench} (301) & \texttt{BEAM-1M} \textbf{81.66/76.97} ($+3.81^\ast$\,pp); \texttt{10M} 67.98 vs.\ 67.79 FTS5; \texttt{LME-S} \textbf{93.20\%}; \texttt{LME-M} \textbf{84.17\%} (4r/16\,kB \textbf{85.83\%}, $1.49$--$6.7\times$ less); \texttt{LoCoMo-Plus} 361q \textbf{78.12\%}; \texttt{STALE} \textbf{75.67/78.00\%} & Unmodified public GT + same-backbone Dense/FTS5 \\
+4.~Enforce $\Cl_T, W^{\uparrow}_T, W^*_T$ + guard + $\mathbf{C}_{\text{total}}$ & \texttt{MEME v1.1} (100 ep., 684q, $2{\times}2$ ctrl); \texttt{SMASH-Conformance} (120c + 48c OOD); sim.\ \texttt{Diary-Compacted-Guard} (96u) & \texttt{MEME} \textbf{88.45\%} vs.\ 50.73\% Row ($p{<}10^{-60}$; 1h 90/93 vs.\ 2, 2h 61/62 vs.\ 1); \texttt{Conformance} frozen \textbf{11--14/48} (gold \textbf{0/48}; post-hoc 2/48); \texttt{Diary-Guard} \textbf{88/96 (91.67\%)}, \textbf{0/24} unsafe, 0 intact blocks; PG \textbf{4.87\,ms} & All-100-ep.\ shared-rec.\ GT + sim.\ fault-inj.\ suites \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Write-Time Construction Negative Results and Closed-Schema \texttt{slot-edges} Detail.} Standard lossy write-time indexing fails documented continuation criteria, whereas lossless $\Mgraph_0$ plus single-record \texttt{slot-edges} preserves verbatim provenance.}
+\label{tab:index_summary}
+\begin{tabular}{@{}L{3.55cm}L{1.45cm}L{1.15cm}L{2.55cm}L{5.55cm}L{2.35cm}@{}}
+\toprule
+\textbf{Indexing Strategy} & \textbf{$\mathbf{C}_{\text{index}}$} & \textbf{Cap} & \textbf{Backbone} & \textbf{Benchmark \& Outcome} & \textbf{Status} \\
+\midrule
+Write-Time Chat Filter & \$0.46 & 8\,kB & \texttt{DS-Flash} & \texttt{LoCoMo} ($n{=}297$): gold-in-pack $79.1\%{\to}50.5\%$, QA \textbf{59.9\% vs.\ 81.5\%} raw (net $-64$, $p{<}10^{-4}$) & Negative result \\
+Cleaning + Cross-Session Delta & \$2.98 & 16\,kB & \texttt{DS-Flash} & \texttt{BEAM-100K} dev: net $0/60$ (Stage~1, \$2.07); \textbf{0} \texttt{contradicts} edges across 51 candidates (Stage~2, \$0.92) & Negative result \\
+Pairwise LLM Linking & \$15.64 & 8\,kB & \texttt{DS-Flash}+\texttt{GLM-5.4} & 72 unmarked sc.\ (144c): 0/168 strict, 84/168 at \textbf{0.07 prec.} widened, \textbf{86 vs.\ 96/144} unsafe ($p{=}0.26$) & Negative result \\
+Closed-Schema \texttt{slot-edges} & \$0.94 / \$1.36 & 8\,kB & \texttt{DS-Flash}+\texttt{GLM-5.4} & Dev 72 sc.: \textbf{168/168} \texttt{corr}, \textbf{108/108} \texttt{req}, 15/144 unsafe; Unseen 24 \emph{non-fault}: \textbf{36/36}, \textbf{0/48} unsafe (BM25 1/48), 0/10 forged aliases & Dev + non-fault OOD check \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\caption{\textbf{Full Paired 95\% Confidence Interval and Resampling Breakdown for Table~\ref{tab:unified_qa_suite} Cross-Session QA Comparisons.} Differences report \sysname\ minus the same-backbone baseline in percentage points (pp). Cluster CIs resample conversations with replacement ($B{=}10{,}000$ on 8-conversation \texttt{BEAM-10M}; exact question-weighted multinomial enumeration across all $\binom{19}{9}{=}92{,}378$ vectors on 10-conversation \texttt{LoCoMo} Cat~1--4, committed in \texttt{locomo\_cat1\_4\_cluster\_ci.json}). Two-sided exact McNemar $p$-values are reported strictly on paired-item rows and omitted (--) on conversation-clustered rows; all intervals and $p$-values are unadjusted for cross-suite multiplicity.}
+\label{tab:qa_ci_breakdown}
+\begin{tabular}{@{}L{4.50cm}L{3.75cm}ccL{1.40cm}L{3.25cm}@{}}
+\toprule
+\textbf{Suite / Split (Metric)} & \textbf{Arm vs.\ Same-Backbone Baseline} & \textbf{$\Delta$\,(pp)} & \textbf{95\% CI (pp)} & \textbf{$p$-val.} & \textbf{Resampling Unit} \\
+\midrule
+\texttt{BEAM-10M} held-out (160p, Per-Item) & \sysname\ +Br.\ vs.\ FTS5 & $+0.19$ & $[-4.28,+4.24]$ & -- & 8-conv cluster ($B{=}10\text{k}$) \\
+\texttt{BEAM-10M} held-out (160p, Per-Item) & \sysname\ Loop vs.\ FTS5 & $-0.27$ & $[-4.95,+4.01]$ & -- & 8-conv cluster ($B{=}10\text{k}$) \\
+\texttt{BEAM-10M} held-out (160p, Official) & \sysname\ +Br.\ vs.\ FTS5 & $-0.16$ & $[-4.82,+4.04]$ & -- & 8-conv cluster ($B{=}10\text{k}$) \\
+\texttt{BEAM-10M} held-out (160p, Official) & \sysname\ Loop vs.\ FTS5 & $-0.63$ & $[-5.38,+3.77]$ & -- & 8-conv cluster ($B{=}10\text{k}$) \\
+\midrule
+\texttt{LongMemEval-M} (120q, 6r/24\,kB, \texttt{DS}) & Loop / +Br.\ vs.\ 4r Iter.\ Dense & $+4.17$ & $[-3.33,+11.67]$ & 0.3833 & Paired item ($n{=}120$) \\
+\texttt{LongMemEval-M} (120q, 6r/24\,kB, \texttt{GLM}) & +Br.\ vs.\ 4r Iter.\ Dense & $+0.83$ & $[-7.50,+9.17]$ & 1.0000 & Paired item ($n{=}120$) \\
+\texttt{LongMemEval-M} (120q, 4r/16\,kB, \texttt{DS}) & Loop vs.\ 4r Iter.\ Dense & $+5.83$ & $[-0.83,+12.50]$ & 0.1435 & Paired item ($n{=}120$) \\
+\texttt{LongMemEval-M} (120q, 4r/16\,kB, \texttt{DS}) & +Br.\ vs.\ 4r Iter.\ Dense & $+5.83$ & $[-1.67,+12.50]$ & 0.1671 & Paired item ($n{=}120$) \\
+\texttt{LongMemEval-M} (120q, 4r/16\,kB, \texttt{GLM}) & Loop vs.\ 4r Iter.\ Dense & $+5.83$ & $[-2.50,+14.17]$ & 0.2295 & Paired item ($n{=}120$) \\
+\texttt{LongMemEval-M} (120q, 4r/16\,kB, \texttt{GLM}) & +Br.\ vs.\ 4r Iter.\ Dense & $+4.17$ & $[-4.17,+12.50]$ & 0.4421 & Paired item ($n{=}120$) \\
+\midrule
+\texttt{LoCoMo-Plus} non-dev (361q, \texttt{DS}) & Loop vs.\ 4r Iter.\ Dense & $+4.43$ & $[0.00,+8.86]$ & 0.0722 & Paired item ($n{=}361$) \\
+\texttt{LoCoMo-Plus} non-dev (361q, \texttt{DS}) & +Br.\ vs.\ 4r Iter.\ Dense & $+3.88$ & $[-0.83,+8.59]$ & 0.1354 & Paired item ($n{=}361$) \\
+\texttt{LoCoMo-Plus} full-401 (incl.\ dev, \texttt{DS}) & Loop vs.\ 4r Iter.\ Dense & $+5.49$ & $[+1.25,+9.73]$ & 0.0169 & Paired item ($n{=}401$) \\
+\texttt{LoCoMo-Plus} full-401 (incl.\ dev, \texttt{DS}) & +Br.\ vs.\ 4r Iter.\ Dense & $+4.99$ & $[+0.50,+9.48]$ & 0.0375 & Paired item ($n{=}401$) \\
+\midrule
+\texttt{LoCoMo} Cat~1--4 (1,540q, \texttt{DS}, primary) & Loop vs.\ 1-shot Dense & $-0.32$ & $[-2.04,+2.07]$ & -- & Exact 10-conv cluster \\
+\texttt{LoCoMo} Cat~1--4 (1,540q, \texttt{DS}, primary) & +Br.\ vs.\ 1-shot Dense & $-0.52$ & $[-2.30,+1.93]$ & -- & Exact 10-conv cluster \\
+\texttt{LoCoMo} Cat~1--4 (1,540q, \texttt{DS}, item sens.) & Loop vs.\ 1-shot Dense & $-0.32$ & $[-1.88,+1.23]$ & 0.7465 & Paired item ($n{=}1{,}540$) \\
+\texttt{LoCoMo} Cat~1--4 (1,540q, \texttt{DS}, item sens.) & +Br.\ vs.\ 1-shot Dense & $-0.52$ & $[-2.08,+1.04]$ & 0.5728 & Paired item ($n{=}1{,}540$) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\caption{\textbf{Knowledge-Update (\texttt{KU}) Sub-Slice on \texttt{LongMemEval-S/-M} and Type-1 / Type-2 Watchdog Error Audit on \texttt{STALE} (\texttt{ho100}).}}
+\label{tab:lme_ku_stale}
+\begin{tabular}{@{}L{4.00cm}cccc|L{3.00cm}ccc@{}}
+\toprule
+\textbf{\texttt{LongMemEval} Non-Abs.\ \texttt{KU}} & \textbf{\sysname} & \textbf{FTS5} & \textbf{1-sh.\ Dense} & \textbf{4r Iter.\ D.} & \textbf{\texttt{STALE ho100} (300p)} & \textbf{T1 (150)} & \textbf{T2 (150)} & \textbf{All (300)} \\
+\midrule
+\texttt{LME-S} full-500 (\texttt{DS}, $n{=}72$) & \textbf{71/72} & 61/72 & 69/72 & -- & \texttt{DS} Flat $\Mgraph_0$ FTS5 & 77/150 & 43/150 & 40.00\% \\
+\texttt{LME-S} seen-254 / unseen-246 & \textbf{55/56}; \textbf{16/16} & 47; 14 & 53; 16 & -- & \textbf{\texttt{DS} \sysname} & \textbf{126/150} & \textbf{101/150} & \textbf{75.67\%} \\
+\texttt{LME-S} \texttt{ho100} (\texttt{GLM}, $n{=}30$) & \textbf{30/30} & 26/30 & -- & -- & \texttt{GLM} Flat $\Mgraph_0$ FTS5 & 80/150 & 48/150 & 42.67\% \\
+\texttt{LME-M} 4r/16\,kB (\texttt{DS}, $n{=}30$) & \textbf{28/30} & 24/30 & 24/30 & 26/30 & \textbf{\texttt{GLM} \sysname} & \textbf{124/150} & \textbf{110/150} & \textbf{78.00\%} \\
+\texttt{LME-M} 4r/16\,kB (\texttt{GLM}, $n{=}30$) & \textbf{29/30} & 24/30 & 25/30 & 24/30 & \multicolumn{4}{|L{6.15cm}}{\scriptsize \textbf{T2 audit:} \texttt{DS} 49 misses span 26 histories (\textbf{43/49} watchdog fired); \texttt{GLM} 40 misses span 21 histories (\textbf{33/40} fired).} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\raggedright\scriptsize Exact McNemar (\sysname\ vs.\ best Dense on \texttt{KU}): \texttt{LME-S} full-500 2W/0L ($p{=}0.50$), unseen-246 0W/0L ($p{=}1.00$); \texttt{LME-M} \texttt{DS} 3W/1L ($p{=}0.625$), \texttt{GLM} 6W/1L ($p{=}0.125$). On \texttt{LME-S} full-500 overall, \sysname\ scores 92.20\% Loop / 93.20\% +Br.\ vs.\ 84.40\% Paid Dense ($p{=}1.77{\times}10^{-6}$ / $6.21{\times}10^{-8}$).\par}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\caption{\textbf{Measured Three-Stage Cost and Latency Profile $\mathbf{C}_{\text{total}} = (\mathbf{C}_{\text{index}}, \mathbf{C}_{\text{retrieve}}, \mathbf{C}_{\text{inject}})$ Across All Main Suites} (settled gateway ledgers: \texttt{DS} \$0.15/\$0.003/\$0.60, \texttt{GLM} \$0.15/\$0.03/\$0.50 per 1M uncached-in/cached-in/out tokens; judge calls excluded; 0 external embeddings across all \sysname\ arms).}
+\label{tab:cost_matrix}
+\begin{tabular}{@{}L{3.10cm}L{2.85cm}L{5.65cm}L{4.85cm}@{}}
+\toprule
+\textbf{Suite (\sysname\ Arm)} & \textbf{$\mathbf{C}_{\text{index}}$ (Write \& Time)} & \textbf{$\mathbf{C}_{\text{retrieve}}$ (Reader + Branch USD, Steps, KV, Latency)} & \textbf{$\mathbf{C}_{\text{inject}}$ (Cap $\to$ Mean Injected Bytes)} \\
+\midrule
+\texttt{AppWorld} TC (\texttt{Exec}/\texttt{AW-24}) & \textbf{\$0} LLM/emb ($<$10\,ms) & \$0.0073/t (18.1 st, 250K tok, 93.3\% KV, \textbf{286\,s}; WikiTr.\ \$0.0082, 323\,s) & 5.0\,kB + 0.8\,kB/st $\to$ 4,314\,B (Br.\ 294\,B) \\
+\texttt{Compacted-} / \texttt{Repo-SWE} & \textbf{\$0} LLM/emb ($<$1\,ms) & \$0.0017/u (40.3\,s); \texttt{Repo}: \$0.00079/u (0-turn vs.\ \$0.00094 FTS5) & 2.4\,kB $\to$ 2,082\,B (315\,B Br.); \texttt{Repo}: 2.6\,kB \\
+\texttt{BEAM 100K--1M} (480p, \texttt{GLM}) & \textbf{\$0} LLM/emb (104\,ms/c) & \$0.00914 E2E (3.61 st, 104K in, \textbf{81.6\%} KV, 123.0\,s vs.\ \$0.00574/94.7\,s FTS5 [$1.59\times$]; \texttt{1M} \$0.01178 vs.\ \$0.00615 [$1.92\times$]; $\Dgraph_{\text{llm}}$ \$0.01825 @ $K{=}20$) & 16\,kB pins + 96\,kB fold $\to$ 55.5\,kB S0 (+52.5\,kB vs.\ FTS5; \texttt{inspect\_d\_closure} 5/1,254 calls) \\
+\texttt{BEAM-10M} (200p, \texttt{GLM}) & \textbf{\$0} LLM/emb (2.0\,s/c) & \$0.01023 E2E (4.73 st, 84K tok, 63.1\% KV, \textbf{83.4\,s} vs.\ \$0.00696/98.5\,s FTS5 [$1.47\times$]) & 16\,kB pins + \texttt{L2} $\to$ 19.1\,kB S0 + 53.6\,kB tools \\
+\texttt{LongMemEval-S} (500q, \texttt{DS}) & \textbf{\$0} LLM/emb (${\sim}$25\,ms) & \$0.0019 Loop + \$0.00039 Br.\ (3.20 st, 56.0\% KV, 18.6\% trig, $<$2\,ms) & 4.3\,kB \texttt{L2} + 19.4\,kB tools (205\,B fired Br.) \\
+\texttt{LongMemEval-M} (120q, 1.21M) & \textbf{\$0} LLM/emb (\textbf{115.4\,ms} vs.\ 30.3\,s) & 6r/24\,kB: \$0.00236/\$0.00250 \texttt{DS}, \$0.00194/\$0.00205 \texttt{GLM} (15.6\,s vs.\ 88.8\,s); 4r/16\,kB: \$0.00217 \texttt{DS}, \$0.00210 \texttt{GLM} +Br.\ (Iter.\ \$0.0135 @ $K{=}1$, \$0.0035 $K{\to}\infty$) & 10.7\,kB folded S0 + 30.5\,kB tools (201\,B Br.; 30.7--68.5\% fewer prompt tok vs.\ Iter.\ Dense) \\
+\texttt{LoCoMo-Plus} / \texttt{LoCoMo} & \textbf{\$0} LLM/emb ($<$10\,ms) & \texttt{Plus}: \$0.00087 Loop (10.3K tok, 65\% KV vs.\ \$0.00093 Iter.\ Dense); \texttt{LoCoMo}: 84.8\% KV & 4.9--8.9\,kB S0 + 1.6--2.0 page pulls ($\le$400\,B Br.) \\
+\texttt{STALE} (100$\times$50s, 300p) & \$0.39 (\$0.0039/hist), \$0 emb & \$0.00071 \texttt{DS} / \$0.00055 \texttt{GLM} per probe (\$0 det.\ premise Br., $<$1\,ms) & 8,800\,B cap $\to$ 8,666\,B (vs.\ 8,317\,B Flat) \\
+\texttt{MEME v1.1} (100 ep., 684q) & \$0.28 gen.\ / \$0.46 can., \$0 emb & \$0.00025 \texttt{DS} / \$0.00018 \texttt{GLM} per q ($<$0.5\,ms BFS; PG~16.15 \textbf{4.87\,ms} P50) & 2,600\,B cap $\to$ 2,393\,B (Row-Level 1,218\,B) \\
+\texttt{CL-Bench} (6 envs, 301 inst.) & \$1.23 reflector, \$0 emb & \$10.22 agent+respond across 301 inst.\ (80.7\% KV cache; vs.\ \$18--\$50 LB) & 32\,kB $\Mgraph_0$/$\Dgraph$ cap + 66 \texttt{corrects} warnings \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\caption{\textbf{Published External Memory-System Reference Matrix Across Benchmarks, Metrics, and Reader Backbones.} Compiled from primary papers and official portals \citep{Bao2026,Latimer2025,Vectorize2026,PlasticLabs2025,EverMind2026,Li2026,Jung2026,Chao2026,Lee2026,Yan2025,Xiao2026,Tavakoli2026}. Top three rows share model families with our runs (still differing in point versions/scaffolds); lower rows use different reader/judge families and are shown for context rather than direct comparison.}
+\label{tab:published_refs}
+\begin{tabular}{@{}L{2.75cm}L{2.70cm}L{8.05cm}L{3.10cm}@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Reader Backbone} & \textbf{Published System Scores (Metric \& Source Paper)} & \textbf{\sysname\ (Ours)} \\
+\midrule
+\texttt{AppWorld TC} (417/139) & \textbf{\texttt{DeepSeek-V4-Flash}} / \textbf{\texttt{GLM-5.3}} & 40-step scaffold \citep[Tab.~1]{Lee2026}: No-Mem 72.7 $\to$ ExpeL 70.0, ReasoningBank 70.7, AWM 73.4, train-seeded WikiTrace 75.8 ($+3.1$\,pp TGC) & \texttt{DS} \textbf{89.5/80.6} ($+5.8/{+}11.5$); \texttt{GLM} \textbf{92.81/82.61} \\
+\texttt{MEME} (100 ep.) & \textbf{\texttt{DeepSeek-V4-Flash}} & MemU 18.8 (\texttt{Cas} 3.1), EverMemOS 27.2 (5.5), MemOS 31.2 (6.7), Mem0 33.2 (4.3), Raw-RAG 43.2 (3.7) (6-task raw macro\%, \texttt{v1.0}, \citet[Tab.~4]{Bao2026}) & \textbf{89.62\%} gen.\ / \textbf{88.45\%} can.\ \texttt{v1.1} (88.86/88.21\% raw macro) \\
+\texttt{MEME} (100/20 ep.) & \texttt{gpt-4.1-mini} / \textbf{\texttt{GLM-5.1}} & \texttt{4.1-mini}: Graphiti/Zep 3.0, BM25 25.0, Mem0 28.0, Vec-RAG 33.0, MD-flat 42.0; \textbf{\texttt{GLM-5.1}}: Zep 3.0, Mem0 34.0 (\texttt{Cas} 6.0), MD-flat 42.0 \citep{Jung2026} & \textbf{89.91\%} gen.\ / \textbf{88.45\%} can.\ \texttt{v1.1} (89.69\% raw macro, \texttt{GLM}) \\
+\texttt{STALE} (implicit) & Reported default & A-MEM 5.1\%, Zep 6.0\%, Mem0 8.3\%, LightMem 17.8\%, \texttt{Gemini-3.1-Pro} 55.2\%, CUPMem 68.0\% (400-inst.\ Acc\%, \citet[Tab.~2]{Chao2026}) & 75.67\% / 78.00\% (\texttt{DS}/\texttt{GLM}, \texttt{ho100}) \\
+\texttt{LongMemEval-S} (500) & \texttt{GPT-4.1-mini} / \texttt{GPT-4o} & \texttt{4.1-mini} \citep[Tab.~3]{Bao2026}: Zep 63.8\% (\texttt{4o}: 71.2\% \citep{Rasmussen2025}), Mem0 66.4\%, A-MEM 71.6\%, MemOS 77.8\%, EverMemOS 83.0\%, Raw-RAG 87.5--89.9\% & 92.20\% Loop / 93.20\% +Br.\ (\texttt{DS}, 0-embed) \\
+\texttt{LongMemEval-S} (500) & \texttt{OSS-20B/120B}, \texttt{Gem-3P} & Supermemory 81.6--85.2\%; Hindsight 83.6\% (\texttt{OSS-20B}), 89.0\% (\texttt{OSS-120B}), 91.4\% (\texttt{Gemini-3-Pro}) \citep[Tab.~3]{Latimer2025} & 89.00\% (\texttt{GLM} \texttt{ho100}, 0-embed) \\
+\texttt{LoCoMo-Plus} (401) & Official harness & Mem0 41.4\%, A-MEM 42.4\%, SeCom 42.6\%, \texttt{Gemini-2.5-Pro 1M} 45.7\% (Cognitive Judge\%, \citet[Tab.~1]{Li2026}) & 78.12\% 361q (78.55\% 401q, \texttt{DS}) \\
+\texttt{LoCoMo} Cat~1--4 & \texttt{4o-mini} / \texttt{4.1-mini} & \texttt{4o-mini}: A-MEM 60.8\%, Mem0 66.9\% (Mem0$^g$ 68.4\%), Zep 81.1\%, EverMemOS 86.8\%, Raw-RAG 89.1\%; \texttt{4.1-mini}: EverMemOS 93.1\%, Raw-RAG 93.7\% \citep{Bao2026,EverMind2026}; Hindsight 83.2--89.6\% \citep{Latimer2025} & 87.92\% Loop / 87.73\% +Br.\ (\texttt{DS}; Cat~5 90.58\%) \\
+\texttt{BEAM 100K--10M} & \texttt{Gem-3.1P} / \texttt{LIGHT} & Hindsight \citep{Vectorize2026} (\texttt{Gem-3.1P}): 73.4 / 71.1 / 73.9 / 64.1; Honcho \citep{PlasticLabs2025}: 63.0 / 64.6 / 61.8 / 40.9; \texttt{LIGHT}: 35.9 (\texttt{500K}), 33.6 (\texttt{1M}) \citep{Tavakoli2026} & Per-Item/Off.: 81.42/77.61, 75.46/73.02, 81.66/76.97, 67.98/64.48 (\texttt{GLM}) \\
+\texttt{CL-Bench} (6 envs) & \texttt{Sonnet 4.6} / \texttt{GPT-5.4} & Official 5-run LB \citep{Asawa2026}: \#1 \texttt{ICL$\cdot$Sonnet 4.6} 0.196/0.241, \#2 \texttt{ICL$\cdot$5.4} 0.189, \#5 \texttt{Mem0$\cdot$5.4} 0.148/0.224, \texttt{ACE$\cdot$5.4} 0.065/0.082 & 1-run \texttt{DS}: \texttt{ICL} 0.3355 $\to$ 0.3593 / 0.3298 (2/6 wins) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+% ============================================================================
+% APPENDIX C: ADDITIONAL FIGURES, ABLATIONS, CL-BENCH & POST-HOC REMEDIES
+% ============================================================================
+\section{Additional Figures, Ablations, \texttt{CL-Bench}, and Post-Hoc Diagnostics}
+\label{app:cases}
+
+Figures~\ref{fig:appworld}--\ref{fig:enforcement_scaling} show detailed \texttt{AppWorld} / \texttt{Compacted-SWE} / \texttt{AppWorld-24} comparisons, closure compression, and wild-trace geometry.
+
+\begin{figure*}[tbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig4_appworld.pdf}
+\caption{\textbf{Detailed $\Egraph$ and Contrastive Branch Evaluation.} \textbf{a},~417-task \texttt{AppWorld Test-Challenge} (\texttt{DS}, uncompressed single-block turns). \textbf{b},~Simulated \texttt{Compacted-SWE} ($N{=}100$, official \texttt{git diff} scoring). \textbf{c},~\texttt{AppWorld-24} stratified diagnostic (12 failure-enriched pitfalls + 12 controls): $<$400\,B contrastive notes cut over-imitation $4/24{\to}\mathbf{0/24}$ and lift \texttt{Fail-12} $2/12{\to}\mathbf{10/12}$ ($p{=}0.0215$; \texttt{Control-12} $12/12{\to}10/12$, \texttt{All-24} 20/24 vs.\ 14/24, $p{=}0.146$).}
+\label{fig:appworld}
+\end{figure*}
+
+\begin{figure*}[tbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig5_enforcement_scaling.pdf}
+\caption{\textbf{Closure Withholding Ablation, Lossless Compression, and Wild-Trace Geometry.} \textbf{a},~120-cell \texttt{SMASH-Conformance} suite (gold 0/48, frozen \texttt{slot-edges} 11--14/48, post-hoc \texttt{+qualifier} 2/48). \textbf{b},~\texttt{applicability/2} compresses a 55-day / 110-node chain from 195.1\,kB to 15.5\,kB (7.9\%). \textbf{c},~Wild SWE trajectories (90.9\% cross-file reads with 0.0\% path-argument overlap) and 1,469 internal coding sessions (11.5\% parallel tool steps across 84.8\% of sessions).}
+\label{fig:enforcement_scaling}
+\end{figure*}
+
+\paragraph{Split exposure, clustering units, and zero-overlap BEAM $2{\times}2$ ablation.}
+We distinguish probe-level holdouts from conversation-level holdouts across \texttt{BEAM 100K--1M}: the 480-probe pool spans 24 conversations, and the 60-probe $\Dgraph_{\text{llm}}$-vs.-$\Dgraph_{\text{det}}$ selection slice touches 22/24 conversations, leaving 420 untouched probes (79.87 vs.\ 77.74 FTS5, of which 40 probes across 2 conversations are conversation-disjoint).
+Separately, \path{beam_independent_det_ablation_summary.json} evaluates a strictly zero-overlap $2{\times}2$ ablation over \textbf{12 unseen \texttt{BEAM-}\allowbreak\texttt{500K/1M} conversations} (60 probes disjoint from dev, the 480-probe pool, and earlier pilots): starting from \texttt{No-$\Dgraph$} (68.54/66.68, 6.7\,kB, 4.12 steps, 37.1\% KV), deterministic pins alone reach 75.25/72.80 (12.8\,kB), the \$0 \texttt{L2/L1} spine alone reaches 74.75/72.16 (71.6\,kB, 77.4\% KV), and \texttt{Full} $\Dgraph_{\text{det}}$ reaches \textbf{75.56/73.70} (77.7\,kB, $+7.01^\ast$\,pp, 12-cluster CI $[+1.85, +13.38]$, 46.4\% spine / 53.6\% pins Shapley share)---reversing from $-4.57$\,pp over pins on the \texttt{500K} half ($n{=}30$, 26.1\% spine share) to $+5.18^\ast$\,pp on the \texttt{1M} half ($n{=}30$, 75.7\% spine share).
+Sweeping $T_{\text{fold}} \in \{32, 48, 96, 192\}$\,kB confirms accuracy invariance (96 vs.\ 32\,kB CI $[-4.18, +1.78]$\,pp), whereas 32\,kB adds $+30.6\%$ steps and forcing 192\,kB inline on a 4-item \texttt{LongMemEval-M} probe inflates Step-0 tokens $5.35\times$.
+Canonical independence/clustering units across suites are: conversation (\texttt{BEAM}, \texttt{LoCoMo}, \texttt{LoCoMo-}\allowbreak\texttt{Plus}), episode (\texttt{MEME v1.1}), history (\texttt{STALE}), scenario (\texttt{AppWorld}, \texttt{SMASH-}\allowbreak\texttt{Conformance}, \texttt{Diary-}\allowbreak\texttt{Compacted-}\allowbreak\texttt{Guard}), and PR pair (\texttt{Compacted-}\allowbreak\texttt{SWE}, \texttt{Repo-}\allowbreak\texttt{Compacted-}\allowbreak\texttt{SWE}).
+
+\begin{table*}[tbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\caption{\textbf{Per-Environment Boundary Evaluation of Zero-Domain-Prompt Continual Learning on \texttt{CL-Bench} ($n{=}301$ Paired Instances, \texttt{DS-Flash}, Zero Embeddings, Leak-Free \texttt{codebase\_adaptation}).}}
+\label{tab:cl_bench}
+\begin{tabular}{@{}L{3.25cm}ccccccc@{}}
+\toprule
+\textbf{System (0 Hints)} & \textbf{\texttt{sales}} & \textbf{\texttt{codebase}} & \textbf{\texttt{spectrum}} & \textbf{\texttt{db\_expl}} & \textbf{\texttt{cohort}} & \textbf{\texttt{poker}} & \textbf{6-Env NormR / Gain} \\
+\midrule
+Stateless (\texttt{DS-Flash}) & 5.89/5.83 & 11.50/10.23 & 19.76 & 4.53/6.47 & 0.38/0.50 & 54.0/173.1 & -- / 0.0000 \\
+Official \texttt{ICL} (\texttt{DS-Flash}) & 8.22 (.409) & \textbf{15.35 (.618)} & \textbf{55.10 (.503)} & 15.47 (.288) & \textbf{0.83 (.278)} & \textbf{49.4 ($-$.084)} & 0.3355 / 0.2896 \\
+\sysname-CL (trunc.\ 32\,kB) & \textbf{10.89 (.827)} & 14.75 (.555) & 35.86 (.229) & 16.67 (.323) & 0.10 (.059) & 40.5 ($-$.093) & 0.3168 / 0.2654 \\
+\textbf{\sysname-CL ($\Mgraph_0{+}\Egraph{+}\Dgraph$)} & \textbf{10.89 (.827)}$^\dagger$ & 14.75 (.555) & 49.83 (.428) & \textbf{17.73 (.354)} & 0.28 (.112) & 12.5 ($-$.121) & \textbf{0.3593 / 0.3298} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\raggedright\scriptsize Cells show raw total reward (and Official Normalized Reward vs.\ \texttt{GPT-5.4} stateless reference). $^\dagger$11/12 paired wins over \texttt{ICL} (Wilcoxon $p{=}0.0029$) and 12/12 over Stateless; across all 301 instances, \sysname-CL beats Stateless 178W/50L/73T ($p{<}10^{-6}$).\par}
+\end{table*}
+
+\paragraph{Post-hoc boundary-remedy diagnostics (\S\ref{sec:limitations}).}
+To diagnose targeted remedies without altering frozen confirmatory splits:
+(i)~\emph{BEAM-10M exhaustive SQL scan vs.\ homonymous drafts} (\path{beam_10m_sql_remedy_summary.json}): Adding a \$0 SQLite scan with \texttt{latest\_first} ordering lifts \texttt{knowledge\_update} from 82.50\% to \textbf{88.75\%} across full-200 (87.50\% $\to$ 89.06\% heldout-160), whereas flat lexical scanning without $\Dgraph$ sub-plan grouping over-sums homonymous drafts on \texttt{multi\_session\_reasoning} (28.12\% $\to$ 24.17\% heldout-160); regrouping source-anchored $\Dgraph_{\text{det}}$ entries into a non-mutating Wiki-style topical view over existing tags/keywords preserves $\mathsf{Visible}_T$ and $\Cl_T(S)$ without merging text, though we have not yet benchmarked a clustered topical view on \texttt{BEAM-10M}.
+(ii)~\emph{CL-Bench overflow passthrough \& recency window} (\path{cl_bench_remedy_summary.json}): Activating $\Hgraph$ only upon context overflow lifts 6-env NormR from 0.3593 to \textbf{0.3775} (0.3670 at a fixed 110K threshold); on 120-hand \texttt{exploitable\_poker}, an 8-episode sliding window cuts post-switch cross-opponent contamination from 33.54\% to \textbf{0.73\%}.
+(iii)~\emph{Registry-backed nickname verification + P3 fence} (\path{alias_remedy_summary.json}): Pairing an LLM candidate proposer over the closed entity registry with a deterministic Stage-2 verifier and \texttt{P3} fail-closed fencing lifts unregistered-nickname \texttt{corrects} recall from 0/48 to \textbf{44/48 (91.7\%)} with 0 forged-alias hijacks while blocking 48/48 destructive writes across 24 ambiguous-nickname controls.
+(iv)~\emph{Post-hoc +qualifier (supplements) extension on SMASH-Conformance} (\path{conformance_slot_guard_summary.json}, \path{qual_ood_heldout_summary.json}): Extending \texttt{slot-edges} post hoc with domain-generic qualifier claims lifts \texttt{supplements} recall from 0/42 to \textbf{40/42 (95.24\%)} and \texttt{corrects} recall from 79/87 to \textbf{84/87 (96.55\%; \texttt{requires} 102/102)}, reducing unsafe writes from 11--14/48 to \textbf{2/48} across raw-span (63/72 readable, $p{=}0.0039$) and dual-track delivery (68/72 readable, $p{=}0.00049$; 0/72 guard blocks; 1,003/1,003 Go parity). On a frozen zero-tuning OOD check across four unseen domains (CDN cache purge, IAM SSO federation, Kafka mirror failover, and KMS envelope key; 24 scenarios, 48 cells, 625/625 Go parity), it achieves 24/24 \texttt{requires}, 27/28 \texttt{corrects}, 24/24 \texttt{supplements}, and \textbf{0/24} unsafe writes (vs.\ 14/24 without qualifiers, $p{=}0.00012$; 21/24 readable).
+
+% ============================================================================
+% APPENDIX D: DATA PROVENANCE, ETHICS, GENAI DISCLOSURE & REPRODUCIBILITY
+% ============================================================================
+\section{Data Provenance, Ethical Considerations, and Reproducibility}
+\label{app:ethics}
+
+\paragraph{Data provenance and ethical considerations.}
+All downstream benchmark evaluations use publicly released datasets (\texttt{MEME v1.1}, \texttt{STALE}, \texttt{AppWorld}, \texttt{SWE-}\allowbreak\texttt{ContextBench} Lite, \texttt{HERO}, \texttt{SWE-}\allowbreak\texttt{rebench}, \texttt{SWE-}\allowbreak\texttt{smith}, \texttt{BEAM}, \texttt{LongMemEval}, \texttt{LoCoMo}, \texttt{LoCoMo-}\allowbreak\texttt{Plus}, \texttt{CL-Bench}) under their respective research licenses, or synthetic operational scenarios generated in-house with zero personal or production customer data.
+For the observational topology prevalence audit (\S\ref{sec:eval_exec}), we analyzed two non-public collections of agent traces collected from the authors' internal software-engineering workflows (514 execution logs and 1,469 coding-agent sessions).
+All raw logs underwent idempotent secret redaction prior to local structural parsing, only aggregate topological counts are reported (committed in \path{session_geometry_1469.json}), and zero raw trace content is redistributed.
+Because \sysname\ strengthens memory-invalidation enforcement and write-boundary safety rather than offensive capability, we foresee minimal misuse risk; deployments should nevertheless avoid over-trusting log provenance as external ground truth (\S\ref{sec:limitations}).
+
+\paragraph{Generative AI usage disclosure.}
+\emph{[Placeholder for KDD 2027 compliance prior to final submission: LLM APIs (DeepSeek-V4.1-Flash, GLM-5.3-Flash, GPT-4o, GPT-4o-mini) were evaluated as experimental agent readers, extractors, and benchmark judges as documented in \S\ref{sec:eval}; any AI assistance used during manuscript drafting or code refactoring will be disclosed per KDD 2027 author guidelines upon advisor sign-off.]}
+
+\paragraph{Reproducibility tiers.}
+Our artifact repository (\coderepo) supports four verification tiers:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Tier~1 (\$0, $<$2\,min):} Lean~4 zero-\texttt{sorry} proofs (\path{formal/}), 520/520 three-way closure parity, 3,240/3,240 Go--Lean guard parity, 124/124 M1--M4 checks, and full numeric recomputation across 20/20 directories via \texttt{verify\_v2\_}\allowbreak\texttt{paper\_}\allowbreak\texttt{numbers.py} and \texttt{verify\_per\_}\allowbreak\texttt{item\_}\allowbreak\texttt{recompute.py}.
+    \item \textbf{Tier~2 (\$0, local PostgreSQL~16.15):} 32/32 live \path{pgstore/} integration tests, cross-track leak verification (14/34 $\to$ 0/34), and 31-hop \texttt{ReadClosure} latency benchmark (4.87\,ms P50).
+    \item \textbf{Tier~3 (\$0, deterministic simulation):} Physical\-Session\-Simulator session synthesis and \texttt{P0}--\texttt{P5} entity-fence perturbation replay.
+    \item \textbf{Tier~4 (Live API reruns):} Full pinned-prompt benchmark harnesses and settled-ledger cost scripts for reproducing LLM reader and extractor tables.
+\end{itemize}

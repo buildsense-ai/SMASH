@@ -1,0 +1,41 @@
+\section{Introduction}
+\label{sec:intro}
+
+Large language model (LLM) agents increasingly rely on multi-session histories to guide tool use and decisions \citep{Yao2023,Park2023,Packer2023,Wang2024}.
+Yet reusing past experience exposes two structural failures \citep{Wu2025,Tavakoli2026,He2026}.
+First, \emph{preconditions disappear}: a tool output justifying an earlier action may share no wording with a new query or vanish under compaction \citep{Bao2026,Xiao2026}.
+Second, \emph{procedures go stale}: later updates or revocations invalidate a workflow while leaving isolated steps seemingly valid \citep{Chao2026,Jung2026,Shen2026}.
+Consider restoring \texttt{inventory-db-us} (Figure~\ref{fig:overview}).
+Earlier, the agent saw \texttt{WAL archiving: frozen}, wrote diary entry $d$ (``restore worked''), and stored runbook $e_1$ requiring lag check $e_4$ and snapshot $e_2$ (\texttt{snap-0815}, corrected by $e_3$ \texttt{snap-1029}); later, $e_4$'s backing log $e_5$ was revoked.
+Relying on $d$ fails twice: lexical search misses \texttt{WAL archiving: frozen}, while row-level filtering drops $e_4$ yet leaves $e_1$ and $e_2$ exposed to trigger an unsafe restore.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig1_overview.pdf}
+\caption{\textbf{Bidirectional operations over shared source anchors in $\Hgraph=(\Mgraph_0,\Egraph,\Dgraph)$.} \textbf{a},~Backward traversal along execution hyperedge $h_m=(\mathsf{Vis}(m){\to}\mathsf{Out}(m))$ recovers \texttt{WAL: frozen} while excluding parallel sibling $o'$. \textbf{b},~Forward reproof detects revoked $e_5$, withholds $\Cl_T(S)$ via $W^{\uparrow}_T$, and blocks writes hitting $W^*_T$ regardless of call order.}
+\label{fig:overview}
+\end{figure*}
+
+Existing memory systems stumble on both failures for one shared reason: they flatten structured, immutable interaction logs into lossy text or opaque vectors.
+Overwrite-based write-time summarization and skill distillation compress raw traces into prose notes \citep{Shinn2023,Zhao2024,Wang2025a,Liang2026,Tang2026,Si2026}, discarding low-salience details that later prove decisive (dropping \texttt{LoCoMo} accuracy by 21.6\,pp in \S\ref{sec:eval}).
+Dense-embedding retrieval adds indexing latency and spend (30.3\,s vs.\ 115.4\,ms, $262.6\times$) \citep{Edge2024,Gutierrez2025,Chhikara2025}.
+More fundamentally, semantic similarity captures neither prompt-window visibility nor logical validity, and black-box vectors cannot verify transitive closures.
+Unconstrained pairwise LLM graph construction \citep{Xu2025,Rasmussen2025,Yan2025,Latimer2025} yields 0.07 precision (\S\ref{sec:eval}) and collapses multi-way calls into flat edges, mixing parallel siblings and severing compaction frontiers.
+Even execution-provenance graphs \citep{Wang2026a} miss zero-argument-overlap reads, while temporal and revocation updates \citep{Rasmussen2025,Shen2026,Wang2026b,Chen2026} rarely guard intact steps inside invalidated procedures.
+
+We address both failures with \sysname\ (\textbf{S}tructured \textbf{M}emory from \textbf{A}gent \textbf{S}ession \textbf{H}ypergraphs), a minimal log-anchored structure $\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$.
+An append-only raw log $\Mgraph_0$ is the sole ground truth; every derived view carries a cryptographic anchor and never overwrites raw text.
+Above $\Mgraph_0$, \sysname\ keeps only two edge families with zero external embeddings.
+Within sessions, mechanical \$0-write \emph{execution hyperedges} $\Egraph$ link each call's prompt-visible inputs $\mathsf{Vis}(m)$ to co-emitted outputs $\mathsf{Out}(m)$ across compaction checkpoints.
+Across sessions, \emph{dependency links} $\Dgraph$ restrict mandatory enforcement to three typed relations (\texttt{requires}, \texttt{corrects}, \texttt{supplements}) from explicit tags or optional, non-mutating single-record \texttt{slot-edges}.
+This creates a temporal duality over one graph.
+Backward along $\Egraph$, \sysname\ crosses compactions in zero search turns to recover preconditions and isolate parallel siblings.
+Forward along $\Dgraph$, it enforces all-or-nothing closures $\Cl_T(S)$ and a two-set gate ($W^{\uparrow}_T \subsetneq W^*_T$) separating read disclosure from order-independent write blocking, mechanized in Lean~4 \citep{deMoura2021} under fixed dependencies and call attribution.
+Dropping embeddings also preserves static recall: on static long-horizon QA, deterministic $\Dgraph + \Mgraph_0$ search matches paid iterative dense RAG and paid LLM diaries at $1.49\times$--$6.7\times$ and $2.0\times$--$29.2\times$ lower cost, respectively.
+
+Our contributions are three-fold:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \textbf{Minimal session hypergraph (\S\ref{sec:model}, \S\ref{sec:method}).} We formalize $\Hgraph=(\Mgraph_0,\Egraph,\Dgraph)$ over byte-anchored logs, unifying \$0-write execution hyperedges ($\Egraph$) with three mandatory dependency types ($\Dgraph$) and zero external embeddings.
+    \item \textbf{Forward closure and write guards (\S\ref{sec:enforce}, \S\ref{sec:eval}).} We separate read disclosure ($W^{\uparrow}_T$) from task write blocking ($W^*_T \supseteq W^{\uparrow}_T$) and mechanize cycle-safe closure and order invariance in Lean~4 under fixed dependencies and call attribution. This lifts \texttt{MEME v1.1} accuracy from 50.73\% to 88.45\% and cuts unsafe replanning writes from 25/48 to 0/48 on gold edges (11--14/48 under frozen automated extraction).
+    \item \textbf{Backward recovery and zero-embedding Pareto (\S\ref{sec:traverse}, \S\ref{sec:eval}).} Backward $\Egraph$ traversal recovers pre-compaction context without argument overlap, raising \texttt{Repo-Compacted-SWE} downstream localization F1 by 12.56\,pp over checkpointed dataflow graphs (47.39\% vs.\ 34.83\%) in zero turns. On static QA, it matches paid iterative dense RAG at $1.49\times$--$6.7\times$ lower cost and $262.6\times$ faster indexing.
+\end{enumerate}

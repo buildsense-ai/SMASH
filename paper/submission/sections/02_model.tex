@@ -1,0 +1,79 @@
+\section{The Session Hypergraph Model \texorpdfstring{$\Hgraph = (\Mgraph_0, \Egraph, \Dgraph)$}{H = (M0, E, D)}}
+\label{sec:model}
+
+Every read executes within a tenant or agent scope $\sigma$ under an immutable snapshot $T$.
+Two principles govern $\Hgraph$.
+First, every derived vertex anchors to an immutable byte span in $\Mgraph_0$ rather than replacing raw text, avoiding lossy distillation.
+Second, $\Hgraph$ persists only mechanical invocation hyperedges ($\Egraph$) and three mandatory dependency relations ($\Dgraph$), avoiding unanchored entity triples and 0.07-precision pairwise guessing (\S\ref{sec:eval}).
+Because uncompressed prefixes grow as $\Theta(t)$ in turn count $t$ before compaction, persisting explicit prompt-visible boundaries $\mathsf{Vis}(m)$ and checkpoint frontiers $C_\Egraph$ bounds backward lookup without rescanning raw logs (Table~\ref{tab:notations}).
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{\textbf{Frequently used notations and layers of $\Hgraph=(\Mgraph_0,\Egraph,\Dgraph)$.}}
+\label{tab:notations}
+\begin{tabular}{@{}lL{5.95cm}@{}}
+\toprule
+\textbf{Notation} & \textbf{Description} \\
+\midrule
+$\Mgraph_0,\ \alpha$ & Append-only raw log; byte anchor $(\mathsf{doc}, [b_s, b_e), \mathsf{sha256})$. \\
+$\Egraph$ & Intra-session hypergraph $(V_\Egraph, H_\Egraph, F_\Egraph, C_\Egraph)$ (\$0-write). \\
+$h_m$ & Invocation hyperedge $(\mathsf{Vis}(m){\to}\mathsf{Out}(m))$ for model call $m$. \\
+$F_\Egraph,\ C_\Egraph$ & $1{:}1$ call-return links $(c{\to}r_c)$ and compaction frontier links. \\
+$\Dgraph$ & Cross-session Diary (\texttt{L2}/\texttt{L1}), pins, and dependency graph. \\
+$L_{\mathsf{mand}}, L_{\mathsf{weak}}$ & Mandatory $\{\mathsf{req}, \mathsf{corr}, \mathsf{supp}\}$ vs.\ weak exploratory links. \\
+$\mathsf{Visible}_T(x)$ & Read-time check: scope $\sigma$, live span, SHA-256, lineage $<16$. \\
+$\Cl_T(S)$ & All-or-nothing mandatory-disclosure closure of seeds $S$. \\
+$W^{\uparrow}_T \subseteq W^*_T$ & Failing-seed set ($W^{\uparrow}_T$) vs.\ failing-closure union ($W^*_T$). \\
+$\mathbf{C}_{\text{total}}, \mathbf{C}_{\text{e2e}}$ & Stage costs $(\mathbf{C}_{\text{index}}, \mathbf{C}_{\text{retrieve}}, \mathbf{C}_{\text{inject}})$; $K$-query amortization. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{definition}[Append-Only Raw Session Log $\Mgraph_0$]
+\label{def:m0}
+$\Mgraph_0$ is an append-only sequence of canonical message and tool records extracted mechanically at \$0 LLM cost (after idempotent secret redaction).
+Every derived node or edge carries an immutable anchor $\alpha = (\mathsf{doc\_id}, [b_{\text{start}}, b_{\text{end}}), \mathsf{sha256})$ into $\Mgraph_0$; derived views never overwrite raw text.
+\end{definition}
+
+\begin{definition}[Intra-Session Execution Hypergraph $\Egraph$]
+\label{def:hypergraph}
+Within a session, $\Egraph = (V_\Egraph, H_\Egraph, F_\Egraph, C_\Egraph)$ is a model-free directed hypergraph:
+\begin{itemize}[leftmargin=*,nosep]
+    \item \textbf{Vertices ($V_\Egraph$):} immutable messages, tool calls/returns, schemas, and compaction checkpoints anchored to $\Mgraph_0$ via $\alpha$.
+    \item \textbf{Invocation hyperedges ($H_\Egraph$):} each logged call $m$ induces $h_m = (\mathsf{Vis}(m) \to \mathsf{Out}(m))$ from its prompt-visible set $\mathsf{Vis}(m)$ to its co-emitted batch $\mathsf{Out}(m) \neq \emptyset$.
+    \item \textbf{Tool-return links ($F_\Egraph$):} each paired call $c \in \mathsf{Out}(m)$ links $1{:}1$ to its return $r_c$ via $(c \to r_c) \in F_\Egraph$.
+    \item \textbf{Compaction ancestry ($C_\Egraph$):} each checkpoint $\mathsf{cp}$ stores its summary span, subgraph digest, and frontier links $(f \to \mathsf{cp}) \in C_\Egraph$ for lossless pre-compaction re-entry.
+\end{itemize}
+Each vertex carries an append-only ordinal $\mathsf{pos}(v)$ with unique output ownership and strict causal order: $\mathsf{pos}(v) < \mathsf{emitPos}(m) = \mathsf{pos}(o)$ for $v \in \mathsf{Vis}(m)$ and $o \in \mathsf{Out}(m)$, $\mathsf{pos}(c) < \mathsf{pos}(r_c)$, and $\mathsf{pos}(f) < \mathsf{pos}(\mathsf{cp})$.
+This guarantees acyclicity and parallel-sibling non-visibility, $o' \notin \mathsf{Vis}(m)$ (Lean~4; Appendix~\ref{app:formal}).
+\end{definition}
+
+\paragraph{Remark (Levi incidence encoding).}
+Each $h_m \in H_\Egraph$ is isomorphic to a bipartite Levi digraph $\mathsf{Vis}(m){\to}m{\to}\mathsf{Out}(m)$ with call vertex $m$, materialized in three relational tables in PostgreSQL (Appendix~\ref{app:formal}).
+Unlike call-blind pairwise graphs, reifying call boundaries and compaction frontiers isolates parallel siblings and recovers zero-argument-overlap preconditions simultaneously.
+
+\begin{definition}[Cross-Session Dependency Graph $\Dgraph$]
+\label{def:dgraph}
+The graph $\Dgraph = (V_\Dgraph, E_\Dgraph)$ pairs a chronological routing index---the \textbf{Diary} (\texttt{L2} overviews $\to$ \texttt{L1} episodes)---with atomic state, rule, and hypothesis records (latest-state \emph{pins}, \texttt{slot-edges} claims, and hypotheses).
+Each $u \in V_\Dgraph$ carries coordinate $(\mathsf{doc}(u), \mathsf{rev}(u), \mathsf{eid}(u))$ and an $\Mgraph_0$ anchor (model summaries tagged \texttt{draft}).
+Diary entries route \emph{where} experience lies, never \emph{what} holds, resolving into $\Mgraph_0$ and $\Egraph$ before use.
+Edges partition into mandatory relations $L_{\mathsf{mand}} = L_{\mathsf{req}} \cup L_{\mathsf{corr}} \cup L_{\mathsf{supp}}$ (\texttt{requires}, \texttt{corrects}, \texttt{supplements}) and weak links $L_{\mathsf{weak}}$ (\texttt{continues}, \texttt{related}).
+\end{definition}
+
+\begin{definition}[Mandatory-Disclosure Closure $\Cl_T(S)$]
+\label{def:closure}
+Under snapshot $T$ and seeds $S \subseteq V_\Dgraph$, $\Cl_T(S) = (V^*, E^*)$ is the minimal subgraph containing $S$ closed under three rules:
+\begin{enumerate}[leftmargin=*,nosep]
+    \item \emph{Outgoing prerequisites:} every $(u \req v) \in L_{\mathsf{req}}$ from pinned $u \in V^*$;
+    \item \emph{Pinned amendments:} every bidirectional $(u \xrightarrow{\tau} v)$ or $(v \xrightarrow{\tau} u)$ ($\tau \in \{\mathsf{corr}, \mathsf{supp}\}$) in pinned revisions of $V^*$;
+    \item \emph{Active head overrides:} every incoming $(w \xrightarrow{\tau} u')$ ($\tau \in \{\mathsf{corr}, \mathsf{supp}\}$) from an active head $w$ under $T$ matching $(\mathsf{doc}(u'), \mathsf{eid}(u')) = (\mathsf{doc}(u), \mathsf{eid}(u))$ for some $u \in V^*$.
+\end{enumerate}
+Weak links $L_{\mathsf{weak}}$ are excluded; $\Cl_T(S)$ is delivered or withheld indivisibly.
+\end{definition}
+
+\paragraph{Cross-layer $N{:}1$ lifting and cost accounting.}
+Higher-level Diary or hypothesis nodes summarize contiguous execution subgraphs rather than single turns, so anchoring intent and call vertices lifts $\Egraph$ hyperedges ($N{:}1$) onto whole nodes without substring collisions or 0.07-precision pairwise guessing.
+Indexed lookup locates $h_m$ in $O(1)$ and enumerates exact co-visible candidates in $O(|\mathsf{Vis}(m)|)$ ($O(\sum_{i=0}^k |\mathsf{Vis}(m_i)|)$ across $k$ compaction hops) while propagating $\Cl_T(S)$ invalidations across layers.
+We track $\mathbf{C}_{\text{total}} = (\mathbf{C}_{\text{index}}, \mathbf{C}_{\text{retrieve}}, \mathbf{C}_{\text{inject}})$ and amortized spend $\mathbf{C}_{\text{e2e}}(K) = \mathbf{C}_{\text{index}}/K + \mathbf{C}_{\text{retrieve}}$ over $K$ queries, separating empirical \emph{Discovery} from deterministic \emph{Enforcement} (given encoded dependencies).
