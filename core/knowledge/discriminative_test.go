@@ -553,3 +553,108 @@ func TestSelectInlineEntriesDemotesLowYieldDraftsAndPacksAtomically(t *testing.T
 		t.Fatalf("DeferredBudget = %+v, want [%s]", receipt.DeferredBudget, eOversized.ID)
 	}
 }
+
+func TestEvenSplitHopCapsAndDensityGate(t *testing.T) {
+	caps := EvenSplitHopCaps(24, 3)
+	if len(caps) != 3 || caps[0] != 8 || caps[1] != 16 || caps[2] != 24 {
+		t.Fatalf("EvenSplitHopCaps(24, 3) = %v, want [8 16 24]", caps)
+	}
+	oddCaps := EvenSplitHopCaps(5, 2)
+	if len(oddCaps) != 2 || oddCaps[0] != 3 || oddCaps[1] != 5 {
+		t.Fatalf("EvenSplitHopCaps(5, 2) = %v, want [3 5]", oddCaps)
+	}
+	if PassesStructureDensityGate(2, 10, 0.5) {
+		t.Fatalf("expected density 0.2 < 0.5 to fail gate")
+	}
+	if !PassesStructureDensityGate(5, 10, 0.5) {
+		t.Fatalf("expected density 0.5 >= 0.5 to pass gate")
+	}
+}
+
+func TestSelectDiverseExemplarsEnforcesPerGroupCapWholeBlockAndAscendingOrder(t *testing.T) {
+	items := []ExemplarCandidate{
+		{ID: "g1-a", GroupKey: "herald", Score: 0.95, Bytes: 40},
+		{ID: "g1-b", GroupKey: "herald", Score: 0.92, Bytes: 40},
+		{ID: "g1-c", GroupKey: "herald", Score: 0.90, Bytes: 40}, // capped by MaxPerGroup=2
+		{ID: "g2-a", GroupKey: "meridian", Score: 0.85, Bytes: 50},
+		{ID: "g3-big", GroupKey: "forge", Score: 0.80, Bytes: 500}, // skipped whole-block (budget=180)
+		{ID: "g4-a", GroupKey: "cadence", Score: 0.70, Bytes: 40},
+	}
+	sel := SelectDiverseExemplars(items, DiverseExemplarPolicy{
+		MaxPerGroup:    2,
+		MaxGroups:      3,
+		MaxTotal:       10,
+		ByteBudget:     180,
+		AscendingOrder: true,
+	})
+	// Top 3 groups by best exemplar: herald (0.95), meridian (0.85), forge (0.80); cadence excluded by MaxGroups=3.
+	// Admitted within 180B: g1-a (40B), g1-b (40B), g2-a (50B) = 130B; g3-big (500B) skipped whole-block.
+	// AscendingOrder puts g2-a (0.85), g1-b (0.92), g1-a (0.95) so 0.95 sits closest to the query.
+	if len(sel.Admitted) != 3 {
+		t.Fatalf("len(Admitted) = %d, want 3 (%+v)", len(sel.Admitted), sel.Admitted)
+	}
+	wantIDs := []string{"g2-a", "g1-b", "g1-a"}
+	for i, want := range wantIDs {
+		if sel.Admitted[i].ID != want {
+			t.Fatalf("Admitted[%d].ID = %s, want %s", i, sel.Admitted[i].ID, want)
+		}
+	}
+	if sel.UsedBytes != 130 {
+		t.Fatalf("UsedBytes = %d, want 130", sel.UsedBytes)
+	}
+}
+
+func TestClassifyFeedbackAttributionSeparatesInterferenceFromRecallCompensation(t *testing.T) {
+	dk := testDayKey()
+	docID, _ := DeriveDocumentID(dk)
+	rev := "akr-2222222222222222222222222222222222222222222222222222222222222222"
+	mkSrc := func(eid string) (FeedbackSource, string) {
+		fs := FeedbackSource{
+			Disclosure: "text",
+			Anchor:     Anchor{Kind: AnchorKindKnowledgeEntry, DocumentID: docID, Revision: rev, ID: eid},
+		}
+		ref, err := FeedbackRef(fs)
+		if err != nil {
+			t.Fatalf("FeedbackRef: %v", err)
+		}
+		fs.Ref = ref
+		return fs, ref
+	}
+
+	srcInterf, refInterf := mkSrc("ake-000000000000000000000021")
+	srcRecall, refRecall := mkSrc("ake-000000000000000000000022")
+
+	// refInterf is delivered inline as full "text" 3x with 0 citations/retentions (ExecutorInterference);
+	// refRecall is surfaced only as compact "metadata" cue / branch_source and actively Cited/Retained (RecallCompensation).
+	mkEv := func(id string) FeedbackEvent {
+		return FeedbackEvent{
+			EventID:      id,
+			TraceID:      "recall-" + id,
+			Kind:         "native_recall",
+			Outcome:      "completed",
+			OccurredAtMS: 1700000000000,
+			Observed:     []FeedbackSource{srcInterf, srcRecall},
+			Delivered: []FeedbackDelivered{
+				{Ref: refInterf, Disclosure: "text"},
+				{Ref: refRecall, Disclosure: "metadata"},
+			},
+			Cited:             []string{refRecall},
+			Retained:          []string{refRecall},
+			CitationSemantics: "explicit_ref_match_not_causal_use",
+			DeliverySemantics: "submitted_in_model_input",
+			RetainedSemantics: "final_explicit_ref_match_not_semantic_adoption",
+			Lifecycle:         "turn_local_no_carryover",
+		}
+	}
+	events := []FeedbackEvent{mkEv("e1"), mkEv("e2"), mkEv("e3")}
+	stats, err := AggregateFeedbackUtility(events)
+	if err != nil {
+		t.Fatalf("AggregateFeedbackUtility: %v", err)
+	}
+	if got := ClassifyFeedbackAttribution(stats[refInterf], 3, 2); got != FeedbackAttributionInterference {
+		t.Fatalf("refInterf attribution = %q, want %q", got, FeedbackAttributionInterference)
+	}
+	if got := ClassifyFeedbackAttribution(stats[refRecall], 3, 2); got != FeedbackAttributionRecallCompensation {
+		t.Fatalf("refRecall attribution = %q, want %q", got, FeedbackAttributionRecallCompensation)
+	}
+}

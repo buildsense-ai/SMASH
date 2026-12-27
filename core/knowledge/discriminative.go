@@ -1,6 +1,7 @@
 package knowledge
 
 import (
+	"sort"
 	"strings"
 	"time"
 )
@@ -590,7 +591,20 @@ type FeedbackUtilityStats struct {
 	Retained            int `json:"retained"`
 	CompletedDeliveries int `json:"completed_deliveries"`
 	FailedDeliveries    int `json:"failed_deliveries"`
+	RecallCompensations int `json:"recall_compensations"`
 }
+
+// FeedbackAttribution distinguishes Step-0 inline interference (delivered in
+// prompt but unused/failed) from recall compensation (missed at Step-0, pulled
+// on-demand via search, and cited/retained).
+type FeedbackAttribution string
+
+const (
+	FeedbackAttributionNeutral            FeedbackAttribution = "neutral"
+	FeedbackAttributionProductive         FeedbackAttribution = "productive"
+	FeedbackAttributionInterference       FeedbackAttribution = "executor_interference"
+	FeedbackAttributionRecallCompensation FeedbackAttribution = "recall_compensation"
+)
 
 // InlineSelectionReceipt accounts for every Step-0 inline candidate without
 // silent truncation.
@@ -625,7 +639,9 @@ func AggregateFeedbackUtility(events []FeedbackEvent) (map[string]FeedbackUtilit
 			s.Observed++
 			stats[obs.Ref] = s
 		}
+		disclosureByRef := make(map[string]string, len(ev.Delivered))
 		for _, del := range ev.Delivered {
+			disclosureByRef[del.Ref] = del.Disclosure
 			s := stats[del.Ref]
 			s.Delivered++
 			switch ev.Outcome {
@@ -636,14 +652,26 @@ func AggregateFeedbackUtility(events []FeedbackEvent) (map[string]FeedbackUtilit
 			}
 			stats[del.Ref] = s
 		}
+		compensated := make(map[string]bool)
+		isRecallComp := func(ref string) bool {
+			return ev.Kind == "branch_source" || disclosureByRef[ref] == "metadata"
+		}
 		for _, ref := range ev.Cited {
 			s := stats[ref]
 			s.Cited++
+			if isRecallComp(ref) && !compensated[ref] {
+				s.RecallCompensations++
+				compensated[ref] = true
+			}
 			stats[ref] = s
 		}
 		for _, ref := range ev.Retained {
 			s := stats[ref]
 			s.Retained++
+			if isRecallComp(ref) && !compensated[ref] {
+				s.RecallCompensations++
+				compensated[ref] = true
+			}
 			stats[ref] = s
 		}
 	}
@@ -796,4 +824,164 @@ func aliasForIndex(n int) string {
 		n /= 10
 	}
 	return "E" + string(digits[pos:])
+}
+
+// ClassifyFeedbackAttribution separates Step-0 inline executor interference
+// from on-demand recall compensation so routing boosts missing-recall cues
+// while demoting noisy inline drafts.
+func ClassifyFeedbackAttribution(st FeedbackUtilityStats, minDeliveries, minFailed int) FeedbackAttribution {
+	if minDeliveries <= 0 {
+		minDeliveries = DefaultMinDeliveriesForDraftDemote
+	}
+	if minFailed <= 0 {
+		minFailed = DefaultMinFailedRunsForDraftDemote
+	}
+	zeroYield := st.Delivered >= minDeliveries && st.Cited == 0 && st.Retained == 0
+	netFailed := st.FailedDeliveries >= minFailed && st.FailedDeliveries > st.CompletedDeliveries && st.Retained == 0
+	if zeroYield || netFailed {
+		return FeedbackAttributionInterference
+	}
+	if st.RecallCompensations > 0 && st.RecallCompensations*2 >= st.Delivered {
+		return FeedbackAttributionRecallCompensation
+	}
+	if st.Cited > 0 || st.Retained > 0 {
+		return FeedbackAttributionProductive
+	}
+	return FeedbackAttributionNeutral
+}
+
+// EvenSplitHopCaps returns cumulative hyperedge caps ceil(totalEdges*(j+1)/hops)
+// across j = 0..hops-1 so early high-degree hubs cannot starve cross-session
+// multi-hop bridge edges.
+func EvenSplitHopCaps(totalEdges, hops int) []int {
+	if totalEdges <= 0 || hops <= 0 {
+		return []int{}
+	}
+	caps := make([]int, hops)
+	for j := 0; j < hops; j++ {
+		caps[j] = (totalEdges*(j+1) + hops - 1) / hops
+	}
+	return caps
+}
+
+// PassesStructureDensityGate returns true iff edgeCount/groupCount >= minEdgesPerGroup
+// (preventing noisy multi-hop walks over structure-poor graphs).
+func PassesStructureDensityGate(edgeCount, groupCount int, minEdgesPerGroup float64) bool {
+	if groupCount <= 0 {
+		return false
+	}
+	if minEdgesPerGroup <= 0 {
+		return edgeCount > 0
+	}
+	return float64(edgeCount)/float64(groupCount) >= minEdgesPerGroup
+}
+
+// ExemplarCandidate represents one whole-block verbatim M0 exemplar candidate.
+type ExemplarCandidate struct {
+	ID       string  `json:"id"`
+	GroupKey string  `json:"group_key"`
+	Score    float64 `json:"score"`
+	Bytes    int     `json:"bytes"`
+}
+
+// DiverseExemplarPolicy configures per-group diversity caps, whole-block byte
+// packing, and ascending-similarity ordering (placing the closest exemplar last,
+// adjacent to the active query).
+type DiverseExemplarPolicy struct {
+	MaxPerGroup    int  `json:"max_per_group"`
+	MaxGroups      int  `json:"max_groups"`
+	MaxTotal       int  `json:"max_total"`
+	ByteBudget     int  `json:"byte_budget"`
+	AscendingOrder bool `json:"ascending_order"`
+}
+
+// DiverseExemplarSelection reports admitted whole-block exemplars and byte usage.
+type DiverseExemplarSelection struct {
+	UsedBytes       int                 `json:"used_bytes"`
+	Admitted        []ExemplarCandidate `json:"admitted"`
+	SkippedGroupCap []string            `json:"skipped_group_cap"`
+	SkippedBudget   []string            `json:"skipped_budget"`
+}
+
+// SelectDiverseExemplars enforces per-group caps across top-scoring groups,
+// admits whole blocks without mid-block truncation, and optionally orders
+// admitted exemplars by ascending score so the closest match sits adjacent to
+// the query.
+func SelectDiverseExemplars(items []ExemplarCandidate, policy DiverseExemplarPolicy) DiverseExemplarSelection {
+	maxPerGroup := policy.MaxPerGroup
+	if maxPerGroup <= 0 {
+		maxPerGroup = 2
+	}
+	maxGroups := policy.MaxGroups
+	if maxGroups <= 0 {
+		maxGroups = 14
+	}
+	maxTotal := policy.MaxTotal
+	if maxTotal <= 0 {
+		maxTotal = 22
+	}
+
+	sorted := make([]ExemplarCandidate, len(items))
+	copy(sorted, items)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if sorted[i].Score != sorted[j].Score {
+			return sorted[i].Score > sorted[j].Score
+		}
+		return sorted[i].ID < sorted[j].ID
+	})
+
+	// Rank distinct groups by their highest-scoring exemplar.
+	allowedGroups := make(map[string]bool)
+	groupOrder := make([]string, 0, maxGroups)
+	for _, it := range sorted {
+		gk := it.GroupKey
+		if gk == "" {
+			gk = it.ID
+		}
+		if !allowedGroups[gk] {
+			if len(groupOrder) >= maxGroups {
+				continue
+			}
+			allowedGroups[gk] = true
+			groupOrder = append(groupOrder, gk)
+		}
+	}
+
+	out := DiverseExemplarSelection{
+		Admitted:        []ExemplarCandidate{},
+		SkippedGroupCap: []string{},
+		SkippedBudget:   []string{},
+	}
+	perGroup := make(map[string]int, len(groupOrder))
+
+	for _, it := range sorted {
+		if len(out.Admitted) >= maxTotal {
+			break
+		}
+		gk := it.GroupKey
+		if gk == "" {
+			gk = it.ID
+		}
+		if !allowedGroups[gk] || perGroup[gk] >= maxPerGroup {
+			out.SkippedGroupCap = append(out.SkippedGroupCap, it.ID)
+			continue
+		}
+		if policy.ByteBudget > 0 && out.UsedBytes+it.Bytes > policy.ByteBudget {
+			out.SkippedBudget = append(out.SkippedBudget, it.ID)
+			continue
+		}
+		perGroup[gk]++
+		out.Admitted = append(out.Admitted, it)
+		out.UsedBytes += it.Bytes
+	}
+
+	if policy.AscendingOrder && len(out.Admitted) > 1 {
+		sort.SliceStable(out.Admitted, func(i, j int) bool {
+			if out.Admitted[i].Score != out.Admitted[j].Score {
+				return out.Admitted[i].Score < out.Admitted[j].Score
+			}
+			return out.Admitted[i].ID < out.Admitted[j].ID
+		})
+	}
+	return out
 }

@@ -357,6 +357,97 @@ class TestSmashCLDisc(unittest.TestCase):
             sp["icl"]["normalized_reward"] + 0.40,
         )
 
+    def test_per_group_diversity_whole_block_tabular_and_ascending_similarity(self):
+        self.assertEqual(disc.episode_group_key("task_a:alpha_var1_s2"), "alpha")
+        self.assertEqual(disc.episode_group_key("task_a:alpha_var2"), "alpha")
+        self.assertNotEqual(disc.episode_group_key("14"), disc.episode_group_key("15"))
+        self.assertNotEqual(
+            disc.episode_group_key("task_b:default:years:2027-2031"),
+            disc.episode_group_key("task_b:default:years:2028-2032"),
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            store = disc.EpisodeStoreDisc(Path(td) / "div.db")
+            try:
+                big_table = "TABLE_START " + ("row_metric=0.7312 " * 175) + "TABLE_END_MARKER"
+                self.assertGreater(len(big_table), 3000)
+
+                # Episode 1: group beta with complementary metric & big whole-block terminal table
+                ep1 = store.open_episode("env:beta_v1", 0)
+                store.append_turn(ep1, 0, "query", "Estimate composite_idx_77 distribution")
+                store.append_turn(ep1, 0, "action", '{"tool":"submit"}')
+                store.append_turn(ep1, 0, "feedback", big_table, {"instance_complete": True, "success": True, "reward": 0.5})
+                store.record_exec_edge(ep1, 0, big_table, True)
+                store.close_episode(ep1, {"success": True, "reward": 0.5})
+
+                # Episodes 2..5: 4 near-duplicate variants of group alpha
+                alpha_eps = []
+                for k in range(4):
+                    ep = store.open_episode(f"env:alpha_v{k}", k + 1)
+                    qtxt = (
+                        "Estimate target_signal_99 composite_idx_77 exact match"
+                        if k == 1
+                        else "Unrelated routine check"
+                    )
+                    store.append_turn(ep, 0, "query", qtxt)
+                    store.append_turn(ep, 0, "action", '{"tool":"submit"}')
+                    store.append_turn(ep, 0, "feedback", f"alpha_out_{k}", {"instance_complete": True, "success": True, "reward": 0.4})
+                    store.record_exec_edge(ep, 0, f"alpha_out_{k}", True)
+                    store.close_episode(ep, {"success": True, "reward": 0.4})
+                    alpha_eps.append(ep)
+
+                block, meta = store.select_m0_evidence(
+                    "Estimate target_signal_99 composite_idx_77 exact match",
+                    max_chars=24000,
+                    max_per_group=2,
+                )
+                # Group beta (ep1) MUST survive despite 4 newer alpha episodes, and its 3.1 kB table must NOT be clipped!
+                self.assertIn(ep1, meta["selected_episodes"])
+                self.assertIn("TABLE_END_MARKER", block)
+                self.assertNotIn("clipped", block)
+                # At most 2 alpha episodes admitted under max_per_group=2
+                admitted_alphas = [e for e in meta["selected_episodes"] if e in alpha_eps]
+                self.assertLessEqual(len(admitted_alphas), 2)
+                # Ascending similarity places highest-matching episode (alpha_eps[1]) LAST (closest to query)
+                self.assertEqual(meta["selected_episodes"][-1], alpha_eps[1])
+            finally:
+                store.close()
+
+    def test_word_trigram_idf_and_unused_d_budget_backfills_into_m0(self):
+        sim = disc.word_trigram_idf_similarity("acron_lt2_prb1_24", "acronlt2-prb124")
+        self.assertGreater(sim, 0.35)
+
+        with tempfile.TemporaryDirectory() as td:
+            store = disc.EpisodeStoreDisc(Path(td) / "bf.db")
+            try:
+                ep1 = store.open_episode("1", 0)
+                payload = "X" * 4500
+                store.append_turn(ep1, 0, "query", "Check backfill")
+                store.append_turn(ep1, 0, "action", "{}")
+                store.append_turn(ep1, 0, "feedback", payload, {"instance_complete": True, "success": True})
+                store.record_exec_edge(ep1, 0, payload, True)
+                store.close_episode(ep1, {"success": True})
+
+                # Empty D graph -> unused d_max_chars=4000 flows into m0_max_chars=2000 (total 6000 > 4500),
+                # admitting the 4500-char turn whole-block without clipping!
+                g = disc.DiscriminativeHypergraph()
+                combined, meta = disc.assemble_discriminative_context(
+                    store=store,
+                    graph=g,
+                    query_prompt="Check backfill",
+                    exclude_episode=None,
+                    now_episode=2,
+                    d_max_chars=4000,
+                    m0_max_chars=2000,
+                    max_per_group=2,
+                    backfill_unused_d=True,
+                )
+                self.assertEqual(meta["d_len"], 0)
+                self.assertGreater(meta["m0_len"], 4400)
+                self.assertNotIn("clipped", combined)
+            finally:
+                store.close()
+
 
 if __name__ == "__main__":
     unittest.main()

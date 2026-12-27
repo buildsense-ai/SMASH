@@ -375,5 +375,56 @@
     },
     "calls": 1293,
     "errors": 0
+  },
+  "harness_exemplar_and_action_budget_ablation": {
+    "description": "Live ablation adding per-group M0 diversity (max_per_group=2), whole-block 5.8 kB tabular turns, ascending-similarity M0 ordering, and dual-clause reward-adaptive step-budget instructions.",
+    "database_exploration": {
+      "n_instances": 40,
+      "total_reward": 14.4666,
+      "normalized_reward": 0.259186,
+      "positive_reward_instances": 28,
+      "positive_reward_rate_pct": 70.0,
+      "total_queries": 283,
+      "mean_queries_per_question": 7.08,
+      "hypergraph_stats": {
+        "nodes": 157,
+        "draft_active": 105,
+        "superseded": 20,
+        "falsified": 32,
+        "edges": 145,
+        "corrects": 13,
+        "requires": 26,
+        "supplements": 106
+      },
+      "finding": "Softening single-objective query minimization increased exploratory queries from 5.40 to 7.08/question (-8.27 total reward vs default smash_cl_disc 22.7333)."
+    },
+    "sales_prediction": {
+      "n_instances": 12,
+      "total_reward": 10.6033,
+      "normalized_reward": 0.781858,
+      "positive_reward_instances": 12,
+      "positive_reward_rate_pct": 100.0,
+      "total_calls": 194,
+      "hypergraph_stats": {
+        "nodes": 43,
+        "draft_active": 26,
+        "superseded": 8,
+        "falsified": 9,
+        "edges": 43,
+        "corrects": 8,
+        "requires": 6,
+        "supplements": 29
+      },
+      "finding": "Beats ICL (+37.24 pp, 10.6033 vs 8.2187) in 20.8% fewer calls (194 vs 245), slightly below default smash_cl_disc (10.8810)."
+    },
+    "cohort_studies": {
+      "completed_before_spend_cap": 9,
+      "n_instances_total": 20,
+      "cumulative_reward_first_9": -0.0853,
+      "default_disc_cumulative_reward_first_9": -0.0566,
+      "mean_interactions_per_study": 18.0,
+      "finding": "Expanding from 5-6 steps to full 18-20 steps with per-group whole-block M0 tables still underperforms continuous 126K-token ICL (+0.2784), confirming that pre-truncation full-log passthrough (tok(M0) <= tau_tok) rather than Step-0 exemplar selection is required for latent 108-float joint distribution synthesis."
+    },
+    "cumulative_ablation_ledger_usd": 4.8004
   }
 }

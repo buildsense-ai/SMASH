@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import math
 from pathlib import Path
 import re
 from typing import Any, Iterable, Literal, Optional
@@ -131,6 +132,44 @@ if BaseModel is not None:
     class DiscHGUpdate(BaseModel):
         nodes: list[DiscHGNodeIn] = Field(default_factory=list)
         edges: list[DiscHGEdgeIn] = Field(default_factory=list)
+
+
+def _char_trigrams(text: str) -> set[str]:
+    norm = re.sub(r"[^a-z0-9]+", "", (text or "").lower())
+    if len(norm) < 3:
+        return {norm} if norm else set()
+    return {norm[i : i + 3] for i in range(len(norm) - 2)}
+
+
+def word_trigram_idf_similarity(doc_text: str, query_text: str) -> float:
+    """Dual-view lexical similarity combining word tokens and character 3-grams (0 embeddings)."""
+    w_sim = base._lexical_relevance(doc_text, query_text)
+    qg = _char_trigrams(query_text)
+    dg = _char_trigrams(doc_text)
+    if not qg or not dg:
+        return w_sim
+    g_sim = len(qg & dg) / math.sqrt(len(qg) * len(dg))
+    return 0.55 * w_sim + 0.45 * g_sim
+
+
+def episode_group_key(instance_id: str | None, episode_id: int = 0) -> str:
+    """Derive a domain-agnostic group key from `instance_id` for per-group diversity caps."""
+    raw = str(instance_id or "").strip()
+    if not raw or raw.isdigit():
+        return f"id_{raw or episode_id}"
+    tail = raw.split(":")[-1].strip()
+    if not tail or tail[0].isdigit():
+        return f"seg_{tail or episode_id}"
+    m = re.match(r"([A-Za-z]{3,})", tail)
+    if m:
+        return m.group(1).lower()
+    return f"seg_{tail.lower()}"
+
+
+def even_split_hop_caps(total_edges: int, hops: int) -> list[int]:
+    if total_edges <= 0 or hops <= 0:
+        return []
+    return [(total_edges * (j + 1) + hops - 1) // hops for j in range(hops)]
 
 
 class EpisodeStoreDisc(base.EpisodeStore):
@@ -237,6 +276,64 @@ class EpisodeStoreDisc(base.EpisodeStore):
             return "succeeded"
         return "neutral"
 
+    def render_episode_evidence_whole_tabular(
+        self,
+        ep_meta: dict,
+        turn_cap: int = 2200,
+        tabular_cap: int = 5800,
+    ) -> str:
+        """Render closed episode preserving terminal & numeric/tabular observations whole-block."""
+        ep_id = ep_meta["episode_id"]
+        trace = self.read_episode_trace(ep_id)
+        if not trace:
+            return ""
+        outcome = ep_meta.get("outcome") or {}
+        out_str = "; ".join(
+            f"{k}={v}"
+            for k, v in outcome.items()
+            if k in ("summary", "success", "reward", "eval_status")
+        )
+        header = (
+            f"[EPISODE {ep_id} | idx={ep_meta.get('instance_index')} | "
+            f"id={ep_meta.get('instance_id')} | outcome={out_str[:160] or 'closed'}]"
+        )
+        lines = [header]
+        skipped_retries = 0
+        by_turn: dict[int, list[dict]] = {}
+        for r in trace:
+            by_turn.setdefault(r["turn_index"], []).append(r)
+
+        for tix in sorted(by_turn.keys()):
+            items = by_turn[tix]
+            sc = next((x["signal_class"] for x in items if x["signal_class"]), "")
+            if sc == "redundant_retry":
+                skipped_retries += 1
+                continue
+            if skipped_retries > 0:
+                lines.append(f"  …[{skipped_retries} redundant failed retry step(s) compressed via E]…")
+                skipped_retries = 0
+            for r in items:
+                role = r["role"]
+                body = r["content"]
+                digit_cnt = sum(ch.isdigit() for ch in body[:2000])
+                is_dense_data = (
+                    sc == "terminal_outcome"
+                    or (role in ("feedback", "action") and (digit_cnt >= 24 or "|" in body[:600]))
+                )
+                if tix > 0 and role == "query" and len(body) > 400 and sc != "terminal_outcome":
+                    body, _ = base._clip_head_tail(body, 500, r["sha256"])
+                elif sc == "error_or_failure" and role == "feedback" and len(body) > 450:
+                    body, _ = base._clip_head_tail(body, 450, r["sha256"])
+                elif is_dense_data:
+                    body, _ = base._clip_head_tail(body, tabular_cap, r["sha256"])
+                else:
+                    cap = turn_cap if (sc == "clean_observation" or role == "action") else min(1200, turn_cap)
+                    body, _ = base._clip_head_tail(body, cap, r["sha256"])
+                lines.append(f"  [t{tix}:{role}] {body}")
+        if skipped_retries > 0:
+            lines.append(f"  …[{skipped_retries} redundant failed retry step(s) compressed via E]…")
+        return "\n".join(lines)
+
     def select_m0_evidence(
         self,
         query_prompt: str,
@@ -244,71 +341,158 @@ class EpisodeStoreDisc(base.EpisodeStore):
         max_chars: int = 32000,
         k_fts: int = 5,
         k_recent: int = 6,
+        max_per_group: int | None = None,
+        max_groups: int = 14,
     ) -> tuple[str, dict]:
-        """Select bounded verbatim M0 evidence, prioritizing FTS5 matches and non-failed recent episodes."""
-        recent_list = self.scan_recent_timeline(limit=max(k_recent * 3, 40), exclude_episode=exclude_episode)
-        if not recent_list:
+        """Select bounded verbatim M0 evidence; when `max_per_group` is set, apply per-group diversity & ascending whole-block exemplar packing."""
+        if max_per_group is None:
+            recent_list = self.scan_recent_timeline(limit=max(k_recent * 3, 40), exclude_episode=exclude_episode)
+            if not recent_list:
+                return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0}
+
+            by_ep_rec = {e["episode_id"]: e for e in recent_list}
+            fts_hits_rec = self.search_episodes_fts(query_prompt[:800], limit=k_fts + 4, exclude_episode=exclude_episode)
+            fts_ep_ids_rec = [h["episode_id"] for h in fts_hits_rec]
+            if any(eid not in by_ep_rec for eid in fts_ep_ids_rec):
+                all_eps_rec = self.scan_recent_timeline(limit=500, exclude_episode=exclude_episode)
+                by_ep_rec = {e["episode_id"]: e for e in all_eps_rec}
+
+            outcomes_rec = {eid: self.classify_episode_outcome(eid) for eid in by_ep_rec}
+            clean_recent = [e["episode_id"] for e in recent_list if outcomes_rec.get(e["episode_id"]) != "failed"]
+            fallback_recent = [e["episode_id"] for e in recent_list if outcomes_rec.get(e["episode_id"]) == "failed"]
+            recent_ids = (clean_recent + fallback_recent)[:k_recent]
+
+            fts_only = [eid for eid in fts_ep_ids_rec if eid not in recent_ids and eid in by_ep_rec][:k_fts]
+            ordered_ids = fts_only + list(reversed(recent_ids))
+
+            rendered_blocks: list[tuple[int, str, str]] = []
+            for eid in ordered_ids:
+                ep_meta = by_ep_rec.get(eid)
+                if not ep_meta:
+                    continue
+                out_tag = outcomes_rec.get(eid, "neutral").upper()
+                tag = f"FTS5_MATCH|{out_tag}" if eid in fts_ep_ids_rec else f"RECENT|{out_tag}"
+                rendered = self.render_episode_evidence(ep_meta, turn_cap=1600)
+                if rendered:
+                    rendered_blocks.append((eid, tag, rendered))
+
+            header = "=== [VERBATIM M0 EVIDENCE (Bounded & Loop-Compressed via E)] ==="
+            footer = "=== [END M0 EVIDENCE] ==="
+            budget = max(0, max_chars - len(header) - len(footer) - 8)
+
+            priority_list = [x for x in rendered_blocks if x[0] in fts_only] + list(
+                reversed([x for x in rendered_blocks if x[0] not in fts_only])
+            )
+            kept_ids_rec: set[int] = set()
+            selected: list[tuple[int, str, str]] = []
+            used = 0
+            for eid, tag, txt in priority_list:
+                need = len(txt) + 2
+                if used + need <= budget:
+                    kept_ids_rec.add(eid)
+                    used += need
+                elif not kept_ids_rec and budget > 400:
+                    clipped, _ = base._clip_head_tail(txt, budget - 4, base.sha256_text(txt))
+                    selected.append((eid, tag, clipped))
+                    kept_ids_rec.add(eid)
+                    used = len(clipped)
+                    break
+
+            if not selected:
+                selected = [(eid, tag, txt) for (eid, tag, txt) in rendered_blocks if eid in kept_ids_rec]
+            if not selected:
+                return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0}
+
+            body = "\n\n".join(f"({tag})\n{txt}" for (_, tag, txt) in selected)
+            block = f"{header}\n{body}\n{footer}"
+            return block, {
+                "selected_episodes": [eid for (eid, _, _) in selected],
+                "fts_episodes": [eid for eid in fts_ep_ids_rec if eid in kept_ids_rec],
+                "recent_episodes": [eid for eid in recent_ids if eid in kept_ids_rec],
+                "chars": len(block),
+            }
+        all_eps = self.scan_recent_timeline(limit=250, exclude_episode=exclude_episode)
+        if not all_eps:
             return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0}
 
-        by_ep = {e["episode_id"]: e for e in recent_list}
-        fts_hits = self.search_episodes_fts(query_prompt[:800], limit=k_fts + 4, exclude_episode=exclude_episode)
-        fts_ep_ids = [h["episode_id"] for h in fts_hits]
-        if any(eid not in by_ep for eid in fts_ep_ids):
-            all_eps = self.scan_recent_timeline(limit=500, exclude_episode=exclude_episode)
-            by_ep = {e["episode_id"]: e for e in all_eps}
+        by_ep = {int(e["episode_id"]): e for e in all_eps}
+        fts_hits = self.search_episodes_fts(query_prompt[:800], limit=k_fts + 6, exclude_episode=exclude_episode)
+        fts_rank = {int(h["episode_id"]): idx for idx, h in enumerate(fts_hits)}
+        fts_ep_ids = list(fts_rank.keys())
 
+        max_ep_id = max(by_ep.keys())
         outcomes = {eid: self.classify_episode_outcome(eid) for eid in by_ep}
-        clean_recent = [e["episode_id"] for e in recent_list if outcomes.get(e["episode_id"]) != "failed"]
-        fallback_recent = [e["episode_id"] for e in recent_list if outcomes.get(e["episode_id"]) == "failed"]
-        recent_ids = (clean_recent + fallback_recent)[:k_recent]
 
-        fts_only = [eid for eid in fts_ep_ids if eid not in recent_ids and eid in by_ep][:k_fts]
-        ordered_ids = fts_only + list(reversed(recent_ids))
+        scored_eps: list[tuple[float, float, int, str]] = []
+        q_short = (query_prompt or "")[:1200]
+        for eid, ep_meta in by_ep.items():
+            ep_txt = self.episode_transcript_text(eid, max_chars=2400)
+            sim = word_trigram_idf_similarity(ep_txt, q_short)
+            fts_bonus = (0.35 / (1.0 + 0.25 * fts_rank[eid])) if eid in fts_rank else 0.0
+            out_cls = outcomes.get(eid, "neutral")
+            out_bonus = 0.25 if out_cls == "succeeded" else (-0.25 if out_cls == "failed" else 0.05)
+            rec_bonus = 0.20 / (1.0 + 0.12 * max(0, max_ep_id - eid))
+            rank_score = sim + fts_bonus + out_bonus + rec_bonus
+            gkey = episode_group_key(ep_meta.get("instance_id"), eid)
+            scored_eps.append((rank_score, sim, eid, gkey))
 
-        rendered_blocks: list[tuple[int, str, str]] = []
-        for eid in ordered_ids:
-            ep_meta = by_ep.get(eid)
-            if not ep_meta:
-                continue
-            out_tag = outcomes.get(eid, "neutral").upper()
-            tag = f"FTS5_MATCH|{out_tag}" if eid in fts_ep_ids else f"RECENT|{out_tag}"
-            rendered = self.render_episode_evidence(ep_meta, turn_cap=1600)
-            if rendered:
-                rendered_blocks.append((eid, tag, rendered))
+        scored_eps.sort(key=lambda x: (-x[0], -x[2]))
 
-        header = "=== [VERBATIM M0 EVIDENCE (Bounded & Loop-Compressed via E)] ==="
+        # Rank distinct groups by their best episode and enforce max_per_group across top max_groups
+        allowed_groups: set[str] = set()
+        for _, _, _, gk in scored_eps:
+            if gk not in allowed_groups:
+                if len(allowed_groups) >= max_groups:
+                    continue
+                allowed_groups.add(gk)
+
+        header = "=== [VERBATIM M0 EVIDENCE (Diverse Whole-Block Exemplars via E)] ==="
         footer = "=== [END M0 EVIDENCE] ==="
         budget = max(0, max_chars - len(header) - len(footer) - 8)
 
-        priority_list = [x for x in rendered_blocks if x[0] in fts_only] + list(
-            reversed([x for x in rendered_blocks if x[0] not in fts_only])
-        )
-        kept_ids: set[int] = set()
-        selected: list[tuple[int, str, str]] = []
+        group_counts: dict[str, int] = {}
+        admitted: list[tuple[float, int, str, str]] = []
         used = 0
-        for eid, tag, txt in priority_list:
-            need = len(txt) + 2
+        max_total = max(k_fts + k_recent, 12)
+
+        for rank_score, sim, eid, gk in scored_eps:
+            if len(admitted) >= max_total:
+                break
+            if gk not in allowed_groups or group_counts.get(gk, 0) >= max_per_group:
+                continue
+            ep_meta = by_ep[eid]
+            rendered = self.render_episode_evidence_whole_tabular(ep_meta)
+            if not rendered:
+                continue
+            out_tag = outcomes.get(eid, "neutral").upper()
+            tag = f"FTS5_MATCH|{out_tag}|grp={gk}" if eid in fts_rank else f"DIVERSE|{out_tag}|grp={gk}"
+            entry_txt = f"({tag})\n{rendered}"
+            need = len(entry_txt) + (2 if admitted else 0)
             if used + need <= budget:
-                kept_ids.add(eid)
+                group_counts[gk] = group_counts.get(gk, 0) + 1
+                admitted.append((sim, eid, tag, rendered))
                 used += need
-            elif not kept_ids and budget > 400:
-                clipped, _ = base._clip_head_tail(txt, budget - 4, base.sha256_text(txt))
-                selected.append((eid, tag, clipped))
-                kept_ids.add(eid)
+            elif not admitted and budget > 400:
+                clipped, _ = base._clip_head_tail(rendered, budget - len(tag) - 8, base.sha256_text(rendered))
+                admitted.append((sim, eid, tag, clipped))
                 used = len(clipped)
                 break
 
-        if not selected:
-            selected = [(eid, tag, txt) for (eid, tag, txt) in rendered_blocks if eid in kept_ids]
-        if not selected:
+        if not admitted:
             return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0}
 
-        body = "\n\n".join(f"({tag})\n{txt}" for (_, tag, txt) in selected)
+        # Order admitted exemplars by ASCENDING similarity so the closest demonstration sits adjacent to query
+        admitted.sort(key=lambda x: (x[0], x[1]))
+        kept_ids = {eid for (_, eid, _, _) in admitted}
+        recent_top = [e["episode_id"] for e in all_eps[:k_recent]]
+
+        body = "\n\n".join(f"({tag})\n{txt}" for (_, _, tag, txt) in admitted)
         block = f"{header}\n{body}\n{footer}"
         return block, {
-            "selected_episodes": [eid for (eid, _, _) in selected],
+            "selected_episodes": [eid for (_, eid, _, _) in admitted],
             "fts_episodes": [eid for eid in fts_ep_ids if eid in kept_ids],
-            "recent_episodes": [eid for eid in recent_ids if eid in kept_ids],
+            "recent_episodes": [eid for eid in recent_top if eid in kept_ids],
+            "groups_covered": len(group_counts),
             "chars": len(block),
         }
 
@@ -1077,7 +1261,7 @@ def render_discriminative_hypergraph_block(
 
     def score_active(rec: dict[str, Any]) -> float:
         n: DiscHyperNode = rec["node"]
-        rel = base._lexical_relevance(
+        rel = word_trigram_idf_similarity(
             f"{n.slot_key} {n.proposition} {n.regime} {' '.join(n.conditions)}",
             query_prompt,
         )
@@ -1087,7 +1271,7 @@ def render_discriminative_hypergraph_block(
         role_bonus = 0.3 if n.role == "learning" or n.kind in ("invariant", "strategy", "learning") else 0.0
         st = graph.feedback.get(n.node_id)
         util_bonus = 0.25 if (st and st.succeeded > st.failed) else 0.0
-        return scope_bonus + rel * 1.5 + corrob + recency + role_bonus + util_bonus
+        return scope_bonus + rel * 1.6 + corrob + recency + role_bonus + util_bonus
 
     active_sorted = sorted(eligible_active, key=score_active, reverse=True)
     falsified_sorted = sorted(
@@ -1196,6 +1380,8 @@ def assemble_discriminative_context(
     now_episode: int,
     d_max_chars: int = 5000,
     m0_max_chars: int = 32000,
+    max_per_group: int | None = None,
+    backfill_unused_d: bool = False,
 ) -> tuple[str, dict[str, Any]]:
     """Assemble bounded Step-0 Discriminative Frontier D (<= 5 kB) + Signal-Ranked M0 (<= 32 kB)."""
     ctx_keys = base.entity_keys(query_prompt)
@@ -1211,10 +1397,12 @@ def assemble_discriminative_context(
         now_episode=now_episode,
         max_chars=d_max_chars,
     )
+    d_unused = max(0, d_max_chars - len(d_block)) if backfill_unused_d else 0
     m0_block, m0_meta = store.select_m0_evidence(
         query_prompt=query_prompt,
         exclude_episode=exclude_episode,
-        max_chars=m0_max_chars,
+        max_chars=m0_max_chars + d_unused,
+        max_per_group=max_per_group,
     )
     parts = [p for p in (d_block, m0_block) if p]
     combined = "\n\n".join(parts)

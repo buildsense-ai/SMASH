@@ -1,7 +1,7 @@
 {
   "schema_version": "smash.discriminative_inline_benchmark.v1",
   "experiment": "beam-60probe-discriminative-16k-inline-and-supplement-compaction-ds",
-  "generated_utc": "2026-12-26T16:15:42Z",
+  "generated_utc": "2026-12-27T16:25:35Z",
   "issue_ref": "buildsense-ai/SMASH#43",
   "sampling_protocol": {
     "seed": 20261209,
@@ -251,6 +251,51 @@
           "completion_tokens": 171171,
           "forced_finals": 0
         }
+      },
+      "5_harness_guided_dual_seed_even_hop_16k": {
+        "n": 60,
+        "per_item": 84.01,
+        "official": 79.78,
+        "cats_per_item": {
+          "ABS": 91.67,
+          "CR": 89.58,
+          "EO": 71.88,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 54.17,
+          "PF": 94.44,
+          "SUM": 60.56,
+          "TR": 94.44
+        },
+        "cats_official": {
+          "ABS": 91.67,
+          "CR": 89.58,
+          "EO": 29.64,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 54.17,
+          "PF": 94.44,
+          "SUM": 60.56,
+          "TR": 94.44
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 16611.5,
+          "prefix_bytes_mean": 19765.1,
+          "l1_bytes_mean": 35801.9,
+          "pin_bytes_mean": 9645.5,
+          "steps_mean": 5.17,
+          "tool_calls_mean": 4.17,
+          "kv_cache_pct": 81.68,
+          "kv_cache_pct_warm_probes": 81.89,
+          "kv_cache_pct_20probe_normalized": 81.86,
+          "prompt_tokens": 4875483,
+          "cached_tokens": 3982464,
+          "completion_tokens": 170182,
+          "forced_finals": 0
+        }
       }
     },
     "paired_comparisons": {
@@ -346,6 +391,70 @@
         ],
         "wins": 6,
         "losses": 9,
+        "ties": 45,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "harness_guided_vs_full_96k_per_item": {
+        "diff_pp": 1.65,
+        "cluster_ci95_pp": [
+          -4.0,
+          6.12
+        ],
+        "probe_ci95_pp": [
+          -3.0,
+          6.85
+        ],
+        "wins": 8,
+        "losses": 8,
+        "ties": 44,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "harness_guided_vs_full_96k_official": {
+        "diff_pp": 0.66,
+        "cluster_ci95_pp": [
+          -4.91,
+          5.39
+        ],
+        "probe_ci95_pp": [
+          -4.14,
+          5.86
+        ],
+        "wins": 9,
+        "losses": 9,
+        "ties": 42,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "harness_guided_vs_disc_llm_per_item": {
+        "diff_pp": -0.72,
+        "cluster_ci95_pp": [
+          -4.44,
+          1.99
+        ],
+        "probe_ci95_pp": [
+          -3.31,
+          2.04
+        ],
+        "wins": 5,
+        "losses": 9,
+        "ties": 46,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "harness_guided_vs_no_d_per_item": {
+        "diff_pp": -0.79,
+        "cluster_ci95_pp": [
+          -3.83,
+          2.01
+        ],
+        "probe_ci95_pp": [
+          -3.15,
+          1.46
+        ],
+        "wins": 8,
+        "losses": 7,
         "ties": 45,
         "n_probes": 60,
         "n_clusters": 22
@@ -533,6 +642,51 @@
           "completion_tokens": 53174,
           "forced_finals": 0
         }
+      },
+      "5_harness_guided_dual_seed_even_hop_16k": {
+        "n": 20,
+        "per_item": 79.0,
+        "official": 74.68,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 75.0,
+          "EO": 75.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 25.0,
+          "PF": 100.0,
+          "SUM": 65.0,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 75.0,
+          "EO": 31.82,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 25.0,
+          "PF": 100.0,
+          "SUM": 65.0,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 12739.5,
+          "prefix_bytes_mean": 15427.6,
+          "l1_bytes_mean": 13876.4,
+          "pin_bytes_mean": 6028.9,
+          "steps_mean": 4.7,
+          "tool_calls_mean": 3.7,
+          "kv_cache_pct": 79.39,
+          "kv_cache_pct_warm_probes": 79.83,
+          "kv_cache_pct_20probe_normalized": 79.77,
+          "prompt_tokens": 1257623,
+          "cached_tokens": 998400,
+          "completion_tokens": 52102,
+          "forced_finals": 0
+        }
       }
     },
     "500k": {
@@ -713,6 +867,51 @@
           "prompt_tokens": 1314262,
           "cached_tokens": 989376,
           "completion_tokens": 54146,
+          "forced_finals": 0
+        }
+      },
+      "5_harness_guided_dual_seed_even_hop_16k": {
+        "n": 20,
+        "per_item": 84.54,
+        "official": 82.59,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 60.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 58.33,
+          "TR": 83.33
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 40.48,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 58.33,
+          "TR": 83.33
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 16978.6,
+          "prefix_bytes_mean": 19907.0,
+          "l1_bytes_mean": 30402.7,
+          "pin_bytes_mean": 9420.9,
+          "steps_mean": 5.0,
+          "tool_calls_mean": 4.0,
+          "kv_cache_pct": 81.3,
+          "kv_cache_pct_warm_probes": 81.96,
+          "kv_cache_pct_20probe_normalized": 81.73,
+          "prompt_tokens": 1524598,
+          "cached_tokens": 1239552,
+          "completion_tokens": 55172,
           "forced_finals": 0
         }
       }
@@ -897,13 +1096,57 @@
           "completion_tokens": 63851,
           "forced_finals": 0
         }
+      },
+      "5_harness_guided_dual_seed_even_hop_16k": {
+        "n": 20,
+        "per_item": 88.48,
+        "official": 82.08,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 100.0,
+          "EO": 80.62,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 87.5,
+          "PF": 83.33,
+          "SUM": 58.33,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 100.0,
+          "EO": 16.63,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 87.5,
+          "PF": 83.33,
+          "SUM": 58.33,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 20116.5,
+          "prefix_bytes_mean": 23960.5,
+          "l1_bytes_mean": 63126.6,
+          "pin_bytes_mean": 13486.8,
+          "steps_mean": 5.8,
+          "tool_calls_mean": 4.8,
+          "kv_cache_pct": 83.34,
+          "kv_cache_pct_warm_probes": 83.16,
+          "kv_cache_pct_20probe_normalized": 83.18,
+          "prompt_tokens": 2093262,
+          "cached_tokens": 1744512,
+          "completion_tokens": 62908,
+          "forced_finals": 0
+        }
       }
     }
   },
-  "ledger_settled_usd": 1.4055,
+  "ledger_settled_usd": 2.0824,
   "call_stats": {
-    "paid_api_call": 2778,
-    "local_cache_hit": 1339,
-    "readonly_readthrough_hit": 5
+    "paid_api_call": 708,
+    "local_cache_hit": 352
   }
 }

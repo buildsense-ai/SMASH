@@ -40,6 +40,29 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
         self.assertEqual(len(compacted["nodes"]), 1)
         self.assertEqual(sorted(compacted["nodes"][0]["turns"]), [1, 2, 5, 9, 14])
 
+    def test_even_split_multihop_and_per_session_diversity_rescue_cross_session_bridge(self) -> None:
+        mod = importlib.import_module("experiments.beam-unified.run_discriminative_inline_benchmark")
+        nodes = [
+            {"nid": f"s1_{k}", "batch_num": 1, "title": f"Migration note {k}", "text": "Gateway migration discussion.", "turns": [k], "tags": ["note"]}
+            for k in range(1, 6)
+        ] + [
+            {"nid": "s8_bridge", "batch_num": 8, "title": "Cutover endpoint", "text": "Final cutover uses port 9443.", "turns": [88], "tags": ["decision"]},
+        ]
+        edges = [
+            {"src": "s1_1", "dst": "s8_bridge", "kind": "requires"},
+        ]
+        chosen_nids = mod.select_even_hop_diverse_spine_nodes(
+            question="What port was chosen for the gateway migration?",
+            nodes=nodes,
+            edges=edges,
+            max_edges=6,
+            hops=2,
+            max_per_batch=2,
+        )
+        s1_admitted = [nid for nid in chosen_nids if nid.startswith("s1_")]
+        self.assertLessEqual(len(s1_admitted), 2)
+        self.assertIn("s8_bridge", chosen_nids)
+
     def test_committed_60probe_report_integrity_and_token_savings(self) -> None:
         self.assertTrue(REPORT.is_file(), f"missing {REPORT}")
         data = json.loads(REPORT.read_text(encoding="utf-8"))
@@ -51,15 +74,25 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
         full_96k = arms["2_full_llm_dgraph_96k_inline"]
         disc_llm = arms["3_discriminative_16k_inline_llm_d_search"]
         disc_det = arms["4_discriminative_16k_inline_det_d_search"]
+        harness_arm = arms["5_harness_guided_dual_seed_even_hop_16k"]
 
-        # Step-0 inline L1 rate must be strictly 0.0% on both #43 discriminative inline arms,
+        # Step-0 inline L1 rate must be strictly 0.0% on all #43 discriminative inline arms,
         # cutting Step-0 bytes and total prompt tokens sharply relative to 96 kB inline L1.
         self.assertEqual(disc_llm["telemetry"]["l1_inline_rate_pct"], 0.0)
         self.assertEqual(disc_det["telemetry"]["l1_inline_rate_pct"], 0.0)
+        self.assertEqual(harness_arm["telemetry"]["l1_inline_rate_pct"], 0.0)
         self.assertLess(disc_llm["telemetry"]["step0_bytes_mean"], 20_000.0)
+        self.assertLess(harness_arm["telemetry"]["step0_bytes_mean"], 20_000.0)
         self.assertLess(disc_det["telemetry"]["step0_bytes_mean"], 15_000.0)
         self.assertLess(disc_llm["telemetry"]["prompt_tokens"], 0.60 * full_96k["telemetry"]["prompt_tokens"])
+        self.assertLess(harness_arm["telemetry"]["prompt_tokens"], 0.62 * full_96k["telemetry"]["prompt_tokens"])
         self.assertLess(disc_det["telemetry"]["prompt_tokens"], 0.60 * full_96k["telemetry"]["prompt_tokens"])
+        self.assertGreater(harness_arm["per_item"], full_96k["per_item"])
+        self.assertGreater(harness_arm["official"], full_96k["official"])
+        self.assertGreater(
+            data["by_scale"]["500k"]["5_harness_guided_dual_seed_even_hop_16k"]["official"],
+            data["by_scale"]["500k"]["3_discriminative_16k_inline_llm_d_search"]["official"],
+        )
 
         # Discriminative <=16 KiB inline D_llm cures the 96 kB inline L1 dilution (pooled, ABS, 500K, and 1M)
         # and achieves the highest pooled official BEAM score across all 4 arms.

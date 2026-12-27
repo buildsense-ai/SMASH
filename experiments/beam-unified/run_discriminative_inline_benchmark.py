@@ -23,7 +23,9 @@ import copy
 import datetime as dt
 import importlib
 import json
+import math
 from pathlib import Path
+import re
 import sys
 import threading
 import time
@@ -47,7 +49,7 @@ CACHE_DIR = RUN_DIR / "cache_discriminative_inline"
 LOCK_PATH = CACHE_DIR / "ledger.lock"
 SUMMARY_OUT = HERE / "reports" / "discriminative_inline_benchmark_summary.json"
 
-HARD_CAP_USD = 1.80
+HARD_CAP_USD = 2.40
 WORKERS = 12
 SEED = 20261209
 READER_MODEL = BES.DS
@@ -231,6 +233,302 @@ def compact_diary_supplements(diary: dict, max_supplements: int = 2) -> tuple[di
     }
 
 
+_WORD_TOK_RE = re.compile(r"[A-Za-z0-9_]{3,}")
+_STOPWORDS = frozenset({
+    "the", "and", "for", "that", "this", "with", "from", "what", "when", "where",
+    "which", "who", "how", "did", "does", "was", "were", "are", "have", "has",
+    "had", "about", "into", "your", "you", "their", "they", "them", "been", "would",
+    "could", "should", "can", "will", "any", "all", "our", "out", "not", "but",
+})
+
+
+def _word_and_trigram_features(text: str) -> tuple[set[str], set[str]]:
+    words = {w.lower() for w in _WORD_TOK_RE.findall(text or "") if w.lower() not in _STOPWORDS}
+    norm = re.sub(r"[^a-z0-9]+", "", (text or "").lower())
+    trigrams = {norm[i : i + 3] for i in range(max(0, len(norm) - 2))} if len(norm) >= 3 else set()
+    return words, trigrams
+
+
+def _dual_view_idf_scores(query: str, doc_texts: list[str]) -> list[float]:
+    """IDF-weighted lexical overlap on word tokens + character 3-grams ($0, 0 embeddings)."""
+    n_docs = len(doc_texts)
+    if n_docs == 0:
+        return []
+    q_words, q_tris = _word_and_trigram_features(query)
+    if not q_words and not q_tris:
+        return [0.0] * n_docs
+
+    doc_feats = [_word_and_trigram_features(t) for t in doc_texts]
+    df_w: dict[str, int] = {w: 0 for w in q_words}
+    df_g: dict[str, int] = {g: 0 for g in q_tris}
+    for dw, dg in doc_feats:
+        for w in q_words & dw:
+            df_w[w] += 1
+        for g in q_tris & dg:
+            df_g[g] += 1
+
+    idf_w = {w: math.log((n_docs + 1.0) / (df_w[w] + 0.5)) for w in q_words}
+    idf_g = {g: math.log((n_docs + 1.0) / (df_g[g] + 0.5)) for g in q_tris}
+    max_w = sum(idf_w.values()) or 1.0
+    max_g = sum(idf_g.values()) or 1.0
+
+    scores: list[float] = []
+    for dw, dg in doc_feats:
+        sw = sum(idf_w[w] for w in (q_words & dw)) / max_w if q_words else 0.0
+        sg = sum(idf_g[g] for g in (q_tris & dg)) / max_g if q_tris else 0.0
+        scores.append(0.65 * sw + 0.35 * sg)
+    return scores
+
+
+def select_even_hop_diverse_spine_nodes(
+    question: str,
+    nodes: list[dict],
+    edges: list[dict],
+    *,
+    max_edges: int = 12,
+    hops: int = 2,
+    max_per_batch: int = 2,
+    min_density: float = 0.15,
+) -> list[str]:
+    """Select per-session diverse D nodes using evenly-split hop budgets ceil(B_E*(j+1)/H) + backfill."""
+    if not nodes or max_edges <= 0:
+        return []
+    hops = max(1, hops)
+    caps = [(max_edges * (j + 1) + hops - 1) // hops for j in range(hops)]
+
+    by_nid = {str(n["nid"]): n for n in nodes}
+    nid_list = [str(n["nid"]) for n in nodes]
+    doc_texts = [
+        f"{n.get('title', '')} {n.get('text', '')} {' '.join(n.get('tags') or [])}"
+        for n in nodes
+    ]
+    raw_scores = _dual_view_idf_scores(question, doc_texts)
+    score_by_nid = {nid: sc for nid, sc in zip(nid_list, raw_scores)}
+
+    ranked_nids = sorted(
+        nid_list,
+        key=lambda nid: (-score_by_nid[nid], int(by_nid[nid].get("batch_num") or 0), nid),
+    )
+
+    chosen: list[str] = []
+    chosen_set: set[str] = set()
+    batch_counts: dict[int, int] = collections.defaultdict(int)
+
+    def try_admit(nid: str) -> bool:
+        if nid in chosen_set or nid not in by_nid:
+            return False
+        b = int(by_nid[nid].get("batch_num") or 0)
+        if batch_counts[b] >= max_per_batch:
+            return False
+        chosen.append(nid)
+        chosen_set.add(nid)
+        batch_counts[b] += 1
+        return True
+
+    # Hop 0: seed cues capped at caps[0] so hop 0 never starves multi-hop bridge slots
+    hop0_cap = caps[0]
+    for nid in ranked_nids:
+        if len(chosen) >= hop0_cap:
+            break
+        if score_by_nid[nid] <= 0.0:
+            break
+        try_admit(nid)
+
+    # Build undirected / traversal adjacency across explicit edges + shared rare entity tags
+    adj: dict[str, list[tuple[str, float]]] = collections.defaultdict(list)
+    valid_edge_cnt = 0
+    for e in edges:
+        kind = str(e.get("kind") or "")
+        if kind == "corrects":
+            continue
+        src, dst = _edge_endpoints(e)
+        if src in by_nid and dst in by_nid and src != dst:
+            w = 1.0 if kind == "requires" else 0.85
+            adj[src].append((dst, w))
+            adj[dst].append((src, w))
+            valid_edge_cnt += 1
+
+    distinct_batches = max(1, len({int(n.get("batch_num") or 0) for n in nodes}))
+    passes_density = (valid_edge_cnt / distinct_batches) >= min_density or valid_edge_cnt > 0
+
+    frontier = list(chosen)
+    activation = {nid: max(0.05, score_by_nid[nid]) for nid in chosen}
+
+    if passes_density and hops >= 2 and frontier:
+        for hop_idx in range(1, hops):
+            hop_cap = caps[hop_idx]
+            candidates: list[tuple[float, str]] = []
+            for u in frontier:
+                ub = int(by_nid[u].get("batch_num") or 0)
+                for v, w in adj.get(u, []):
+                    if v in chosen_set:
+                        continue
+                    vb = int(by_nid[v].get("batch_num") or 0)
+                    cross_batch_bonus = 0.20 if vb != ub else 0.0
+                    act_v = 0.5 * (activation.get(u, 0.05) + score_by_nid.get(v, 0.0)) * w + cross_batch_bonus
+                    candidates.append((act_v, v))
+            candidates.sort(key=lambda x: (-x[0], x[1]))
+            next_frontier: list[str] = []
+            for act_v, v in candidates:
+                if len(chosen) >= hop_cap:
+                    break
+                if try_admit(v):
+                    activation[v] = act_v
+                    next_frontier.append(v)
+            frontier = next_frontier
+            if not frontier:
+                break
+
+    # Backfill any remaining slots from per-batch-diverse similarity ranking
+    for nid in ranked_nids:
+        if len(chosen) >= max_edges:
+            break
+        if score_by_nid[nid] <= 0.0:
+            break
+        try_admit(nid)
+
+    return chosen
+
+
+class HarnessGuidedDiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
+    """#43 <=16 KiB inline core enhanced with dual-seed (D_llm + $0 D_det), even-split 2-hop, per-session diversity, and M0 backfill."""
+
+    def __init__(self, conv: dict, comp_llm_diary: dict, comp_det_diary: dict):
+        super().__init__(conv, comp_llm_diary, include_pins=True, l1_inline_budget=0)
+        self.det_nodes = list(comp_det_diary.get("nodes") or [])
+        self._last_bridge_turns: list[int] = []
+        self._spine_cache: dict[str, tuple[str, list[str]]] = {}
+
+    def spine_frame(self, question: str) -> tuple[str, list[str]]:
+        q_key = str(question)
+        if q_key in self._spine_cache:
+            return self._spine_cache[q_key]
+        chosen_nids = select_even_hop_diverse_spine_nodes(
+            question=question,
+            nodes=self.nodes,
+            edges=self.edges,
+            max_edges=10,
+            hops=2,
+            max_per_batch=2,
+        )
+        top_pref_idx = self._query_diary_fts(question, limit=UP.SPINE_FRAME_PREF, only_pref=True)
+        for idx in top_pref_idx:
+            nid = str(self.nodes[idx]["nid"])
+            if nid not in chosen_nids:
+                chosen_nids.append(nid)
+
+        idx_by_nid = {str(n["nid"]): i for i, n in enumerate(self.nodes)}
+        chosen_indices = sorted(
+            [idx_by_nid[nid] for nid in chosen_nids if nid in idx_by_nid],
+            key=lambda i: (int(self.nodes[i].get("batch_num") or 0), i),
+        )
+        lines = [self._fmt_l1_spine_line(self.nodes[i]) for i in chosen_indices]
+        covered_batches = {int(self.nodes[i].get("batch_num") or 0) for i in chosen_indices}
+
+        bridge_turns: list[int] = []
+        for i in chosen_indices:
+            for t in _node_turns(self.nodes[i]):
+                if 0 <= t < len(self.turns) and t not in bridge_turns:
+                    bridge_turns.append(t)
+
+        # Dual-seed supplement: add up to 4 high-IDF $0 D_det entity cues from uncovered sessions
+        if self.det_nodes:
+            det_texts = [f"{n.get('title', '')} {n.get('text', '')}" for n in self.det_nodes]
+            det_scores = _dual_view_idf_scores(question, det_texts)
+            det_ranked = sorted(
+                range(len(self.det_nodes)),
+                key=lambda i: (-det_scores[i], int(self.det_nodes[i].get("batch_num") or 0)),
+            )
+            added_det = 0
+            for idx in det_ranked:
+                if added_det >= 4 or det_scores[idx] <= 0.05:
+                    break
+                dn = self.det_nodes[idx]
+                b = int(dn.get("batch_num") or 0)
+                if b in covered_batches:
+                    continue
+                covered_batches.add(b)
+                t_list = _node_turns(dn)
+                for t in t_list[:2]:
+                    if 0 <= t < len(self.turns) and t not in bridge_turns:
+                        bridge_turns.append(t)
+                t_str = ",".join(str(t) for t in t_list[:4])
+                short_txt = str(dn.get("title") or dn.get("text") or "").replace("\n", " ")[:150]
+                lines.append(f"  [DET_CUE B{b} turns={t_str}] {short_txt}")
+                added_det += 1
+
+        self._last_bridge_turns = bridge_turns
+        hdr = (
+            f"=== SPINE FRAME ({len(lines)} session-diverse even-hop D & DET_CUE entries across "
+            f"{len(self.batch_nums)} sessions; call scan_d_all or search_m0 for exhaustive search) ==="
+        )
+        res = (
+            hdr + "\n" + ("\n".join(lines) if lines else "(no matching Diary entries)"),
+            [str(self.nodes[i]["nid"]) for i in chosen_indices],
+        )
+        self._spine_cache[q_key] = res
+        return res
+
+    def question_frame(self, question: str) -> tuple[str, list[int]]:
+        """Preserve corpus-wide FTS5+IDF RRF ranking & chronology; backfill diverse bridge/M0 turns only when Step-0 < 16 KiB."""
+        self.spine_frame(question)
+        asst_q = bool(UP.YOU_ASST_RE.search(str(question)))
+        scope = "all" if asst_q else "user"
+
+        fixed_bytes = (
+            (UC.nb(self.conv_block) if (self.include_pins and self.conv_block) else 0)
+            + UC.nb(self.spine)
+            + UC.nb(self.spine_frame(question)[0])
+        )
+        # Only expand beyond default FRAME_K when Step-0 has spare budget under the 16 KiB inline target
+        spare_bytes = max(0, 16_384 - fixed_bytes)
+        extra_slots = min(4, spare_bytes // 650)
+        if extra_slots <= 0:
+            return super().question_frame(question)
+
+        base_hits = self.rank_m0(str(question), scope=scope, limit=UP.FRAME_K)
+        extended_pool = self.rank_m0(str(question), scope=scope, limit=UP.FRAME_K + 10)
+        chosen = list(base_hits)
+        batch_counts: dict[int, int] = collections.defaultdict(int)
+        for ti in chosen:
+            b = int(self.turns[ti].get("batch_num") or self.turns[ti].get("batch") or 0)
+            if b:
+                batch_counts[b] += 1
+
+        # Backfill spare slots with session-diverse 2-hop bridge turns and next corpus-IDF hits
+        for ti in list(self._last_bridge_turns) + extended_pool:
+            if len(chosen) >= UP.FRAME_K + extra_slots:
+                break
+            if not (0 <= ti < len(self.turns)) or ti in chosen:
+                continue
+            b = int(self.turns[ti].get("batch_num") or self.turns[ti].get("batch") or 0)
+            if b and batch_counts[b] >= 2:
+                continue
+            if b:
+                batch_counts[b] += 1
+            chosen.append(ti)
+
+        blocks = [
+            f"{UP.turn_head(self.turns[ti])}\nUser: "
+            f"{UP.center_clip(' '.join(UC.SYNTH_MARKER_RE.sub('', self.turns[ti]['user_text']).split()), question, 150 if asst_q else UP.FRAME_SNIP)}"
+            + (
+                f"\nAssistant: {UP.center_clip(' '.join(self.turns[ti]['asst_text'].split()), question, 200)}"
+                if asst_q and self.turns[ti]["asst_text"]
+                else ""
+            )
+            for ti in chosen
+        ]
+        hdr = (
+            "User+Assistant turns matching this 'you' question"
+            if asst_q
+            else "user turns matching the question's own words"
+        )
+        return (
+            f"=== QUESTION FRAME (top {len(chosen)} session-diverse {hdr}; previews clipped) ===\n"
+            + ("\n\n".join(blocks) if blocks else "(no turn matches the question's words)")
+        ), chosen
+
+
 def answer_no_d_m0_fts5(
     m0_rt: WB.M0FTS5Runtime,
     probe: dict,
@@ -383,7 +681,7 @@ def _run_arm_scale(
     convs_sub = [c for c in convs if str(c["conversation_id"]) in set(needed_cids)]
 
     agg_comp: dict | None = None
-    if mode in ("disc16k_llm", "disc16k_det"):
+    if mode in ("disc16k_llm", "disc16k_det", "harness16k_llm"):
         compaction_stats: list[dict] = []
         for c in convs_sub:
             cid = str(c["conversation_id"])
@@ -425,6 +723,10 @@ def _run_arm_scale(
             elif mode == "disc16k_det":
                 comp_diary, _ = compact_diary_supplements(RDV.build_deterministic_dgraph(c), max_supplements=2)
                 dg_rts[cid] = RDA.ConfigurableDGraphRuntime(c, comp_diary, include_pins=True, l1_inline_budget=0)
+            elif mode == "harness16k_llm":
+                comp_llm, _ = compact_diary_supplements(BES.load_beam_diary(scale, cid), max_supplements=2)
+                comp_det, _ = compact_diary_supplements(RDV.build_deterministic_dgraph(c), max_supplements=2)
+                dg_rts[cid] = HarnessGuidedDiscriminativeRuntime(c, comp_llm, comp_det)
             else:
                 raise ValueError(f"unknown mode {mode}")
 
@@ -566,6 +868,7 @@ def run_benchmark(*, live: bool = False) -> dict:
         ("2_full_llm_dgraph_96k_inline", "full96k_llm"),
         ("3_discriminative_16k_inline_llm_d_search", "disc16k_llm"),
         ("4_discriminative_16k_inline_det_d_search", "disc16k_det"),
+        ("5_harness_guided_dual_seed_even_hop_16k", "harness16k_llm"),
     )
 
     by_arm_scale: dict[str, dict[str, dict[str, dict]]] = {k: {} for k, _ in arm_specs}
@@ -594,6 +897,7 @@ def run_benchmark(*, live: bool = False) -> dict:
     p_full_96k = pooled_rows["2_full_llm_dgraph_96k_inline"]
     p_disc_llm = pooled_rows["3_discriminative_16k_inline_llm_d_search"]
     p_disc_det = pooled_rows["4_discriminative_16k_inline_det_d_search"]
+    p_harness = pooled_rows["5_harness_guided_dual_seed_even_hop_16k"]
 
     report = {
         "schema_version": "smash.discriminative_inline_benchmark.v1",
@@ -626,6 +930,10 @@ def run_benchmark(*, live: bool = False) -> dict:
                 "disc_det_vs_full_96k_per_item": BES.paired_beam_bootstrap(p_disc_det, p_full_96k, "item", seed=SEED),
                 "disc_det_vs_full_96k_official": BES.paired_beam_bootstrap(p_disc_det, p_full_96k, "off", seed=SEED),
                 "disc_det_vs_no_d_per_item": BES.paired_beam_bootstrap(p_disc_det, p_no_d, "item", seed=SEED),
+                "harness_guided_vs_full_96k_per_item": BES.paired_beam_bootstrap(p_harness, p_full_96k, "item", seed=SEED),
+                "harness_guided_vs_full_96k_official": BES.paired_beam_bootstrap(p_harness, p_full_96k, "off", seed=SEED),
+                "harness_guided_vs_disc_llm_per_item": BES.paired_beam_bootstrap(p_harness, p_disc_llm, "item", seed=SEED),
+                "harness_guided_vs_no_d_per_item": BES.paired_beam_bootstrap(p_harness, p_no_d, "item", seed=SEED),
             },
         },
         "by_scale": {
