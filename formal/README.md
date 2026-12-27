@@ -52,6 +52,7 @@ python3 -I verify_closure_parity.py     # 520/520 3-way set-exact closure & W_up
 | **Entry-Granularity Manifests** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `CommitEntries`, `ReadEntryClosure`; [`pgstore/gate.go`](../pgstore/gate.go) `GateEntryAware` | Same-day document-revision co-tenancy false drops | `entryGate_sound_and_complete`, `entryManifest_eliminates_same_day_false_drop` |
 | **Closure-Safe Supersession Quotient** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `ReadClosureFrontier` (`< 1 kB` at 365 days) | Linear byte growth on multi-month daily revision chains | `supersessionQuotient_preserves_maximal_active`, `supersessionChain_constant_one_for_all_days` ($\forall\,\text{days} \in \mathbb{N}$, size $= 1$) |
 | **Proof-Carrying Hybrid Guard (`Lexical ∪ Cited`)** | [`core/guard/guard.go`](../core/guard/guard.go) `Hybrid` | Parameter-aliasing evasion on destructive tools under pure lexical attribution | `hybridGuard_subsumes_lexical_and_cited`, `hybridGuard_blocks_uncited_or_faulted_destructive` |
+| **Anchor-Union Supplement Compaction** | [`core/knowledge/discriminative.go`](../core/knowledge/discriminative.go) `CompactSupplementCluster`; [`pgstore/discriminative.go`](../pgstore/discriminative.go) `CompactSupplementChain` | Monotonic `supplements` patch bloat without losing constituent $\mathcal{M}_0$ invalidation | `anchorUnionCompaction_preserves_entryVisibility` |
 
 ## Scope Boundaries
 

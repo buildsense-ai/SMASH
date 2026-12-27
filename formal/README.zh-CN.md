@@ -52,6 +52,7 @@ python3 -I verify_closure_parity.py     # 520/520 图实例 Lean vs Python vs Go
 | **条目级溯源清单（Entry-Granularity Manifest）** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `CommitEntries`、`ReadEntryClosure`；[`pgstore/gate.go`](../pgstore/gate.go) `GateEntryAware` | 按日文档修订 `(doc, rev)` 共驻导致的同日误扣 | `entryGate_sound_and_complete`、`entryManifest_eliminates_same_day_false_drop` |
 | **覆盖前沿商集折叠（Supersession Quotient）** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `ReadClosureFrontier`（365 天 `< 1 kB`） | 跨月每日线性覆盖链字节线性膨胀 | `supersessionQuotient_preserves_maximal_active`、`supersessionChain_constant_one_for_all_days`（$`\forall\,\text{days} \in \mathbb{N}`$，交付节点数 $`= 1`$） |
 | **混合凭证守卫（`Lexical ∪ Cited`）** | [`core/guard/guard.go`](../core/guard/guard.go) `Hybrid` | 高危 `Destructive` 工具在参数别名传递下绕过纯词法归因 | `hybridGuard_subsumes_lexical_and_cited`、`hybridGuard_blocks_uncited_or_faulted_destructive` |
+| **锚点并集补充链定容折叠（Anchor-Union Compaction）** | [`core/knowledge/discriminative.go`](../core/knowledge/discriminative.go) `CompactSupplementCluster`；[`pgstore/discriminative.go`](../pgstore/discriminative.go) `CompactSupplementChain` | 消除 `supplements` 单调补丁膨胀并 100% 保持底层 $\mathcal{M}_0$ 失效扣留等价性 | `anchorUnionCompaction_preserves_entryVisibility` |
 
 ## 适用边界
 

@@ -50,6 +50,7 @@ open SmashFormal.Primitives
 #check @supersessionChain_constant_one_for_all_days
 #check @hybridGuard_subsumes_lexical_and_cited
 #check @hybridGuard_blocks_uncited_or_faulted_destructive
+#check @anchorUnionCompaction_preserves_entryVisibility
 
 -- 6. Structured Primitives theorems (Timeline Scan & Closure-Aware Aggregation)
 #check @timelineRangeScan_strict_order_and_visible
@@ -92,6 +93,7 @@ open SmashFormal.Primitives
 #print axioms supersessionChain_constant_one_for_all_days
 #print axioms hybridGuard_subsumes_lexical_and_cited
 #print axioms hybridGuard_blocks_uncited_or_faulted_destructive
+#print axioms anchorUnionCompaction_preserves_entryVisibility
 #print axioms timelineRangeScan_strict_order_and_visible
 #print axioms rowLevelCount_leaks_faulted_closure_siblings
 #print axioms closureAwareCount_non_leakage_and_exact
@@ -191,4 +193,6 @@ def main : IO Unit := do
     (sampleWithdrawnRowVsClosureAware) (1, 0)
   assertEq "per-bucket closure-aware counts sum to exact global total while row-level leaks f1"
     (sampleTwoDocPartitionCounts) ([1, 1], 2, 2, 3)
+  assertEq "anchor-union compaction keeps intact merged entry visible (true) and withholds drifted constituent union (false)"
+    (sampleCompactedHealthyVsDrifted) (true, false)
   IO.println "Primitives tests passed."
