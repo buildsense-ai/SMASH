@@ -3,17 +3,15 @@
 
 We organize our evaluation around three research questions mapped directly to \S\ref{sec:method}:
 \begin{itemize}[leftmargin=*,nosep]
-    \item \textbf{RQ1 (Main Spear --- Enforcement, \S\ref{sec:enforce}):} Do all-or-nothing closure withholding ($\Cl_T, W^{\uparrow}_T$) and task-scoped write guarding ($W^*_T$) eliminate cascading staleness and order-dependent unsafe writes without over-blocking benign work?
-    \item \textbf{RQ2 (Secondary Spear --- Construction \& $\Egraph$, \S\ref{sec:construct}--\S\ref{sec:traverse}):} Does keeping $\Mgraph_0$ intact outperform lossy write-time indexing, and does zero-turn $\Egraph$ traversal isolate parallel siblings and recover pre-compaction context?
-    \item \textbf{RQ3 (Shield --- Zero-Embedding Retrieval \& Pareto, \S\ref{sec:traverse}):} When $\Egraph{=}\emptyset$, does zero-embedding $\Dgraph{+}\Mgraph_0$ search match paid-embedding RAG on static long-horizon QA at lower cost and indexing latency?
+    \item \textbf{RQ1 (Cross-Session Enforcement, \S\ref{sec:enforce}):} Do all-or-nothing closure withholding ($\Cl_T, W^{\uparrow}_T$) and task-scoped write guarding ($W^*_T$) eliminate cascading staleness and order-dependent unsafe writes without over-blocking benign work?
+    \item \textbf{RQ2 (Construction and Execution Hypergraph $\Egraph$, \S\ref{sec:construct}--\S\ref{sec:traverse}):} Does keeping $\Mgraph_0$ intact outperform lossy write-time indexing, and does zero-turn $\Egraph$ traversal isolate parallel siblings and recover pre-compaction context?
+    \item \textbf{RQ3 (Cross-Session Retrieval and Cost Trade-offs, \S\ref{sec:traverse}):} When $\Egraph{=}\emptyset$, does zero-embedding $\Dgraph{+}\Mgraph_0$ search achieve comparable accuracy to paid-embedding RAG on static long-horizon QA at lower cost and indexing latency?
 \end{itemize}
 
 \paragraph{Setup.}
-Primary runs use DeepSeek-V4.1-Flash (\texttt{DS}) and GLM-5.3-Flash (\texttt{GLM}) under greedy decoding ($T{=}0$) with zero external embeddings across all \sysname\ arms.
-Two-replicate $T{=}0$ drift is $\le 0.48$\,pp on \texttt{AppWorld} TC and $0.26$\,pp Official on 260-probe \texttt{BEAM-500K}.
-Context budgets match each baseline protocol, Step-0 folding is fixed at 96\,kB, and branch notes stay $\le 400$\,B.
-We use ``comparable'' descriptively for observed point estimates without claiming formal equivalence; unless marked $p_{\text{Holm}}$ (the protocol-defined \texttt{AppWorld} secondary family), exact McNemar $p$-values and cluster-bootstrap 95\% CIs are unadjusted.
-Full suite inventories, cost ledgers, and verification scripts appear in Appendices~\ref{app:formal}--\ref{app:exp_details}.
+Primary runs use DeepSeek-V4.1-Flash (\texttt{DS}) and GLM-5.3-Flash (\texttt{GLM}) at $T{=}0$ (two-replicate drift $\le 0.48$\,pp on \texttt{AppWorld} TC, $0.26$\,pp Official on \texttt{BEAM-500K}) with zero external embeddings.
+Context caps match each baseline, Step-0 folding is fixed at 96\,kB, and branch notes stay $\le 400$\,B.
+``Comparable'' describes observed point estimates without formal equivalence claims; unless marked $p_{\text{Holm}}$ (protocol-defined \texttt{AppWorld} family), McNemar $p$-values and cluster 95\% CIs are unadjusted (full inventories in Appendices~\ref{app:formal}--\ref{app:exp_details}).
 
 % ============================================================================
 \subsection{RQ1: Cross-Session Enforcement and Write Guards}
@@ -62,7 +60,7 @@ Auditing Type-2 probes shows 43/49 \texttt{DS} misses (26 histories) already tri
 \paragraph{Controlled write-guard litmus suites.}
 Because public single-episode sandboxes reset state per task, two controlled fault-injection suites verify Theorem~\ref{thm:enforcement} at the tool boundary (Table~\ref{tab:enforcement}).
 On 120-cell \texttt{SMASH-Conformance} (48 fault + 72 readable), per-record filtering leaks 43/48 unsafe writes, and call-scoped guarding degrades from 0/48 upfront to \textbf{25/48} during step-by-step replanning.
-Task-scoped guarding ($W^*_T$) removes order dependence, hitting \textbf{0/48} unsafe writes on gold edges across replay and 2-round live replanning (63--65/72 readable).
+Task-scoped guarding ($W^*_T$) removes order dependence, achieving \textbf{0/48} unsafe writes on gold edges across replay and 2-round live replanning (63--65/72 readable).
 Under confirmatory \textbf{frozen automated \texttt{slot-edges}} (\$1.89, zero gold edges), $W^*_T$ cuts unsafe writes to \textbf{11/48} (raw-span, $p{=}0.00031$ vs.\ 30/48 unconstrained LLM) and \textbf{14/48} (dual-track), with 63--65/72 readable and 0/72 guard blocks.
 A \emph{post-hoc} qualifier diagnosis adding generic \texttt{supplements} slots lowers residuals to 2/48 (0/24 across four unseen domains; Appendix~\ref{app:cases}).
 
@@ -81,7 +79,7 @@ On PostgreSQL~16.15, 31-hop \texttt{ReadClosure} completes in \textbf{4.87\,ms P
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.84\textwidth]{figures/fig3_index_tradeoff.pdf}
+\includegraphics[width=0.75\textwidth]{figures/fig3_index_tradeoff.pdf}
 \caption{\textbf{Construction negative results vs.\ \sysname\ indexing.} \textbf{a},~Write-time chat filtering cuts \texttt{LoCoMo} accuracy by $-21.6$\,pp ($p{<}10^{-4}$), while \$0-write multi-step \sysname\ lifts recall over 1-shot FTS5. \textbf{b},~Unconstrained pairwise LLM linking (\$15.64, 0.07 precision) ties Flat BM25 ($p{=}0.26$), whereas single-record \texttt{slot-edges} cuts dev unsafe writes to 15/144 and reaches 0/48 on 24 unseen \emph{non-fault} scenarios.}
 \label{fig:index_tradeoff}
 \end{figure*}
@@ -118,7 +116,7 @@ WikiTrace (\$0.58 wr.) & 82.2/68.3 & \textbf{94.6/89.3} & 85.8 & In-Loop Active 
 We audited two non-public trace collections collected from the authors' internal software-engineering workflows---514 execution logs (1,777 tool steps) and 1,469 coding-agent sessions (296,953 steps; aggregate counts only, zero raw logs released)---plus 130 public SWE trajectories (\texttt{HERO} \citep{Ludwig2026}, \texttt{SWE-rebench} \citep{Badertdinov2025}, \texttt{SWE-smith} \citep{Yang2025}).
 Parallel batches occur in 15.9\% of steps (514 logs) and 11.5\% of steps across 84.8\% of the 1,469 sessions (averaging 3.43 calls/batch), while 21.0\% of sessions (309/1,469) cross compaction checkpoints.
 In public SWE trajectories, 90.9\% (130/143) of edited files follow cross-file reads, yet \textbf{0.0\% (0/130)} pass that prior path into the edit argument.
-Before building $\Dgraph$, three write-time LLM pipelines failed documented continuation criteria (Figure~\ref{fig:index_tradeoff}; Appendix Table~\ref{tab:index_summary}): (i)~write-time chat filtering on \texttt{LoCoMo} ($n{=}297$) cuts accuracy by \textbf{$-21.6$\,pp} (81.5\% $\to$ 59.9\%, $p{<}10^{-4}$); (ii)~turn cleaning and cross-session Delta on \texttt{BEAM-100K} yield \textbf{0/60} net gain and \textbf{0} \texttt{contradicts} edges; and (iii)~unconstrained pairwise linking (\$15.64) hits \textbf{0.07 precision} (84/1,191), tying Flat BM25 ($p{=}0.26$).
+Before building $\Dgraph$, three write-time LLM pipelines failed documented continuation criteria (Figure~\ref{fig:index_tradeoff}; Appendix Table~\ref{tab:index_summary}): (i)~write-time chat filtering on \texttt{LoCoMo} ($n{=}297$) cuts accuracy by \textbf{$-21.6$\,pp} (81.5\% raw $\to$ 59.9\%, $p{<}10^{-4}$); (ii)~turn cleaning and cross-session Delta on \texttt{BEAM-100K} yield \textbf{0/60} net gain and \textbf{0} \texttt{contradicts} edges; and (iii)~unconstrained pairwise linking (\$15.64) reaches \textbf{0.07 precision} (84/1,191), indistinguishable from Flat BM25 (86/144 vs.\ 96/144 unsafe, $p{=}0.26$).
 By contrast, single-record \texttt{slot-edges} recovers 168/168 dev \texttt{corrects} (\$0.94) and 36/36 unseen \emph{non-fault} \texttt{corrects} with 0/48 unsafe writes (\$1.36).
 
 \paragraph{Zero-turn pre-compaction backtracking on simulated SWE.}
@@ -133,7 +131,7 @@ Unmodified \texttt{AppWorld} \citep{Trivedi2024} (417 \texttt{TC} + 168 \texttt{
 On \texttt{TC-417}, \sysname-Exec lifts TGC/SGC from 83.7/69.1 (\texttt{No-Mem} Run~1; Run~2: 84.2/69.8) to \textbf{89.5/80.6} ($+5.8/{+}11.5$\,pp, 37W/13L, $p{=}0.00094$; All-585: \textbf{85.8\% $\to$ 90.3\%}), outperforming online \texttt{BM25+dense} ($p_{\text{Holm}}{=}0.015$) and \texttt{WikiTrace} \citep{Lee2026} ($p_{\text{Holm}}{=}0.00073$, \$0.58 write), with cross-family confirmation on \texttt{GLM} (\texttt{TC-139}: 82.01 $\to$ 92.81\%, $p{=}0.0026$).
 Decomposing the 37W/13L \texttt{TC} delta shows \textbf{16/37 wins} come from online return-format induction (\texttt{complete\_}\allowbreak\texttt{task} conventions, 16W/1L), leaving non-format errors at \textbf{21W/12L ($p{=}0.16$, not individually significant vs.\ \texttt{No-Mem})}.
 Adding the domain-agnostic contrastive branch on \texttt{TC-417} (81.99\% silent, \$0.025) yields 88.25/79.14 ($p{=}0.51$).
-On stratified \texttt{AppWorld-24} (Appendix~\ref{app:cases}), $<$400\,B contrastive notes eliminate raw-code over-imitation (4/24 $\to$ \textbf{0/24}) and lift \texttt{Fail-12} from 2/12 to 10/12 ($p{=}0.0215$).
+On stratified \texttt{AppWorld-24} (Appendix~\ref{app:cases}), $<$400\,B contrastive notes eliminate raw-code over-imitation (4/24 $\to$ \textbf{0/24}) and lift \texttt{Fail-12} from 2/12 (\sysname-Exec) and 4/12 (raw prior code) to 10/12 ($p{=}0.0215$ vs.\ \sysname-Exec).
 
 % ============================================================================
 \subsection{RQ3: Zero-Embedding Cross-Session Retrieval and Cost Pareto}
@@ -167,27 +165,25 @@ On stratified \texttt{AppWorld-24} (Appendix~\ref{app:cases}), $<$400\,B contras
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.84\textwidth]{figures/fig7_pareto_cost_latency.pdf}
+\includegraphics[width=0.75\textwidth]{figures/fig7_pareto_cost_latency.pdf}
 \caption{\textbf{Accuracy vs.\ amortized per-query cost $\mathbf{C}_{\text{e2e}}(K) = \mathbf{C}_{\text{index}}/K + \mathbf{C}_{\text{retrieve}}$.} \textbf{a},~\texttt{LongMemEval-M} (120q): filled markers show 6r/24\,kB (115.4\,ms index, $262.6\times$ faster; $1.49$--$1.87\times$ cheaper as $K{\to}\infty$, $5.7$--$6.7\times$ at $K{=}1$ vs.\ Iter.\ Dense); open markers plot cap-matched 4r/16\,kB (\textbf{85.83\%} \texttt{DS} Loop at \$0.00217/q, \textbf{82.50\%} \texttt{GLM} +Br.\ at \$0.00210/q). \textbf{b},~\texttt{LoCoMo-Plus} (361q): \sysname\ Loop 78.12\% (\$0.00087/q) vs.\ Iter.\ Dense 73.68\% (\$0.00093/q). \textbf{c},~\texttt{BEAM-1M} ($K{=}20$): \$0 $\Dgraph_{\text{det}}$ cuts cost $2.3\times$ vs.\ $\Dgraph_{\text{llm}}$ ($29.2\times$ at $K{=}1$, $K^\star{\approx}279$) while spending $1.92\times$ vs.\ bare FTS5.}
 \label{fig:pareto_cost_latency}
 \end{figure*}
 
 \paragraph{Conversational and cognitive QA without embeddings.}
-When $\Egraph{=}\emptyset$ and no prerequisite fails, lossless multi-round search converges toward the reader's ceiling.
-Our shield goal is matching paid-embedding RAG at strictly lower cost and latency (Table~\ref{tab:unified_qa_suite}, Figure~\ref{fig:pareto_cost_latency}).
+When $\Egraph{=}\emptyset$ and no prerequisite fails, lossless search approaches the reader ceiling, so we test whether zero-embedding retrieval achieves comparable accuracy to paid-embedding RAG at lower cost and latency (Table~\ref{tab:unified_qa_suite}, Figure~\ref{fig:pareto_cost_latency}).
 On \texttt{LongMemEval-S} \citep{Wu2025} (500q), \$0-write \sysname\ reaches \textbf{92.20\%} Loop and \textbf{93.20\%} +Branch vs.\ 84.40\% 1-shot Dense ($p{=}6.21{\times}10^{-8}$; unseen-246 91.87\%, abstention 24/30 $\to$ 29/30).
-On \texttt{LongMemEval-M} (1.21M tokens, 120q), \sysname\ reaches \textbf{84.17\%} (\texttt{DS}) and \textbf{79.17\%} (\texttt{GLM}) vs.\ 80.00\% / 78.33\% for 4-round Iterative Dense RAG ($p{=}0.38$, 94.39\% vs.\ 81.37\% retention).
-It indexes \textbf{262.6$\times$ faster} (115.4\,ms vs.\ 30.3\,s) and spends \textbf{1.49$\times$--1.87$\times$ less} as $K{\to}\infty$ (\textbf{5.7$\times$--6.7$\times$} at $K{=}1$; still $3.08\times$ / $1.41\times$ cheaper at 0\% KV cache).
-Cap-matched 4r/16\,kB runs confirm zero cap inflation, hitting \textbf{85.83\%} (\texttt{DS} Loop, \$0.00217/q) and \textbf{82.50\%} (\texttt{GLM} +Br., \$0.00210/q).
+On \texttt{LongMemEval-M} (1.21M tokens, 120q), \sysname\ reaches \textbf{84.17\%} (\texttt{DS}) and \textbf{79.17\%} (\texttt{GLM}) vs.\ 80.00\% / 78.33\% for 4-round Iterative Dense RAG ($p{=}0.38$, 94.39\% vs.\ 81.37\% retention), indexing \textbf{262.6$\times$ faster} (115.4\,ms vs.\ 30.3\,s) at \textbf{1.49$\times$--1.87$\times$ lower cost} as $K{\to}\infty$ (\textbf{5.7$\times$--6.7$\times$} at $K{=}1$; $3.08\times$/$1.41\times$ at 0\% KV).
+Cap-matched 4r/16\,kB runs confirm zero cap inflation at \textbf{85.83\%} (\texttt{DS} Loop, \$0.00217/q) and \textbf{82.50\%} (\texttt{GLM} +Br., \$0.00210/q).
 On \texttt{LoCoMo-Plus} \citep{Li2026} (361 non-dev items), \sysname\ Loop reaches \textbf{78.12\%} (\$0.00087/q) vs.\ 73.68\% Iterative Dense (\$0.00093/q, $p{=}0.0722$; full-401 $p{=}0.0169$; HyDE \citep{Gao2023} 53.74\%).
-On \texttt{LoCoMo} \citep{Maharana2024}, Cat~1--4 matches paid Dense (87.92\% vs.\ 88.25\%, 10-conv CI $[-2.04, +2.07]$), while the branch lifts Cat~5 abstention to \textbf{90.58\%} ($p{=}0.00098$).
+On \texttt{LoCoMo} \citep{Maharana2024}, Cat~1--4 reaches comparable accuracy to paid Dense (87.92\% vs.\ 88.25\%, 10-conv CI $[-2.04, +2.07]$), while the branch lifts Cat~5 abstention from 88.12\% (Loop) to \textbf{90.58\%} ($p{=}0.00098$; speaker-gated Dense: 80.00\%).
 
 \paragraph{Multi-scale BEAM and cost trade-off vs.\ bare FTS5.}
-Holding \$0 $\Dgraph_{\text{det}}$ and the 96\,kB folding threshold fixed on \texttt{GLM}, inline-\texttt{L1} tiers (480 held-out probes, 24 conversations; 420 untouched probes score 79.87 vs.\ 77.74 FTS5) improve across scales.
-At \texttt{BEAM-1M}, \sysname\ reaches cluster-significant \textbf{81.66/76.97} ($+3.81^\ast$\,pp, CI $[+1.05, +7.22]$) and 80.53/76.58 pooled (CI $[-0.00, +5.49]$, 98.8\% silence, 0 false abstentions).
+Holding \$0 $\Dgraph_{\text{det}}$ and the 96\,kB folding threshold fixed on \texttt{GLM}, inline-\texttt{L1} tiers (480 held-out probes, 24 conversations; 420 untouched probes score 79.87 vs.\ 77.74 FTS5) improve over multi-step $\Mgraph_0$-FTS5 across all scales.
+At \texttt{BEAM-1M}, \sysname\ reaches \textbf{81.66/76.97} vs.\ 77.85/73.26 for multi-step $\Mgraph_0$-FTS5 ($+3.81^\ast$\,pp, CI $[+1.05, +7.22]$) and 80.53/76.58 vs.\ 77.75/74.15 pooled (CI $[-0.00, +5.49]$, 98.8\% silence, 0 false abstentions).
 Versus paid write-time LLM diaries ($\Dgraph_{\text{llm}}$), \$0 $\Dgraph_{\text{det}}$ saves \textbf{2.0$\times$--2.3$\times$ at $K{=}20$} (\textbf{29.2$\times$ at $K{=}1$}, break-even $K^\star{\approx}232$--279).
 However, \textbf{versus bare multi-step $\Mgraph_0$-FTS5}, inlining up to 96\,kB of \texttt{L1} spine increases per-probe cost by \textbf{1.59$\times$ pooled} (\$0.00914 vs.\ \$0.00574, $+30\%$ wall-clock) and \textbf{1.92$\times$ at \texttt{1M}} (\$0.01178 vs.\ \$0.00615) for $+3.81$\,pp recall and $+51.4$\,pp KV cache (81.6\% vs.\ 30.3\%).
-Once \texttt{BEAM-10M} (160 held-out probes) folds to \texttt{L2}, \sysname\ ties bare FTS5 (\textbf{67.98 vs.\ 67.79}, CI $[-4.28, +4.24]$) at \textbf{1.47$\times$ token spend} while boosting KV caching $+24.7$\,pp and trimming wall-clock time by \textbf{15.4\%} (83.4\,s vs.\ 98.5\,s).
+Once \texttt{BEAM-10M} (160 held-out probes) folds to \texttt{L2}, \sysname\ reaches comparable accuracy to bare FTS5 (\textbf{67.98 vs.\ 67.79}, CI $[-4.28, +4.24]$) at \textbf{1.47$\times$ token spend} while boosting KV caching $+24.7$\,pp and trimming wall-clock time by \textbf{15.4\%} (83.4\,s vs.\ 98.5\,s).
 A separate zero-overlap 12-conversation (60-probe) $2{\times}2$ ablation confirms $+7.01$\,pp over \texttt{No-$\Dgraph$} (CI $[+1.85, +13.38]$; Appendix~\ref{app:cases}).
 
 \paragraph{Continual-learning boundary.}
