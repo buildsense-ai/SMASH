@@ -121,6 +121,79 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
                 s_arms["1_no_d_m0_fts5"]["per_item"],
             )
 
+    def test_closure_sql_runtime_enforces_readonly_views_and_coverage_receipt(self) -> None:
+        mod = importlib.import_module("experiments.beam-unified.run_discriminative_inline_benchmark")
+        self.assertIsNone(
+            mod.validate_readonly_closure_sql(
+                "SELECT turn_idx, batch_num, user_text FROM v_visible_m0 WHERE lower(user_text) LIKE '%shoe%'"
+            )
+        )
+        self.assertIsNotNone(mod.validate_readonly_closure_sql("DELETE FROM v_visible_m0"))
+        self.assertIsNotNone(mod.validate_readonly_closure_sql("SELECT * FROM m0"))
+        self.assertIsNotNone(mod.validate_readonly_closure_sql("SELECT * FROM sqlite_master"))
+        # Validator must reject both unclosed and grammar-auto-closed mid-clause truncated "final" JSON.
+        val_step1 = mod.make_closure_sql_validator(1)
+        self.assertIsNotNone(
+            val_step1('{"action": "final", "mode": "direct", "asks": "other", "supporting_chat_ids": [1], "response": "cut off (')
+        )
+        self.assertIsNotNone(
+            val_step1('{"action": "final", "mode": "direct", "asks": "other", "supporting_chat_ids": [1], "response": "goal (\"}"}')
+        )
+        self.assertIsNotNone(
+            val_step1('{"action": "final", "mode": "direct", "asks": "other", "supporting_chat_ids": [1], "response": "converted into a maintenance goal ("}')
+        )
+
+        conv = {
+            "conversation_id": "sql_t1",
+            "chat": [
+                [
+                    {
+                        "id": b * 2 - 1,
+                        "role": "user",
+                        "content": f"In session {b} I paid ${b * 100} for coaching and wore shoe size {8 + b}.",
+                        "time_anchor": f"March {b}, 2024",
+                    },
+                    {
+                        "id": b * 2,
+                        "role": "assistant",
+                        "content": "Noted.",
+                        "time_anchor": f"March {b}, 2024",
+                    },
+                ]
+                for b in range(1, 9)
+            ],
+        }
+        diary = {
+            "conv_id": "sql_t1",
+            "nodes": [
+                {"nid": "d1", "batch_num": 1, "day": "2024-03-01", "msg_ids": [1, 2], "title": "Old fee", "text": "Paid $100 initial fee.", "turn_indices": [0], "tags": ["fact"]},
+                {"nid": "d2", "batch_num": 2, "day": "2024-03-02", "msg_ids": [3, 4], "title": "Corrected fee", "text": "Updated coaching fee record.", "turn_indices": [1], "tags": ["fact"]},
+            ],
+            "edges": [
+                {"source_nid": "d2", "target_nid": "d1", "kind": "corrects"},
+            ],
+        }
+        rt = mod.ClosureSQLDiscriminativeRuntime(conv, diary)
+        try:
+            qframe, _ = rt.question_frame("How much have I paid in total for coaching?")
+            self.assertIn("[CoverageReceipt ", qframe)
+            # v_active_d must exclude superseded node d1 while retaining active node d2!
+            obs_d, _ = rt.tool({"action": "query_hypergraph_sql", "sql": "SELECT nid, title FROM v_active_d ORDER BY nid"}, {})
+            self.assertIn("d2", obs_d)
+            self.assertNotIn("d1", obs_d)
+            self.assertIn("[SQLQueryReceipt ", obs_d)
+            # v_visible_m0 exhaustive SQL query finds all 8 sessions without Top-6 Step-0 truncation
+            obs_m0, _ = rt.tool(
+                {
+                    "action": "query_hypergraph_sql",
+                    "sql": "SELECT COUNT(*) AS n_sessions, SUM(metric_val) AS total_val FROM v_d_observations WHERE metric_raw LIKE '$%'",
+                },
+                {},
+            )
+            self.assertIn("3600", obs_m0)
+        finally:
+            rt.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -623,5 +624,136 @@ func TestClassifyFeedbackAttributionSeparatesInterferenceFromRecallCompensation(
 	}
 	if got := ClassifyFeedbackAttribution(stats[refRecall], 3, 2); got != FeedbackAttributionRecallCompensation {
 		t.Fatalf("refRecall attribution = %q, want %q", got, FeedbackAttributionRecallCompensation)
+	}
+}
+
+func TestBuildCoverageReceiptQuantifiesBlindSpots(t *testing.T) {
+	rc := BuildCoverageReceipt(35, 18, 4, 22, 6, 0)
+	if rc.UninspectedHitSessions != 14 {
+		t.Fatalf("UninspectedHitSessions = %d, want 14", rc.UninspectedHitSessions)
+	}
+	if rc.DeferredActiveSlots != 16 {
+		t.Fatalf("DeferredActiveSlots = %d, want 16", rc.DeferredActiveSlots)
+	}
+	if !rc.RequiresActiveSearch {
+		t.Fatalf("expected RequiresActiveSearch=true when blind spots exist")
+	}
+	line := rc.FormatLine()
+	if !strings.Contains(line, "uninspected_hit_sessions=14") || !strings.Contains(line, "requires_active_search=true") {
+		t.Fatalf("unexpected receipt format: %s", line)
+	}
+
+	clean := BuildCoverageReceipt(10, 3, 3, 4, 4, 0)
+	if clean.RequiresActiveSearch {
+		t.Fatalf("expected RequiresActiveSearch=false when all matching sessions and active slots are visible")
+	}
+}
+
+func TestSelectContextRouteAppliesSection6PassthroughBoundary(t *testing.T) {
+	// Unsupervised observational stream within token window -> lossless raw M0 passthrough.
+	d1 := SelectContextRoute(ContextRouteInput{
+		CumulativeTokens:         84000,
+		WindowTokenLimit:         128000,
+		ReserveRatio:             0.10,
+		HasEvaluativeSupervision: false,
+	})
+	if d1.Route != RouteRawPassthrough {
+		t.Fatalf("d1.Route = %q, want %q (reason=%s)", d1.Route, RouteRawPassthrough, d1.Reason)
+	}
+
+	// Supervised stream (explicit outcome/regret feedback) -> bounded discriminative frontier.
+	d2 := SelectContextRoute(ContextRouteInput{
+		CumulativeTokens:         32000,
+		WindowTokenLimit:         128000,
+		ReserveRatio:             0.10,
+		HasEvaluativeSupervision: true,
+	})
+	if d2.Route != RouteBoundedDiscriminative {
+		t.Fatalf("d2.Route = %q, want %q", d2.Route, RouteBoundedDiscriminative)
+	}
+
+	// Token window overflow -> bounded discriminative frontier even when unsupervised.
+	d3 := SelectContextRoute(ContextRouteInput{
+		CumulativeTokens:         120000,
+		WindowTokenLimit:         128000,
+		ReserveRatio:             0.10,
+		HasEvaluativeSupervision: false,
+	})
+	if d3.Route != RouteBoundedDiscriminative {
+		t.Fatalf("d3.Route = %q, want %q", d3.Route, RouteBoundedDiscriminative)
+	}
+}
+
+func TestValidateReadOnlyClosureSQLBlocksMutationsAndRawTables(t *testing.T) {
+	allowed := []string{"v_visible_m0", "v_visible_e", "v_active_d", "v_d_observations"}
+
+	validQueries := []string{
+		"SELECT turn_idx, batch_num, user_text FROM v_visible_m0 WHERE lower(user_text) LIKE '%fee%' ORDER BY turn_idx LIMIT 30",
+		"WITH latest AS (SELECT batch_num, MAX(turn_idx) AS max_ti FROM v_visible_m0 GROUP BY batch_num) SELECT m.turn_idx, d.title FROM latest JOIN v_visible_m0 m ON m.turn_idx = latest.max_ti LEFT JOIN v_active_d d ON d.batch_num = m.batch_num",
+		"SELECT slot_key, COUNT(*), AVG(metric_val) FROM v_d_observations GROUP BY slot_key",
+	}
+	for _, q := range validQueries {
+		if err := ValidateReadOnlyClosureSQL(q, allowed); err != nil {
+			t.Fatalf("ValidateReadOnlyClosureSQL rejected valid query %q: %v", q, err)
+		}
+	}
+
+	invalidQueries := []string{
+		"",
+		"DELETE FROM v_active_d WHERE 1=1",
+		"SELECT * FROM v_visible_m0; DROP TABLE v_visible_m0",
+		"PRAGMA table_info(v_visible_m0)",
+		"SELECT * FROM sqlite_master",
+		"SELECT * FROM m0 WHERE user LIKE '%secret%'",
+		"SELECT * FROM v_visible_m0 -- inline comment forbidden",
+	}
+	for _, q := range invalidQueries {
+		if err := ValidateReadOnlyClosureSQL(q, allowed); err == nil {
+			t.Fatalf("ValidateReadOnlyClosureSQL accepted unsafe/unfiltered query %q", q)
+		}
+	}
+}
+
+func TestFilterVisibleObservationsFailsClosedOnWithheldAnchors(t *testing.T) {
+	a1 := testResultAnchor("sess_obs", "main", 0, 64, "turn-obs-1")
+	a2 := testResultAnchor("sess_obs", "main", 64, 64, "turn-obs-2")
+	a3 := testResultAnchor("sess_obs", "main", 128, 64, "turn-obs-3")
+
+	obs1 := AnchoredObservation{
+		ID:           "obs-1",
+		SlotKey:      "survival_12m",
+		Regime:       "herald",
+		Dimensions:   map[string]string{"cohort": "voc_3_6"},
+		Metrics:      map[string]float64{"s12": 0.743},
+		SourceAnchor: a1,
+	}
+	obs2 := AnchoredObservation{
+		ID:           "obs-2",
+		SlotKey:      "survival_12m",
+		Regime:       "meridian",
+		Dimensions:   map[string]string{"cohort": "voc_3_6"},
+		Metrics:      map[string]float64{"s12": 0.612},
+		SourceAnchor: a2,
+	}
+	obs3 := AnchoredObservation{
+		ID:           "obs-3",
+		SlotKey:      "survival_12m",
+		Regime:       "tampered",
+		Dimensions:   map[string]string{"cohort": "voc_3_6"},
+		Metrics:      map[string]float64{"s12": 0.999},
+		SourceAnchor: a3,
+	}
+	for _, o := range []AnchoredObservation{obs1, obs2, obs3} {
+		if err := ValidateAnchoredObservation(o); err != nil {
+			t.Fatalf("ValidateAnchoredObservation(%s): %v", o.ID, err)
+		}
+	}
+
+	// a1 is visible & clean; a2 is visible at byte level but withheld by W^up_T; a3 failed SHA-256 Visible_T.
+	visible := map[Anchor]bool{a1: true, a2: true}
+	withheld := map[Anchor]bool{a2: true}
+	kept := FilterVisibleObservations([]AnchoredObservation{obs1, obs2, obs3}, visible, withheld)
+	if len(kept) != 1 || kept[0].ID != "obs-1" {
+		t.Fatalf("FilterVisibleObservations kept = %+v, want only obs-1", kept)
 	}
 }

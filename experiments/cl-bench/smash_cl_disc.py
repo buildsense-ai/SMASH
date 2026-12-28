@@ -33,8 +33,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import math
 from pathlib import Path
 import re
+import sqlite3
+import time
 from typing import Any, Iterable, Literal, Optional
 
 import smash_cl as base
@@ -51,13 +54,152 @@ DISC_NODE_STATUSES = ("DRAFT", "FALSIFIED", "SUPERSEDED")
 MAX_ANCHORS_PER_NODE = 32
 
 _TERMINAL_FAILURE_RE = re.compile(
-    r"(?:\bincorrect\b|\bbudget\s+exhausted\b|\btimed\s+out\b|\bfailed\b|\binvalid\s+submission\b)",
+    r"(?:\bincorrect\b|\bbudget\s+exhausted\b|\btimed\s+out\b|\bfailed\b|\binvalid\s+submission\b|\byou\s+lost\b)",
     re.I,
 )
 _TERMINAL_SUCCESS_RE = re.compile(
-    r"(?:\bcorrect\b|\bsuccess(?:ful)?\b|\bpassed\b)",
+    r"(?:\bcorrect\b|\bsuccess(?:ful)?\b|\bpassed\b|\byou\s+won\b)",
     re.I,
 )
+_TERMINAL_SCORE_RE = re.compile(
+    r"\b(?:composite\s+score|reward|final\s+score)\s*[:=]\s*([-+]?\d+(?:\.\d+)?)",
+    re.I,
+)
+_TERMINAL_EVALUATIVE_RE = re.compile(
+    r"(?:\b(?:correct|incorrect|passed|failed|you\s+won|you\s+lost)\b"
+    r"|\b(?:composite\s+score|net\s+chip\s+change|exploratory\s+queries\s+used|eval\s+status)\s*[:=]?\s*[-+]?[A-Za-z0-9])",
+    re.I,
+)
+_CHANGEPOINT_NOTICE_RE = re.compile(
+    r"(?:\bnotice\s*:.*?\b(?:may\s+have\s+changed|has\s+changed|have\s+changed)\b"
+    r"|\b(?:schema\s+or\s+contents|live\s+database\s+schema|environment\s+dynamics)\s+may\s+have\s+changed\b"
+    r"|\binspect\s+current\s+metadata\s+and\s+data\s+before\s+relying\s+on\s+prior\s+assumptions\b)",
+    re.I | re.S,
+)
+_ALLOWED_CL_CLOSURE_VIEWS = frozenset({"v_visible_m0", "v_visible_e", "v_d_observations"})
+_FORBIDDEN_CL_SQL_KEYWORDS = frozenset({
+    "insert", "update", "delete", "drop", "alter", "create", "replace",
+    "attach", "detach", "pragma", "vacuum", "reindex", "begin", "commit",
+    "rollback", "savepoint", "release", "transaction", "load_extension",
+})
+
+PASSTHROUGH_OBSERVATIONAL_SYSTEM_PROMPT = (
+    "You are an autonomous agent solving sequential task instances in an environment. "
+    "Prior instance transcripts in this session remain in your unbroken context window as lossless "
+    "observational evidence. Synthesize quantitative patterns and structural relationships across all "
+    "observed instances while using your available action budget thoroughly on each new instance."
+)
+
+
+def detect_changepoint_notice(text: str | None) -> bool:
+    """Detect explicit environment drift / schema invalidation notices ($0 mechanical fence)."""
+    return bool(_CHANGEPOINT_NOTICE_RE.search(text or ""))
+
+
+def select_context_route(
+    *,
+    cumulative_tokens: int,
+    window_token_limit: int,
+    reserve_tokens: int = 2000,
+    reserve_ratio: float = 0.06,
+    supervised_episodes: int = 0,
+    has_changepoint: bool = False,
+    has_compaction_checkpoint: bool = False,
+) -> dict[str, Any]:
+    """SMASH §6 dual-regime context router matching `core/knowledge.SelectContextRoute`."""
+    usable = max(0, int(window_token_limit) - max(0, int(reserve_tokens)))
+    eff_limit = int(usable * (1.0 - max(0.0, min(0.5, float(reserve_ratio)))))
+    if has_compaction_checkpoint:
+        return {"route": "bounded_discriminative", "effective_token_limit": eff_limit, "reason": "compaction_checkpoint"}
+    if has_changepoint:
+        return {"route": "bounded_discriminative", "effective_token_limit": eff_limit, "reason": "cross_regime_conflict"}
+    if int(supervised_episodes) > 0:
+        return {"route": "bounded_discriminative", "effective_token_limit": eff_limit, "reason": "evaluative_supervision_active"}
+    if eff_limit <= 0 or int(cumulative_tokens) > eff_limit:
+        return {"route": "bounded_discriminative", "effective_token_limit": eff_limit, "reason": "token_window_exceeded"}
+    return {"route": "raw_m0_passthrough", "effective_token_limit": eff_limit, "reason": "unsupervised_within_window"}
+
+
+def validate_readonly_closure_sql(
+    sql_query: str,
+    allowed_views: Iterable[str] = _ALLOWED_CL_CLOSURE_VIEWS,
+) -> str | None:
+    """Validate that `sql_query` is a single comment-free read-only SELECT/WITH over closure-filtered views."""
+    trimmed = str(sql_query or "").strip()
+    if not trimmed:
+        return "closure SQL query must not be empty"
+    allowed = {str(v).strip().lower() for v in allowed_views if str(v).strip()} or set(_ALLOWED_CL_CLOSURE_VIEWS)
+    scrubbed: list[str] = []
+    in_s = False
+    in_d = False
+    i = 0
+    n = len(trimmed)
+    while i < n:
+        ch = trimmed[i]
+        if in_s:
+            if ch == "'":
+                if i + 1 < n and trimmed[i + 1] == "'":
+                    i += 2
+                    continue
+                in_s = False
+            i += 1
+            continue
+        if in_d:
+            if ch == '"':
+                in_d = False
+                scrubbed.append(" ")
+            else:
+                scrubbed.append(ch)
+            i += 1
+            continue
+        if ch == "'":
+            in_s = True
+            scrubbed.append(" '' ")
+            i += 1
+            continue
+        if ch == '"':
+            in_d = True
+            scrubbed.append(" ")
+            i += 1
+            continue
+        if ch == "-" and i + 1 < n and trimmed[i + 1] == "-":
+            return "SQL comments (--) are disallowed"
+        if ch == "/" and i + 1 < n and trimmed[i + 1] == "*":
+            return "SQL block comments (/*) are disallowed"
+        if ch == ";":
+            if trimmed[i + 1 :].strip():
+                return "multiple SQL statements are disallowed"
+            i += 1
+            continue
+        scrubbed.append(ch)
+        i += 1
+    if in_s or in_d:
+        return "unterminated quote in closure SQL"
+    toks = [t.lower() for t in re.findall(r"[A-Za-z_][A-Za-z0-9_]*|[(),]", "".join(scrubbed))]
+    if not toks or toks[0] not in ("select", "with"):
+        return "closure SQL must start with SELECT or WITH"
+    for tok in toks:
+        if tok in _FORBIDDEN_CL_SQL_KEYWORDS:
+            return f"forbidden keyword {tok!r} in closure SQL"
+    cte_names: set[str] = set()
+    if toks[0] == "with":
+        for idx in range(1, len(toks) - 1):
+            if toks[idx + 1] == "as" and re.fullmatch(r"[a-z_][a-z0-9_]*", toks[idx]) and toks[idx] != "recursive":
+                cte_names.add(toks[idx])
+    ref_ok = False
+    for idx in range(len(toks) - 1):
+        if toks[idx] in ("from", "join"):
+            nxt = toks[idx + 1]
+            if nxt == "(":
+                continue
+            if nxt in cte_names:
+                continue
+            if nxt not in allowed:
+                return f"table {nxt!r} is not an authorized closure-filtered view"
+            ref_ok = True
+    if not ref_ok:
+        return "closure SQL must query at least one authorized closure-filtered view"
+    return None
 
 DISCRIMINATIVE_SYSTEM_PROMPT = (
     "You are an autonomous agent solving sequential task instances in an environment. "
@@ -134,7 +276,38 @@ if BaseModel is not None:
 
 
 class EpisodeStoreDisc(base.EpisodeStore):
-    """EpisodeStore with mechanical duplicate-action loop detection and outcome-ranked M0 selection."""
+    """EpisodeStore with mechanical duplicate-action loop detection, anchored observations, and closure SQL."""
+
+    def __init__(self, db_path: Path):
+        super().__init__(db_path)
+        with self._lock:
+            self._conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS d_observations (
+                    obs_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    episode_id INTEGER NOT NULL,
+                    turn_index INTEGER NOT NULL,
+                    slot_key TEXT NOT NULL,
+                    regime TEXT NOT NULL DEFAULT 'global',
+                    dims_json TEXT NOT NULL DEFAULT '{}',
+                    metric_key TEXT NOT NULL,
+                    metric_val REAL NOT NULL,
+                    anchor_sha256 TEXT NOT NULL,
+                    valid INTEGER NOT NULL DEFAULT 1
+                );
+                CREATE INDEX IF NOT EXISTS idx_d_obs_slot ON d_observations(slot_key, regime);
+                CREATE VIEW IF NOT EXISTS v_d_observations AS
+                    SELECT obs_id, episode_id, turn_index, slot_key, regime, dims_json, metric_key, metric_val, anchor_sha256
+                    FROM d_observations WHERE valid = 1;
+                CREATE VIEW IF NOT EXISTS v_visible_m0 AS
+                    SELECT turn_id, episode_id, turn_index, role, content, sha256
+                    FROM turns;
+                CREATE VIEW IF NOT EXISTS v_visible_e AS
+                    SELECT edge_id, episode_id, turn_index, signal_class, instance_complete, content_len
+                    FROM exec_edges;
+                """
+            )
+            self._conn.commit()
 
     def record_exec_edge(
         self,
@@ -227,6 +400,16 @@ class EpisodeStoreDisc(base.EpisodeStore):
 
         tail_fb = " ".join(r[0] for r in fb_rows if r and r[0])
         summary_txt = f"{outcome.get('summary', '')} {tail_fb}"
+        m_sc = _TERMINAL_SCORE_RE.search(summary_txt)
+        if m_sc:
+            try:
+                sc_val = float(m_sc.group(1))
+                if sc_val < 0.35:
+                    return "failed"
+                if sc_val >= 0.70:
+                    return "succeeded"
+            except ValueError:
+                pass
         n_edges = len(edges)
         n_redundant = sum(1 for (sc,) in edges if sc == "redundant_retry")
         if _TERMINAL_FAILURE_RE.search(summary_txt):
@@ -237,6 +420,120 @@ class EpisodeStoreDisc(base.EpisodeStore):
             return "succeeded"
         return "neutral"
 
+    def has_evaluative_outcome(self, episode_id: int) -> bool:
+        """Return True iff closed episode carried explicit evaluative supervision (score/pass/fail/correct/profit)."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT outcome_json FROM episodes WHERE episode_id=?",
+                (episode_id,),
+            ).fetchone()
+            fb_rows = self._conn.execute(
+                "SELECT content FROM turns WHERE episode_id=? AND role='feedback' ORDER BY turn_index DESC LIMIT 2",
+                (episode_id,),
+            ).fetchall()
+        outcome = json.loads((row[0] if row else None) or "{}")
+        if isinstance(outcome.get("success"), bool):
+            return True
+        if isinstance(outcome.get("reward"), (int, float)) and not isinstance(outcome.get("reward"), bool):
+            return True
+        tail_fb = " ".join(r[0] for r in fb_rows if r and r[0])
+        summary_txt = f"{outcome.get('summary', '')} {tail_fb}"
+        return bool(_TERMINAL_EVALUATIVE_RE.search(summary_txt))
+
+    def record_anchored_observation(
+        self,
+        *,
+        episode_id: int,
+        turn_index: int,
+        slot_key: str,
+        regime: str = "global",
+        dims: dict[str, Any] | None = None,
+        metrics: dict[str, float] | None = None,
+    ) -> int:
+        """Insert SHA-256 anchored structured numerical observations into `d_observations`."""
+        clean_slot = re.sub(r"[^a-z0-9_]+", "_", (slot_key or "obs").lower()).strip("_") or "obs"
+        clean_reg = (regime or "global").strip()[:120] or "global"
+        if not metrics:
+            return 0
+        dims_str = json.dumps(dims or {}, sort_keys=True, ensure_ascii=False)
+        with self._lock:
+            t_row = self._conn.execute(
+                "SELECT sha256 FROM turns WHERE episode_id=? AND turn_index=? ORDER BY turn_id DESC LIMIT 1",
+                (episode_id, turn_index),
+            ).fetchone()
+            anc_sha = str(t_row[0]) if (t_row and t_row[0]) else base.sha256_text(f"{episode_id}:{turn_index}:{dims_str}")
+            rows_to_insert: list[tuple[int, int, str, str, str, str, float, str]] = []
+            for k, v in metrics.items():
+                mk = str(k).strip()
+                if not mk:
+                    continue
+                fv = float(v)
+                if math.isnan(fv) or math.isinf(fv):
+                    continue
+                rows_to_insert.append((int(episode_id), int(turn_index), clean_slot, clean_reg, dims_str, mk[:80], fv, anc_sha))
+            if rows_to_insert:
+                self._conn.executemany(
+                    "INSERT INTO d_observations(episode_id, turn_index, slot_key, regime, dims_json, metric_key, metric_val, anchor_sha256) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    rows_to_insert,
+                )
+                self._conn.commit()
+            return len(rows_to_insert)
+
+    def query_hypergraph_sql(self, sql_query: str, max_rows: int = 50, max_chars: int = 16000) -> str:
+        """Execute a validated read-only SELECT/WITH query over closure-filtered views."""
+        err = validate_readonly_closure_sql(sql_query)
+        if err:
+            raise ValueError(f"Unsafe or non-closure SQL rejected: {err}")
+
+        def _auth(action: int, arg1: str | None, arg2: str | None, dbname: str | None, source: str | None) -> int:
+            if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION):
+                return sqlite3.SQLITE_OK
+            if action == sqlite3.SQLITE_READ:
+                tbl = (arg1 or "").lower()
+                if tbl in (_ALLOWED_CL_CLOSURE_VIEWS | {"d_observations", "turns", "exec_edges"}):
+                    return sqlite3.SQLITE_OK
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_DENY
+
+        t0 = time.monotonic()
+
+        def _prog() -> int:
+            return 1 if (time.monotonic() - t0) > 1.5 else 0
+
+        with self._lock:
+            self._conn.set_authorizer(_auth)
+            self._conn.set_progress_handler(_prog, 20_000)
+            try:
+                cur = self._conn.execute(sql_query)
+                cols = [d[0] for d in (cur.description or [])]
+                rows = cur.fetchmany(max_rows + 1)
+            finally:
+                self._conn.set_authorizer(None)
+                self._conn.set_progress_handler(None, 0)
+
+        truncated = len(rows) > max_rows
+        shown = rows[:max_rows]
+        lines = [f"query_hypergraph_sql ({len(shown)} rows; columns={cols}):"]
+        used = len(lines[0]) + 1
+        delivered = 0
+        for r in shown:
+            row_obj = {
+                c: (v[:300] + "..." if isinstance(v, str) and len(v) > 300 else v)
+                for c, v in zip(cols, r)
+            }
+            ln = json.dumps(row_obj, ensure_ascii=False)
+            if used + len(ln) + 1 > max_chars - 160:
+                truncated = True
+                break
+            lines.append(ln)
+            used += len(ln) + 1
+            delivered += 1
+        lines.append(
+            f"[SQLQueryReceipt rows_returned={delivered} truncated={'true' if truncated else 'false'} closure_filtered=true]"
+        )
+        return "\n".join(lines)
+
     def select_m0_evidence(
         self,
         query_prompt: str,
@@ -244,25 +541,29 @@ class EpisodeStoreDisc(base.EpisodeStore):
         max_chars: int = 32000,
         k_fts: int = 5,
         k_recent: int = 6,
+        changepoint_ep: int = 0,
     ) -> tuple[str, dict]:
-        """Select bounded verbatim M0 evidence prioritizing non-failed recent & FTS5-matched episodes."""
+        """Select bounded verbatim M0 evidence prioritizing post-changepoint non-failed recent & FTS5 episodes."""
         recent_list = self.scan_recent_timeline(limit=max(k_recent * 3, 40), exclude_episode=exclude_episode)
         if not recent_list:
-            return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0}
+            return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0, "total_matching_fts": 0}
 
         by_ep = {e["episode_id"]: e for e in recent_list}
-        fts_hits = self.search_episodes_fts(query_prompt[:800], limit=k_fts + 4, exclude_episode=exclude_episode)
+        fts_hits = self.search_episodes_fts(query_prompt[:800], limit=max(k_fts + 8, 25), exclude_episode=exclude_episode)
         fts_ep_ids = [h["episode_id"] for h in fts_hits]
         if any(eid not in by_ep for eid in fts_ep_ids):
             all_eps = self.scan_recent_timeline(limit=500, exclude_episode=exclude_episode)
             by_ep = {e["episode_id"]: e for e in all_eps}
 
         outcomes = {eid: self.classify_episode_outcome(eid) for eid in by_ep}
-        clean_recent = [e["episode_id"] for e in recent_list if outcomes.get(e["episode_id"]) != "failed"]
+        post_recent = [e["episode_id"] for e in recent_list if e["episode_id"] >= changepoint_ep and outcomes.get(e["episode_id"]) != "failed"]
+        pre_recent = [e["episode_id"] for e in recent_list if e["episode_id"] < changepoint_ep and outcomes.get(e["episode_id"]) != "failed"]
         fallback_recent = [e["episode_id"] for e in recent_list if outcomes.get(e["episode_id"]) == "failed"]
-        recent_ids = (clean_recent + fallback_recent)[:k_recent]
+        recent_ids = (post_recent + pre_recent + fallback_recent)[:k_recent]
 
-        fts_only = [eid for eid in fts_ep_ids if eid not in recent_ids and eid in by_ep][:k_fts]
+        post_fts = [eid for eid in fts_ep_ids if eid >= changepoint_ep and eid not in recent_ids and eid in by_ep]
+        pre_fts = [eid for eid in fts_ep_ids if eid < changepoint_ep and eid not in recent_ids and eid in by_ep]
+        fts_only = (post_fts + pre_fts)[:k_fts]
         ordered_ids = fts_only + list(reversed(recent_ids))
 
         rendered_blocks: list[tuple[int, str, str]] = []
@@ -271,7 +572,8 @@ class EpisodeStoreDisc(base.EpisodeStore):
             if not ep_meta:
                 continue
             out_tag = outcomes.get(eid, "neutral").upper()
-            tag = f"FTS5_MATCH|{out_tag}" if eid in fts_ep_ids else f"RECENT|{out_tag}"
+            cp_prefix = "PRE_CHANGEPOINT|" if (changepoint_ep > 0 and eid < changepoint_ep) else ""
+            tag = f"{cp_prefix}FTS5_MATCH|{out_tag}" if eid in fts_ep_ids else f"{cp_prefix}RECENT|{out_tag}"
             rendered = self.render_episode_evidence(ep_meta, turn_cap=1600)
             if rendered:
                 rendered_blocks.append((eid, tag, rendered))
@@ -301,7 +603,7 @@ class EpisodeStoreDisc(base.EpisodeStore):
         if not selected:
             selected = [(eid, tag, txt) for (eid, tag, txt) in rendered_blocks if eid in kept_ids]
         if not selected:
-            return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0}
+            return "", {"selected_episodes": [], "fts_episodes": [], "recent_episodes": [], "chars": 0, "total_matching_fts": len(fts_ep_ids)}
 
         body = "\n\n".join(f"({tag})\n{txt}" for (_, tag, txt) in selected)
         block = f"{header}\n{body}\n{footer}"
@@ -309,6 +611,7 @@ class EpisodeStoreDisc(base.EpisodeStore):
             "selected_episodes": [eid for (eid, _, _) in selected],
             "fts_episodes": [eid for eid in fts_ep_ids if eid in kept_ids],
             "recent_episodes": [eid for eid in recent_ids if eid in kept_ids],
+            "total_matching_fts": len(fts_ep_ids),
             "chars": len(block),
         }
 
@@ -441,6 +744,18 @@ class DiscriminativeHypergraph:
         self._dedup_to_nid: dict[str, str] = {}
         self._node_seq = 0
         self._edge_seq = 0
+        self.current_epoch = 0
+        self.last_changepoint_ep = 0
+        self.changepoints: list[dict[str, Any]] = []
+
+    def note_changepoint(self, at_episode: int, reason: str = "changepoint_notice") -> None:
+        """Advance regime epoch when an explicit environment drift/invalidation notice fires."""
+        ep_i = max(1, int(at_episode))
+        if ep_i <= self.last_changepoint_ep:
+            return
+        self.current_epoch += 1
+        self.last_changepoint_ep = ep_i
+        self.changepoints.append({"epoch": self.current_epoch, "at_episode": ep_i, "reason": str(reason)[:120]})
 
     def _dedup_key(self, slot_key: str, status: str, proposition: str, regime: str) -> str:
         return base.sha256_text(f"{slot_key}␟{status}␟{proposition.strip()}␟{regime.strip()}")
@@ -916,6 +1231,9 @@ class DiscriminativeHypergraph:
             "nodes": [n.to_dict() for n in self.nodes.values()],
             "edges": [e.to_dict() for e in self.edges],
             "feedback": {k: v.to_dict() for k, v in self.feedback.items()},
+            "current_epoch": self.current_epoch,
+            "last_changepoint_ep": self.last_changepoint_ep,
+            "changepoints": list(self.changepoints),
         }
 
 
@@ -1075,6 +1393,14 @@ def render_discriminative_hypergraph_block(
 
     eligible_active = [r for r in closure["active_records"] if not r.get("demoted", False)]
 
+    cp_ep = int(getattr(graph, "last_changepoint_ep", 0) or 0)
+
+    def _is_pre_changepoint_unverified(n: DiscHyperNode) -> bool:
+        if cp_ep <= 0:
+            return False
+        max_anc = max(n.anchors) if n.anchors else n.source_ep
+        return max_anc < cp_ep
+
     def score_active(rec: dict[str, Any]) -> float:
         n: DiscHyperNode = rec["node"]
         rel = base._lexical_relevance(
@@ -1082,12 +1408,15 @@ def render_discriminative_hypergraph_block(
             query_prompt,
         )
         scope_bonus = 2.0 if rec["scope_match"] > 0 else (-1.0 if rec["scope_mismatch"] else 0.0)
-        corrob = 0.35 * min(4, max(0, len(n.anchors) - 1))
+        pre_cp = _is_pre_changepoint_unverified(n)
+        post_anchors = [a for a in n.anchors if a >= cp_ep] if cp_ep > 0 else list(n.anchors)
+        corrob = 0.0 if pre_cp else (0.35 * min(4, max(0, len(post_anchors) - 1)))
+        cp_penalty = -0.45 if pre_cp else 0.0
         recency = 0.35 / (1.0 + max(0, now_episode - n.source_ep) * 0.15)
         role_bonus = 0.3 if n.role == "learning" or n.kind in ("invariant", "strategy", "learning") else 0.0
         st = graph.feedback.get(n.node_id)
         util_bonus = 0.25 if (st and st.succeeded > st.failed) else 0.0
-        return scope_bonus + rel * 1.5 + corrob + recency + role_bonus + util_bonus
+        return scope_bonus + rel * 1.5 + corrob + cp_penalty + recency + role_bonus + util_bonus
 
     active_sorted = sorted(eligible_active, key=score_active, reverse=True)
     falsified_sorted = sorted(
@@ -1124,16 +1453,23 @@ def render_discriminative_hypergraph_block(
     used_draft = 0
     draft_lines: list[str] = []
 
+    pre_cp_count = 0
     for rec in selected_active:
         n: DiscHyperNode = rec["node"]
         anc_str = ",".join(f"ep{a}" for a in n.anchors[:4])
         if len(n.anchors) > 4:
             anc_str += f"+{len(n.anchors) - 4}"
-        status_tag = (
-            f"DRAFT+CORROBORATED(x{len(n.anchors)})"
-            if len(n.anchors) >= 2
-            else n.status
-        )
+        pre_cp = _is_pre_changepoint_unverified(n)
+        if pre_cp:
+            pre_cp_count += 1
+            status_tag = "DRAFT_PRE_CHANGEPOINT(RE-VERIFY)"
+        else:
+            post_anc = [a for a in n.anchors if a >= cp_ep] if cp_ep > 0 else list(n.anchors)
+            status_tag = (
+                f"DRAFT+CORROBORATED(x{len(post_anc)})"
+                if len(post_anc) >= 2
+                else n.status
+            )
         cond_str = "; ".join(n.conditions[:2])
         omit_str = "; ".join(n.omissions[:2])
         line = (
@@ -1175,10 +1511,11 @@ def render_discriminative_hypergraph_block(
         lines.extend(fal_lines)
 
     c = closure["counts"]
+    deferred_d = max(0, len(eligible_active) - len(draft_lines))
     lines.append(
         f"Visible_T sha256:{closure['visible_t_digest'][:16]} "
         f"(nodes={c['nodes']} draft_active={c['draft_active']} superseded={c['superseded']} "
-        f"demoted={c['demoted_low_yield']} falsified={c['falsified']})"
+        f"demoted={c['demoted_low_yield']} falsified={c['falsified']} deferred={deferred_d} pre_changepoint={pre_cp_count})"
     )
     lines.append("=== [END DISCRIMINATIVE FRONTIER D] ===")
     block = "\n".join(lines)
@@ -1211,12 +1548,34 @@ def assemble_discriminative_context(
         now_episode=now_episode,
         max_chars=d_max_chars,
     )
+    cp_ep = int(getattr(graph, "last_changepoint_ep", 0) or 0)
     m0_block, m0_meta = store.select_m0_evidence(
         query_prompt=query_prompt,
         exclude_episode=exclude_episode,
         max_chars=m0_max_chars,
+        changepoint_ep=cp_ep,
     )
-    parts = [p for p in (d_block, m0_block) if p]
+    total_eps = len(closed_eps)
+    fts_total = int(m0_meta.get("total_matching_fts") or 0)
+    fts_shown = len(m0_meta.get("fts_episodes") or [])
+    uninspected = max(0, fts_total - fts_shown)
+    act_total = int(closure["counts"].get("draft_active") or 0)
+    act_shown = sum(1 for nid in d_ids if nid in graph.nodes and graph.nodes[nid].status == "DRAFT")
+    deferred_d = max(0, act_total - act_shown)
+    pre_cp_d = sum(
+        1
+        for nid in d_ids
+        if cp_ep > 0 and nid in graph.nodes and (max(graph.nodes[nid].anchors or [graph.nodes[nid].source_ep]) < cp_ep)
+    )
+    cov_line = (
+        f"[CoverageReceipt matched_episodes={fts_total}/{total_eps} "
+        f"step0_episodes={len(m0_meta.get('selected_episodes') or [])} "
+        f"uninspected_fts_episodes={uninspected} active_d_slots={act_shown}/{act_total} "
+        f"deferred_d_slots={deferred_d}"
+        + (f" pre_changepoint_slots={pre_cp_d}" if pre_cp_d > 0 else "")
+        + f" requires_verification={'true' if (uninspected > 0 or pre_cp_d > 0) else 'false'}]"
+    )
+    parts = [p for p in (d_block, m0_block, cov_line) if p]
     combined = "\n\n".join(parts)
     return combined, {
         "d_len": len(d_block),

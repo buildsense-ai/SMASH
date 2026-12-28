@@ -1,10 +1,10 @@
 {
   "schema_version": "smash.discriminative_inline_benchmark.v1",
   "experiment": "beam-60probe-discriminative-16k-inline-and-supplement-compaction-ds",
-  "generated_utc": "2026-12-27T16:25:35Z",
+  "generated_utc": "2026-12-28T05:04:27Z",
   "issue_ref": "buildsense-ai/SMASH#43",
   "recommended_production_arm": "3_discriminative_16k_inline_llm_d_search",
-  "step0_ablation_diagnosis": "Arm 3 (pure <=16 KiB discriminative Step-0 without $0 DET_CUE mixing or <16 KiB M0 backfill) is the optimal production policy (#1 pooled official 80.77%, #1 1M 90.96%/84.56%, 100% ABS). Arm 5 confirms that even-split 2-hop expansion lifts 500K (84.54%/82.59%) and MSR/TR, but padding Step-0 in an active tool agent triggers premature stopping (-1 to -3 tool steps on CR/SUM/1M-MSR) and abstention likelihood-ratio dilution (1M ABS 100% -> 75%); multi-hop expansion therefore belongs in active search tools.",
+  "step0_ablation_diagnosis": "Arm 3 (pure <=16 KiB discriminative Step-0 without $0 DET_CUE mixing, <16 KiB M0 backfill, or unconditional free-form SQL exposure on Flash models) remains the optimal overall BEAM production policy (#1 pooled official 80.77%, #1 1M 90.96%/84.56%, 100% ABS). Arm 5 lifts 500K (84.54%/82.59%) and TR (94.44%), while Arm 6 (EpistemicCoverageReceipt + closure-safe read-only SQL) lifts 1M MSR from 75.00% to 87.50% (+12.50 pp) and pooled EO to 74.38% (#1 across all 6 arms), but exposing raw SQL + session-hit counts on lightweight DeepSeek-Flash dilutes abstention priors (ABS 100% -> 75%); closure SQL should therefore be invoked selectively for multi-session aggregation/counting or paired with frontier reasoning models.",
   "sampling_protocol": {
     "seed": 20261209,
     "n_total": 60,
@@ -298,6 +298,51 @@
           "completion_tokens": 170182,
           "forced_finals": 0
         }
+      },
+      "6_p0_p1_coverage_receipt_closure_sql_16k": {
+        "n": 60,
+        "per_item": 82.23,
+        "official": 77.79,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 85.42,
+          "EO": 74.38,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 54.17,
+          "PF": 94.44,
+          "SUM": 66.67,
+          "TR": 88.89
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 85.42,
+          "EO": 29.96,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 54.17,
+          "PF": 94.44,
+          "SUM": 66.67,
+          "TR": 88.89
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 16858.8,
+          "prefix_bytes_mean": 20745.1,
+          "l1_bytes_mean": 35801.9,
+          "pin_bytes_mean": 9645.5,
+          "steps_mean": 5.3,
+          "tool_calls_mean": 4.3,
+          "kv_cache_pct": 80.23,
+          "kv_cache_pct_warm_probes": 81.53,
+          "kv_cache_pct_20probe_normalized": 81.35,
+          "prompt_tokens": 5187792,
+          "cached_tokens": 4161920,
+          "completion_tokens": 182246,
+          "forced_finals": 0
+        }
       }
     },
     "paired_comparisons": {
@@ -457,6 +502,102 @@
         ],
         "wins": 8,
         "losses": 7,
+        "ties": 45,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_sql_vs_full_96k_per_item": {
+        "diff_pp": -0.13,
+        "cluster_ci95_pp": [
+          -4.13,
+          3.47
+        ],
+        "probe_ci95_pp": [
+          -4.08,
+          3.82
+        ],
+        "wins": 10,
+        "losses": 10,
+        "ties": 40,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_sql_vs_full_96k_official": {
+        "diff_pp": -1.34,
+        "cluster_ci95_pp": [
+          -5.56,
+          2.53
+        ],
+        "probe_ci95_pp": [
+          -5.65,
+          2.85
+        ],
+        "wins": 9,
+        "losses": 11,
+        "ties": 40,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_sql_vs_disc_llm_per_item": {
+        "diff_pp": -2.49,
+        "cluster_ci95_pp": [
+          -5.82,
+          1.08
+        ],
+        "probe_ci95_pp": [
+          -6.4,
+          0.92
+        ],
+        "wins": 6,
+        "losses": 8,
+        "ties": 46,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_sql_vs_disc_llm_official": {
+        "diff_pp": -2.98,
+        "cluster_ci95_pp": [
+          -6.29,
+          0.88
+        ],
+        "probe_ci95_pp": [
+          -6.82,
+          0.37
+        ],
+        "wins": 5,
+        "losses": 8,
+        "ties": 47,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_sql_vs_no_d_per_item": {
+        "diff_pp": -2.57,
+        "cluster_ci95_pp": [
+          -6.64,
+          2.08
+        ],
+        "probe_ci95_pp": [
+          -6.96,
+          1.22
+        ],
+        "wins": 7,
+        "losses": 9,
+        "ties": 44,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_sql_vs_no_d_official": {
+        "diff_pp": -2.54,
+        "cluster_ci95_pp": [
+          -6.35,
+          1.93
+        ],
+        "probe_ci95_pp": [
+          -6.92,
+          1.12
+        ],
+        "wins": 7,
+        "losses": 8,
         "ties": 45,
         "n_probes": 60,
         "n_clusters": 22
@@ -689,6 +830,51 @@
           "completion_tokens": 52102,
           "forced_finals": 0
         }
+      },
+      "6_p0_p1_coverage_receipt_closure_sql_16k": {
+        "n": 20,
+        "per_item": 80.21,
+        "official": 74.73,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 75.0,
+          "EO": 81.25,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 25.0,
+          "PF": 100.0,
+          "SUM": 70.83,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 75.0,
+          "EO": 26.46,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 25.0,
+          "PF": 100.0,
+          "SUM": 70.83,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 12441.1,
+          "prefix_bytes_mean": 16407.7,
+          "l1_bytes_mean": 13876.4,
+          "pin_bytes_mean": 6028.9,
+          "steps_mean": 4.6,
+          "tool_calls_mean": 3.6,
+          "kv_cache_pct": 76.87,
+          "kv_cache_pct_warm_probes": 78.42,
+          "kv_cache_pct_20probe_normalized": 78.2,
+          "prompt_tokens": 1154929,
+          "cached_tokens": 887744,
+          "completion_tokens": 47415,
+          "forced_finals": 0
+        }
       }
     },
     "500k": {
@@ -914,6 +1100,51 @@
           "prompt_tokens": 1524598,
           "cached_tokens": 1239552,
           "completion_tokens": 55172,
+          "forced_finals": 0
+        }
+      },
+      "6_p0_p1_coverage_receipt_closure_sql_16k": {
+        "n": 20,
+        "per_item": 79.71,
+        "official": 76.67,
+        "cats_per_item": {
+          "ABS": 50.0,
+          "CR": 93.75,
+          "EO": 70.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 66.67,
+          "TR": 66.67
+        },
+        "cats_official": {
+          "ABS": 50.0,
+          "CR": 93.75,
+          "EO": 39.58,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 66.67,
+          "TR": 66.67
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 17011.8,
+          "prefix_bytes_mean": 20887.0,
+          "l1_bytes_mean": 30402.7,
+          "pin_bytes_mean": 9420.9,
+          "steps_mean": 5.05,
+          "tool_calls_mean": 4.05,
+          "kv_cache_pct": 80.18,
+          "kv_cache_pct_warm_probes": 82.0,
+          "kv_cache_pct_20probe_normalized": 81.31,
+          "prompt_tokens": 1583145,
+          "cached_tokens": 1269440,
+          "completion_tokens": 60729,
           "forced_finals": 0
         }
       }
@@ -1143,12 +1374,57 @@
           "completion_tokens": 62908,
           "forced_finals": 0
         }
+      },
+      "6_p0_p1_coverage_receipt_closure_sql_16k": {
+        "n": 20,
+        "per_item": 86.77,
+        "official": 81.97,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 87.5,
+          "EO": 71.88,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 87.5,
+          "PF": 83.33,
+          "SUM": 62.5,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 87.5,
+          "EO": 23.82,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 87.5,
+          "PF": 83.33,
+          "SUM": 62.5,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 21123.7,
+          "prefix_bytes_mean": 24940.5,
+          "l1_bytes_mean": 63126.6,
+          "pin_bytes_mean": 13486.8,
+          "steps_mean": 6.25,
+          "tool_calls_mean": 5.25,
+          "kv_cache_pct": 81.84,
+          "kv_cache_pct_warm_probes": 82.9,
+          "kv_cache_pct_20probe_normalized": 82.79,
+          "prompt_tokens": 2449718,
+          "cached_tokens": 2004736,
+          "completion_tokens": 74102,
+          "forced_finals": 0
+        }
       }
     }
   },
-  "ledger_settled_usd": 2.0824,
+  "ledger_settled_usd": 2.8141,
   "call_stats": {
-    "paid_api_call": 708,
-    "local_cache_hit": 352
+    "paid_api_call": 714,
+    "local_cache_hit": 330
   }
 }

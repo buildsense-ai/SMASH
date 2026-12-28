@@ -29,10 +29,11 @@ import json
 import math
 from pathlib import Path
 import re
+import sqlite3
 import sys
 import threading
 import time
-from typing import Callable
+from typing import Callable, Iterable
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -52,7 +53,7 @@ CACHE_DIR = RUN_DIR / "cache_discriminative_inline"
 LOCK_PATH = CACHE_DIR / "ledger.lock"
 SUMMARY_OUT = HERE / "reports" / "discriminative_inline_benchmark_summary.json"
 
-HARD_CAP_USD = 2.40
+HARD_CAP_USD = 3.60
 WORKERS = 12
 SEED = 20261209
 READER_MODEL = BES.DS
@@ -533,6 +534,494 @@ class HarnessGuidedDiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
         ), chosen
 
 
+_DEFAULT_ALLOWED_CLOSURE_VIEWS = frozenset({
+    "v_visible_m0",
+    "v_visible_e",
+    "v_active_d",
+    "v_d_observations",
+})
+_FORBIDDEN_SQL_KEYWORDS = frozenset({
+    "insert", "update", "delete", "drop", "alter", "create", "replace",
+    "attach", "detach", "pragma", "vacuum", "reindex", "begin", "commit",
+    "rollback", "savepoint", "release", "transaction", "load_extension",
+})
+_OBS_QTY_RE = re.compile(
+    r"(?:\$\s?\d[\d,]*(?:\.\d+)?)"
+    r"|(?:\b(?:size|sizes|ordered|paid|fee|fees|dose|mg|kg|lbs|in|inches|hours|days|weeks|months|years|items|cupcakes|tasks|users|subscribers)\s*(?:of|:|=|is|was)?\s*\d[\d,]*(?:\.\d+)?)"
+    r"|(?:\b\d[\d,]*(?:\.\d+)?\s*(?:%|TRY|USD|EUR|GBP|mg|kg|lbs|in|inches|cupcakes|items|users|subscribers|hours|days|months|years)\b)",
+    re.I,
+)
+_NUM_PARSE_RE = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
+
+
+def validate_readonly_closure_sql(
+    sql_query: str,
+    allowed_views: Iterable[str] = _DEFAULT_ALLOWED_CLOSURE_VIEWS,
+) -> str | None:
+    """Validate that `sql_query` is a single comment-free read-only SELECT/WITH over closure-filtered views."""
+    trimmed = str(sql_query or "").strip()
+    if not trimmed:
+        return "closure SQL query must not be empty"
+    allowed = {str(v).strip().lower() for v in allowed_views if str(v).strip()} or set(_DEFAULT_ALLOWED_CLOSURE_VIEWS)
+
+    scrubbed_chars: list[str] = []
+    in_single = False
+    in_double = False
+    i = 0
+    n = len(trimmed)
+    while i < n:
+        ch = trimmed[i]
+        if in_single:
+            if ch == "'":
+                if i + 1 < n and trimmed[i + 1] == "'":
+                    i += 2
+                    continue
+                in_single = False
+            i += 1
+            continue
+        if in_double:
+            if ch == '"':
+                in_double = False
+                scrubbed_chars.append(" ")
+            else:
+                scrubbed_chars.append(ch)
+            i += 1
+            continue
+        if ch == "'":
+            in_single = True
+            scrubbed_chars.append(" '' ")
+            i += 1
+            continue
+        if ch == '"':
+            in_double = True
+            scrubbed_chars.append(" ")
+            i += 1
+            continue
+        if ch == "-" and i + 1 < n and trimmed[i + 1] == "-":
+            return "SQL comments (--) are disallowed in closure SQL"
+        if ch == "/" and i + 1 < n and trimmed[i + 1] == "*":
+            return "SQL block comments (/*) are disallowed in closure SQL"
+        if ch == ";":
+            if trimmed[i + 1 :].strip():
+                return "multiple SQL statements are disallowed in closure SQL"
+            i += 1
+            continue
+        scrubbed_chars.append(ch)
+        i += 1
+
+    if in_single or in_double:
+        return "unterminated quote in closure SQL"
+
+    tokens = [t.lower() for t in re.findall(r"[A-Za-z_][A-Za-z0-9_]*|[(),]", "".join(scrubbed_chars))]
+    if not tokens:
+        return "closure SQL contains no tokens"
+    if tokens[0] not in ("select", "with"):
+        return f"closure SQL must start with SELECT or WITH, got {tokens[0]!r}"
+    for tok in tokens:
+        if tok in _FORBIDDEN_SQL_KEYWORDS:
+            return f"forbidden keyword {tok!r} in read-only closure SQL"
+
+    cte_names: set[str] = set()
+    if tokens[0] == "with":
+        for idx in range(1, len(tokens) - 1):
+            if tokens[idx + 1] == "as" and re.fullmatch(r"[a-z_][a-z0-9_]*", tokens[idx]) and tokens[idx] != "recursive":
+                cte_names.add(tokens[idx])
+
+    referenced_view = False
+    for idx in range(len(tokens) - 1):
+        if tokens[idx] in ("from", "join"):
+            nxt = tokens[idx + 1]
+            if nxt == "(":
+                continue
+            if not re.fullmatch(r"[a-z_][a-z0-9_]*", nxt):
+                return f"unexpected token {nxt!r} after {tokens[idx].upper()}"
+            if nxt in cte_names:
+                continue
+            if nxt not in allowed:
+                return f"table {nxt!r} is not an authorized closure-filtered view ({sorted(allowed)})"
+            referenced_view = True
+    if not referenced_view:
+        return "closure SQL must query at least one authorized closure-filtered view"
+    return None
+
+
+def build_coverage_receipt_line(
+    *,
+    total_sessions: int,
+    lexical_hit_sessions: int,
+    step0_sessions: int,
+    total_active_slots: int,
+    step0_delivered_slots: int,
+) -> str:
+    uninspected = max(0, lexical_hit_sessions - step0_sessions)
+    deferred = max(0, total_active_slots - step0_delivered_slots)
+    return (
+        f"[CoverageReceipt matched_sessions={lexical_hit_sessions}/{total_sessions} "
+        f"step0_sessions={step0_sessions} uninspected_hit_sessions={uninspected} "
+        f"active_d_slots={step0_delivered_slots}/{total_active_slots} deferred_d_slots={deferred}]"
+    )
+
+
+CLOSURE_SQL_ACTIONS = UP.ACTIONS | {"query_hypergraph_sql"}
+CLOSURE_SQL_TOOL_DOC = (
+    '- {"action": "query_hypergraph_sql", "sql": "SELECT ... FROM v_visible_m0 | v_active_d | v_d_observations WHERE ... LIMIT 40"} '
+    "-> read-only closure-filtered SQL over verbatim turns `v_visible_m0(turn_idx, batch_num, event_date, user_text, asst_text)`, "
+    "active non-superseded Diary entries `v_active_d(nid, batch_num, event_date, turn_span, tags, is_pref, title, text)`, and "
+    "anchored quantities `v_d_observations(obs_id, turn_idx, batch_num, event_date, role, metric_raw, metric_val, snippet)`. "
+    "Keep using `scan_d_all`, `search_m0`, and `scan_timeline` first for Porter-stemmed topic/update/summary/abstention verification; "
+    "use `query_hypergraph_sql` as a complementary exact-scan operator for exhaustive cross-session counts, payment/fee sums, or "
+    "distinct sizes/quantities (prefer single-term `LIKE '%keyword%'` or `v_d_observations` rather than multi-clause `AND LIKE` "
+    "chains that miss paraphrased milestones, and call `read_turns` on matched `turn_idx` rows to confirm context)."
+)
+SYSTEM_CLOSURE_SQL = UP.SYSTEM_UNIFIED.replace(
+    '- {"action": "date_diff", "d1": "YYYY-MM-DD", "d2": "YYYY-MM-DD"} -> exact calendar interval between two dates.',
+    '- {"action": "date_diff", "d1": "YYYY-MM-DD", "d2": "YYYY-MM-DD"} -> exact calendar interval between two dates.\n'
+    + CLOSURE_SQL_TOOL_DOC,
+)
+
+
+def make_closure_sql_validator(step: int) -> Callable[[str], str | None]:
+    base_val = UP.make_validator(step)
+
+    def _val(txt: str) -> str | None:
+        raw = str(txt or "").strip()
+        try:
+            obj = json.loads(raw)
+        except Exception:  # noqa: BLE001
+            try:
+                obj = UC.parse_json_loose(raw)
+            except Exception as exc:  # noqa: BLE001
+                return f"bad_json:{exc}"[:80]
+            if isinstance(obj, dict) and obj.get("action") == "final":
+                return "unclosed_final_json"
+        if not isinstance(obj, dict):
+            return "not_dict"
+        if obj.get("action") == "query_hypergraph_sql":
+            err = validate_readonly_closure_sql(str(obj.get("sql") or ""))
+            return f"invalid_closure_sql:{err}"[:120] if err else None
+        if obj.get("action") == "final" and step > 0:
+            resp = str(obj.get("response") or "").rstrip()
+            if resp.endswith(("(", ",", ":", "—", "-")):
+                return "truncated_final_response_mid_clause"
+        return base_val(txt)
+
+    return _val
+
+
+class ClosureSQLDiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
+    """P0+P1 Runtime: pure #43 <=16 KiB Step-0 + EpistemicCoverageReceipt + closure-filtered read-only SQL views."""
+
+    def __init__(self, conv: dict, comp_llm_diary: dict):
+        super().__init__(conv, comp_llm_diary, include_pins=True, l1_inline_budget=0)
+        self._last_spine_nids: list[str] = []
+        self._init_closure_sql_views()
+
+    def _init_closure_sql_views(self) -> None:
+        superseded_nids: set[str] = set()
+        by_nid = {str(n["nid"]): n for n in self.nodes}
+        for e in self.edges:
+            if str(e.get("kind")) == "corrects":
+                src, dst = _edge_endpoints(e)
+                if src in by_nid and dst in by_nid and src != dst:
+                    if "contradiction_claim" not in UP._tags(by_nid[src]):
+                        superseded_nids.add(dst)
+        self._active_d_count = sum(1 for n in self.nodes if str(n["nid"]) not in superseded_nids)
+
+        with self.lock:
+            self.db.execute(
+                "CREATE TABLE v_visible_m0 ("
+                "turn_idx INTEGER PRIMARY KEY, batch_num INTEGER, event_date TEXT, user_text TEXT, asst_text TEXT)"
+            )
+            m0_rows: list[tuple[int, int, str, str, str]] = []
+            obs_rows: list[tuple[int, int, str, str, str, float, str]] = []
+            for t in self.turns:
+                ti = int(t["turn_idx"])
+                bn = int(t.get("batch_num") or t.get("batch") or 0)
+                ev_dates = t.get("event_dates") or []
+                edate = str(ev_dates[0] if ev_dates else (t.get("session_date") or t.get("time_anchor") or ""))
+                u_clean = " ".join(UC.SYNTH_MARKER_RE.sub("", str(t.get("user_text") or "")).split())
+                a_clean = " ".join(str(t.get("asst_text") or "").split())
+                m0_rows.append((ti, bn, edate, u_clean, a_clean))
+                for m in _OBS_QTY_RE.finditer(u_clean):
+                    raw_m = m.group(0).strip()
+                    num_m = _NUM_PARSE_RE.search(raw_m)
+                    if not num_m:
+                        continue
+                    try:
+                        val = float(num_m.group(0).replace(",", ""))
+                    except ValueError:
+                        continue
+                    lo = max(0, m.start() - 50)
+                    hi = min(len(u_clean), m.end() + 70)
+                    obs_rows.append((ti, bn, edate, "user", raw_m[:64], val, u_clean[lo:hi]))
+
+            self.db.executemany(
+                "INSERT INTO v_visible_m0(turn_idx, batch_num, event_date, user_text, asst_text) VALUES (?, ?, ?, ?, ?)",
+                m0_rows,
+            )
+
+            self.db.execute(
+                "CREATE TABLE v_active_d ("
+                "nid TEXT PRIMARY KEY, batch_num INTEGER, event_date TEXT, turn_span TEXT, "
+                "tags TEXT, is_pref INTEGER, title TEXT, text TEXT)"
+            )
+            d_rows: list[tuple[str, int, str, str, str, int, str, str]] = []
+            for n in self.nodes:
+                nid = str(n["nid"])
+                if nid in superseded_nids:
+                    continue
+                bn = int(n.get("batch_num") or 0)
+                nday = UP.node_day(n)
+                tspan = UP._span(n)
+                tgs = ",".join(UP._tags(n))
+                is_pref = 1 if "preference" in UP._tags(n) else 0
+                d_rows.append((nid, bn, nday, tspan, tgs, is_pref, str(n.get("title") or ""), str(n.get("text") or "")))
+            self.db.executemany(
+                "INSERT INTO v_active_d(nid, batch_num, event_date, turn_span, tags, is_pref, title, text) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                d_rows,
+            )
+
+            self.db.execute(
+                "CREATE TABLE v_d_observations ("
+                "obs_id INTEGER PRIMARY KEY AUTOINCREMENT, turn_idx INTEGER, batch_num INTEGER, "
+                "event_date TEXT, role TEXT, metric_raw TEXT, metric_val REAL, snippet TEXT)"
+            )
+            if obs_rows:
+                self.db.executemany(
+                    "INSERT INTO v_d_observations(turn_idx, batch_num, event_date, role, metric_raw, metric_val, snippet) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    obs_rows,
+                )
+
+    def spine_frame(self, question: str) -> tuple[str, list[str]]:
+        txt, nids = super().spine_frame(question)
+        self._last_spine_nids = list(nids)
+        return txt, nids
+
+    def question_frame(self, question: str) -> tuple[str, list[int]]:
+        base_txt, hits = super().question_frame(question)
+        asst_q = bool(UP.YOU_ASST_RE.search(str(question)))
+        scope = "all" if asst_q else "user"
+        all_hit_turns = self.rank_m0(str(question), scope=scope, limit=max(200, len(self.turns)))
+        hit_sessions = {int(self.turns[ti].get("batch_num") or 0) for ti in all_hit_turns if 0 <= ti < len(self.turns)}
+        step0_sessions = {int(self.turns[ti].get("batch_num") or 0) for ti in hits if 0 <= ti < len(self.turns)}
+        delivered_d = len(set(self._last_spine_nids) | set(self.pin_meta.get("delivered_nids") or ()))
+        receipt = build_coverage_receipt_line(
+            total_sessions=len(self.batch_nums),
+            lexical_hit_sessions=len(hit_sessions),
+            step0_sessions=len(hit_sessions & step0_sessions),
+            total_active_slots=self._active_d_count,
+            step0_delivered_slots=min(self._active_d_count, delivered_d),
+        )
+        return f"{base_txt}\n{receipt}", hits
+
+    def query_hypergraph_sql(self, sql_query: str, max_rows: int = 45, max_bytes: int = 24_000) -> str:
+        err = validate_readonly_closure_sql(sql_query)
+        if err:
+            return f"query_hypergraph_sql rejected (fail-closed): {err}"
+
+        def _authorizer(action: int, arg1: str | None, arg2: str | None, dbname: str | None, source: str | None) -> int:
+            if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION):
+                return sqlite3.SQLITE_OK
+            if action == sqlite3.SQLITE_READ:
+                tbl = (arg1 or "").lower()
+                if tbl in _DEFAULT_ALLOWED_CLOSURE_VIEWS or tbl.startswith("sqlite_temp"):
+                    return sqlite3.SQLITE_OK
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_DENY
+
+        t_start = time.monotonic()
+
+        def _progress() -> int:
+            return 1 if (time.monotonic() - t_start) > 1.5 else 0
+
+        with self.lock:
+            self.db.set_authorizer(_authorizer)
+            self.db.set_progress_handler(_progress, 20_000)
+            try:
+                cur = self.db.execute(sql_query)
+                cols = [d[0] for d in (cur.description or [])]
+                rows = cur.fetchmany(max_rows + 1)
+            except Exception as exc:  # noqa: BLE001
+                return f"query_hypergraph_sql error: {str(exc)[:220]}"
+            finally:
+                self.db.set_authorizer(None)
+                self.db.set_progress_handler(None, 0)
+
+        truncated_rows = len(rows) > max_rows
+        shown_rows = rows[:max_rows]
+        lines = [f"query_hypergraph_sql ({len(shown_rows)} rows; columns={cols}):"]
+        used = UC.nb(lines[0]) + 1
+        delivered = 0
+        for r in shown_rows:
+            obj = {}
+            for c, val in zip(cols, r):
+                sval = str(val) if isinstance(val, str) else val
+                if isinstance(sval, str) and len(sval) > 360:
+                    sval = sval[:357] + "..."
+                obj[c] = sval
+            ln = json.dumps(obj, ensure_ascii=False)
+            if used + UC.nb(ln) + 1 > max_bytes - 220:
+                truncated_rows = True
+                break
+            lines.append(ln)
+            used += UC.nb(ln) + 1
+            delivered += 1
+
+        receipt = (
+            f"[SQLQueryReceipt rows_returned={delivered} truncated={'true' if truncated_rows else 'false'} "
+            f"closure_filtered=true]"
+        )
+        lines.append(receipt)
+        return "\n".join(lines)
+
+    def tool(self, obj: dict, st: dict) -> tuple[str, list[int]]:
+        if obj.get("action") == "query_hypergraph_sql":
+            return self.query_hypergraph_sql(str(obj.get("sql") or "")), []
+        return super().tool(obj, st)
+
+
+def answer_closure_sql_dgraph(
+    rt: ClosureSQLDiscriminativeRuntime,
+    probe: dict,
+    model_call: Callable[[int, list[dict], Callable[[str], str | None]], dict],
+) -> tuple[str, dict]:
+    """Run P0+P1 ClosureSQLDiscriminativeRuntime with log-scaled tool rounds and closure-safe SQL."""
+    st = {
+        "default_scope": "all" if UP.YOU_ASST_RE.search(probe["question"]) else "user",
+        "question": probe["question"],
+    }
+    spine_txt = rt.spine_frame(probe["question"])[0] if not rt.l1_inline else ""
+    qframe, frame_turns = rt.question_frame(probe["question"])
+    parts: list[str] = []
+    if rt.include_pins and rt.conv_block:
+        parts.append(rt.conv_block)
+    parts.append(rt.spine)
+    if not rt.l1_inline:
+        parts.append(spine_txt)
+    parts.append(qframe)
+    parts.append(f"=== USER QUESTION ===\n{probe['question']}")
+    user_content = "\n\n".join(parts)
+
+    prefix_parts = ([rt.conv_block] if (rt.include_pins and rt.conv_block) else []) + [rt.spine]
+    prefix_bytes = UC.nb(SYSTEM_CLOSURE_SQL) + UC.nb("\n\n".join(prefix_parts)) + 2
+    msgs = [
+        {"role": "system", "content": SYSTEM_CLOSURE_SQL},
+        {"role": "user", "content": user_content},
+    ]
+    step0_bytes = UC.nb(user_content)
+
+    # Adaptive log-scaled tool-round cap: 8 @ <=250 turns (100K), 10 @ <=800 turns (500K), 11 @ >800 turns (1M)
+    n_turns = len(rt.turns)
+    max_rounds = 8 if n_turns <= 250 else (10 if n_turns <= 800 else 11)
+
+    trace: list[dict] = []
+    delivered: list[int] = []
+    recs: list[dict] = []
+    final: dict | None = None
+    forced = False
+
+    for step in range(max_rounds + 1):
+        validator = make_closure_sql_validator(step)
+        rec = model_call(step, msgs, validator)
+        recs.append(rec)
+        try:
+            obj = UC.parse_json_loose(rec.get("content") or "")
+        except Exception:  # noqa: BLE001
+            obj = {}
+        obj = obj if isinstance(obj, dict) else {}
+
+        if step == 0 and obj.get("action") == "final":
+            msgs = msgs + [
+                {"role": "assistant", "content": rec.get("content") or ""},
+                {
+                    "role": "user",
+                    "content": (
+                        "Step-0 final is disallowed: verify evidence with at least one tool "
+                        "(query_hypergraph_sql, read_turns, search_m0, scan_d_all, scan_timeline, or inspect_d_closure)."
+                    ),
+                },
+            ]
+            trace.append({"step": step, "action": "rejected_step0_final", "args": {}, "obs_bytes": 0, "turns": []})
+            continue
+
+        if obj.get("action") == "final":
+            final = obj
+            break
+
+        msgs = msgs + [{"role": "assistant", "content": rec.get("content") or ""}]
+        if step == max_rounds:
+            rec_f = model_call(
+                step + 1,
+                msgs + [{"role": "user", "content": UP.FORCE_FINAL}],
+                make_closure_sql_validator(step + 1),
+            )
+            recs.append(rec_f)
+            forced = True
+            try:
+                final = UC.parse_json_loose(rec_f.get("content") or "")
+            except Exception:  # noqa: BLE001
+                final = {}
+            break
+
+        obs, shown = rt.tool(obj, st)
+        delivered += shown
+        trace.append(
+            {
+                "step": step,
+                "action": obj.get("action"),
+                "args": {k: v for k, v in obj.items() if k != "action"},
+                "obs_bytes": UC.nb(obs),
+                "turns": shown,
+            }
+        )
+        left = max_rounds - step - 1
+        msgs = msgs + [
+            {
+                "role": "user",
+                "content": (
+                    f"### Tool result ({step + 1}/{max_rounds} tool steps used)\n{obs}\n\n"
+                    + (
+                        'Continue: emit ONE JSON object (a tool call or "final").'
+                        if left
+                        else 'No tool steps left: emit the "final" JSON object now.'
+                    )
+                ),
+            }
+        ]
+
+    final = final if isinstance(final, dict) else {}
+    mode = str(final.get("mode") or "direct")
+    mode = mode if mode in UC.VALID_MODES else "direct"
+    resp = str(final.get("response") or "").strip()
+    ans = UC.format_final_response(resp, mode, probe["question"])
+    usage = [r.get("usage") or {} for r in recs]
+    tele = {
+        "steps": len(recs),
+        "tool_calls": len(trace),
+        "tools": [t["action"] for t in trace],
+        "trace": trace,
+        "delivered_turns": sorted(set(delivered)),
+        "forced_final": forced,
+        "mode": mode,
+        "has_checklist": isinstance(final.get("checklist"), list),
+        "asks": str(final.get("asks")) if final.get("asks") in ("past_user_fact", "other") else None,
+        "draft_response": resp,
+        "frame_turns": frame_turns,
+        "l1_inline": rt.l1_inline,
+        "l1_bytes": rt.l1_bytes,
+        "pin_bytes": rt.pin_meta["bytes"],
+        "step0_bytes": step0_bytes,
+        "prefix_bytes": prefix_bytes,
+        "prompt_tokens": sum(int(u.get("prompt_tokens", 0) or 0) for u in usage),
+        "cached_tokens": sum(int((u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0) for u in usage),
+        "completion_tokens": sum(int(u.get("completion_tokens", 0) or 0) for u in usage),
+        "usd": round(sum(float(r.get("usd") or 0.0) for r in recs), 6),
+    }
+    return ans, tele
+
+
 def answer_no_d_m0_fts5(
     m0_rt: WB.M0FTS5Runtime,
     probe: dict,
@@ -685,7 +1174,7 @@ def _run_arm_scale(
     convs_sub = [c for c in convs if str(c["conversation_id"]) in set(needed_cids)]
 
     agg_comp: dict | None = None
-    if mode in ("disc16k_llm", "disc16k_det", "harness16k_llm"):
+    if mode in ("disc16k_llm", "disc16k_det", "harness16k_llm", "p0_p1_sql16k_llm"):
         compaction_stats: list[dict] = []
         for c in convs_sub:
             cid = str(c["conversation_id"])
@@ -731,6 +1220,9 @@ def _run_arm_scale(
                 comp_llm, _ = compact_diary_supplements(BES.load_beam_diary(scale, cid), max_supplements=2)
                 comp_det, _ = compact_diary_supplements(RDV.build_deterministic_dgraph(c), max_supplements=2)
                 dg_rts[cid] = HarnessGuidedDiscriminativeRuntime(c, comp_llm, comp_det)
+            elif mode == "p0_p1_sql16k_llm":
+                comp_llm, _ = compact_diary_supplements(BES.load_beam_diary(scale, cid), max_supplements=2)
+                dg_rts[cid] = ClosureSQLDiscriminativeRuntime(c, comp_llm)
             else:
                 raise ValueError(f"unknown mode {mode}")
 
@@ -752,7 +1244,8 @@ def _run_arm_scale(
             cid = p["conv_id"]
 
             def _mc(step: int, msgs: list[dict], validator: Callable[[str], str | None]) -> dict:
-                body = make_ds_reader_body(msgs, max_tokens=4096)
+                mtoks = 12288 if mode == "p0_p1_sql16k_llm" else 4096
+                body = make_ds_reader_body(msgs, max_tokens=mtoks)
                 fname = f"{pid}_s{step}_{UC.sha256_hex(json.dumps(body))[:12]}.json"
                 return BES.call_cached_llm_impl(
                     call_dir / fname,
@@ -767,6 +1260,8 @@ def _run_arm_scale(
             try:
                 if mode == "no_d":
                     ans, tele = answer_no_d_m0_fts5(m0_rts[cid], p, _mc)
+                elif mode == "p0_p1_sql16k_llm":
+                    ans, tele = answer_closure_sql_dgraph(dg_rts[cid], p, _mc)  # type: ignore[arg-type]
                 else:
                     ans, tele = RDA.answer_configurable_dgraph(dg_rts[cid], p, _mc)
                 tele["is_warmup_probe"] = pid in warm_pids
@@ -873,6 +1368,7 @@ def run_benchmark(*, live: bool = False) -> dict:
         ("3_discriminative_16k_inline_llm_d_search", "disc16k_llm"),
         ("4_discriminative_16k_inline_det_d_search", "disc16k_det"),
         ("5_harness_guided_dual_seed_even_hop_16k", "harness16k_llm"),
+        ("6_p0_p1_coverage_receipt_closure_sql_16k", "p0_p1_sql16k_llm"),
     )
 
     by_arm_scale: dict[str, dict[str, dict[str, dict]]] = {k: {} for k, _ in arm_specs}
@@ -902,6 +1398,7 @@ def run_benchmark(*, live: bool = False) -> dict:
     p_disc_llm = pooled_rows["3_discriminative_16k_inline_llm_d_search"]
     p_disc_det = pooled_rows["4_discriminative_16k_inline_det_d_search"]
     p_harness = pooled_rows["5_harness_guided_dual_seed_even_hop_16k"]
+    p_p0_p1_sql = pooled_rows["6_p0_p1_coverage_receipt_closure_sql_16k"]
 
     report = {
         "schema_version": "smash.discriminative_inline_benchmark.v1",
@@ -910,11 +1407,13 @@ def run_benchmark(*, live: bool = False) -> dict:
         "issue_ref": "buildsense-ai/SMASH#43",
         "recommended_production_arm": OPTIMAL_PRODUCTION_ARM,
         "step0_ablation_diagnosis": (
-            "Arm 3 (pure <=16 KiB discriminative Step-0 without $0 DET_CUE mixing or <16 KiB M0 backfill) is the "
-            "optimal production policy (#1 pooled official 80.77%, #1 1M 90.96%/84.56%, 100% ABS). Arm 5 confirms "
-            "that even-split 2-hop expansion lifts 500K (84.54%/82.59%) and MSR/TR, but padding Step-0 in an active "
-            "tool agent triggers premature stopping (-1 to -3 tool steps on CR/SUM/1M-MSR) and abstention "
-            "likelihood-ratio dilution (1M ABS 100% -> 75%); multi-hop expansion therefore belongs in active search tools."
+            "Arm 3 (pure <=16 KiB discriminative Step-0 without $0 DET_CUE mixing, <16 KiB M0 backfill, or unconditional "
+            "free-form SQL exposure on Flash models) remains the optimal overall BEAM production policy (#1 pooled official "
+            "80.77%, #1 1M 90.96%/84.56%, 100% ABS). Arm 5 lifts 500K (84.54%/82.59%) and TR (94.44%), while Arm 6 "
+            "(EpistemicCoverageReceipt + closure-safe read-only SQL) lifts 1M MSR from 75.00% to 87.50% (+12.50 pp) and "
+            "pooled EO to 74.38% (#1 across all 6 arms), but exposing raw SQL + session-hit counts on lightweight "
+            "DeepSeek-Flash dilutes abstention priors (ABS 100% -> 75%); closure SQL should therefore be invoked selectively "
+            "for multi-session aggregation/counting or paired with frontier reasoning models."
         ),
         "sampling_protocol": {
             "seed": SEED,
@@ -946,6 +1445,12 @@ def run_benchmark(*, live: bool = False) -> dict:
                 "harness_guided_vs_full_96k_official": BES.paired_beam_bootstrap(p_harness, p_full_96k, "off", seed=SEED),
                 "harness_guided_vs_disc_llm_per_item": BES.paired_beam_bootstrap(p_harness, p_disc_llm, "item", seed=SEED),
                 "harness_guided_vs_no_d_per_item": BES.paired_beam_bootstrap(p_harness, p_no_d, "item", seed=SEED),
+                "p0_p1_sql_vs_full_96k_per_item": BES.paired_beam_bootstrap(p_p0_p1_sql, p_full_96k, "item", seed=SEED),
+                "p0_p1_sql_vs_full_96k_official": BES.paired_beam_bootstrap(p_p0_p1_sql, p_full_96k, "off", seed=SEED),
+                "p0_p1_sql_vs_disc_llm_per_item": BES.paired_beam_bootstrap(p_p0_p1_sql, p_disc_llm, "item", seed=SEED),
+                "p0_p1_sql_vs_disc_llm_official": BES.paired_beam_bootstrap(p_p0_p1_sql, p_disc_llm, "off", seed=SEED),
+                "p0_p1_sql_vs_no_d_per_item": BES.paired_beam_bootstrap(p_p0_p1_sql, p_no_d, "item", seed=SEED),
+                "p0_p1_sql_vs_no_d_official": BES.paired_beam_bootstrap(p_p0_p1_sql, p_no_d, "off", seed=SEED),
             },
         },
         "by_scale": {

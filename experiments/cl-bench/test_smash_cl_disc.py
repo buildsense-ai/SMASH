@@ -395,6 +395,102 @@ class TestSmashCLDisc(unittest.TestCase):
         self.assertFalse(hasattr(disc, "word_trigram_idf_similarity"))
         self.assertFalse(hasattr(disc.EpisodeStoreDisc, "render_episode_evidence_whole_tabular"))
 
+    def test_p0_context_router_changepoint_epoch_and_closure_sql_observations(self):
+        # 1. Section 6 context router: unsupervised within window -> raw_m0_passthrough;
+        # evaluative supervision or token overflow -> bounded_discriminative.
+        r_pass = disc.select_context_route(
+            cumulative_tokens=64000,
+            window_token_limit=128000,
+            reserve_tokens=2000,
+            supervised_episodes=0,
+            has_changepoint=False,
+        )
+        self.assertEqual(r_pass["route"], "raw_m0_passthrough")
+
+        r_sup = disc.select_context_route(
+            cumulative_tokens=18000,
+            window_token_limit=128000,
+            reserve_tokens=2000,
+            supervised_episodes=1,
+            has_changepoint=False,
+        )
+        self.assertEqual(r_sup["route"], "bounded_discriminative")
+
+        # 2. Changepoint notice advances epoch and strips stale CORROBORATED priority from pre-drift rules.
+        self.assertTrue(
+            disc.detect_changepoint_notice(
+                "NOTICE: The live database schema or contents may have changed since your earlier exploration."
+            )
+        )
+        g = disc.DiscriminativeHypergraph()
+        old_corrob = g.add_node(
+            slot_key="legacy_table_map",
+            kind="invariant",
+            status="DRAFT",
+            proposition="items_g2 stores price in integer cents",
+            regime="global",
+            conditions=["old schema"],
+            omissions=["none"],
+            source_ep=2,
+            extra_anchors=[3, 4, 5],
+        )
+        g.note_changepoint(at_episode=21, reason="schema_drift_notice")
+        fresh_draft = g.add_node(
+            slot_key="fresh_table_map",
+            kind="invariant",
+            status="DRAFT",
+            proposition="items_g2 stores price in decimal dollars after migration",
+            regime="global",
+            conditions=["post-notice"],
+            omissions=["none"],
+            source_ep=21,
+        )
+        closure = g.compute_closure()
+        block, delivered = disc.render_discriminative_hypergraph_block(
+            g, closure, query_prompt="price in items_g2", now_episode=22, max_chars=4000
+        )
+        # Fresh post-changepoint rule must rank ahead of pre-changepoint rule, which must be marked PRE_CHANGEPOINT!
+        self.assertEqual(delivered[0], fresh_draft)
+        self.assertIn("PRE_CHANGEPOINT", block)
+        self.assertNotIn(f"{old_corrob} DRAFT+CORROBORATED", block)
+
+        # 3. Closure-safe read-only SQL over anchored observations & episodes.
+        with tempfile.TemporaryDirectory() as td:
+            store = disc.EpisodeStoreDisc(Path(td) / "obs.db")
+            try:
+                ep1 = store.open_episode("study:1", 0)
+                store.append_turn(ep1, 0, "query", "Study 1 brief")
+                store.append_turn(ep1, 0, "feedback", "Report submitted for HERALD.\nMoving to study 2/20...", {"instance_complete": True})
+                store.record_exec_edge(ep1, 0, "Report submitted for HERALD.", True)
+                store.close_episode(ep1, {"summary": "Report submitted"})
+                self.assertFalse(store.has_evaluative_outcome(ep1))
+
+                ep2 = store.open_episode("year:2027", 1)
+                store.append_turn(ep2, 0, "query", "Forecast 2027")
+                store.append_turn(ep2, 0, "feedback", "Predictions recorded. Composite score: 0.846.", {"instance_complete": True})
+                store.record_exec_edge(ep2, 0, "Composite score: 0.846", True)
+                store.close_episode(ep2, {"summary": "Composite score: 0.846"})
+                self.assertTrue(store.has_evaluative_outcome(ep2))
+                self.assertEqual(store.classify_episode_outcome(ep2), "succeeded")
+
+                store.record_anchored_observation(
+                    episode_id=ep1,
+                    turn_index=0,
+                    slot_key="survival_curve",
+                    regime="herald",
+                    dims={"cohort": "voc_3_6"},
+                    metrics={"s12": 0.743, "s24": 0.361},
+                )
+                sql_res = store.query_hypergraph_sql(
+                    "SELECT slot_key, regime, metric_key, AVG(metric_val) AS avg_v FROM v_d_observations GROUP BY slot_key, regime, metric_key"
+                )
+                self.assertIn("0.743", sql_res)
+                self.assertIn("[SQLQueryReceipt ", sql_res)
+                with self.assertRaises(ValueError):
+                    store.query_hypergraph_sql("DROP TABLE episodes")
+            finally:
+                store.close()
+
 
 if __name__ == "__main__":
     unittest.main()

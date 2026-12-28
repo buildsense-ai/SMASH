@@ -32,7 +32,7 @@ echo '{"kind":"task","tools":{"restore_snapshot":"write"},"ident_args":["cluster
 | `read_receipt.go` | `PageTurns`、`RenderReadPage`、`VerifyReadReceipt`：$`\mathcal{M}_0`$ 轮次原子化分页（§3.2），无静默截断，恢复游标绑定请求 SHA-256 哈希。 |
 | `closure_receipt.go` | `ClosureReceipt`：多种子闭包组装分类收据（`admitted`、`dropped_budget`、`withheld`、`top5_dropped`；§3.3）。 |
 | `corrects_gate.go` | `EvaluateCorrectsGate`：对自动抽取 `corrects` 边执行确定性声明式取代核验（§4.1 脚注）。 |
-| `discriminative.go` | `DiffCallVisibility`、`BuildContrastiveLearningDraft`、`CompactSupplementCluster`、`SelectInlineEntries`、`ClassifyFeedbackAttribution`、`EvenSplitHopCaps`：并行兄弟隔离可见集对称差分、`Offered` 闭合 `draft` 对比规则构建、保持锚点并集的 `Superseded + MergedInto` 补充链定容折叠、`FeedbackEvent` 执行器干扰与漏召回二分归因、主动图检索逐跳均分超边配额及 16 KiB 首轮内联装箱。 |
+| `discriminative.go` | `DiffCallVisibility`、`BuildContrastiveLearningDraft`、`CompactSupplementCluster`、`SelectInlineEntries`、`ClassifyFeedbackAttribution`、`EvenSplitHopCaps`、`BuildCoverageReceipt`、`SelectContextRoute`、`ValidateReadOnlyClosureSQL`、`FilterVisibleObservations`：并行兄弟隔离可见集对称差分、`Offered` 闭合 `draft` 对比规则构建、保持锚点并集的 `Superseded + MergedInto` 补充链定容折叠、`FeedbackEvent` 执行器干扰与漏召回二分归因、首轮盲区覆盖收据、§6 双态上下文直通路由、闭包安全只读 SQL 视图守卫、字节锚定结构化数值观测及 16 KiB 首轮内联装箱。 |
 | `validate.go`, `types.go`, `ids.go`, `daykey.go`, `okf*.go`, `vocab/` | 文档、边与字节区间锚点校验；类型化边词表（`requires`、`corrects`、`supplements`、`continues`、`related`）。 |
 
 ### 2. `guard/` 与 `cmd/pledge-guard/` —— 工具边界写守卫与提示围栏

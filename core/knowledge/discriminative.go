@@ -1,6 +1,8 @@
 package knowledge
 
 import (
+	"math"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -875,4 +877,388 @@ func PassesStructureDensityGate(edgeCount, groupCount int, minEdgesPerGroup floa
 		return edgeCount > 0
 	}
 	return float64(edgeCount)/float64(groupCount) >= minEdgesPerGroup
+}
+
+// EpistemicCoverageReceipt quantifies Step-0 blind spots ($0 LLM) so an active
+// tool-calling agent does not suffer premature stopping without padding Step-0
+// with low-likelihood-ratio snippets.
+type EpistemicCoverageReceipt struct {
+	TotalSessions                 int  `json:"total_sessions"`
+	LexicalHitSessions            int  `json:"lexical_hit_sessions"`
+	Step0InspectedSessions        int  `json:"step0_inspected_sessions"`
+	UninspectedHitSessions        int  `json:"uninspected_hit_sessions"`
+	TotalActiveSlots              int  `json:"total_active_slots"`
+	Step0DeliveredSlots           int  `json:"step0_delivered_slots"`
+	DeferredActiveSlots           int  `json:"deferred_active_slots"`
+	UnverifiedPreChangepointSlots int  `json:"unverified_pre_changepoint_slots"`
+	RequiresActiveSearch          bool `json:"requires_active_search"`
+}
+
+// BuildCoverageReceipt computes deterministic Step-0 coverage blind spots.
+func BuildCoverageReceipt(totalSessions, lexicalHitSessions, step0HitSessions, totalActiveSlots, step0DeliveredSlots, unverifiedPreChangepoint int) EpistemicCoverageReceipt {
+	if totalSessions < 0 {
+		totalSessions = 0
+	}
+	if lexicalHitSessions < 0 {
+		lexicalHitSessions = 0
+	}
+	if step0HitSessions < 0 {
+		step0HitSessions = 0
+	}
+	uninspected := lexicalHitSessions - step0HitSessions
+	if uninspected < 0 {
+		uninspected = 0
+	}
+	if totalActiveSlots < 0 {
+		totalActiveSlots = 0
+	}
+	if step0DeliveredSlots < 0 {
+		step0DeliveredSlots = 0
+	}
+	deferred := totalActiveSlots - step0DeliveredSlots
+	if deferred < 0 {
+		deferred = 0
+	}
+	if unverifiedPreChangepoint < 0 {
+		unverifiedPreChangepoint = 0
+	}
+	return EpistemicCoverageReceipt{
+		TotalSessions:                 totalSessions,
+		LexicalHitSessions:            lexicalHitSessions,
+		Step0InspectedSessions:        step0HitSessions,
+		UninspectedHitSessions:        uninspected,
+		TotalActiveSlots:              totalActiveSlots,
+		Step0DeliveredSlots:           step0DeliveredSlots,
+		DeferredActiveSlots:           deferred,
+		UnverifiedPreChangepointSlots: unverifiedPreChangepoint,
+		RequiresActiveSearch:          uninspected > 0 || deferred > 0 || unverifiedPreChangepoint > 0,
+	}
+}
+
+// FormatLine renders a canonical < 200 B Step-0 coverage receipt line.
+func (r EpistemicCoverageReceipt) FormatLine() string {
+	req := "false"
+	if r.RequiresActiveSearch {
+		req = "true"
+	}
+	var b strings.Builder
+	b.Grow(180)
+	b.WriteString("[CoverageReceipt matched_sessions=")
+	b.WriteString(strconv.Itoa(r.LexicalHitSessions))
+	b.WriteByte('/')
+	b.WriteString(strconv.Itoa(r.TotalSessions))
+	b.WriteString(" step0_sessions=")
+	b.WriteString(strconv.Itoa(r.Step0InspectedSessions))
+	b.WriteString(" uninspected_hit_sessions=")
+	b.WriteString(strconv.Itoa(r.UninspectedHitSessions))
+	b.WriteString(" active_d_slots=")
+	b.WriteString(strconv.Itoa(r.Step0DeliveredSlots))
+	b.WriteByte('/')
+	b.WriteString(strconv.Itoa(r.TotalActiveSlots))
+	b.WriteString(" deferred_d_slots=")
+	b.WriteString(strconv.Itoa(r.DeferredActiveSlots))
+	if r.UnverifiedPreChangepointSlots > 0 {
+		b.WriteString(" pre_changepoint_slots=")
+		b.WriteString(strconv.Itoa(r.UnverifiedPreChangepointSlots))
+	}
+	b.WriteString(" requires_active_search=")
+	b.WriteString(req)
+	b.WriteByte(']')
+	return b.String()
+}
+
+// ContextRouteKind selects between Section 6 lossless raw-history passthrough
+// and bounded discriminative hypergraph pull.
+type ContextRouteKind string
+
+const (
+	RouteRawPassthrough        ContextRouteKind = "raw_m0_passthrough"
+	RouteBoundedDiscriminative ContextRouteKind = "bounded_discriminative"
+)
+
+// ContextRouteInput captures observable runtime state for Section 6 routing.
+type ContextRouteInput struct {
+	CumulativeTokens         int     `json:"cumulative_tokens"`
+	WindowTokenLimit         int     `json:"window_token_limit"`
+	ReserveRatio             float64 `json:"reserve_ratio"`
+	HasEvaluativeSupervision bool    `json:"has_evaluative_supervision"`
+	HasCrossRegimeConflict   bool    `json:"has_cross_regime_conflict"`
+	HasCompactionCheckpoint  bool    `json:"has_compaction_checkpoint"`
+}
+
+// ContextRouteDecision reports the chosen context strategy and trigger reason.
+type ContextRouteDecision struct {
+	Route                  ContextRouteKind `json:"route"`
+	EffectiveTokenLimit    int              `json:"effective_token_limit"`
+	Reason                 string           `json:"reason"`
+}
+
+// SelectContextRoute implements SMASH Section 6 dual-regime context routing:
+// unsupervised observational streams within the model's safe token window pass
+// raw M0 through losslessly, whereas evaluative outcome supervision, regime
+// changepoints/conflicts, compaction checkpoints, or token overflow switch to
+// the bounded discriminative frontier.
+func SelectContextRoute(in ContextRouteInput) ContextRouteDecision {
+	reserve := in.ReserveRatio
+	if reserve <= 0 || reserve >= 0.9 {
+		reserve = 0.10
+	}
+	effLimit := int(float64(in.WindowTokenLimit) * (1.0 - reserve))
+	if effLimit <= 0 {
+		effLimit = 0
+	}
+	switch {
+	case in.HasCompactionCheckpoint:
+		return ContextRouteDecision{Route: RouteBoundedDiscriminative, EffectiveTokenLimit: effLimit, Reason: "compaction_checkpoint"}
+	case in.HasCrossRegimeConflict:
+		return ContextRouteDecision{Route: RouteBoundedDiscriminative, EffectiveTokenLimit: effLimit, Reason: "cross_regime_conflict"}
+	case in.HasEvaluativeSupervision:
+		return ContextRouteDecision{Route: RouteBoundedDiscriminative, EffectiveTokenLimit: effLimit, Reason: "evaluative_supervision_active"}
+	case effLimit == 0 || in.CumulativeTokens > effLimit:
+		return ContextRouteDecision{Route: RouteBoundedDiscriminative, EffectiveTokenLimit: effLimit, Reason: "token_window_exceeded"}
+	default:
+		return ContextRouteDecision{Route: RouteRawPassthrough, EffectiveTokenLimit: effLimit, Reason: "unsupervised_within_window"}
+	}
+}
+
+var defaultAllowedClosureViews = []string{
+	"v_visible_m0",
+	"v_visible_e",
+	"v_active_d",
+	"v_d_observations",
+}
+
+var forbiddenSQLKeywords = map[string]bool{
+	"insert":      true,
+	"update":      true,
+	"delete":      true,
+	"drop":        true,
+	"alter":       true,
+	"create":      true,
+	"replace":     true,
+	"attach":      true,
+	"detach":      true,
+	"pragma":      true,
+	"vacuum":      true,
+	"reindex":     true,
+	"begin":       true,
+	"commit":      true,
+	"rollback":    true,
+	"savepoint":   true,
+	"release":     true,
+	"transaction": true,
+	"load_extension": true,
+}
+
+// ValidateReadOnlyClosureSQL enforces that an agent-authored SQL query is a
+// single comment-free read-only SELECT / WITH query referencing strictly
+// closure-filtered views (Visible_T \ W^up_T), failing closed on mutations,
+// PRAGMAs, system catalogs, or raw unfiltered base tables.
+func ValidateReadOnlyClosureSQL(sqlQuery string, allowedViews []string) error {
+	trimmed := strings.TrimSpace(sqlQuery)
+	if trimmed == "" {
+		return Invalidf("closure SQL query must not be empty")
+	}
+	if len(allowedViews) == 0 {
+		allowedViews = defaultAllowedClosureViews
+	}
+	allowedSet := make(map[string]bool, len(allowedViews))
+	for _, v := range allowedViews {
+		name := strings.ToLower(strings.TrimSpace(v))
+		if name != "" {
+			allowedSet[name] = true
+		}
+	}
+
+	// Strip string literals while rejecting comments and mid-query semicolons.
+	var scrubbed strings.Builder
+	scrubbed.Grow(len(trimmed))
+	inSingle := false
+	inDouble := false
+	for i := 0; i < len(trimmed); i++ {
+		ch := trimmed[i]
+		if inSingle {
+			if ch == '\'' {
+				if i+1 < len(trimmed) && trimmed[i+1] == '\'' {
+					i++
+					continue
+				}
+				inSingle = false
+			}
+			continue
+		}
+		if inDouble {
+			if ch == '"' {
+				inDouble = false
+				scrubbed.WriteByte(' ')
+				continue
+			}
+			scrubbed.WriteByte(ch)
+			continue
+		}
+		if ch == '\'' {
+			inSingle = true
+			scrubbed.WriteString(" '' ")
+			continue
+		}
+		if ch == '"' {
+			inDouble = true
+			scrubbed.WriteByte(' ')
+			continue
+		}
+		if ch == '-' && i+1 < len(trimmed) && trimmed[i+1] == '-' {
+			return Invalidf("SQL comments (--) are disallowed in closure SQL")
+		}
+		if ch == '/' && i+1 < len(trimmed) && trimmed[i+1] == '*' {
+			return Invalidf("SQL block comments (/*) are disallowed in closure SQL")
+		}
+		if ch == ';' {
+			if strings.TrimSpace(trimmed[i+1:]) != "" {
+				return Invalidf("multiple SQL statements are disallowed in closure SQL")
+			}
+			continue
+		}
+		scrubbed.WriteByte(ch)
+	}
+	if inSingle || inDouble {
+		return Invalidf("unterminated quote in closure SQL")
+	}
+
+	tokens := tokenizeSQLIdentifiers(scrubbed.String())
+	if len(tokens) == 0 {
+		return Invalidf("closure SQL contains no tokens")
+	}
+	first := tokens[0]
+	if first != "select" && first != "with" {
+		return Invalidf("closure SQL must start with SELECT or WITH, got %q", first)
+	}
+	for _, tok := range tokens {
+		if forbiddenSQLKeywords[tok] {
+			return Invalidf("forbidden keyword %q in read-only closure SQL", tok)
+		}
+	}
+
+	// Collect CTE aliases declared in WITH <cte> AS (...) so FROM/JOIN recognizes them.
+	cteNames := make(map[string]bool)
+	if first == "with" {
+		for i := 1; i+1 < len(tokens); i++ {
+			if tokens[i+1] == "as" && isSQLIdent(tokens[i]) && tokens[i] != "recursive" {
+				cteNames[tokens[i]] = true
+			}
+		}
+	}
+
+	referencedView := false
+	for i := 0; i+1 < len(tokens); i++ {
+		if tokens[i] == "from" || tokens[i] == "join" {
+			nxt := tokens[i+1]
+			if nxt == "(" {
+				continue
+			}
+			if !isSQLIdent(nxt) {
+				return Invalidf("unexpected token %q after %s", nxt, strings.ToUpper(tokens[i]))
+			}
+			if cteNames[nxt] {
+				continue
+			}
+			if !allowedSet[nxt] {
+				return Invalidf("table %q is not an authorized closure-filtered view", nxt)
+			}
+			referencedView = true
+		}
+	}
+	if !referencedView {
+		return Invalidf("closure SQL must query at least one authorized closure-filtered view")
+	}
+	return nil
+}
+
+func isSQLIdent(tok string) bool {
+	if tok == "" {
+		return false
+	}
+	for i := 0; i < len(tok); i++ {
+		c := tok[i]
+		isAlpha := (c >= 'a' && c <= 'z') || c == '_'
+		isDigit := c >= '0' && c <= '9'
+		if i == 0 && !isAlpha {
+			return false
+		}
+		if !isAlpha && !isDigit {
+			return false
+		}
+	}
+	return true
+}
+
+func tokenizeSQLIdentifiers(s string) []string {
+	var out []string
+	var cur strings.Builder
+	flush := func() {
+		if cur.Len() > 0 {
+			out = append(out, strings.ToLower(cur.String()))
+			cur.Reset()
+		}
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' {
+			cur.WriteByte(c)
+			continue
+		}
+		flush()
+		if c == '(' || c == ')' || c == ',' {
+			out = append(out, string(c))
+		}
+	}
+	flush()
+	return out
+}
+
+// AnchoredObservation stores one structured key-value / numerical observation
+// byte-anchored to M0 so continuous statistics remain lossless and subject to
+// Visible_T \ W^up_T fail-closed revocation.
+type AnchoredObservation struct {
+	ID           string             `json:"id"`
+	SlotKey      string             `json:"slot_key"`
+	Regime       string             `json:"regime,omitempty"`
+	Dimensions   map[string]string  `json:"dimensions,omitempty"`
+	Metrics      map[string]float64 `json:"metrics"`
+	SourceAnchor Anchor             `json:"source_anchor"`
+}
+
+// ValidateAnchoredObservation verifies non-empty SlotKey, valid SourceAnchor,
+// and finite float64 metrics.
+func ValidateAnchoredObservation(obs AnchoredObservation) error {
+	if strings.TrimSpace(obs.SlotKey) == "" {
+		return Invalidf("anchored observation requires non-empty slot_key")
+	}
+	if err := ValidateAnchor(obs.SourceAnchor); err != nil {
+		return err
+	}
+	if len(obs.Metrics) == 0 {
+		return Invalidf("anchored observation %q requires at least one numeric metric", obs.SlotKey)
+	}
+	for k, v := range obs.Metrics {
+		if strings.TrimSpace(k) == "" {
+			return Invalidf("anchored observation %q has empty metric key", obs.SlotKey)
+		}
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return Invalidf("anchored observation %q metric %q must be finite", obs.SlotKey, k)
+		}
+	}
+	return nil
+}
+
+// FilterVisibleObservations returns only observations whose SourceAnchor passes
+// Visible_T and is not excluded by W^up_T (withheld).
+func FilterVisibleObservations(obs []AnchoredObservation, visible, withheld map[Anchor]bool) []AnchoredObservation {
+	out := make([]AnchoredObservation, 0, len(obs))
+	for _, o := range obs {
+		if !visible[o.SourceAnchor] || withheld[o.SourceAnchor] {
+			continue
+		}
+		out = append(out, o)
+	}
+	return out
 }
