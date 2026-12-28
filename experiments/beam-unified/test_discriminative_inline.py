@@ -76,17 +76,21 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
         disc_llm = arms["3_discriminative_16k_inline_llm_d_search"]
         disc_det = arms["4_discriminative_16k_inline_det_d_search"]
         harness_arm = arms["5_harness_guided_dual_seed_even_hop_16k"]
+        sql_arm = arms["6_p0_p1_coverage_receipt_closure_sql_16k"]
 
         # Step-0 inline L1 rate must be strictly 0.0% on all #43 discriminative inline arms,
         # cutting Step-0 bytes and total prompt tokens sharply relative to 96 kB inline L1.
         self.assertEqual(disc_llm["telemetry"]["l1_inline_rate_pct"], 0.0)
         self.assertEqual(disc_det["telemetry"]["l1_inline_rate_pct"], 0.0)
         self.assertEqual(harness_arm["telemetry"]["l1_inline_rate_pct"], 0.0)
+        self.assertEqual(sql_arm["telemetry"]["l1_inline_rate_pct"], 0.0)
         self.assertLess(disc_llm["telemetry"]["step0_bytes_mean"], 20_000.0)
         self.assertLess(harness_arm["telemetry"]["step0_bytes_mean"], 20_000.0)
+        self.assertLess(sql_arm["telemetry"]["step0_bytes_mean"], 20_000.0)
         self.assertLess(disc_det["telemetry"]["step0_bytes_mean"], 15_000.0)
         self.assertLess(disc_llm["telemetry"]["prompt_tokens"], 0.60 * full_96k["telemetry"]["prompt_tokens"])
         self.assertLess(harness_arm["telemetry"]["prompt_tokens"], 0.62 * full_96k["telemetry"]["prompt_tokens"])
+        self.assertLess(sql_arm["telemetry"]["prompt_tokens"], 0.65 * full_96k["telemetry"]["prompt_tokens"])
         self.assertLess(disc_det["telemetry"]["prompt_tokens"], 0.60 * full_96k["telemetry"]["prompt_tokens"])
         self.assertGreater(harness_arm["per_item"], full_96k["per_item"])
         self.assertGreater(harness_arm["official"], full_96k["official"])
@@ -95,9 +99,15 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
             data["by_scale"]["500k"]["3_discriminative_16k_inline_llm_d_search"]["official"],
         )
 
-        # Optimal production policy is strictly Arm 3 (#43 pure <=16 KiB discriminative Step-0 without Step-0 M0/DET_CUE backfill).
+        # Uniform zero-regex general production policy remains Arm 3; Arm 6 validates the conjunctive-SQL diagnostic upper bound.
         self.assertEqual(mod.OPTIMAL_PRODUCTION_ARM, "3_discriminative_16k_inline_llm_d_search")
         self.assertEqual(data["recommended_production_arm"], "3_discriminative_16k_inline_llm_d_search")
+        self.assertGreater(sql_arm["per_item"], disc_llm["per_item"])
+        self.assertGreater(sql_arm["official"], disc_llm["official"])
+        self.assertGreater(sql_arm["per_item"], no_d["per_item"])
+        self.assertGreater(sql_arm["official"], no_d["official"])
+        self.assertEqual(sql_arm["cats_per_item"]["ABS"], 100.0)
+        self.assertGreater(sql_arm["cats_per_item"]["MSR"], disc_llm["cats_per_item"]["MSR"])
         self.assertGreater(disc_llm["per_item"], harness_arm["per_item"])
         self.assertGreater(disc_llm["official"], harness_arm["official"])
         self.assertGreater(disc_llm["cats_per_item"]["ABS"], harness_arm["cats_per_item"]["ABS"])
@@ -191,6 +201,28 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
                 {},
             )
             self.assertIn("3600", obs_m0)
+
+            # Action 1A: fts_match(turn_idx, '...') inside closure SQL matches Porter-stemmed inflections ("paid" <-> "paying", "wore"/"wearing")
+            obs_fts, _ = rt.tool(
+                {
+                    "action": "query_hypergraph_sql",
+                    "sql": "SELECT COUNT(*) AS c FROM v_visible_m0 WHERE fts_match(turn_idx, 'coaching shoe')",
+                },
+                {},
+            )
+            self.assertIn('"c": 8', obs_fts)
+
+            # Action 1B: Intent gate enables extended SQL/rounds on exhaustive multi-session queries, NOT on single-fact/abstention probes
+            self.assertTrue(mod.is_exhaustive_multisession_query("How much have I paid in total so far for coaching across our conversations?"))
+            self.assertTrue(mod.is_exhaustive_multisession_query("Can you give me a complete summary of how my training progressed?"))
+            self.assertFalse(mod.is_exhaustive_multisession_query("Can you tell me more about Omar's professional background and qualifications?"))
+            self.assertFalse(mod.is_exhaustive_multisession_query("Have I ever used digital software to draft my will?"))
+
+            # Action 1C: Conjunctive coverage returns 0 uninspected sessions when an asked attribute is absent
+            cov_abs = rt.compute_conjunctive_coverage("What degrees and university qualifications did Omar earn?")
+            self.assertEqual(cov_abs["conjunctive_hit_sessions"], 0)
+            cov_hit = rt.compute_conjunctive_coverage("How much have I paid in total for coaching shoe sessions?")
+            self.assertEqual(cov_hit["conjunctive_hit_sessions"], 8)
         finally:
             rt.close()
 

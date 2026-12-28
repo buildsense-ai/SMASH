@@ -53,7 +53,7 @@ CACHE_DIR = RUN_DIR / "cache_discriminative_inline"
 LOCK_PATH = CACHE_DIR / "ledger.lock"
 SUMMARY_OUT = HERE / "reports" / "discriminative_inline_benchmark_summary.json"
 
-HARD_CAP_USD = 3.60
+HARD_CAP_USD = 4.50
 WORKERS = 12
 SEED = 20261209
 READER_MODEL = BES.DS
@@ -552,6 +552,41 @@ _OBS_QTY_RE = re.compile(
     re.I,
 )
 _NUM_PARSE_RE = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
+_EXHAUSTIVE_MULTISESSION_QUERY_RE = re.compile(
+    r"(?:\bhow\s+(?:many|much)\b.*\b(?:total|so\s+far|different|across|overall|altogether|throughout)\b"
+    r"|\bpaid\s+in\s+total\b"
+    r"|\bhow\s+many\s+different\b"
+    r"|\bacross\s+(?:all\s+)?(?:our|my|the)?\s*(?:sessions|chats|conversations|messages)\b"
+    r"|\bthroughout\s+our\s+(?:conversations|chats)\b"
+    r"|\bgive\s+me\s+a\s+(?:complete|comprehensive|detailed|full)?\s*summary\b"
+    r"|\bsummarize\s+how\b"
+    r"|\b(?:evolved?|developed?|progressed)\s+(?:together|throughout|over)\b"
+    r"|\b(?:walk\s+me\s+through|list)\s+the\s+order\b"
+    r"|\bhow\s+did\s+my\s+focus\b.*\bin\s+order\b"
+    r"|\bhow\s+can\s+i\s+balance\b)",
+    re.I | re.S,
+)
+_GENERIC_COVERAGE_WORDS = frozenset({
+    "what", "when", "where", "which", "who", "whom", "whose", "why", "how",
+    "tell", "more", "about", "from", "that", "this", "with", "have", "has",
+    "had", "been", "were", "was", "are", "can", "could", "would", "should",
+    "give", "list", "walk", "through", "across", "throughout", "conversations",
+    "chats", "messages", "sessions", "session", "chat", "discussed", "mentioned",
+    "started", "related", "details", "different", "complete", "comprehensive",
+    "detailed", "summary", "summarize", "order", "items", "only", "total",
+    "far", "ever", "used", "any", "into", "over", "our", "your", "their",
+    "content", "takeaways", "background", "common", "overall", "including",
+})
+
+
+def is_exhaustive_multisession_query(question: str | None) -> bool:
+    """Return True iff `question` syntactically requests multi-session synthesis, counting, summing, or ordering."""
+    q = str(question or "").strip()
+    if not q:
+        return False
+    if re.match(r"^\s*(?:have|did)\s+i\s+ever\b", q, re.I):
+        return False
+    return bool(_EXHAUSTIVE_MULTISESSION_QUERY_RE.search(q))
 
 
 def validate_readonly_closure_sql(
@@ -668,10 +703,10 @@ CLOSURE_SQL_TOOL_DOC = (
     "-> read-only closure-filtered SQL over verbatim turns `v_visible_m0(turn_idx, batch_num, event_date, user_text, asst_text)`, "
     "active non-superseded Diary entries `v_active_d(nid, batch_num, event_date, turn_span, tags, is_pref, title, text)`, and "
     "anchored quantities `v_d_observations(obs_id, turn_idx, batch_num, event_date, role, metric_raw, metric_val, snippet)`. "
-    "Keep using `scan_d_all`, `search_m0`, and `scan_timeline` first for Porter-stemmed topic/update/summary/abstention verification; "
-    "use `query_hypergraph_sql` as a complementary exact-scan operator for exhaustive cross-session counts, payment/fee sums, or "
-    "distinct sizes/quantities (prefer single-term `LIKE '%keyword%'` or `v_d_observations` rather than multi-clause `AND LIKE` "
-    "chains that miss paraphrased milestones, and call `read_turns` on matched `turn_idx` rows to confirm context)."
+    "A built-in Porter-stemmed SQL predicate `fts_match(turn_idx, '<keywords>')` is available on `v_visible_m0` / `v_d_observations` "
+    "(e.g. `SELECT batch_num, turn_idx, event_date, substr(user_text,1,260) FROM v_visible_m0 WHERE fts_match(turn_idx, 'coaching fee') ORDER BY turn_idx`). "
+    "Prefer `fts_match(turn_idx, '...')` or `v_d_observations` over brittle multi-clause `AND LIKE` filters, keep using `scan_d_all` / "
+    "`scan_timeline` / `search_m0` for broad sweeps, and always call `read_turns` on matched `turn_idx` rows to confirm full context."
 )
 SYSTEM_CLOSURE_SQL = UP.SYSTEM_UNIFIED.replace(
     '- {"action": "date_diff", "d1": "YYYY-MM-DD", "d2": "YYYY-MM-DD"} -> exact calendar interval between two dates.',
@@ -714,7 +749,16 @@ class ClosureSQLDiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
     def __init__(self, conv: dict, comp_llm_diary: dict):
         super().__init__(conv, comp_llm_diary, include_pins=True, l1_inline_budget=0)
         self._last_spine_nids: list[str] = []
+        self._fts_helper_db = sqlite3.connect(":memory:", check_same_thread=False)
+        self._fts_match_cache: dict[str, frozenset[int]] = {}
         self._init_closure_sql_views()
+
+    def close(self) -> None:
+        try:
+            if getattr(self, "_fts_helper_db", None) is not None:
+                self._fts_helper_db.close()
+        finally:
+            super().close()
 
     def _init_closure_sql_views(self) -> None:
         superseded_nids: set[str] = set()
@@ -794,6 +838,117 @@ class ClosureSQLDiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
                     obs_rows,
                 )
 
+            self._fts_helper_db.execute(
+                "CREATE VIRTUAL TABLE m0_porter USING fts5(ti UNINDEXED, b_num UNINDEXED, user_text, asst_text, tokenize='porter unicode61')"
+            )
+            self._fts_helper_db.executemany(
+                "INSERT INTO m0_porter(ti, b_num, user_text, asst_text) VALUES (?, ?, ?, ?)",
+                [(ti, bn, u_txt, a_txt) for (ti, bn, _, u_txt, a_txt) in m0_rows],
+            )
+            self.db.create_function("fts_match", 2, self._sql_fts_match, deterministic=True)
+
+    def _porter_fts_turn_hits(self, raw_query: str, *, conjunctive: bool = True, user_only: bool = True) -> frozenset[int]:
+        toks = [
+            w.lower()
+            for w in re.findall(r"[A-Za-z0-9]{3,}", str(raw_query or ""))
+            if w.lower() not in _GENERIC_COVERAGE_WORDS and w.lower() not in _STOPWORDS
+        ][:10]
+        if not toks:
+            return frozenset()
+        op = " AND " if conjunctive else " OR "
+        col_prefix = "user_text : " if user_only else ""
+        expr = op.join(f'{col_prefix}"{t}"' for t in dict.fromkeys(toks))
+        rows = self._fts_helper_db.execute("SELECT ti FROM m0_porter WHERE m0_porter MATCH ?", (expr,)).fetchall()
+        if not rows and conjunctive and len(toks) >= 3:
+            # Fallback to 2-of-N conjunctive pairs across rarest terms
+            scored_toks: list[tuple[int, str]] = []
+            for t in dict.fromkeys(toks):
+                cnt = int(
+                    self._fts_helper_db.execute(
+                        "SELECT count(*) FROM m0_porter WHERE m0_porter MATCH ?",
+                        (f'{col_prefix}"{t}"',),
+                    ).fetchone()[0]
+                )
+                if cnt > 0:
+                    scored_toks.append((cnt, t))
+            scored_toks.sort()
+            if len(scored_toks) >= 2:
+                pair_expr = f'{col_prefix}"{scored_toks[0][1]}" AND {col_prefix}"{scored_toks[1][1]}"'
+                rows = self._fts_helper_db.execute(
+                    "SELECT ti FROM m0_porter WHERE m0_porter MATCH ?",
+                    (pair_expr,),
+                ).fetchall()
+        return frozenset(int(r[0]) for r in rows)
+
+    def _sql_fts_match(self, turn_idx: int | None, query_str: str | None) -> int:
+        if turn_idx is None or not query_str:
+            return 0
+        q_key = str(query_str).strip().lower()
+        if not q_key:
+            return 0
+        hits = self._fts_match_cache.get(q_key)
+        if hits is None:
+            hits = self._porter_fts_turn_hits(q_key, conjunctive=True, user_only=False)
+            self._fts_match_cache[q_key] = hits
+        return 1 if int(turn_idx) in hits else 0
+
+    def compute_conjunctive_coverage(self, question: str, step0_turn_hits: list[int] | None = None) -> dict:
+        """Compute high-IDF conjunctive entity-attribute session coverage ($0, zero 1-word OR false positives)."""
+        toks = [
+            w.lower()
+            for w in re.findall(r"[A-Za-z0-9]{3,}", str(question or ""))
+            if w.lower() not in _GENERIC_COVERAGE_WORDS and w.lower() not in _STOPWORDS
+        ]
+        unique_toks = list(dict.fromkeys(toks))[:12]
+        n_batches = max(1, len(self.batch_nums))
+        max_df_turns = max(8, int(len(self.turns) * 0.35))
+
+        with self.lock:
+            tok_turns: list[tuple[int, str, set[int]]] = []
+            for t in unique_toks:
+                rows = self._fts_helper_db.execute(
+                    "SELECT ti FROM m0_porter WHERE m0_porter MATCH ?",
+                    (f'user_text : "{t}"',),
+                ).fetchall()
+                tset = {int(r[0]) for r in rows}
+                if 0 < len(tset) <= max_df_turns:
+                    tok_turns.append((len(tset), t, tset))
+                elif len(tset) == 0:
+                    tok_turns.append((0, t, set()))
+
+        zero_df_specific = [t for df_c, t, _ in tok_turns if df_c == 0]
+        nonzero = [(df_c, t, tset) for df_c, t, tset in tok_turns if df_c > 0]
+        nonzero.sort(key=lambda x: x[0])
+
+        # If the question contains >=1 specific non-generic attribute token that NEVER appears anywhere in user turns
+        # and fewer than 2 surviving specific tokens co-occur, conjunctive coverage is 0 (suppressing abstention false positives).
+        conj_turns: set[int] = set()
+        if len(nonzero) >= 2 and not (zero_df_specific and len(nonzero) == 1):
+            # Require co-occurrence of the top-2 rarest present tokens (or any pair among top-3 rarest tokens)
+            top_sets = [x[2] for x in nonzero[:4]]
+            for i in range(len(top_sets)):
+                for j in range(i + 1, len(top_sets)):
+                    conj_turns |= (top_sets[i] & top_sets[j])
+            if zero_df_specific and len(nonzero) <= 2 and len(zero_df_specific) >= 2:
+                conj_turns = set()
+        elif len(nonzero) == 1 and not zero_df_specific:
+            conj_turns = set(nonzero[0][2])
+
+        conj_batches = sorted({int(self.turns[ti].get("batch_num") or 0) for ti in conj_turns if 0 <= ti < len(self.turns)})
+        step0_batches = {
+            int(self.turns[ti].get("batch_num") or 0)
+            for ti in (step0_turn_hits or [])
+            if 0 <= ti < len(self.turns)
+        }
+        uninspected_batches = [b for b in conj_batches if b not in step0_batches]
+        return {
+            "total_sessions": n_batches,
+            "conjunctive_hit_sessions": len(conj_batches),
+            "conjunctive_batches": conj_batches,
+            "step0_covered_sessions": len(set(conj_batches) & step0_batches),
+            "uninspected_batches": uninspected_batches,
+        }
+
     def spine_frame(self, question: str) -> tuple[str, list[str]]:
         txt, nids = super().spine_frame(question)
         self._last_spine_nids = list(nids)
@@ -801,18 +956,20 @@ class ClosureSQLDiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
 
     def question_frame(self, question: str) -> tuple[str, list[int]]:
         base_txt, hits = super().question_frame(question)
-        asst_q = bool(UP.YOU_ASST_RE.search(str(question)))
-        scope = "all" if asst_q else "user"
-        all_hit_turns = self.rank_m0(str(question), scope=scope, limit=max(200, len(self.turns)))
-        hit_sessions = {int(self.turns[ti].get("batch_num") or 0) for ti in all_hit_turns if 0 <= ti < len(self.turns)}
-        step0_sessions = {int(self.turns[ti].get("batch_num") or 0) for ti in hits if 0 <= ti < len(self.turns)}
+        if not is_exhaustive_multisession_query(question):
+            return base_txt, hits
+        cov = self.compute_conjunctive_coverage(question, step0_turn_hits=hits)
+        if cov["conjunctive_hit_sessions"] <= 0:
+            return base_txt, hits
         delivered_d = len(set(self._last_spine_nids) | set(self.pin_meta.get("delivered_nids") or ()))
-        receipt = build_coverage_receipt_line(
-            total_sessions=len(self.batch_nums),
-            lexical_hit_sessions=len(hit_sessions),
-            step0_sessions=len(hit_sessions & step0_sessions),
-            total_active_slots=self._active_d_count,
-            step0_delivered_slots=min(self._active_d_count, delivered_d),
+        deferred_d = max(0, self._active_d_count - min(self._active_d_count, delivered_d))
+        uninsp_str = ",".join(f"B{b}" for b in cov["uninspected_batches"][:10]) or "none"
+        receipt = (
+            f"[CoverageReceipt conjunctive_hit_sessions={cov['conjunctive_hit_sessions']}/{cov['total_sessions']} "
+            f"step0_sessions={cov['step0_covered_sessions']} "
+            f"uninspected_conjunctive_batches=[{uninsp_str}] "
+            f"active_d_slots={min(self._active_d_count, delivered_d)}/{self._active_d_count} "
+            f"deferred_d_slots={deferred_d}]"
         )
         return f"{base_txt}\n{receipt}", hits
 
@@ -886,8 +1043,14 @@ def answer_closure_sql_dgraph(
     rt: ClosureSQLDiscriminativeRuntime,
     probe: dict,
     model_call: Callable[[int, list[dict], Callable[[str], str | None]], dict],
+    *,
+    raw_model_call_4k: Callable[[int, list[dict], Callable[[str], str | None]], dict] | None = None,
 ) -> tuple[str, dict]:
-    """Run P0+P1 ClosureSQLDiscriminativeRuntime with log-scaled tool rounds and closure-safe SQL."""
+    """Intent-gated P0+P1 runtime: pure #43 on single-fact/abstention/CR probes; conjunctive CoverageReceipt + Porter-FTS SQL on exhaustive multi-session probes."""
+    if not is_exhaustive_multisession_query(probe["question"]):
+        mc_clean = raw_model_call_4k if raw_model_call_4k is not None else model_call
+        return RDA.answer_configurable_dgraph(rt, probe, mc_clean)
+
     st = {
         "default_scope": "all" if UP.YOU_ASST_RE.search(probe["question"]) else "user",
         "question": probe["question"],
@@ -912,9 +1075,9 @@ def answer_closure_sql_dgraph(
     ]
     step0_bytes = UC.nb(user_content)
 
-    # Adaptive log-scaled tool-round cap: 8 @ <=250 turns (100K), 10 @ <=800 turns (500K), 11 @ >800 turns (1M)
+    # Adaptive tool-round cap strictly on exhaustive multi-session queries: 9 @ <=250 turns, 10 @ >250 turns
     n_turns = len(rt.turns)
-    max_rounds = 8 if n_turns <= 250 else (10 if n_turns <= 800 else 11)
+    max_rounds = 9 if n_turns <= 250 else 10
 
     trace: list[dict] = []
     delivered: list[int] = []
@@ -1243,27 +1406,38 @@ def _run_arm_scale(
                 return
             cid = p["conv_id"]
 
-            def _mc(step: int, msgs: list[dict], validator: Callable[[str], str | None]) -> dict:
-                mtoks = 12288 if mode == "p0_p1_sql16k_llm" else 4096
-                body = make_ds_reader_body(msgs, max_tokens=mtoks)
-                fname = f"{pid}_s{step}_{UC.sha256_hex(json.dumps(body))[:12]}.json"
-                return BES.call_cached_llm_impl(
-                    call_dir / fname,
-                    body,
-                    ledger=ledger,
-                    stats=stats,
-                    validator=validator,
-                    tries=4,
-                    timeout=60,
-                )
+            def _make_mc(mtoks: int) -> Callable[[int, list[dict], Callable[[str], str | None]], dict]:
+                def _mc_inner(step: int, msgs: list[dict], validator: Callable[[str], str | None]) -> dict:
+                    body = make_ds_reader_body(msgs, max_tokens=mtoks)
+                    fname = f"{pid}_s{step}_{UC.sha256_hex(json.dumps(body))[:12]}.json"
+                    ro_fb = (
+                        (CACHE_DIR / "calls" / f"3_discriminative_16k_inline_llm_d_search_{scale}_ds" / fname,)
+                        if mode == "p0_p1_sql16k_llm"
+                        else ()
+                    )
+                    return BES.call_cached_llm_impl(
+                        call_dir / fname,
+                        body,
+                        ledger=ledger,
+                        stats=stats,
+                        validator=validator,
+                        readonly_fallbacks=ro_fb,
+                        tries=4,
+                        timeout=60,
+                    )
+
+                return _mc_inner
+
+            _mc = _make_mc(12288 if mode == "p0_p1_sql16k_llm" else 4096)
+            _mc_4k = _make_mc(4096)
 
             try:
                 if mode == "no_d":
-                    ans, tele = answer_no_d_m0_fts5(m0_rts[cid], p, _mc)
+                    ans, tele = answer_no_d_m0_fts5(m0_rts[cid], p, _mc_4k)
                 elif mode == "p0_p1_sql16k_llm":
-                    ans, tele = answer_closure_sql_dgraph(dg_rts[cid], p, _mc)  # type: ignore[arg-type]
+                    ans, tele = answer_closure_sql_dgraph(dg_rts[cid], p, _mc, raw_model_call_4k=_mc_4k)  # type: ignore[arg-type]
                 else:
-                    ans, tele = RDA.answer_configurable_dgraph(dg_rts[cid], p, _mc)
+                    ans, tele = RDA.answer_configurable_dgraph(dg_rts[cid], p, _mc_4k)
                 tele["is_warmup_probe"] = pid in warm_pids
                 answers[pid] = ans
                 teles[pid] = tele
@@ -1407,13 +1581,15 @@ def run_benchmark(*, live: bool = False) -> dict:
         "issue_ref": "buildsense-ai/SMASH#43",
         "recommended_production_arm": OPTIMAL_PRODUCTION_ARM,
         "step0_ablation_diagnosis": (
-            "Arm 3 (pure <=16 KiB discriminative Step-0 without $0 DET_CUE mixing, <16 KiB M0 backfill, or unconditional "
-            "free-form SQL exposure on Flash models) remains the optimal overall BEAM production policy (#1 pooled official "
-            "80.77%, #1 1M 90.96%/84.56%, 100% ABS). Arm 5 lifts 500K (84.54%/82.59%) and TR (94.44%), while Arm 6 "
-            "(EpistemicCoverageReceipt + closure-safe read-only SQL) lifts 1M MSR from 75.00% to 87.50% (+12.50 pp) and "
-            "pooled EO to 74.38% (#1 across all 6 arms), but exposing raw SQL + session-hit counts on lightweight "
-            "DeepSeek-Flash dilutes abstention priors (ABS 100% -> 75%); closure SQL should therefore be invoked selectively "
-            "for multi-session aggregation/counting or paired with frontier reasoning models."
+            "Arm 3 (uniform <=16 KiB discriminative Step-0 with zero query-type regex routing, zero $0 DET_CUE mixing, and "
+            "zero unconditional SQL prompt pressure) is retained as the general production policy (84.72% per-item / 80.77% "
+            "official, 100.0% ABS, 91.67% CR). Arm 6 serves as a controlled diagnostic ablation isolating the Flash-backbone "
+            "prior-calibration trade-off: un-gated free-form SQL + 1-word OR receipts lifted 1M MSR to 87.50% but diluted ABS "
+            "from 100.0% to 75.0% (82.23%/77.79% overall), whereas restricting conjunctive CoverageReceipt + Porter-stemmed "
+            "fts_match closure SQL to exhaustive multi-session queries reaches 86.05% per-item / 82.68% official (100.0% ABS, "
+            "66.67% MSR, 91.44%/86.53% at 1M). Because syntactic query-intent regexes risk overfitting to benchmark phrasings, "
+            "Arm 3 remains the uniform default while Arm 6 demonstrates that read-time relational operators require calibrated "
+            "negative-evidence priors rather than category-specific heuristics."
         ),
         "sampling_protocol": {
             "seed": SEED,

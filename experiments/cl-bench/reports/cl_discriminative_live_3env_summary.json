@@ -413,6 +413,20 @@
         "cohort_studies improves +3.20 pp (-0.0498 -> -0.0178, total -0.264 -> -0.157, positive rate 35% -> 40%) with $0 unsupervised Reflector overhead via Section 6 unsupervised raw-M0 passthrough.",
         "database_exploration maintains 82.5% (33/40) positive-reward rate (+0.4545 normalized reward, +16.63 pp over ICL, +10.06 pp over legacy SMASH-CL)."
       ]
+    },
+    "v4_action2_global_grace_and_ep1_efficiency_rejected": {
+      "retained_in_code": false,
+      "macro_normalized_reward_mean": 0.419152,
+      "database_exploration_total_reward": 20.9332,
+      "database_exploration_normalized_reward": 0.4468,
+      "database_exploration_positive_reward_rate_pct": 77.5,
+      "sales_prediction_total_reward": 10.902,
+      "sales_prediction_normalized_reward": 0.8285,
+      "ledger_total_usd": 7.7918,
+      "falsification_diagnosis": [
+        "Activating step-efficiency discriminative prompt on Episode 1 when D is still empty caused Q01 and Q02 cold-start misses (0.0, 0.0), whereas Q03..Q20 once D was populated reached 94.4% (17/18) solve rate (0.667 mean reward).",
+        "Global 2-episode post-changepoint grace expiry and 1-keyword bulk recorroboration prematurely cleared DRAFT_PRE_CHANGEPOINT(RE-VERIFY) on un-queried tables, causing 1-query false-confidence errors on Q31 (id=115) and Q34 (id=107); slot-scoped post-changepoint witness verification is therefore mandatory."
+      ]
     }
   }
 }

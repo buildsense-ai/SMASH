@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -1261,4 +1262,88 @@ func FilterVisibleObservations(obs []AnchoredObservation, visible, withheld map[
 		out = append(out, o)
 	}
 	return out
+}
+
+// ConjunctiveCoverageInput parameterizes high-IDF conjunctive Step-0 blind-spot
+// calculation and multi-session intent gating.
+type ConjunctiveCoverageInput struct {
+	TotalSessions                int   `json:"total_sessions"`
+	ConjunctiveHitSessions       []int `json:"conjunctive_hit_sessions"`
+	Step0Sessions                []int `json:"step0_sessions"`
+	TotalActiveSlots             int   `json:"total_active_slots"`
+	Step0DeliveredSlots          int   `json:"step0_delivered_slots"`
+	IsExhaustiveAggregationQuery bool  `json:"is_exhaustive_aggregation_query"`
+}
+
+// ConjunctiveCoverageReceipt reports conjunctive entity-attribute session hits
+// outside Step-0 while suppressing false-positive search pressure on single-fact
+// and missing-attribute abstention queries.
+type ConjunctiveCoverageReceipt struct {
+	TotalSessions                  int   `json:"total_sessions"`
+	ConjunctiveHitCount            int   `json:"conjunctive_hit_count"`
+	Step0CoveredHitCount           int   `json:"step0_covered_hit_count"`
+	UninspectedConjunctiveSessions []int `json:"uninspected_conjunctive_sessions"`
+	DeferredActiveSlots            int   `json:"deferred_active_slots"`
+	RequiresActiveSearch           bool  `json:"requires_active_search"`
+	AllowExtendedToolBudget        bool  `json:"allow_extended_tool_budget"`
+}
+
+// BuildConjunctiveCoverageReceipt computes exact uninspected conjunctive hit
+// sessions and gates extended tool rounds strictly to exhaustive aggregation
+// queries so abstention priors are never diluted by 1-word OR matches.
+func BuildConjunctiveCoverageReceipt(in ConjunctiveCoverageInput) ConjunctiveCoverageReceipt {
+	step0Set := make(map[int]bool, len(in.Step0Sessions))
+	for _, s := range in.Step0Sessions {
+		step0Set[s] = true
+	}
+	seenHit := make(map[int]bool, len(in.ConjunctiveHitSessions))
+	var uninspected []int
+	covered := 0
+	for _, s := range in.ConjunctiveHitSessions {
+		if seenHit[s] {
+			continue
+		}
+		seenHit[s] = true
+		if step0Set[s] {
+			covered++
+		} else {
+			uninspected = append(uninspected, s)
+		}
+	}
+	sort.Ints(uninspected)
+	deferred := in.TotalActiveSlots - in.Step0DeliveredSlots
+	if deferred < 0 {
+		deferred = 0
+	}
+	hasBlindSpot := len(uninspected) > 0 || (in.IsExhaustiveAggregationQuery && len(seenHit) > 0 && deferred > 0)
+	allowExt := in.IsExhaustiveAggregationQuery && hasBlindSpot
+	return ConjunctiveCoverageReceipt{
+		TotalSessions:                  max(0, in.TotalSessions),
+		ConjunctiveHitCount:            len(seenHit),
+		Step0CoveredHitCount:           covered,
+		UninspectedConjunctiveSessions: uninspected,
+		DeferredActiveSlots:            deferred,
+		RequiresActiveSearch:           allowExt,
+		AllowExtendedToolBudget:        allowExt,
+	}
+}
+
+// ShouldReverifyPreChangepoint returns true iff changepointEpisode > 0,
+// currentEpisode >= changepointEpisode, and no witness anchor of the rule
+// has been verified at or after changepointEpisode. Global episode timers
+// never blindly clear re-verification on un-tested slots.
+func ShouldReverifyPreChangepoint(anchorEpisodes []int, changepointEpisode, currentEpisode int) bool {
+	if changepointEpisode <= 0 || currentEpisode < changepointEpisode {
+		return false
+	}
+	maxAnchor := 0
+	for _, ep := range anchorEpisodes {
+		if ep >= changepointEpisode {
+			return false
+		}
+		if ep > maxAnchor {
+			maxAnchor = ep
+		}
+	}
+	return maxAnchor < changepointEpisode
 }

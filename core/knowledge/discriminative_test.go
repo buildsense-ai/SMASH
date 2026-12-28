@@ -757,3 +757,49 @@ func TestFilterVisibleObservationsFailsClosedOnWithheldAnchors(t *testing.T) {
 		t.Fatalf("FilterVisibleObservations kept = %+v, want only obs-1", kept)
 	}
 }
+
+func TestConjunctiveCoverageReceiptSuppressesAbstentionFalsePositives(t *testing.T) {
+	// Abstention / single-fact probe with 0 conjunctive entity+attribute hits -> no extended search pressure.
+	absRc := BuildConjunctiveCoverageReceipt(ConjunctiveCoverageInput{
+		TotalSessions:                10,
+		ConjunctiveHitSessions:       nil,
+		Step0Sessions:                []int{1, 3},
+		TotalActiveSlots:             12,
+		Step0DeliveredSlots:          5,
+		IsExhaustiveAggregationQuery: false,
+	})
+	if absRc.AllowExtendedToolBudget || absRc.RequiresActiveSearch {
+		t.Fatalf("expected abstention/single-fact probe to suppress extended tool budget: %+v", absRc)
+	}
+
+	// Genuine multi-session aggregation probe with uninspected conjunctive batches [4, 8] -> enables extended search & SQL.
+	msrRc := BuildConjunctiveCoverageReceipt(ConjunctiveCoverageInput{
+		TotalSessions:                10,
+		ConjunctiveHitSessions:       []int{2, 4, 8},
+		Step0Sessions:                []int{2},
+		TotalActiveSlots:             12,
+		Step0DeliveredSlots:          5,
+		IsExhaustiveAggregationQuery: true,
+	})
+	if !msrRc.AllowExtendedToolBudget || !msrRc.RequiresActiveSearch {
+		t.Fatalf("expected exhaustive multi-session probe with uninspected hits to enable extended search: %+v", msrRc)
+	}
+	if len(msrRc.UninspectedConjunctiveSessions) != 2 || msrRc.UninspectedConjunctiveSessions[0] != 4 || msrRc.UninspectedConjunctiveSessions[1] != 8 {
+		t.Fatalf("UninspectedConjunctiveSessions = %v, want [4 8]", msrRc.UninspectedConjunctiveSessions)
+	}
+}
+
+func TestShouldReverifyPreChangepointRequiresSlotScopedPostChangepointWitness(t *testing.T) {
+	// Immediately at changepoint ep=21, pre-changepoint rule [2, 5] requires verification.
+	if !ShouldReverifyPreChangepoint([]int{2, 5}, 21, 21) {
+		t.Fatalf("expected pre-changepoint rule to require verification on changepoint episode 21")
+	}
+	// Even many episodes later (ep=31), an un-tested pre-changepoint rule [2, 5] must still require verification.
+	if !ShouldReverifyPreChangepoint([]int{2, 5}, 21, 31) {
+		t.Fatalf("expected un-tested pre-changepoint rule to keep requiring verification at ep=31")
+	}
+	// Once witnessed at ep=21 ([2, 5, 21]), no longer requires reverification on ep=22+.
+	if ShouldReverifyPreChangepoint([]int{2, 5, 21}, 21, 22) {
+		t.Fatalf("expected witness-recorroborated rule to immediately clear PRE_CHANGEPOINT status")
+	}
+}
