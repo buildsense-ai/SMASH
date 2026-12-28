@@ -1,6 +1,7 @@
 {
   "schema_version": "smash.cl_discriminative_live_3env.v1",
   "backbone": "catsco/deepseek-flash",
+  "recommended_production_system": "smash_cl_disc",
   "tasks_evaluated": [
     "cohort_studies",
     "database_exploration",
@@ -377,6 +378,8 @@
     "errors": 0
   },
   "harness_exemplar_and_action_budget_ablation": {
+    "retained_in_code": false,
+    "optimal_branch_policy": "Pure #43 smash_cl_disc (chronological + FTS5/outcome-ranked M0, word-level lexical relevance, single-objective DRAFT+CORROBORATED direct reuse; zero Step-0 char-3gram or ascending-similarity exemplar reordering).",
     "description": "Live ablation adding per-group M0 diversity (max_per_group=2), whole-block 5.8 kB tabular turns, ascending-similarity M0 ordering, and dual-clause reward-adaptive step-budget instructions.",
     "database_exploration": {
       "n_instances": 40,

@@ -1,7 +1,6 @@
 package knowledge
 
 import (
-	"sort"
 	"strings"
 	"time"
 )
@@ -851,8 +850,10 @@ func ClassifyFeedbackAttribution(st FeedbackUtilityStats, minDeliveries, minFail
 }
 
 // EvenSplitHopCaps returns cumulative hyperedge caps ceil(totalEdges*(j+1)/hops)
-// across j = 0..hops-1 so early high-degree hubs cannot starve cross-session
-// multi-hop bridge edges.
+// across j = 0..hops-1 for active on-demand multi-hop graph search tools
+// (such as scan_d_all or inspect_d_closure) so early high-degree hubs cannot
+// starve cross-session multi-hop bridge edges. Do not use to pad Step-0 inline
+// prompts, which must remain high-SNR and sparse.
 func EvenSplitHopCaps(totalEdges, hops int) []int {
 	if totalEdges <= 0 || hops <= 0 {
 		return []int{}
@@ -874,114 +875,4 @@ func PassesStructureDensityGate(edgeCount, groupCount int, minEdgesPerGroup floa
 		return edgeCount > 0
 	}
 	return float64(edgeCount)/float64(groupCount) >= minEdgesPerGroup
-}
-
-// ExemplarCandidate represents one whole-block verbatim M0 exemplar candidate.
-type ExemplarCandidate struct {
-	ID       string  `json:"id"`
-	GroupKey string  `json:"group_key"`
-	Score    float64 `json:"score"`
-	Bytes    int     `json:"bytes"`
-}
-
-// DiverseExemplarPolicy configures per-group diversity caps, whole-block byte
-// packing, and ascending-similarity ordering (placing the closest exemplar last,
-// adjacent to the active query).
-type DiverseExemplarPolicy struct {
-	MaxPerGroup    int  `json:"max_per_group"`
-	MaxGroups      int  `json:"max_groups"`
-	MaxTotal       int  `json:"max_total"`
-	ByteBudget     int  `json:"byte_budget"`
-	AscendingOrder bool `json:"ascending_order"`
-}
-
-// DiverseExemplarSelection reports admitted whole-block exemplars and byte usage.
-type DiverseExemplarSelection struct {
-	UsedBytes       int                 `json:"used_bytes"`
-	Admitted        []ExemplarCandidate `json:"admitted"`
-	SkippedGroupCap []string            `json:"skipped_group_cap"`
-	SkippedBudget   []string            `json:"skipped_budget"`
-}
-
-// SelectDiverseExemplars enforces per-group caps across top-scoring groups,
-// admits whole blocks without mid-block truncation, and optionally orders
-// admitted exemplars by ascending score so the closest match sits adjacent to
-// the query.
-func SelectDiverseExemplars(items []ExemplarCandidate, policy DiverseExemplarPolicy) DiverseExemplarSelection {
-	maxPerGroup := policy.MaxPerGroup
-	if maxPerGroup <= 0 {
-		maxPerGroup = 2
-	}
-	maxGroups := policy.MaxGroups
-	if maxGroups <= 0 {
-		maxGroups = 14
-	}
-	maxTotal := policy.MaxTotal
-	if maxTotal <= 0 {
-		maxTotal = 22
-	}
-
-	sorted := make([]ExemplarCandidate, len(items))
-	copy(sorted, items)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		if sorted[i].Score != sorted[j].Score {
-			return sorted[i].Score > sorted[j].Score
-		}
-		return sorted[i].ID < sorted[j].ID
-	})
-
-	// Rank distinct groups by their highest-scoring exemplar.
-	allowedGroups := make(map[string]bool)
-	groupOrder := make([]string, 0, maxGroups)
-	for _, it := range sorted {
-		gk := it.GroupKey
-		if gk == "" {
-			gk = it.ID
-		}
-		if !allowedGroups[gk] {
-			if len(groupOrder) >= maxGroups {
-				continue
-			}
-			allowedGroups[gk] = true
-			groupOrder = append(groupOrder, gk)
-		}
-	}
-
-	out := DiverseExemplarSelection{
-		Admitted:        []ExemplarCandidate{},
-		SkippedGroupCap: []string{},
-		SkippedBudget:   []string{},
-	}
-	perGroup := make(map[string]int, len(groupOrder))
-
-	for _, it := range sorted {
-		if len(out.Admitted) >= maxTotal {
-			break
-		}
-		gk := it.GroupKey
-		if gk == "" {
-			gk = it.ID
-		}
-		if !allowedGroups[gk] || perGroup[gk] >= maxPerGroup {
-			out.SkippedGroupCap = append(out.SkippedGroupCap, it.ID)
-			continue
-		}
-		if policy.ByteBudget > 0 && out.UsedBytes+it.Bytes > policy.ByteBudget {
-			out.SkippedBudget = append(out.SkippedBudget, it.ID)
-			continue
-		}
-		perGroup[gk]++
-		out.Admitted = append(out.Admitted, it)
-		out.UsedBytes += it.Bytes
-	}
-
-	if policy.AscendingOrder && len(out.Admitted) > 1 {
-		sort.SliceStable(out.Admitted, func(i, j int) bool {
-			if out.Admitted[i].Score != out.Admitted[j].Score {
-				return out.Admitted[i].Score < out.Admitted[j].Score
-			}
-			return out.Admitted[i].ID < out.Admitted[j].ID
-		})
-	}
-	return out
 }

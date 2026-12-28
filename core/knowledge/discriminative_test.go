@@ -571,39 +571,6 @@ func TestEvenSplitHopCapsAndDensityGate(t *testing.T) {
 	}
 }
 
-func TestSelectDiverseExemplarsEnforcesPerGroupCapWholeBlockAndAscendingOrder(t *testing.T) {
-	items := []ExemplarCandidate{
-		{ID: "g1-a", GroupKey: "herald", Score: 0.95, Bytes: 40},
-		{ID: "g1-b", GroupKey: "herald", Score: 0.92, Bytes: 40},
-		{ID: "g1-c", GroupKey: "herald", Score: 0.90, Bytes: 40}, // capped by MaxPerGroup=2
-		{ID: "g2-a", GroupKey: "meridian", Score: 0.85, Bytes: 50},
-		{ID: "g3-big", GroupKey: "forge", Score: 0.80, Bytes: 500}, // skipped whole-block (budget=180)
-		{ID: "g4-a", GroupKey: "cadence", Score: 0.70, Bytes: 40},
-	}
-	sel := SelectDiverseExemplars(items, DiverseExemplarPolicy{
-		MaxPerGroup:    2,
-		MaxGroups:      3,
-		MaxTotal:       10,
-		ByteBudget:     180,
-		AscendingOrder: true,
-	})
-	// Top 3 groups by best exemplar: herald (0.95), meridian (0.85), forge (0.80); cadence excluded by MaxGroups=3.
-	// Admitted within 180B: g1-a (40B), g1-b (40B), g2-a (50B) = 130B; g3-big (500B) skipped whole-block.
-	// AscendingOrder puts g2-a (0.85), g1-b (0.92), g1-a (0.95) so 0.95 sits closest to the query.
-	if len(sel.Admitted) != 3 {
-		t.Fatalf("len(Admitted) = %d, want 3 (%+v)", len(sel.Admitted), sel.Admitted)
-	}
-	wantIDs := []string{"g2-a", "g1-b", "g1-a"}
-	for i, want := range wantIDs {
-		if sel.Admitted[i].ID != want {
-			t.Fatalf("Admitted[%d].ID = %s, want %s", i, sel.Admitted[i].ID, want)
-		}
-	}
-	if sel.UsedBytes != 130 {
-		t.Fatalf("UsedBytes = %d, want 130", sel.UsedBytes)
-	}
-}
-
 func TestClassifyFeedbackAttributionSeparatesInterferenceFromRecallCompensation(t *testing.T) {
 	dk := testDayKey()
 	docID, _ := DeriveDocumentID(dk)

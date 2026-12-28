@@ -64,6 +64,7 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
         self.assertIn("s8_bridge", chosen_nids)
 
     def test_committed_60probe_report_integrity_and_token_savings(self) -> None:
+        mod = importlib.import_module("experiments.beam-unified.run_discriminative_inline_benchmark")
         self.assertTrue(REPORT.is_file(), f"missing {REPORT}")
         data = json.loads(REPORT.read_text(encoding="utf-8"))
         self.assertEqual(data["schema_version"], "smash.discriminative_inline_benchmark.v1")
@@ -94,8 +95,15 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
             data["by_scale"]["500k"]["3_discriminative_16k_inline_llm_d_search"]["official"],
         )
 
+        # Optimal production policy is strictly Arm 3 (#43 pure <=16 KiB discriminative Step-0 without Step-0 M0/DET_CUE backfill).
+        self.assertEqual(mod.OPTIMAL_PRODUCTION_ARM, "3_discriminative_16k_inline_llm_d_search")
+        self.assertEqual(data["recommended_production_arm"], "3_discriminative_16k_inline_llm_d_search")
+        self.assertGreater(disc_llm["per_item"], harness_arm["per_item"])
+        self.assertGreater(disc_llm["official"], harness_arm["official"])
+        self.assertGreater(disc_llm["cats_per_item"]["ABS"], harness_arm["cats_per_item"]["ABS"])
+
         # Discriminative <=16 KiB inline D_llm cures the 96 kB inline L1 dilution (pooled, ABS, 500K, and 1M)
-        # and achieves the highest pooled official BEAM score across all 4 arms.
+        # and achieves the highest pooled official BEAM score across all 5 arms.
         self.assertGreater(disc_llm["per_item"], full_96k["per_item"])
         self.assertGreater(disc_llm["official"], full_96k["official"])
         self.assertGreater(disc_llm["official"], no_d["official"])

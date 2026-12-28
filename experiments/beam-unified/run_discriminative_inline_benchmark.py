@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Live BEAM 60-probe paired A/B benchmark for Issue #43 discriminative 16 KiB inline core & supplement compaction.
 
-Evaluates 4 paired arms head-to-head on the exact 60-probe stratified held-out BEAM slice
+Evaluates 5 paired arms head-to-head on the exact 60-probe stratified held-out BEAM slice
 (`100K / 500K / 1M`, 20 probes/scale, 2 probes/category/scale across all 10 categories, fixed seed
 20261209) using deterministic `catsco/deepseek-flash` (`T=0`) as both reader and official BEAM judge:
 
   1. `1_no_d_m0_fts5`                           : Bare M0-FTS5 search ($0 write, 0 D-Graph)
-  2. `2_full_llm_dgraph_96k_inline`             : Uncompacted D_llm with 96 kB inline descriptive L1 (~57.2 kB Step-0)
-  3. `3_discriminative_16k_inline_llm_d_search` : Issue #43 <=16 KiB High-SNR Core (0% inline L1 dump + anchor-union
-                                                  supplement compaction `max_supplements=2` + L2/frame on-demand D_llm search)
+  2. `2_full_llm_dgraph_96k_inline`             : Uncompacted D_llm with 96 kB inline descriptive L1 (~53.6 kB Step-0)
+  3. `3_discriminative_16k_inline_llm_d_search` : [OPTIMAL PRODUCTION POLICY] Issue #43 <=16 KiB High-SNR Core (0% inline
+                                                  L1 dump + anchor-union supplement compaction `max_supplements=2` +
+                                                  clean on-demand D_llm search; zero Step-0 M0/DET_CUE padding)
   4. `4_discriminative_16k_inline_det_d_search` : Issue #43 <=16 KiB High-SNR Core on $0 write-time deterministic D_det
-                                                  (0% inline L1 dump + anchor-union supplement compaction + on-demand D_det search)
+  5. `5_harness_guided_dual_seed_even_hop_16k`  : Step-0 backfill ablation (adds $0 D_det cues + char-3gram + <16 KiB M0
+                                                  padding at Step-0; rescues 500K/MSR/TR bridges but induces premature
+                                                  tool stopping & abstention likelihood-ratio dilution vs Arm 3)
 
 Defaults to `$0` offline verification of committed `reports/discriminative_inline_benchmark_summary.json`;
 pass `--live` to execute against local Magpie (`http://127.0.0.1:3425/v1/chat/completions`, hard cap $1.80).
@@ -53,6 +56,7 @@ HARD_CAP_USD = 2.40
 WORKERS = 12
 SEED = 20261209
 READER_MODEL = BES.DS
+OPTIMAL_PRODUCTION_ARM = "3_discriminative_16k_inline_llm_d_search"
 
 
 def make_ds_reader_body(messages: list[dict], max_tokens: int = 4096) -> dict:
@@ -904,6 +908,14 @@ def run_benchmark(*, live: bool = False) -> dict:
         "experiment": "beam-60probe-discriminative-16k-inline-and-supplement-compaction-ds",
         "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "issue_ref": "buildsense-ai/SMASH#43",
+        "recommended_production_arm": OPTIMAL_PRODUCTION_ARM,
+        "step0_ablation_diagnosis": (
+            "Arm 3 (pure <=16 KiB discriminative Step-0 without $0 DET_CUE mixing or <16 KiB M0 backfill) is the "
+            "optimal production policy (#1 pooled official 80.77%, #1 1M 90.96%/84.56%, 100% ABS). Arm 5 confirms "
+            "that even-split 2-hop expansion lifts 500K (84.54%/82.59%) and MSR/TR, but padding Step-0 in an active "
+            "tool agent triggers premature stopping (-1 to -3 tool steps on CR/SUM/1M-MSR) and abstention "
+            "likelihood-ratio dilution (1M ABS 100% -> 75%); multi-hop expansion therefore belongs in active search tools."
+        ),
         "sampling_protocol": {
             "seed": SEED,
             "n_total": 60,

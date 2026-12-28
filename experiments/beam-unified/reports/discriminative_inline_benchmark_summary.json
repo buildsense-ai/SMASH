@@ -3,6 +3,8 @@
   "experiment": "beam-60probe-discriminative-16k-inline-and-supplement-compaction-ds",
   "generated_utc": "2026-12-27T16:25:35Z",
   "issue_ref": "buildsense-ai/SMASH#43",
+  "recommended_production_arm": "3_discriminative_16k_inline_llm_d_search",
+  "step0_ablation_diagnosis": "Arm 3 (pure <=16 KiB discriminative Step-0 without $0 DET_CUE mixing or <16 KiB M0 backfill) is the optimal production policy (#1 pooled official 80.77%, #1 1M 90.96%/84.56%, 100% ABS). Arm 5 confirms that even-split 2-hop expansion lifts 500K (84.54%/82.59%) and MSR/TR, but padding Step-0 in an active tool agent triggers premature stopping (-1 to -3 tool steps on CR/SUM/1M-MSR) and abstention likelihood-ratio dilution (1M ABS 100% -> 75%); multi-hop expansion therefore belongs in active search tools.",
   "sampling_protocol": {
     "seed": 20261209,
     "n_total": 60,
