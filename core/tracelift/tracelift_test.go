@@ -3,9 +3,14 @@ package tracelift_test
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/buildsense-ai/pledge-mem/core/knowledge"
 	"github.com/buildsense-ai/pledge-mem/core/tracelift"
@@ -861,5 +866,367 @@ func TestWildControlPlaneEvents_PassThroughTreeAndTailWithoutPollutingVis(t *tes
 	}
 	if len(evicted) != 1 || evicted[0].EventID != "tr1" || evicted[0].Kind != tracelift.ArtifactToolReturn {
 		t.Fatalf("expected BacktraceEvictedToolReturns to isolate [tr1], got %+v", evicted)
+	}
+}
+
+func TestBacktraceEvictedWithBudget_MultiWaveAntiStarvationAndUTF8Safety(t *testing.T) {
+	// Build multi-byte UTF-8 padding (3-byte CJK + 4-byte emoji = 17 bytes per unit) so naive byte
+	// slicing without UTF-8 rune alignment would split multi-byte runes almost deterministically.
+	padUnit := "🔥引擎状态🚀"
+	makeLargeDump := func(totalBytes int, marker string) string {
+		half := (totalBytes - len(marker)) / 2
+		if half < 0 {
+			half = 0
+		}
+		reps := (half / len(padUnit)) + 1
+		side := strings.Repeat(padUnit, reps)
+		if len(side) > half {
+			side = side[:half]
+			for len(side) > 0 && !utf8.ValidString(side) {
+				side = side[:len(side)-1]
+			}
+		}
+		return side + "\n" + marker + "\n" + side
+	}
+
+	w0TargetDump := makeLargeDump(40*1024, "func FixBug() { /* target_wave0.go:FixBug */ }")
+	w0SecondDump := makeLargeDump(32*1024, "func Helper() { /* secondary_wave0.go:Helper */ }")
+	w1Dump := makeLargeDump(30*1024, "package w1 // wave1_mod.go")
+	w2Dump := makeLargeDump(30*1024, "package w2 // wave2_mod.go")
+	w3Dump := makeLargeDump(30*1024, "package w3 // wave3_mod.go")
+
+	escJSON := func(s string) string {
+		s = strings.ReplaceAll(s, `\`, `\\`)
+		s = strings.ReplaceAll(s, `"`, `\"`)
+		s = strings.ReplaceAll(s, "\n", `\n`)
+		return s
+	}
+
+	lines := []string{
+		`{"type":"session","version":3,"id":"sess_multiwave_24k"}`,
+		`{"type":"message","id":"u0","parentId":null,"message":{"role":"user","content":[{"type":"text","text":"Start multi-wave investigation"}]}}`,
+		// Wave 0: two matching large tool_returns (40 KiB + 32 KiB) and one non-matching sibling tool_return
+		`{"type":"message","id":"a0","parentId":"u0","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc_w0_a","name":"read_file","arguments":{"path":"target_wave0.go"}},{"type":"toolCall","id":"tc_w0_b","name":"read_file","arguments":{"path":"secondary_wave0.go"}},{"type":"toolCall","id":"tc_w0_unrel","name":"read_file","arguments":{"path":"unrelated.txt"}}]}}`,
+		fmt.Sprintf(`{"type":"message","id":"tr_w0_a","parentId":"a0","message":{"role":"toolResult","toolCallId":"tc_w0_a","toolName":"read_file","content":[{"type":"text","text":"%s"}]}}`, escJSON(w0TargetDump)),
+		fmt.Sprintf(`{"type":"message","id":"tr_w0_b","parentId":"tr_w0_a","message":{"role":"toolResult","toolCallId":"tc_w0_b","toolName":"read_file","content":[{"type":"text","text":"%s"}]}}`, escJSON(w0SecondDump)),
+		`{"type":"message","id":"tr_w0_unrel","parentId":"tr_w0_b","message":{"role":"toolResult","toolCallId":"tc_w0_unrel","toolName":"read_file","content":[{"type":"text","text":"completely unrelated fixture"}]}}`,
+		// Meta control line + abandoned rewound branch in Wave 0 mentioning target_wave0.go:FixBug
+		`{"type":"custom","id":"meta_w0","parentId":"tr_w0_unrel","customType":"telemetry","data":{"note":"target_wave0.go:FixBug"}}`,
+		`{"type":"message","id":"a_rew","parentId":"tr_w0_unrel","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc_rew","name":"read_file","arguments":{"path":"rewound.go"}}]}}`,
+		`{"type":"message","id":"tr_rew","parentId":"a_rew","message":{"role":"toolResult","toolCallId":"tc_rew","toolName":"read_file","content":[{"type":"text","text":"REWOUND_LEAK target_wave0.go:FixBug"}]}}`,
+		// Compaction 1
+		`{"type":"compaction","id":"cp1","parentId":"meta_w0","summary":"Compacted Wave 0","tokensBefore":30000}`,
+		// Wave 1 (30 KiB)
+		`{"type":"message","id":"u1","parentId":"cp1","message":{"role":"user","content":[{"type":"text","text":"Inspect wave 1"}]}}`,
+		`{"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc_w1","name":"read_file","arguments":{"path":"wave1_mod.go"}}]}}`,
+		fmt.Sprintf(`{"type":"message","id":"tr_w1","parentId":"a1","message":{"role":"toolResult","toolCallId":"tc_w1","toolName":"read_file","content":[{"type":"text","text":"%s"}]}}`, escJSON(w1Dump)),
+		// Compaction 2
+		`{"type":"compaction","id":"cp2","parentId":"tr_w1","summary":"Compacted Wave 1","tokensBefore":35000}`,
+		// Wave 2 (30 KiB)
+		`{"type":"message","id":"u2","parentId":"cp2","message":{"role":"user","content":[{"type":"text","text":"Inspect wave 2"}]}}`,
+		`{"type":"message","id":"a2","parentId":"u2","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc_w2","name":"read_file","arguments":{"path":"wave2_mod.go"}}]}}`,
+		fmt.Sprintf(`{"type":"message","id":"tr_w2","parentId":"a2","message":{"role":"toolResult","toolCallId":"tc_w2","toolName":"read_file","content":[{"type":"text","text":"%s"}]}}`, escJSON(w2Dump)),
+		// Compaction 3
+		`{"type":"compaction","id":"cp3","parentId":"tr_w2","summary":"Compacted Wave 2","tokensBefore":35000}`,
+		// Wave 3 (30 KiB)
+		`{"type":"message","id":"u3","parentId":"cp3","message":{"role":"user","content":[{"type":"text","text":"Inspect wave 3"}]}}`,
+		`{"type":"message","id":"a3","parentId":"u3","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc_w3","name":"read_file","arguments":{"path":"wave3_mod.go"}}]}}`,
+		fmt.Sprintf(`{"type":"message","id":"tr_w3","parentId":"a3","message":{"role":"toolResult","toolCallId":"tc_w3","toolName":"read_file","content":[{"type":"text","text":"%s"}]}}`, escJSON(w3Dump)),
+		// Compaction 4
+		`{"type":"compaction","id":"cp4","parentId":"tr_w3","summary":"Compacted Wave 3","tokensBefore":35000}`,
+		// Wave 4 (post-compaction terminal step with parallel sibling tool_call/tool_return)
+		`{"type":"message","id":"u4","parentId":"cp4","message":{"role":"user","content":[{"type":"text","text":"Apply final patch to target_wave0.go:FixBug"}]}}`,
+		`{"type":"message","id":"a4","parentId":"u4","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc_final_patch","name":"edit_file","arguments":{"target":"target_wave0.go:FixBug"}},{"type":"toolCall","id":"tc_final_sib","name":"audit_log","arguments":{"ref":"target_wave0.go:FixBug"}}]}}`,
+		`{"type":"message","id":"tr_final_patch","parentId":"a4","message":{"role":"toolResult","toolCallId":"tc_final_patch","toolName":"edit_file","content":[{"type":"text","text":"patched ok"}]}}`,
+		`{"type":"message","id":"tr_final_sib","parentId":"tr_final_patch","message":{"role":"toolResult","toolCallId":"tc_final_sib","toolName":"audit_log","content":[{"type":"text","text":"SIBLING_LEAK target_wave0.go:FixBug"}]}}`,
+	}
+	raw := []byte(strings.Join(lines, "\n") + "\n")
+
+	traj, err := tracelift.LiftOrganicTreeJSONL("multiwave_24k", raw)
+	if err != nil {
+		t.Fatalf("LiftOrganicTreeJSONL failed: %v", err)
+	}
+
+	var finalPatchCallArtID string
+	for _, a := range traj.Artifacts {
+		if a.Kind == tracelift.ArtifactToolCall && a.ToolCallID == "tc_final_patch" {
+			finalPatchCallArtID = a.ArtifactID
+			break
+		}
+	}
+	if finalPatchCallArtID == "" {
+		t.Fatalf("failed to locate tc_final_patch artifact")
+	}
+
+	queries := []string{
+		"target_wave0.go:FixBug",
+		"secondary_wave0.go:Helper",
+		"wave1_mod.go",
+		"wave2_mod.go",
+		"wave3_mod.go",
+	}
+	const budget24k = 24 * 1024
+
+	got, err := traj.BacktraceEvictedWithBudget(raw, finalPatchCallArtID, queries, budget24k)
+	if err != nil {
+		t.Fatalf("BacktraceEvictedWithBudget failed: %v", err)
+	}
+	if len(got) < 5 {
+		t.Fatalf("expected all 4 waves (and both Wave-0 matching tool_returns = 5 items) represented, got %d items", len(got))
+	}
+
+	totalBytes := 0
+	prevByteStart := -1
+	seenEvent := make(map[string]bool)
+	var combined strings.Builder
+	for i, a := range got {
+		if a.Kind != tracelift.ArtifactToolReturn {
+			t.Fatalf("item[%d] expected tool_return, got %s", i, a.Kind)
+		}
+		if a.IsMeta {
+			t.Fatalf("item[%d] leaked IsMeta artifact %+v", i, a)
+		}
+		if a.BranchState != tracelift.BranchActive {
+			t.Fatalf("item[%d] leaked inactive branch artifact %+v", i, a)
+		}
+		if a.EventID == "tr_rew" || a.EventID == "tr_final_sib" || a.EventID == "tr_final_patch" || a.EventID == "tr_w0_unrel" {
+			t.Fatalf("item[%d] leaked forbidden sibling/rewound/unmatched artifact %s", i, a.EventID)
+		}
+		if !utf8.ValidString(a.Content) {
+			t.Fatalf("item[%d] (%s) produced invalid UTF-8 excerpt of len %d", i, a.EventID, len(a.Content))
+		}
+		if a.ByteStart <= prevByteStart {
+			t.Fatalf("items not in canonical chronological order at [%d]: ByteStart %d <= %d", i, a.ByteStart, prevByteStart)
+		}
+		prevByteStart = a.ByteStart
+		// M0 SHA-256 provenance anchor on the raw JSONL line must remain intact and verifiable!
+		if sha256.Sum256(raw[a.ByteStart:a.ByteEnd]) != a.SHA256 {
+			t.Fatalf("item[%d] M0 SHA256 provenance broken after excerpting", i)
+		}
+		if err := knowledge.ValidateAnchor(a.Anchor); err != nil {
+			t.Fatalf("item[%d] invalid Anchor: %v", i, err)
+		}
+		totalBytes += len(a.Content)
+		seenEvent[a.EventID] = true
+		combined.WriteString(a.Content)
+		combined.WriteByte('\n')
+	}
+
+	if totalBytes <= 0 || totalBytes > budget24k {
+		t.Fatalf("totalBytes = %d, want (0, %d]", totalBytes, budget24k)
+	}
+	for _, wantEv := range []string{"tr_w0_a", "tr_w0_b", "tr_w1", "tr_w2", "tr_w3"} {
+		if !seenEvent[wantEv] {
+			t.Fatalf("missing expected wave event %s in budgeted output (seen=%v)", wantEv, seenEvent)
+		}
+	}
+	allContent := combined.String()
+	for _, q := range queries {
+		if !strings.Contains(allContent, q) {
+			t.Fatalf("budgeted excerpts missed query entity %q", q)
+		}
+	}
+
+	// Also verify nil queryEntities head+tail UTF-8 safety under tight budget.
+	gotNilQ, err := traj.BacktraceEvictedWithBudget(raw, finalPatchCallArtID, nil, 4096)
+	if err != nil {
+		t.Fatalf("BacktraceEvictedWithBudget(nil queries) failed: %v", err)
+	}
+	sumNilQ := 0
+	for _, a := range gotNilQ {
+		if !utf8.ValidString(a.Content) {
+			t.Fatalf("nil-query excerpt produced invalid UTF-8 for %s", a.EventID)
+		}
+		sumNilQ += len(a.Content)
+	}
+	if sumNilQ <= 0 || sumNilQ > 4096 {
+		t.Fatalf("nil-query sumBytes = %d, want (0, 4096]", sumNilQ)
+	}
+
+	// Zero or negative byteBudget on valid raw returns empty slice with nil error.
+	empty0, err := traj.BacktraceEvictedWithBudget(raw, finalPatchCallArtID, queries, 0)
+	if err != nil || len(empty0) != 0 {
+		t.Fatalf("expected empty slice and nil err for byteBudget=0, got len=%d err=%v", len(empty0), err)
+	}
+}
+
+func TestBacktraceEvictedWithBudget_FailClosedOnTamperedM0(t *testing.T) {
+	raw := []byte(strings.Join([]string{
+		`{"type":"session","version":3,"id":"sess_tamper_budget"}`,
+		`{"type":"message","id":"u1","parentId":null,"message":{"role":"user","content":[{"type":"text","text":"Read auth.go"}]}}`,
+		`{"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc1","name":"read_file","arguments":{"path":"auth.go"}}]}}`,
+		`{"type":"message","id":"tr1","parentId":"a1","message":{"role":"toolResult","toolCallId":"tc1","toolName":"read_file","content":[{"type":"text","text":"ALLOW_ROOT=false"}]}}`,
+		`{"type":"compaction","id":"cp1","parentId":"tr1","summary":"Compacted Wave 0","tokensBefore":4000}`,
+		`{"type":"message","id":"u2","parentId":"cp1","message":{"role":"user","content":[{"type":"text","text":"Confirm ALLOW_ROOT"}]}}`,
+		`{"type":"message","id":"a2","parentId":"u2","message":{"role":"assistant","content":[{"type":"text","text":"ALLOW_ROOT is false"}]}}`,
+	}, "\n") + "\n")
+
+	traj, err := tracelift.LiftOrganicTreeJSONL("tamper_budget", raw)
+	if err != nil {
+		t.Fatalf("LiftOrganicTreeJSONL failed: %v", err)
+	}
+	var a2ArtID string
+	for _, a := range traj.Artifacts {
+		if a.EventID == "a2" {
+			a2ArtID = a.ArtifactID
+		}
+	}
+
+	tampered := bytes.Clone(raw)
+	idx := bytes.Index(tampered, []byte("ALLOW_ROOT=false"))
+	if idx < 0 {
+		t.Fatalf("target substring not found")
+	}
+	tampered[idx+len("ALLOW_ROOT=")] = 'F' // 1-byte tamper in raw M0!
+
+	for _, budget := range []int{0, -1, 4096} {
+		_, err := traj.BacktraceEvictedWithBudget(tampered, a2ArtID, []string{"ALLOW_ROOT"}, budget)
+		if err == nil {
+			t.Fatalf("expected fail-closed error on tampered M0 with byteBudget=%d, got nil", budget)
+		}
+		if !errors.Is(err, tracelift.ErrTamperedProjection) || !errors.Is(err, tracelift.ErrProjectionDrift) {
+			t.Fatalf("expected ErrTamperedProjection / ErrProjectionDrift with byteBudget=%d, got %v", budget, err)
+		}
+	}
+
+	// Invalid outputID must also fail closed even when byteBudget == 0.
+	if _, err := traj.BacktraceEvictedWithBudget(raw, "nonexistent_art_id", nil, 0); err == nil {
+		t.Fatalf("expected invalid outputID error even when byteBudget == 0")
+	}
+}
+
+func TestTraceLiftCLI_BudgetedHierarchicalEvictedToolReturns(t *testing.T) {
+	pad := strings.Repeat("🌊状态正常", 600) // ~9.6 KiB valid UTF-8
+	childLines := strings.Join([]string{
+		`{"type":"session","version":3,"id":"child_sess_cli"}`,
+		`{"type":"message","id":"u1","parentId":null,"message":{"role":"user","content":[{"type":"text","text":"Inspect child"}]}}`,
+		`{"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc_c1","name":"read_file","arguments":{"path":"child_fix.go"}}]}}`,
+		fmt.Sprintf(`{"type":"message","id":"tr1","parentId":"a1","message":{"role":"toolResult","toolCallId":"tc_c1","toolName":"read_file","content":[{"type":"text","text":"%s\nCHILD_TARGET=child_fix.go:42\n%s"}]}}`, pad, pad),
+		`{"type":"compaction","id":"cp1","parentId":"tr1","summary":"Compacted child wave 0","tokensBefore":12000}`,
+		`{"type":"message","id":"u2","parentId":"cp1","message":{"role":"user","content":[{"type":"text","text":"Done?"}]}}`,
+		`{"type":"message","id":"a2","parentId":"u2","message":{"role":"assistant","content":[{"type":"text","text":"Done child_fix.go"}]}}`,
+	}, "\n") + "\n"
+
+	parentATIF := fmt.Sprintf(`{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "parent_sess_cli",
+  "steps": [
+    {"step_id": 1, "source": "user", "message": "Run delegated check"},
+    {
+      "step_id": 2,
+      "source": "agent",
+      "message": "Delegating",
+      "tool_calls": [{"tool_call_id": "call_sub", "function_name": "delegate", "arguments": {}}],
+      "observation": {
+        "results": [{
+          "source_call_id": "call_sub",
+          "content": "%s\nPARENT_TARGET=parent_gate.go:99\n%s",
+          "subagent_trajectory_ref": [{"session_id": "child_sess_cli", "trajectory_path": "child.jsonl"}]
+        }]
+      }
+    },
+    {"step_id": 3, "source": "system", "message": "Compacted parent", "extra": {"compaction_summary": true, "frontier_step_ids": [2], "last_step_id": 2}},
+    {"step_id": 4, "source": "agent", "message": "Finalizing child_fix.go and parent_gate.go"}
+  ]
+}`, pad, pad)
+
+	reqPayload, err := json.Marshal(map[string]any{
+		"id":               "cli_budget_test",
+		"parent_atif":      parentATIF,
+		"child_tree_jsonl": childLines,
+		"query_entities":   []string{"child_fix.go", "parent_gate.go"},
+		"byte_budget":      4096,
+	})
+	if err != nil {
+		t.Fatalf("marshal req: %v", err)
+	}
+
+	cmd := exec.Command("go", "run", "../cmd/tracelift-cli")
+	cmd.Stdin = bytes.NewReader(append(reqPayload, '\n'))
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("tracelift-cli failed: %v\nstderr: %s", err, stderr.String())
+	}
+
+	var resp struct {
+		VerifyOK                   bool     `json:"verify_ok"`
+		FlatEvictedToolReturns     []string `json:"flat_evicted_tool_returns"`
+		HierEvictedToolReturns     []string `json:"hier_evicted_tool_returns"`
+		BudgetedEvictedToolReturns []string `json:"budgeted_evicted_tool_returns"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(stdout.Bytes()), &resp); err != nil {
+		t.Fatalf("decode cli resp: %v\nraw: %s", err, stdout.String())
+	}
+	if !resp.VerifyOK {
+		t.Fatalf("expected verify_ok=true")
+	}
+	if len(resp.HierEvictedToolReturns) != 2 {
+		t.Fatalf("expected backward-compatible unbounded HierEvictedToolReturns len=2, got %d", len(resp.HierEvictedToolReturns))
+	}
+	if len(resp.BudgetedEvictedToolReturns) != 2 {
+		t.Fatalf("expected BudgetedEvictedToolReturns len=2 (child + parent), got %d", len(resp.BudgetedEvictedToolReturns))
+	}
+	sumBud := 0
+	var joined strings.Builder
+	for i, s := range resp.BudgetedEvictedToolReturns {
+		if !utf8.ValidString(s) {
+			t.Fatalf("BudgetedEvictedToolReturns[%d] invalid UTF-8", i)
+		}
+		sumBud += len(s)
+		joined.WriteString(s)
+		joined.WriteByte('\n')
+	}
+	if sumBud <= 0 || sumBud > 4096 {
+		t.Fatalf("sumBud = %d, want (0, 4096]", sumBud)
+	}
+	if !strings.Contains(joined.String(), "CHILD_TARGET=child_fix.go:42") || !strings.Contains(joined.String(), "PARENT_TARGET=parent_gate.go:99") {
+		t.Fatalf("budgeted CLI output missed child or parent target entities: %s", joined.String())
+	}
+}
+
+func TestBacktraceEvictedWithBudget_ExactEntityBoundaryTieBreak(t *testing.T) {
+	pad := strings.Repeat("x", 4096)
+	lines := []string{
+		`{"type":"session","version":3,"id":"sess_exact_tie"}`,
+		`{"type":"message","id":"u0","parentId":null,"message":{"role":"user","content":[{"type":"text","text":"Check root manifest.json"}]}}`,
+		`{"type":"message","id":"a0","parentId":"u0","message":{"role":"assistant","content":[` +
+			`{"type":"toolCall","id":"tc_exact","name":"read_file","arguments":{"path":"manifest.json"}},` +
+			`{"type":"toolCall","id":"tc_sub1","name":"read_file","arguments":{"path":"a/manifest.json"}},` +
+			`{"type":"toolCall","id":"tc_sub2","name":"read_file","arguments":{"path":"b/manifest.json"}},` +
+			`{"type":"toolCall","id":"tc_sub3","name":"read_file","arguments":{"path":"c/manifest.json"}}]}}`,
+		fmt.Sprintf(`{"type":"message","id":"tr_exact","parentId":"a0","message":{"role":"toolResult","toolCallId":"tc_exact","toolName":"read_file","content":[{"type":"text","text":"%s ROOT_EXACT_HIT manifest.json %s"}]}}`, pad, pad),
+		fmt.Sprintf(`{"type":"message","id":"tr_sub1","parentId":"tr_exact","message":{"role":"toolResult","toolCallId":"tc_sub1","toolName":"read_file","content":[{"type":"text","text":"%s vendor/a/manifest.json %s"}]}}`, pad, pad),
+		fmt.Sprintf(`{"type":"message","id":"tr_sub2","parentId":"tr_sub1","message":{"role":"toolResult","toolCallId":"tc_sub2","toolName":"read_file","content":[{"type":"text","text":"%s vendor/b/manifest.json %s"}]}}`, pad, pad),
+		fmt.Sprintf(`{"type":"message","id":"tr_sub3","parentId":"tr_sub2","message":{"role":"toolResult","toolCallId":"tc_sub3","toolName":"read_file","content":[{"type":"text","text":"%s vendor/c/manifest.json %s"}]}}`, pad, pad),
+		`{"type":"compaction","id":"cp1","parentId":"tr_sub3","summary":"Compacted Wave 0","tokensBefore":16000}`,
+		`{"type":"message","id":"u1","parentId":"cp1","message":{"role":"user","content":[{"type":"text","text":"Verify manifest.json"}]}}`,
+		`{"type":"message","id":"a1","parentId":"u1","message":{"role":"assistant","content":[{"type":"text","text":"Checked manifest.json"}]}}`,
+	}
+	raw := []byte(strings.Join(lines, "\n") + "\n")
+	traj, err := tracelift.LiftOrganicTreeJSONL("exact_tie", raw)
+	if err != nil {
+		t.Fatalf("LiftOrganicTreeJSONL failed: %v", err)
+	}
+	var a1ArtID string
+	for _, a := range traj.Artifacts {
+		if a.EventID == "a1" {
+			a1ArtID = a.ArtifactID
+		}
+	}
+	// Under tight 768-byte budget (max 3 slots of 256 B out of 4 candidates), standalone boundary match tr_exact must win over newer path-prefixed substring matches.
+	got, err := traj.BacktraceEvictedWithBudget(raw, a1ArtID, []string{"manifest.json"}, 768)
+	if err != nil {
+		t.Fatalf("BacktraceEvictedWithBudget failed: %v", err)
+	}
+	var foundExact bool
+	for _, a := range got {
+		if a.EventID == "tr_exact" && strings.Contains(a.Content, "ROOT_EXACT_HIT") {
+			foundExact = true
+		}
+	}
+	if !foundExact {
+		t.Fatalf("expected exact boundary match tr_exact to outrank newer path-substring matches; got %+v", got)
 	}
 }

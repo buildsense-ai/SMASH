@@ -46,6 +46,8 @@ var (
 	// ErrProjectionDrift signals a fail-closed M_0 provenance violation:
 	// out-of-bounds span, truncated raw input, or SHA-256 byte drift.
 	ErrProjectionDrift = errors.New("tracelift: projection byte-span provenance drift")
+	// ErrTamperedProjection aliases ErrProjectionDrift for fail-closed tamper checks.
+	ErrTamperedProjection = ErrProjectionDrift
 	// ErrInvalidTrace signals malformed or unsupported input trace syntax.
 	ErrInvalidTrace = errors.New("tracelift: invalid trace input")
 )
@@ -1876,6 +1878,612 @@ func (t *LiftedTrajectory) BacktraceEvictedToolReturns(raw []byte, outputID stri
 	out := make([]LiftedArtifact, 0, len(all))
 	for _, a := range all {
 		if a.Kind == ArtifactToolReturn && !directVis[a.ArtifactID] {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+type queryTermPair struct {
+	orig    string
+	lower   string
+	isASCII bool
+}
+
+func isASCIIStr(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+func normalizeQueryTerms(queryEntities []string) []queryTermPair {
+	if len(queryEntities) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(queryEntities))
+	out := make([]queryTermPair, 0, len(queryEntities))
+	for _, raw := range queryEntities {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		low := strings.ToLower(trimmed)
+		if seen[low] {
+			continue
+		}
+		seen[low] = true
+		out = append(out, queryTermPair{
+			orig:    trimmed,
+			lower:   low,
+			isASCII: isASCIIStr(low),
+		})
+	}
+	return out
+}
+
+func isEntityPathChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') ||
+		(b >= 'A' && b <= 'Z') ||
+		(b >= '0' && b <= '9') ||
+		b == '_' || b == '.' || b == '/' || b == '-'
+}
+
+func isExactEntitySpan(s string, start, end int) bool {
+	if start > 0 && isEntityPathChar(s[start-1]) {
+		return false
+	}
+	if end < len(s) && isEntityPathChar(s[end]) {
+		return false
+	}
+	return true
+}
+
+func findCaseInsensitiveSpan(content string, term queryTermPair) (int, int, bool, bool) {
+	if term.lower == "" || len(content) == 0 {
+		return 0, 0, false, false
+	}
+	firstStart, firstEnd := -1, -1
+	scanExactNeedle := func(needle string) (int, int, bool) {
+		off := 0
+		for off <= len(content)-len(needle) {
+			rel := strings.Index(content[off:], needle)
+			if rel < 0 {
+				break
+			}
+			s := off + rel
+			e := s + len(needle)
+			if firstStart < 0 {
+				firstStart, firstEnd = s, e
+			}
+			if isExactEntitySpan(content, s, e) {
+				return s, e, true
+			}
+			off = s + 1
+		}
+		return 0, 0, false
+	}
+
+	if s, e, exactOK := scanExactNeedle(term.orig); exactOK {
+		return s, e, true, true
+	}
+	if term.orig != term.lower {
+		if s, e, exactOK := scanExactNeedle(term.lower); exactOK {
+			return s, e, true, true
+		}
+	}
+	if term.isASCII {
+		tLen := len(term.lower)
+		if len(content) >= tLen {
+			c0 := term.lower[0]
+			limit := len(content) - tLen
+			for i := 0; i <= limit; i++ {
+				b := content[i]
+				if b >= 'A' && b <= 'Z' {
+					b += 'a' - 'A'
+				}
+				if b != c0 {
+					continue
+				}
+				matched := true
+				for j := 1; j < tLen; j++ {
+					bj := content[i+j]
+					if bj >= 'A' && bj <= 'Z' {
+						bj += 'a' - 'A'
+					}
+					if bj != term.lower[j] {
+						matched = false
+						break
+					}
+				}
+				if matched {
+					if firstStart < 0 {
+						firstStart, firstEnd = i, i+tLen
+					}
+					if isExactEntitySpan(content, i, i+tLen) {
+						return i, i + tLen, true, true
+					}
+				}
+			}
+		}
+		if firstStart >= 0 {
+			return firstStart, firstEnd, false, true
+		}
+		return 0, 0, false, false
+	}
+	if firstStart >= 0 {
+		return firstStart, firstEnd, false, true
+	}
+	// Full Unicode case-folding fallback when non-ASCII runes or multi-byte folds match.
+	lowContent := strings.ToLower(content)
+	lowIdx := strings.Index(lowContent, term.lower)
+	if lowIdx < 0 {
+		return 0, 0, false, false
+	}
+	lowEnd := lowIdx + len(term.lower)
+	origStart := 0
+	origEnd := len(content)
+	lowPos := 0
+	foundEnd := false
+	for byteIdx, r := range content {
+		if lowPos <= lowIdx {
+			origStart = byteIdx
+		}
+		lrLen := len(strings.ToLower(string(r)))
+		nextLow := lowPos + lrLen
+		if !foundEnd && nextLow >= lowEnd {
+			origEnd = byteIdx + utf8.RuneLen(r)
+			foundEnd = true
+			break
+		}
+		lowPos = nextLow
+	}
+	if origEnd < origStart {
+		origEnd = len(content)
+	}
+	return origStart, origEnd, isExactEntitySpan(content, origStart, origEnd), true
+}
+
+func countDistinctEntityMatches(content, toolName string, terms []queryTermPair) (totalMatches int, contentMatches int, exactMatches int) {
+	for _, term := range terms {
+		if _, _, exact, ok := findCaseInsensitiveSpan(content, term); ok {
+			totalMatches++
+			contentMatches++
+			if exact {
+				exactMatches++
+			}
+			continue
+		}
+		if toolName != "" {
+			if _, _, _, ok := findCaseInsensitiveSpan(toolName, term); ok {
+				totalMatches++
+			}
+		}
+	}
+	return totalMatches, contentMatches, exactMatches
+}
+
+func evenSplitShares(total, k int) []int {
+	if k <= 0 {
+		return nil
+	}
+	if total <= 0 {
+		return make([]int, k)
+	}
+	cum := knowledge.EvenSplitHopCaps(total, k)
+	shares := make([]int, k)
+	prev := 0
+	for i := 0; i < k; i++ {
+		shares[i] = cum[i] - prev
+		prev = cum[i]
+	}
+	return shares
+}
+
+func waterFillCaps(demands []int, totalBudget int) []int {
+	n := len(demands)
+	if n == 0 {
+		return nil
+	}
+	quotas := make([]int, n)
+	if totalBudget <= 0 {
+		return quotas
+	}
+	locked := make([]bool, n)
+	rem := totalBudget
+	for {
+		active := make([]int, 0, n)
+		for i := 0; i < n; i++ {
+			if !locked[i] {
+				active = append(active, i)
+			}
+		}
+		if len(active) == 0 || rem <= 0 {
+			break
+		}
+		shares := evenSplitShares(rem, len(active))
+		anyUnder := false
+		for j, idx := range active {
+			if demands[idx] < shares[j] {
+				anyUnder = true
+				break
+			}
+		}
+		if !anyUnder {
+			for j, idx := range active {
+				quotas[idx] = min(demands[idx], shares[j])
+			}
+			break
+		}
+		for j, idx := range active {
+			if demands[idx] <= shares[j] {
+				d := max(0, demands[idx])
+				quotas[idx] = d
+				locked[idx] = true
+				rem -= d
+			}
+		}
+	}
+	return quotas
+}
+
+type byteSpan struct {
+	start int
+	end   int
+}
+
+func alignUTF8Inward(s string, start, end int) string {
+	if start < 0 {
+		start = 0
+	}
+	if end > len(s) {
+		end = len(s)
+	}
+	for start < end && !utf8.RuneStart(s[start]) {
+		start++
+	}
+	for end > start && end < len(s) && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	if start >= end {
+		return ""
+	}
+	out := s[start:end]
+	if !utf8.ValidString(out) {
+		out = strings.ToValidUTF8(out, "")
+	}
+	return out
+}
+
+func centerByteWindow(contentLen, spanStart, spanEnd, width int) (int, int) {
+	if width <= 0 || contentLen <= 0 {
+		return 0, 0
+	}
+	if width >= contentLen {
+		return 0, contentLen
+	}
+	spanLen := spanEnd - spanStart
+	if spanLen >= width {
+		end := min(contentLen, spanStart+width)
+		return spanStart, end
+	}
+	pad := width - spanLen
+	winStart := spanStart - pad/2
+	winEnd := winStart + width
+	if winStart < 0 {
+		winEnd = min(contentLen, winEnd-winStart)
+		winStart = 0
+	}
+	if winEnd > contentLen {
+		winStart = max(0, winStart-(winEnd-contentLen))
+		winEnd = contentLen
+	}
+	return winStart, winEnd
+}
+
+func excerptAroundEntities(content string, terms []queryTermPair, maxBytes int) string {
+	if maxBytes <= 0 || len(content) == 0 {
+		return ""
+	}
+	if len(content) <= maxBytes {
+		if !utf8.ValidString(content) {
+			return strings.ToValidUTF8(content, "")
+		}
+		return content
+	}
+
+	var spans []byteSpan
+	for _, term := range terms {
+		if s, e, _, ok := findCaseInsensitiveSpan(content, term); ok && e > s {
+			spans = append(spans, byteSpan{start: s, end: e})
+		}
+	}
+
+	const sep = "\n...\n"
+	if len(spans) == 0 {
+		if maxBytes < 32 {
+			return alignUTF8Inward(content, 0, maxBytes)
+		}
+		avail := maxBytes - len(sep)
+		headCap := avail / 2
+		tailCap := avail - headCap
+		head := alignUTF8Inward(content, 0, headCap)
+		tail := alignUTF8Inward(content, len(content)-tailCap, len(content))
+		if head == "" {
+			return tail
+		}
+		if tail == "" {
+			return head
+		}
+		return head + sep + tail
+	}
+
+	slices.SortFunc(spans, func(a, b byteSpan) int {
+		if a.start != b.start {
+			return a.start - b.start
+		}
+		return b.end - a.end
+	})
+	merged := spans[:0]
+	for _, sp := range spans {
+		if len(merged) > 0 && sp.start <= merged[len(merged)-1].end {
+			if sp.end > merged[len(merged)-1].end {
+				merged[len(merged)-1].end = sp.end
+			}
+		} else {
+			merged = append(merged, sp)
+		}
+	}
+
+	// Single contiguous window if all matched entity spans fit together inside maxBytes.
+	if merged[len(merged)-1].end-merged[0].start <= maxBytes {
+		ws, we := centerByteWindow(len(content), merged[0].start, merged[len(merged)-1].end, maxBytes)
+		return alignUTF8Inward(content, ws, we)
+	}
+
+	// Multi-window excerpt across as many distinct entity spans as fit cleanly.
+	for k := len(merged); k >= 1; k-- {
+		sepBytes := (k - 1) * len(sep)
+		if maxBytes <= sepBytes {
+			continue
+		}
+		shares := evenSplitShares(maxBytes-sepBytes, k)
+		if k > 1 {
+			fitsAll := true
+			for j := 0; j < k; j++ {
+				if merged[j].end-merged[j].start > shares[j] {
+					fitsAll = false
+					break
+				}
+			}
+			if !fitsAll {
+				continue
+			}
+		}
+		wins := make([]byteSpan, 0, k)
+		for j := 0; j < k; j++ {
+			ws, we := centerByteWindow(len(content), merged[j].start, merged[j].end, shares[j])
+			if len(wins) > 0 && ws <= wins[len(wins)-1].end {
+				if we > wins[len(wins)-1].end {
+					wins[len(wins)-1].end = we
+				}
+			} else {
+				wins = append(wins, byteSpan{start: ws, end: we})
+			}
+		}
+		parts := make([]string, 0, len(wins))
+		for _, w := range wins {
+			if piece := alignUTF8Inward(content, w.start, w.end); piece != "" {
+				parts = append(parts, piece)
+			}
+		}
+		out := strings.Join(parts, sep)
+		if len(out) <= maxBytes {
+			return out
+		}
+	}
+	return alignUTF8Inward(content, 0, maxBytes)
+}
+
+// BacktraceEvictedWithBudget enforces fail-closed M_0 verification via
+// BacktraceEvictedToolReturns, partitions evicted causal tool_return
+// prerequisites across active organic compaction waves, allocates wave quotas
+// via water-filling over knowledge.EvenSplitHopCaps, and produces UTF-8-safe
+// entity-centered excerpts for oversized tool_returns while preserving exact
+// M_0 byte-span and SHA-256 provenance metadata.
+func (t *LiftedTrajectory) BacktraceEvictedWithBudget(
+	raw []byte,
+	outputID string,
+	queryEntities []string,
+	byteBudget int,
+) ([]LiftedArtifact, error) {
+	evicted, err := t.BacktraceEvictedToolReturns(raw, outputID, queryEntities)
+	if err != nil {
+		return nil, err
+	}
+	if byteBudget <= 0 || len(evicted) == 0 {
+		return []LiftedArtifact{}, nil
+	}
+
+	totalBytes := 0
+	allValidUTF8 := true
+	for _, a := range evicted {
+		totalBytes += len(a.Content)
+		if !utf8.ValidString(a.Content) {
+			allValidUTF8 = false
+		}
+	}
+	if totalBytes <= byteBudget && allValidUTF8 {
+		return slices.Clone(evicted), nil
+	}
+
+	artIndex := make(map[string]int, len(t.Artifacts))
+	for i, a := range t.Artifacts {
+		artIndex[a.ArtifactID] = i
+	}
+
+	var cpIndices []int
+	for _, cp := range t.Checkpoints {
+		if cp.BranchState != BranchActive {
+			continue
+		}
+		if idx, ok := artIndex[cp.SummaryArtifactID]; ok {
+			cpIndices = append(cpIndices, idx)
+		}
+	}
+	slices.Sort(cpIndices)
+
+	terms := normalizeQueryTerms(queryEntities)
+
+	type scoredItem struct {
+		evIdx          int
+		trajIdx        int
+		waveID         int
+		totalMatches   int
+		contentMatches int
+		exactMatches   int
+		art            LiftedArtifact
+	}
+
+	byWave := make(map[int][]scoredItem)
+	var waveOrder []int
+	for evIdx, a := range evicted {
+		tIdx := artIndex[a.ArtifactID]
+		w := 0
+		for w < len(cpIndices) && tIdx >= cpIndices[w] {
+			w++
+		}
+		if _, exists := byWave[w]; !exists {
+			waveOrder = append(waveOrder, w)
+		}
+		totM, cntM, exM := countDistinctEntityMatches(a.Content, a.ToolName, terms)
+		byWave[w] = append(byWave[w], scoredItem{
+			evIdx:          evIdx,
+			trajIdx:        tIdx,
+			waveID:         w,
+			totalMatches:   totM,
+			contentMatches: cntM,
+			exactMatches:   exM,
+			art:            a,
+		})
+	}
+	slices.Sort(waveOrder)
+
+	kWaves := len(waveOrder)
+	waveDemands := make([]int, kWaves)
+	for wi, w := range waveOrder {
+		sum := 0
+		for _, it := range byWave[w] {
+			sum += len(it.art.Content)
+		}
+		waveDemands[wi] = sum
+	}
+	waveQuotas := waterFillCaps(waveDemands, byteBudget)
+
+	cmpPriority := func(a, b scoredItem) int {
+		if a.totalMatches != b.totalMatches {
+			return b.totalMatches - a.totalMatches
+		}
+		if a.contentMatches != b.contentMatches {
+			return b.contentMatches - a.contentMatches
+		}
+		if a.exactMatches != b.exactMatches {
+			return b.exactMatches - a.exactMatches
+		}
+		return b.trajIdx - a.trajIdx
+	}
+
+	selectedByEvIdx := make(map[int]LiftedArtifact, len(evicted))
+	usedBytes := 0
+
+	for wi, w := range waveOrder {
+		quota := waveQuotas[wi]
+		if quota <= 0 {
+			continue
+		}
+		items := slices.Clone(byWave[w])
+		slices.SortFunc(items, cmpPriority)
+
+		minExcerpt := 512
+		if quota < 1024 {
+			minExcerpt = min(quota, 256)
+		}
+
+		admitted := make([]scoredItem, 0, len(items))
+		admitted = append(admitted, items[0])
+		committed := min(len(items[0].art.Content), minExcerpt)
+		for j := 1; j < len(items); j++ {
+			need := min(len(items[j].art.Content), minExcerpt)
+			if committed+need <= quota {
+				admitted = append(admitted, items[j])
+				committed += need
+			}
+		}
+
+		itemDemands := make([]int, len(admitted))
+		for j, it := range admitted {
+			itemDemands[j] = len(it.art.Content)
+		}
+		itemCaps := waterFillCaps(itemDemands, quota)
+
+		for j, it := range admitted {
+			capBytes := itemCaps[j]
+			if capBytes <= 0 && len(it.art.Content) > 0 {
+				continue
+			}
+			chosen := it.art
+			if len(chosen.Content) > capBytes {
+				chosen.Content = excerptAroundEntities(chosen.Content, terms, capBytes)
+			} else if !utf8.ValidString(chosen.Content) {
+				chosen.Content = strings.ToValidUTF8(chosen.Content, "")
+			}
+			selectedByEvIdx[it.evIdx] = chosen
+			usedBytes += len(chosen.Content)
+		}
+	}
+
+	// Top up any residual slack with unselected matching items that fit cleanly.
+	rem := byteBudget - usedBytes
+	if rem > 0 && len(selectedByEvIdx) < len(evicted) {
+		var leftover []scoredItem
+		for _, w := range waveOrder {
+			for _, it := range byWave[w] {
+				if _, ok := selectedByEvIdx[it.evIdx]; !ok {
+					leftover = append(leftover, it)
+				}
+			}
+		}
+		slices.SortFunc(leftover, cmpPriority)
+		for _, it := range leftover {
+			if rem <= 0 {
+				break
+			}
+			d := len(it.art.Content)
+			if d <= rem {
+				chosen := it.art
+				if !utf8.ValidString(chosen.Content) {
+					chosen.Content = strings.ToValidUTF8(chosen.Content, "")
+				}
+				selectedByEvIdx[it.evIdx] = chosen
+				usedBytes += len(chosen.Content)
+				rem -= len(chosen.Content)
+			} else if rem >= 256 && it.contentMatches > 0 {
+				chosen := it.art
+				chosen.Content = excerptAroundEntities(chosen.Content, terms, min(rem, 512))
+				if len(chosen.Content) > 0 && len(chosen.Content) <= rem {
+					selectedByEvIdx[it.evIdx] = chosen
+					usedBytes += len(chosen.Content)
+					rem -= len(chosen.Content)
+				}
+			}
+		}
+	}
+
+	out := make([]LiftedArtifact, 0, len(selectedByEvIdx))
+	for evIdx := 0; evIdx < len(evicted); evIdx++ {
+		if a, ok := selectedByEvIdx[evIdx]; ok {
 			out = append(out, a)
 		}
 	}
