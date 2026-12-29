@@ -1244,13 +1244,18 @@ def main() -> int:
     )
 
     lean_files = sorted((ROOT / "formal/SmashFormal").glob("*.lean"))
+    lean_tests_txt = (ROOT / "formal/Tests.lean").read_text(encoding="utf-8")
+    lean_check_count = len(re.findall(r"^#check\s+@", lean_tests_txt, re.M))
     v.check(
-        "formal_lean4:38_theorems_zero_sorry_and_3way_parity",
+        "formal_lean4:39_theorems_zero_sorry_and_3way_parity",
         {"Hypergraph.lean", "Closure.lean", "Gate.lean", "Guard.lean", "Optimizations.lean", "Primitives.lean"} == {lf.name for lf in lean_files}
         and all(re.search(r"\bsorry\b", lf.read_text(encoding="utf-8")) is None for lf in lean_files)
+        and lean_check_count == 39
+        and "anchorUnionCompaction_preserves_entryVisibility" in (ROOT / "formal/SmashFormal/Optimizations.lean").read_text(encoding="utf-8")
         and (ROOT / "formal/LeanClosureCli.lean").exists()
         and (ROOT / "formal/verify_closure_parity.py").exists()
-        and all(tok in en_tex for tok in ["38", "3,240/3,240", "520/520", "153", "lean-closure-cli"]),
+        and exact_sites(en_clean, "39 mechanized theorems", 1)
+        and all(tok in en_tex for tok in ["39", "32 general laws", "3,240/3,240", "520/520", "153", "lean-closure-cli"]),
     )
 
     # 6. Section 6 Post-Hoc Boundary-Remedy Ablations (strictly separated from confirmatory primary tables)
@@ -1299,6 +1304,94 @@ def main() -> int:
         and v.close(cl_dec["no_decay"]["cross_opponent_node_rate_pct"], 33.54, 0.02)
         and v.close(cl_dec["window_8"]["post_warmup_cross_opponent_rate_pct"], 0.73, 0.02)
         and all(tok in en_tex for tok in ["cl_bench_remedy_summary.json", "0.3775", "0.3670", "33.54", "0.73"]),
+    )
+
+    cl_comp = load_json("experiments/cl-bench/reports/cl_discriminative_compaction_benchmark.json")
+    cl_comp_tot = cl_comp["totals"]
+    v.check(
+        "remedy_discriminative_compaction:anchor_union_6env_replay",
+        cl_comp["go_kernel_verified"] is True
+        and cl_comp_tot["raw_nodes"] == 1024
+        and cl_comp_tot["raw_supplements"] == 694
+        and cl_comp_tot["active_non_falsified_before"] == 887
+        and cl_comp_tot["inline_admitted_nodes"] == 201
+        and cl_comp_tot["organic_anchors_before"] == 704
+        and cl_comp_tot["organic_anchors_after"] == 704
+        and cl_comp_tot["anchor_drop_count"] == 0
+        and v.close(cl_comp_tot["active_node_reduction_pct"], 77.34, 0.01)
+        and v.close(cl_comp_tot["inline_byte_reduction_pct"], 70.97, 0.01)
+        and (ROOT / "core/knowledge/discriminative.go").exists()
+        and (ROOT / "pgstore/discriminative.go").exists()
+        and exact_sites(en_clean, "129.7\\times", 2, [en_tab_lean])
+        and exact_sites(en_clean, "20.0\\times", 2, [en_tab_lean])
+        and exact_sites(en_clean, "704/704", 1)
+        and exact_sites(en_clean, "77.34\\%", 1)
+        and all(
+            tok in en_tex
+            for tok in [
+                "cl_discriminative_compaction_benchmark.json",
+                "CompactSupplementCluster",
+                "CompactSupplementChain",
+                "anchorUnionCompaction\\_preserves\\_entryVisibility",
+            ]
+        ),
+    )
+
+    disc_bm = load_json("experiments/beam-unified/reports/discriminative_inline_benchmark_summary.json")
+    disc_arms = disc_bm["pooled_60"]["arms"]
+    disc_a7 = disc_arms["7_p0_p1_uniform_paged_m0_search_16k"]
+    disc_a2 = disc_arms["2_full_llm_dgraph_96k_inline"]
+    disc_a1 = disc_arms["1_no_d_m0_fts5"]
+    disc_tok_red_pct = 100.0 * (1.0 - disc_a7["telemetry"]["prompt_tokens"] / disc_a2["telemetry"]["prompt_tokens"])
+    v.check(
+        "remedy_discriminative_beam60:uniform_paged_m0_and_wfs",
+        disc_bm["sampling_protocol"]["n_total"] == 60
+        and v.close(disc_a7["official"], 81.12, 0.01)
+        and v.close(disc_a7["per_item"], 84.67, 0.01)
+        and v.close(disc_a2["official"], 79.13, 0.01)
+        and v.close(disc_a1["official"], 80.33, 0.01)
+        and disc_a7["telemetry"]["prompt_tokens"] == 4637992
+        and disc_a2["telemetry"]["prompt_tokens"] == 8199888
+        and v.close(disc_tok_red_pct, 43.4, 0.1)
+        and (ROOT / "experiments/beam-unified/paged_m0_search.py").exists()
+        and exact_sites(en_clean, "81.12\\%", 1)
+        and exact_sites(en_clean, "4{,}637{,}992", 1)
+        and exact_sites(en_clean, "43.4\\%", 1)
+        and all(
+            tok in en_tex
+            for tok in [
+                "discriminative_inline_benchmark_summary.json",
+                "AuthorizedM0Snapshot",
+                "VanGelder1991",
+                "[-2.69,{+}2.65]",
+            ]
+        ),
+    )
+
+    disc_cl = load_json("experiments/cl-bench/reports/cl_discriminative_live_3env_summary.json")
+    disc_cl_m = disc_cl["macro_3env_summary"]
+    disc_cl_t = disc_cl["per_task"]
+    v.check(
+        "remedy_discriminative_cl3env:feedback_witness_and_changepoint",
+        disc_cl["preserves_confirmatory_cl_bench_reports"] is True
+        and disc_cl["n_instances_total"] == 72
+        and v.close(disc_cl_m["smash_cl_disc_normalized_reward_mean"], 0.3890, 1e-4)
+        and v.close(disc_cl_m["icl_normalized_reward_mean"], 0.3253, 1e-4)
+        and v.close(disc_cl_t["sales_prediction"]["smash_cl_disc"]["normalized_reward"], 0.8415, 1e-4)
+        and disc_cl_t["sales_prediction"]["paired_vs_icl"]["wins"] == 11
+        and disc_cl_t["sales_prediction"]["paired_vs_icl"]["losses"] == 1
+        and disc_cl_t["database_exploration"]["smash_cl_disc"]["positive_reward_instances"] == 26
+        and disc_cl_t["database_exploration"]["n_instances"] == 40
+        and v.close(disc_cl_t["database_exploration"]["smash_cl_disc"]["normalized_reward"], 0.2921, 1e-4)
+        and v.close(disc_cl_t["cohort_studies"]["smash_cl_disc"]["normalized_reward"], 0.0335, 1e-4)
+        and disc_cl_t["cohort_studies"]["smash_cl_disc"]["hypergraph_stats"]["draft_active"] == 0
+        and exact_sites(en_clean, "0.8415", 1)
+        and exact_sites(en_clean, "0.3890", 1)
+        and exact_sites(en_clean, "26/40", 1)
+        and all(
+            tok in en_tex
+            for tok in ["cl_discriminative_live_3env_summary.json", "14/20", "12/14"]
+        ),
     )
 
     # 7. P0-1 / P0-2 / P1-1 / P1-2: Levi Incidence Equivalence, Iterative Dense Agentic RAG, Unseen D_det 2x2, and E2E Pareto

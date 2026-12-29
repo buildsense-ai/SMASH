@@ -4,18 +4,18 @@
 
 Zero-dependency **Lean 4 (`v4.36.0`)** formalization of SMASH's session-hypergraph backtracking, mandatory dependency closures, snapshot provenance verification, two-set withholding gates ($W^{\uparrow}_T \subseteq W^*_T$), task-scoped tool-boundary guards, and structural optimizations ([`paper/smash.tex`](../paper/smash.tex) §§2–3, Appendix A Table 8, and [`paper/reproducibility/THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md)).
 
-All **38 machine-checked theorems** across 6 modules compile against Lean 4's standard library alone (`0` `mathlib` dependency, **`0` `sorry`**, **`0` custom `axiom` declarations**): **31 are universally quantified general laws** and **7 are constructive witnesses** (`searchPostLimit_can_false_empty`, `rowLevel_leaks_while_closureAware_blocks`, `withheldUp_strict_subset_withheldUnion`, `rowLevelCount_leaks_faulted_closure_siblings`, `dependency_guard_order_dependent`, `polarized_eliminates_bridge_contagion`, `entryManifest_eliminates_same_day_false_drop`).
+All **39 machine-checked theorems** across 6 modules compile against Lean 4's standard library alone (`0` `mathlib` dependency, **`0` `sorry`**, **`0` custom `axiom` declarations**): **32 are universally quantified general laws** and **7 are constructive witnesses** (`searchPostLimit_can_false_empty`, `rowLevel_leaks_while_closureAware_blocks`, `withheldUp_strict_subset_withheldUnion`, `rowLevelCount_leaks_faulted_closure_siblings`, `dependency_guard_order_dependent`, `polarized_eliminates_bridge_contagion`, `entryManifest_eliminates_same_day_false_drop`).
 
 ## Quick Start (Offline After Toolchain Install)
 
 With [`mise`](https://mise.jdx.dev/) (pinned in [`../mise.toml`](../mise.toml)) or [`elan`](https://github.com/leanprover/elan) (pinned in [`lean-toolchain`](lean-toolchain)):
 
 ```bash
-mise install && mise run formal         # from repo root: build 38 theorems + run both parity harnesses
+mise install && mise run formal         # from repo root: build 39 theorems + run both parity harnesses
 # or step by step inside formal/:
 cd formal
 mise exec -- lake build                 # compile all 6 proof modules + `lean-guard` & `lean-closure-cli`
-mise exec -- lake test                  # verify all 38 theorem signatures, #print axioms, and fixtures
+mise exec -- lake test                  # verify all 39 theorem signatures, #print axioms, and fixtures
 python3 -I verify_guard_parity.py       # 3,240/3,240 exact differential parity: Lean `lean-guard` vs Go `pledge-guard`
 python3 -I verify_closure_parity.py     # 520/520 3-way set-exact closure & W_up <= W_star parity: Lean vs Python vs Go
 ```
@@ -52,6 +52,7 @@ python3 -I verify_closure_parity.py     # 520/520 3-way set-exact closure & W_up
 | **Entry-Granularity Manifests** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `CommitEntries`, `ReadEntryClosure`; [`pgstore/gate.go`](../pgstore/gate.go) `GateEntryAware` | Same-day document-revision co-tenancy false drops | `entryGate_sound_and_complete`, `entryManifest_eliminates_same_day_false_drop` |
 | **Closure-Safe Supersession Quotient** | [`pgstore/optimizations.go`](../pgstore/optimizations.go) `ReadClosureFrontier` (`< 1 kB` at 365 days) | Linear byte growth on multi-month daily revision chains | `supersessionQuotient_preserves_maximal_active`, `supersessionChain_constant_one_for_all_days` ($\forall\,\text{days} \in \mathbb{N}$, size $= 1$) |
 | **Proof-Carrying Hybrid Guard (`Lexical ∪ Cited`)** | [`core/guard/guard.go`](../core/guard/guard.go) `Hybrid` | Parameter-aliasing evasion on destructive tools under pure lexical attribution | `hybridGuard_subsumes_lexical_and_cited`, `hybridGuard_blocks_uncited_or_faulted_destructive` |
+| **Anchor-Union Supplement Compaction** | [`core/knowledge/discriminative.go`](../core/knowledge/discriminative.go) `CompactSupplementCluster`; [`pgstore/discriminative.go`](../pgstore/discriminative.go) `CompactSupplementChain` | Monotonic `supplements` patch bloat without losing constituent $\mathcal{M}_0$ invalidation | `anchorUnionCompaction_preserves_entryVisibility` |
 
 ## Scope Boundaries
 

@@ -733,4 +733,137 @@ def sampleHybridAliasedBlockedVsCitedAllowed : Bool × Bool :=
   ( isHybridTaskBlocked store tools aliasedUncited
   , isHybridTaskBlocked store tools citedHealthy )
 
+/-! ## 5. Anchor-Union Supplement Compaction Soundness (`CompactSupplementCluster`) -/
+
+/-- Entry-manifest items of a compacted successor `merged` inheriting the union of all
+    `projectionId`s bound to any folded constituent anchor `u ∈ cluster`. -/
+def compactClusterManifests (emanifests : List EntryManifestItem)
+    (cluster : List Anchor) (merged : Anchor) : List EntryManifestItem :=
+  (emanifests.filter fun m =>
+    cluster.any (fun u => m.doc == u.doc && m.rev == u.rev && m.eid == u.eid)).map
+    fun m => { doc := merged.doc, rev := merged.rev, eid := merged.eid, projectionId := m.projectionId }
+
+/-- **Theorem 5 (`anchorUnionCompaction_preserves_entryVisibility`)**:
+    When a non-empty supplement cluster `cluster` (every member having at least one entry-manifest
+    row) is folded into a fresh compacted entry `merged` carrying `compactClusterManifests`,
+    `merged` passes `entryRevisionVisible` under ANY underlying `M0` snapshot `snap` **if and only if**
+    every folded constituent entry `u ∈ cluster` passes `entryRevisionVisible` (`0` false deliveries
+    upon any constituent source drift, and `0` false drops when all constituents remain intact). -/
+theorem anchorUnionCompaction_preserves_entryVisibility
+    (snap : Snapshot) (emanifests : List EntryManifestItem)
+    (cluster : List Anchor) (merged : Anchor)
+    (hNonEmpty : cluster ≠ [])
+    (hFresh : ∀ m ∈ emanifests, ¬(m.doc == merged.doc && m.rev == merged.rev && m.eid == merged.eid) = true)
+    (hAnchored : ∀ u ∈ cluster, ∃ m ∈ emanifests,
+      (m.doc == u.doc && m.rev == u.rev && m.eid == u.eid) = true) :
+    entryRevisionVisible snap (emanifests ++ compactClusterManifests emanifests cluster merged) merged = true ↔
+      ∀ u ∈ cluster, entryRevisionVisible snap emanifests u = true := by
+  have hFilterOld :
+      emanifests.filter (fun m => m.doc == merged.doc && m.rev == merged.rev && m.eid == merged.eid) = [] := by
+    rw [List.filter_eq_nil_iff]
+    exact hFresh
+  have hFilterNew :
+      (compactClusterManifests emanifests cluster merged).filter
+        (fun m => m.doc == merged.doc && m.rev == merged.rev && m.eid == merged.eid) =
+      compactClusterManifests emanifests cluster merged := by
+    rw [List.filter_eq_self]
+    intro m hm
+    unfold compactClusterManifests at hm
+    rw [List.mem_map] at hm
+    obtain ⟨_, _, rfl⟩ := hm
+    simp
+  have hItemsEq :
+      (emanifests ++ compactClusterManifests emanifests cluster merged).filter
+        (fun m => m.doc == merged.doc && m.rev == merged.rev && m.eid == merged.eid) =
+      compactClusterManifests emanifests cluster merged := by
+    rw [List.filter_append, hFilterOld, List.nil_append, hFilterNew]
+  have hCompNonEmpty : (compactClusterManifests emanifests cluster merged).isEmpty = false := by
+    cases hc : cluster with
+    | nil => exact False.elim (hNonEmpty hc)
+    | cons u0 rest =>
+      rw [← hc]
+      obtain ⟨m0, hm0Mem, hm0Eq⟩ := hAnchored u0 (by simp [hc])
+      have hInComp :
+          { doc := merged.doc, rev := merged.rev, eid := merged.eid, projectionId := m0.projectionId } ∈
+          compactClusterManifests emanifests cluster merged := by
+        unfold compactClusterManifests
+        rw [List.mem_map]
+        refine ⟨m0, ?_, rfl⟩
+        rw [List.mem_filter]
+        refine ⟨hm0Mem, ?_⟩
+        rw [List.any_eq_true]
+        exact ⟨u0, by simp [hc], hm0Eq⟩
+      cases hList : compactClusterManifests emanifests cluster merged with
+      | nil => rw [hList] at hInComp; nomatch hInComp
+      | cons _ _ => rfl
+  constructor
+  · intro hMergedVis u huMem
+    unfold entryRevisionVisible entryRevisionReason at hMergedVis
+    dsimp only at hMergedVis
+    rw [hItemsEq, hCompNonEmpty] at hMergedVis
+    simp only [Bool.false_eq_true, ↓reduceIte, Option.isNone_iff_eq_none,
+               List.findSome?_eq_none_iff] at hMergedVis
+    obtain ⟨m0, hm0Mem, hm0U⟩ := hAnchored u huMem
+    have hUFilterNonEmpty :
+        (emanifests.filter (fun m => m.doc == u.doc && m.rev == u.rev && m.eid == u.eid)).isEmpty = false := by
+      have hm0In : m0 ∈ emanifests.filter (fun m => m.doc == u.doc && m.rev == u.rev && m.eid == u.eid) :=
+        List.mem_filter.mpr ⟨hm0Mem, hm0U⟩
+      cases hf : emanifests.filter (fun m => m.doc == u.doc && m.rev == u.rev && m.eid == u.eid) with
+      | nil => rw [hf] at hm0In; nomatch hm0In
+      | cons _ _ => rfl
+    unfold entryRevisionVisible entryRevisionReason
+    dsimp only
+    rw [hUFilterNonEmpty]
+    simp only [Bool.false_eq_true, ↓reduceIte, Option.isNone_iff_eq_none, List.findSome?_eq_none_iff]
+    intro m hmIn
+    obtain ⟨hmMem, hmU⟩ := List.mem_filter.mp hmIn
+    have hMappedIn :
+        { doc := merged.doc, rev := merged.rev, eid := merged.eid, projectionId := m.projectionId } ∈
+        compactClusterManifests emanifests cluster merged := by
+      unfold compactClusterManifests
+      rw [List.mem_map]
+      refine ⟨m, List.mem_filter.mpr ⟨hmMem, ?_⟩, rfl⟩
+      rw [List.any_eq_true]
+      exact ⟨u, huMem, hmU⟩
+    exact hMergedVis { doc := merged.doc, rev := merged.rev, eid := merged.eid, projectionId := m.projectionId } hMappedIn
+  · intro hAllVis
+    unfold entryRevisionVisible entryRevisionReason
+    dsimp only
+    rw [hItemsEq, hCompNonEmpty]
+    simp only [Bool.false_eq_true, ↓reduceIte, Option.isNone_iff_eq_none, List.findSome?_eq_none_iff]
+    intro mMapped hmMapped
+    unfold compactClusterManifests at hmMapped
+    rw [List.mem_map] at hmMapped
+    obtain ⟨mOrig, hmFilter, hEqMap⟩ := hmMapped
+    obtain ⟨hmOrigMem, hAnyU⟩ := List.mem_filter.mp hmFilter
+    rw [List.any_eq_true] at hAnyU
+    obtain ⟨u, huMem, hmU⟩ := hAnyU
+    have hUVis := hAllVis u huMem
+    unfold entryRevisionVisible entryRevisionReason at hUVis
+    dsimp only at hUVis
+    have hmOrigInU : mOrig ∈ emanifests.filter (fun m => m.doc == u.doc && m.rev == u.rev && m.eid == u.eid) :=
+      List.mem_filter.mpr ⟨hmOrigMem, hmU⟩
+    have hUNonEmpty :
+        (emanifests.filter (fun m => m.doc == u.doc && m.rev == u.rev && m.eid == u.eid)).isEmpty = false := by
+      cases hf : emanifests.filter (fun m => m.doc == u.doc && m.rev == u.rev && m.eid == u.eid) with
+      | nil => rw [hf] at hmOrigInU; nomatch hmOrigInU
+      | cons _ _ => rfl
+    rw [hUNonEmpty] at hUVis
+    simp only [Bool.false_eq_true, ↓reduceIte, Option.isNone_iff_eq_none,
+               List.findSome?_eq_none_iff] at hUVis
+    have hReasonNone := hUVis mOrig hmOrigInU
+    rw [← hEqMap]
+    exact hReasonNone
+
+def sampleCompactedHealthyVsDrifted : Bool × Bool :=
+  let (snapDrifted, eman) := mkSameDayCoTenancyFixture
+  let eOk : Anchor := { doc := "d1", rev := 1, eid := "e_ok" }
+  let eBad : Anchor := { doc := "d1", rev := 1, eid := "e_bad" }
+  let eMergedOk : Anchor := { doc := "d1", rev := 2, eid := "e_merged_ok" }
+  let eMergedMix : Anchor := { doc := "d1", rev := 2, eid := "e_merged_mix" }
+  let eman1 := eman ++ compactClusterManifests eman [eOk] eMergedOk
+  let eman2 := eman1 ++ compactClusterManifests eman [eOk, eBad] eMergedMix
+  ( entryRevisionVisible snapDrifted eman2 eMergedOk
+  , entryRevisionVisible snapDrifted eman2 eMergedMix )
+
 end SmashFormal.Optimizations

@@ -54,7 +54,7 @@
 
 ## 自动化离线校验（`$0` API 成本）
 
-- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) —— 核验论文主稿全部 **72/72** 项表格指标、p 值、配对 95% 置信区间（含 `LoCoMo` 精确 10 会话聚类 CI）、Lean 4 定理、第 6 节事后边界对策、`MEME` $2{\times}2$ 呈现对照、域外 `slot-edges+qual`、四阶段 `Diary-Compacted-Guard` 4-图消融、`Repo-Compacted-SWE`、野生轨迹审计及端到端成本—准确率账本。
+- [`../paper/reproducibility/verify_v2_paper_numbers.py`](../paper/reproducibility/verify_v2_paper_numbers.py) —— 核验论文主稿全部 **75/75** 项表格指标、p 值、配对 95% 置信区间（含 `LoCoMo` 精确 10 会话聚类 CI）、Lean 4 定理、第 6 节事后边界对策、`MEME` $2{\times}2$ 呈现对照、域外 `slot-edges+qual`、四阶段 `Diary-Compacted-Guard` 4-图消融、`Repo-Compacted-SWE`、野生轨迹审计及端到端成本—准确率账本。
 - [`../paper/reproducibility/verify_per_item_recompute.py`](../paper/reproducibility/verify_per_item_recompute.py) —— 从全部 **20/20** 组实验的脱敏 `reports/per_item_grades.json` 离线逐题重算所有核心指标（**99/99** 项检查）。
 - [`../paper/reproducibility/audit_real_trace_hypergraph.py`](../paper/reproducibility/audit_real_trace_hypergraph.py) —— `$0` 野生轨迹超图拓扑审计（130 条 SWE 轨迹 **90.9%** 跨文件写前读、**0.0%** 参数传递、**6.37×** 扇出；1,469 份会话 **3.43** 调用/并行超边；60 PR 对 **26.7%** 零共享代码文件；[`real_trace_hypergraph_audit.json`](../paper/reproducibility/real_trace_hypergraph_audit.json)）。
 - [`../paper/reproducibility/verify_paper_numbers.py`](../paper/reproducibility/verify_paper_numbers.py) —— 核验归档一致性套件（`SMASH-Conformance`）与边生成实验的全部 **60/60** 项数字。

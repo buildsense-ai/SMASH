@@ -34,6 +34,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | **单调时间线与范围扫描**（§3.2、附录 A） | `primitives.go` `ScanEntriesRange` 与 `ScanProjectionsTimeline`：基于 `seq bigserial` 的严格单调扫描，在 `ORDER BY seq ASC LIMIT` 之前剔除漂移或撤回记录。 |
 | **闭包感知 SQL 聚合统计**（§3.3、附录 A） | `primitives.go` `CountClosureAware` 与 `GroupCountByDocClosureAware`：在单一快照内仅统计满足 $\mathrm{Visible}_T$ 且位于 $W^{\uparrow}_T$ 之外的活跃头条目（`CountRowLevel` 为泄漏兄弟条目的消融对照）。 |
 | **Lean 证明的结构优化**（§4.4、附录 A 表 8） | `optimizations.go`：`ReadPolarizedClosure`（消除共享修饰节点引发的跨规则传染）、`CommitEntries` / `ReadEntryClosure`（消除同日修订共驻误删）与 `ReadClosureFrontier`（365 天覆盖链压缩至 `< 1 kB` 的 $O(1)$ 活跃前沿）。 |
+| **对比超图回溯与补充链定容折叠**（§2.2、§3.2–3.3） | `discriminative.go`：`ContrastBacktrace`（跨压缩检查点、隔离并发兄弟且受 $`W^{\uparrow}_T`$ 门控的可见集对称差分）与 `CompactSupplementChain`（保持条目级锚点并集与同文档共驻隔离的 `supplements` 链 $O(1)$ 前沿折叠）。 |
 
 ## 测试覆盖
 

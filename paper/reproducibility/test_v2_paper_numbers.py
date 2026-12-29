@@ -163,6 +163,15 @@ class TestV2PaperNumbersMutationDetection(unittest.TestCase):
             # BEAM-10M & BEAM-1M cluster CI endpoints
             ("en_beam10m_ci_endpoint", self.en_tex.replace("[-4.28,{+}4.24]", "[-9.99,{+}4.24]", 1)),
             ("en_beam1m_ci_endpoint", self.en_tex.replace("[+1.05,+7.22]", "[+0.00,+7.22]", 1)),
+            # Anchor-union supplement compaction, 39 Lean theorems, & discriminative WFS/paged-M0 ablations
+            ("en_lean_39_theorems", self.en_tex.replace("39 mechanized theorems", "38 mechanized theorems", 1)),
+            ("en_compaction_129.7x", self.en_tex.replace("129.7\\times", "999.9\\times", 1)),
+            ("en_compaction_704_704", self.en_tex.replace("704/704", "700/704", 1)),
+            ("en_disc_beam_81.12", self.en_tex.replace("81.12\\%", "99.99\\%", 1)),
+            ("en_disc_beam_4637992", self.en_tex.replace("4{,}637{,}992", "9{,}999{,}999", 1)),
+            ("en_disc_cl_0.8415", self.en_tex.replace("0.8415", "0.9999", 1)),
+            ("en_disc_cl_0.3890", self.en_tex.replace("0.3890", "0.9999", 1)),
+            ("en_disc_cl_26_40", self.en_tex.replace("26/40", "39/40", 1)),
         ]
         for label, en_m in mutations:
             with self.subTest(mutation=label):
