@@ -120,6 +120,117 @@ def select_context_route(
     return {"route": "raw_m0_passthrough", "effective_token_limit": eff_limit, "reason": "unsupervised_within_window"}
 
 
+def _is_query_user_message(msg: dict[str, Any]) -> bool:
+    role = str(msg.get("role") or "")
+    content = str(msg.get("content") or "")
+    return role == "user" and not content.lstrip().startswith("FEEDBACK:")
+
+
+def group_interaction_messages(messages: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Group messages into completed/active interaction groups starting at each query user message."""
+    groups: list[list[dict[str, Any]]] = []
+    current: list[dict[str, Any]] = []
+    for msg in messages:
+        if _is_query_user_message(msg):
+            if current:
+                groups.append(current)
+            current = [msg]
+        else:
+            current.append(msg)
+    if current:
+        groups.append(current)
+    return groups
+
+
+class ContextBudgetOverflowError(RuntimeError):
+    """Raised when a single required active query interaction group exceeds the token budget."""
+
+
+def _utf8_len(text: str) -> int:
+    return len((text or "").encode("utf-8"))
+
+
+def _utf8_truncate(text: str, max_bytes: int) -> str:
+    if max_bytes <= 0:
+        return ""
+    return (text or "").encode("utf-8")[: int(max_bytes)].decode("utf-8", errors="ignore")
+
+
+def _single_line(text: str) -> str:
+    return re.sub(r"\s+", " ", " ".join(str(text or "").splitlines())).strip()
+
+
+def _contains_verbatim_span(haystack: str, needle: str) -> bool:
+    nh = re.sub(r"\s+", " ", str(haystack or "")).strip()
+    nn = re.sub(r"\s+", " ", str(needle or "")).strip()
+    return bool(nn and nh and nn in nh)
+
+
+_OBS_NUM_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_])"
+    r"(?:[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?%?|[-+]?\.\d+(?:[eE][-+]?\d+)?%?)"
+    r"(?![A-Za-z0-9_])"
+)
+
+
+def _text_contains_metric_value(text: str, target_val: float) -> bool:
+    if not text or math.isnan(target_val) or math.isinf(target_val):
+        return False
+    tol = max(1e-9, 1e-9 * max(1.0, abs(target_val)))
+    for m in _OBS_NUM_TOKEN_RE.finditer(text):
+        tok = m.group(0)
+        is_pct = tok.endswith("%")
+        raw_num = tok[:-1] if is_pct else tok
+        try:
+            parsed = float(raw_num.replace(",", ""))
+        except ValueError:
+            continue
+        if abs(parsed - target_val) <= tol:
+            return True
+        if is_pct and abs((parsed / 100.0) - target_val) <= tol:
+            return True
+    return False
+
+
+def truncate_messages_atomically(
+    messages: list[dict[str, Any]],
+    max_budget_tokens: int,
+    count_fn: Any,
+) -> list[dict[str, Any]]:
+    """Evict oldest complete interaction groups until under `max_budget_tokens`, or raise on single-query overflow."""
+    if not messages:
+        return []
+
+    budget = int(max_budget_tokens)
+    if budget <= 0:
+        raise ContextBudgetOverflowError(
+            f"Available token budget ({budget}) cannot fit active interaction group."
+        )
+
+    groups = group_interaction_messages(list(messages))
+    # Drop any malformed leading non-query orphan group if an actual query group follows.
+    while len(groups) > 1 and not _is_query_user_message(groups[0][0]):
+        groups.pop(0)
+
+    flat = [m for g in groups for m in g]
+    if int(count_fn(flat)) <= budget:
+        return flat
+
+    while len(groups) > 1:
+        groups.pop(0)
+        flat = [m for g in groups for m in g]
+        if int(count_fn(flat)) <= budget:
+            return flat
+
+    final_msgs = [m for g in groups for m in g]
+    final_tokens = int(count_fn(final_msgs))
+    if final_tokens > budget:
+        raise ContextBudgetOverflowError(
+            f"Single active interaction group requires {final_tokens} tokens, exceeding budget {budget}."
+        )
+    return final_msgs
+
+
 def validate_readonly_closure_sql(
     sql_query: str,
     allowed_views: Iterable[str] = _ALLOWED_CL_CLOSURE_VIEWS,
@@ -239,8 +350,8 @@ DISCRIMINATIVE_REFLECTOR_PROMPT = (
     "   - conditions: 1-2 short conditions stating WHEN this rule applies.\n"
     "   - omissions: 1-2 short caveats stating WHAT must still be re-queried per instance or when NOT to apply.\n"
     "   - do_not_copy: if FALSIFIED or pitfall, explicit short warning of what NOT to repeat.\n"
-    "   - quote: exact short substring copied verbatim from the episode transcript.\n"
-    "   - turn_indices: integer turn indices from the transcript supporting this node.\n"
+    "   - quote: exact short substring copied verbatim from a `[turn <k> feedback ...]` row (never from an action or query row).\n"
+    "   - turn_indices: integer `<k>` turn indices of the `[turn <k> feedback ...]` row(s) supporting this node.\n"
     "3. Edge fields:\n"
     "   - kind: 'corrects' (supersedes/falsifies an existing node D<id> or @index), "
     "'requires' (depends on prerequisite), or 'supplements' (refines target).\n"
@@ -273,6 +384,75 @@ if BaseModel is not None:
     class DiscHGUpdate(BaseModel):
         nodes: list[DiscHGNodeIn] = Field(default_factory=list)
         edges: list[DiscHGEdgeIn] = Field(default_factory=list)
+
+else:
+
+    @dataclass
+    class DiscHGNodeIn:  # type: ignore[no-redef]
+        slot_key: str
+        kind: str = "learning"
+        status: str = "DRAFT"
+        proposition: str = ""
+        regime: str = "global"
+        conditions: list[str] = field(default_factory=list)
+        omissions: list[str] = field(default_factory=list)
+        do_not_copy: str = ""
+        quote: str = ""
+        turn_indices: list[int] = field(default_factory=list)
+
+        def model_dump(self) -> dict[str, Any]:
+            return {
+                "slot_key": self.slot_key,
+                "kind": self.kind,
+                "status": self.status,
+                "proposition": self.proposition,
+                "regime": self.regime,
+                "conditions": list(self.conditions),
+                "omissions": list(self.omissions),
+                "do_not_copy": self.do_not_copy,
+                "quote": self.quote,
+                "turn_indices": list(self.turn_indices),
+            }
+
+    @dataclass
+    class DiscHGEdgeIn:  # type: ignore[no-redef]
+        kind: str
+        sources: list[str]
+        target: str
+        rationale: str = ""
+
+        def model_dump(self) -> dict[str, Any]:
+            return {
+                "kind": self.kind,
+                "sources": list(self.sources),
+                "target": self.target,
+                "rationale": self.rationale,
+            }
+
+    @dataclass
+    class DiscHGUpdate:  # type: ignore[no-redef]
+        nodes: list[DiscHGNodeIn] = field(default_factory=list)
+        edges: list[DiscHGEdgeIn] = field(default_factory=list)
+
+        def model_dump(self) -> dict[str, Any]:
+            return {
+                "nodes": [n.model_dump() if hasattr(n, "model_dump") else dict(n) for n in self.nodes],
+                "edges": [e.model_dump() if hasattr(e, "model_dump") else dict(e) for e in self.edges],
+            }
+
+        @classmethod
+        def model_json_schema(cls) -> dict[str, Any]:
+            return {"title": "DiscHGUpdate", "type": "object", "properties": {"nodes": {"type": "array"}, "edges": {"type": "array"}}}
+
+        @classmethod
+        def model_validate(cls, data: Any) -> "DiscHGUpdate":
+            if isinstance(data, cls):
+                return data
+            raw = dict(data or {})
+            return cls(
+                nodes=[n if isinstance(n, DiscHGNodeIn) else DiscHGNodeIn(**dict(n)) for n in (raw.get("nodes") or [])],
+                edges=[e if isinstance(e, DiscHGEdgeIn) else DiscHGEdgeIn(**dict(e)) for e in (raw.get("edges") or [])],
+            )
 
 
 class EpisodeStoreDisc(base.EpisodeStore):
@@ -400,24 +580,21 @@ class EpisodeStoreDisc(base.EpisodeStore):
 
         tail_fb = " ".join(r[0] for r in fb_rows if r and r[0])
         summary_txt = f"{outcome.get('summary', '')} {tail_fb}"
+        if _TERMINAL_FAILURE_RE.search(summary_txt):
+            return "failed"
+        if _TERMINAL_SUCCESS_RE.search(summary_txt):
+            return "succeeded"
         m_sc = _TERMINAL_SCORE_RE.search(summary_txt)
         if m_sc:
             try:
                 sc_val = float(m_sc.group(1))
-                if sc_val < 0.35:
-                    return "failed"
-                if sc_val >= 0.70:
-                    return "succeeded"
+                return "succeeded" if sc_val > 0.0 else "failed"
             except ValueError:
                 pass
         n_edges = len(edges)
         n_redundant = sum(1 for (sc,) in edges if sc == "redundant_retry")
-        if _TERMINAL_FAILURE_RE.search(summary_txt):
-            return "failed"
         if n_edges >= 4 and (n_redundant / max(1, n_edges)) >= 0.45:
             return "failed"
-        if _TERMINAL_SUCCESS_RE.search(summary_txt):
-            return "succeeded"
         return "neutral"
 
     def has_evaluative_outcome(self, episode_id: int) -> bool:
@@ -449,8 +626,15 @@ class EpisodeStoreDisc(base.EpisodeStore):
         regime: str = "global",
         dims: dict[str, Any] | None = None,
         metrics: dict[str, float] | None = None,
+        source_role: str = "environment",
+        source_spans: dict[str, str] | None = None,
     ) -> int:
-        """Insert SHA-256 anchored structured numerical observations into `d_observations`."""
+        """Insert SHA-256 anchored structured numerical observations verified against environment feedback text."""
+        norm_role = (source_role or "").strip().lower()
+        if norm_role not in ("environment", "feedback"):
+            return 0
+        if int(episode_id) <= 0 or int(turn_index) < 0:
+            return 0
         clean_slot = re.sub(r"[^a-z0-9_]+", "_", (slot_key or "obs").lower()).strip("_") or "obs"
         clean_reg = (regime or "global").strip()[:120] or "global"
         if not metrics:
@@ -458,18 +642,32 @@ class EpisodeStoreDisc(base.EpisodeStore):
         dims_str = json.dumps(dims or {}, sort_keys=True, ensure_ascii=False)
         with self._lock:
             t_row = self._conn.execute(
-                "SELECT sha256 FROM turns WHERE episode_id=? AND turn_index=? ORDER BY turn_id DESC LIMIT 1",
+                "SELECT sha256, content FROM turns WHERE episode_id=? AND turn_index=? AND role='feedback' ORDER BY turn_id DESC LIMIT 1",
                 (episode_id, turn_index),
             ).fetchone()
-            anc_sha = str(t_row[0]) if (t_row and t_row[0]) else base.sha256_text(f"{episode_id}:{turn_index}:{dims_str}")
+            if not t_row or not t_row[0]:
+                return 0
+            anc_sha = str(t_row[0])
+            fb_content = str(t_row[1] or "")
+            if not fb_content:
+                return 0
             rows_to_insert: list[tuple[int, int, str, str, str, str, float, str]] = []
             for k, v in metrics.items():
                 mk = str(k).strip()
-                if not mk:
-                    continue
-                fv = float(v)
+                if not mk or isinstance(v, bool):
+                    return 0
+                try:
+                    fv = float(v)
+                except (TypeError, ValueError):
+                    return 0
                 if math.isnan(fv) or math.isinf(fv):
-                    continue
+                    return 0
+                if source_spans is not None and k in source_spans:
+                    span_txt = str(source_spans[k] or "")
+                    if not span_txt or span_txt not in fb_content or not _text_contains_metric_value(span_txt, fv):
+                        return 0
+                elif not _text_contains_metric_value(fb_content, fv):
+                    return 0
                 rows_to_insert.append((int(episode_id), int(turn_index), clean_slot, clean_reg, dims_str, mk[:80], fv, anc_sha))
             if rows_to_insert:
                 self._conn.executemany(
@@ -515,7 +713,7 @@ class EpisodeStoreDisc(base.EpisodeStore):
         truncated = len(rows) > max_rows
         shown = rows[:max_rows]
         lines = [f"query_hypergraph_sql ({len(shown)} rows; columns={cols}):"]
-        used = len(lines[0]) + 1
+        used = _utf8_len(lines[0]) + 1
         delivered = 0
         for r in shown:
             row_obj = {
@@ -523,11 +721,12 @@ class EpisodeStoreDisc(base.EpisodeStore):
                 for c, v in zip(cols, r)
             }
             ln = json.dumps(row_obj, ensure_ascii=False)
-            if used + len(ln) + 1 > max_chars - 160:
+            ln_bytes = _utf8_len(ln) + 1
+            if used + ln_bytes > max_chars - 160:
                 truncated = True
                 break
             lines.append(ln)
-            used += len(ln) + 1
+            used += ln_bytes
             delivered += 1
         lines.append(
             f"[SQLQueryReceipt rows_returned={delivered} truncated={'true' if truncated else 'false'} closure_filtered=true]"
@@ -580,7 +779,7 @@ class EpisodeStoreDisc(base.EpisodeStore):
 
         header = "=== [VERBATIM M0 EVIDENCE (Bounded & Loop-Compressed via E)] ==="
         footer = "=== [END M0 EVIDENCE] ==="
-        budget = max(0, max_chars - len(header) - len(footer) - 8)
+        budget = max(0, int(max_chars) - _utf8_len(header) - _utf8_len(footer) - 8)
 
         priority_list = [x for x in rendered_blocks if x[0] in fts_only] + list(
             reversed([x for x in rendered_blocks if x[0] not in fts_only])
@@ -589,15 +788,24 @@ class EpisodeStoreDisc(base.EpisodeStore):
         selected: list[tuple[int, str, str]] = []
         used = 0
         for eid, tag, txt in priority_list:
-            need = len(txt) + 2
+            entry_txt = f"({tag})\n{txt}"
+            need = _utf8_len(entry_txt) + 2
             if used + need <= budget:
                 kept_ids.add(eid)
                 used += need
             elif not kept_ids and budget > 400:
-                clipped, _ = base._clip_head_tail(txt, budget - 4, base.sha256_text(txt))
-                selected.append((eid, tag, clipped))
-                kept_ids.add(eid)
-                used = len(clipped)
+                tag_overhead = _utf8_len(f"({tag})\n") + 8
+                avail_bytes = max(120, budget - tag_overhead)
+                ratio = len(txt) / max(1, _utf8_len(txt))
+                char_cap = max(80, int(avail_bytes * ratio))
+                clipped, _ = base._clip_head_tail(txt, char_cap, base.sha256_text(txt))
+                while _utf8_len(clipped) > avail_bytes and char_cap > 40:
+                    char_cap = max(40, int(char_cap * 0.8))
+                    clipped, _ = base._clip_head_tail(txt, char_cap, base.sha256_text(txt))
+                if _utf8_len(clipped) <= avail_bytes:
+                    selected.append((eid, tag, clipped))
+                    kept_ids.add(eid)
+                    used = _utf8_len(f"({tag})\n{clipped}")
                 break
 
         if not selected:
@@ -612,7 +820,7 @@ class EpisodeStoreDisc(base.EpisodeStore):
             "fts_episodes": [eid for eid in fts_ep_ids if eid in kept_ids],
             "recent_episodes": [eid for eid in recent_ids if eid in kept_ids],
             "total_matching_fts": len(fts_ep_ids),
-            "chars": len(block),
+            "chars": _utf8_len(block),
         }
 
 
@@ -653,7 +861,7 @@ def build_contrastive_pair_digest(
     partner_id: int | None = None
     for ep in prior:
         eid = int(ep["episode_id"])
-        if store.classify_episode_outcome(eid) == target_opposite:
+        if eid < int(episode_id) and store.classify_episode_outcome(eid) == target_opposite:
             partner_id = eid
             break
     if partner_id is None:
@@ -710,6 +918,14 @@ class DiscHyperNode:
     keys: list[str] = field(default_factory=list)
     anchor_ctx_keys: list[str] = field(default_factory=list)
     merged_into: str = ""
+    compiled_at_ep: int = 0
+    contrast_positive_ep: Optional[int] = None
+    contrast_failed_ep: Optional[int] = None
+    verified_support_eps: list[int] = field(default_factory=list)
+    unverified: bool = False
+    is_composite: bool = False
+    constituent_support_groups: list[list[int]] = field(default_factory=list)
+    min_constituent_support_ep: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -728,9 +944,16 @@ class DiscHyperNode:
             "source_ep": self.source_ep,
             "source_turn_ids": list(self.source_turn_ids),
             "anchors": list(self.anchors),
+            "verified_support_eps": list(self.verified_support_eps),
+            "unverified": self.unverified,
             "keys": list(self.keys),
             "anchor_ctx_keys": list(self.anchor_ctx_keys),
             "merged_into": self.merged_into,
+            "compiled_at_ep": self.compiled_at_ep,
+            "contrast_positive_ep": self.contrast_positive_ep,
+            "contrast_failed_ep": self.contrast_failed_ep,
+            "is_composite": self.is_composite,
+            "min_constituent_support_ep": self.min_constituent_support_ep,
         }
 
 
@@ -747,6 +970,7 @@ class DiscriminativeHypergraph:
         self.current_epoch = 0
         self.last_changepoint_ep = 0
         self.changepoints: list[dict[str, Any]] = []
+        self.failed_episodes: set[int] = set()
 
     def note_changepoint(self, at_episode: int, reason: str = "changepoint_notice") -> None:
         """Advance regime epoch when an explicit environment drift/invalidation notice fires."""
@@ -756,6 +980,62 @@ class DiscriminativeHypergraph:
         self.current_epoch += 1
         self.last_changepoint_ep = ep_i
         self.changepoints.append({"epoch": self.current_epoch, "at_episode": ep_i, "reason": str(reason)[:120]})
+
+    def valid_supporting_anchors(
+        self,
+        node: DiscHyperNode,
+        *,
+        now_episode: int = 0,
+        min_ep: int = 1,
+    ) -> list[int]:
+        """Return deduplicated verified supporting anchors within `[min_ep, now_episode]`, excluding failed episodes."""
+        if node.unverified:
+            return []
+        upper = int(now_episode)
+        candidate_eps = (
+            node.verified_support_eps
+            if (node.status == "DRAFT" and node.verified_support_eps)
+            else node.anchors
+        )
+        out: list[int] = []
+        for raw_a in candidate_eps:
+            a = int(raw_a)
+            if a < min_ep:
+                continue
+            if upper > 0 and a > upper:
+                continue
+            if a in self.failed_episodes or (node.contrast_failed_ep is not None and a == node.contrast_failed_ep):
+                continue
+            if a not in out:
+                out.append(a)
+        return out
+
+    def is_pre_changepoint_unverified(self, node: DiscHyperNode, now_episode: int) -> bool:
+        """Return True iff unverified or a changepoint occurred and `node` (or any constituent) lacks support in `[cp_ep, now_episode]`."""
+        cp_ep = int(self.last_changepoint_ep or 0)
+        if cp_ep <= 0:
+            return False
+        if node.unverified:
+            return True
+        post_anchors = self.valid_supporting_anchors(node, now_episode=now_episode, min_ep=cp_ep)
+        if len(post_anchors) == 0:
+            return True
+        if node.is_composite:
+            upper = int(now_episode)
+            if node.constituent_support_groups:
+                for grp in node.constituent_support_groups:
+                    grp_ok = [
+                        int(a)
+                        for a in grp
+                        if int(a) >= cp_ep
+                        and (upper <= 0 or int(a) <= upper)
+                        and int(a) not in self.failed_episodes
+                    ]
+                    if not grp_ok:
+                        return True
+            elif int(node.min_constituent_support_ep or 0) < cp_ep:
+                return True
+        return False
 
     def _dedup_key(self, slot_key: str, status: str, proposition: str, regime: str) -> str:
         return base.sha256_text(f"{slot_key}␟{status}␟{proposition.strip()}␟{regime.strip()}")
@@ -775,9 +1055,21 @@ class DiscriminativeHypergraph:
         quote: str = "",
         source_ep: int = 0,
         extra_anchors: Iterable[int] = (),
+        exact_anchors: Optional[Iterable[int]] = None,
+        max_anchor_ep: Optional[int] = None,
+        compiled_at_ep: int = 0,
+        contrast_positive_ep: Optional[int] = None,
+        contrast_failed_ep: Optional[int] = None,
         source_turn_ids: Optional[list[int]] = None,
         transcript_text: str = "",
         ctx_keys: Iterable[str] = (),
+        verified_support_eps: Optional[Iterable[int]] = None,
+        unverified: Optional[bool] = None,
+        quote_verified_override: Optional[bool] = None,
+        is_composite: bool = False,
+        constituent_support_groups: Optional[list[list[int]]] = None,
+        min_constituent_support_ep: int = 0,
+        allow_dedup: bool = True,
     ) -> str | None:
         proposition = (proposition or "").strip()[:300]
         if not proposition:
@@ -803,7 +1095,10 @@ class DiscriminativeHypergraph:
 
         do_not_copy = (do_not_copy or "").strip()[:220]
         quote = (quote or "").strip()[:220]
-        quote_verified = bool(quote and transcript_text and quote in transcript_text)
+        if quote_verified_override is not None:
+            quote_verified = bool(quote_verified_override)
+        else:
+            quote_verified = bool(quote and transcript_text and _contains_verbatim_span(transcript_text, quote))
 
         prop_keys = base.entity_keys(f"{proposition} {regime} {' '.join(conds)}")
         if transcript_text:
@@ -812,20 +1107,69 @@ class DiscriminativeHypergraph:
             keys = sorted(prop_keys)
 
         anchors: list[int] = []
-        for a in ([int(source_ep)] if source_ep else []) + [int(x) for x in extra_anchors if x]:
-            if a and a not in anchors and len(anchors) < MAX_ANCHORS_PER_NODE:
+        raw_anchor_seq = (
+            [int(x) for x in exact_anchors if x]
+            if exact_anchors is not None
+            else ([int(source_ep)] if source_ep else []) + [int(x) for x in extra_anchors if x]
+        )
+        for a in raw_anchor_seq:
+            if a <= 0:
+                continue
+            if max_anchor_ep is not None and a > int(max_anchor_ep):
+                continue
+            if a not in anchors and len(anchors) < MAX_ANCHORS_PER_NODE:
                 anchors.append(a)
 
+        v_eps: list[int] = []
+        if verified_support_eps is not None:
+            for raw_v in verified_support_eps:
+                vi = int(raw_v)
+                if vi <= 0:
+                    continue
+                if max_anchor_ep is not None and vi > int(max_anchor_ep):
+                    continue
+                if vi not in self.failed_episodes and vi not in v_eps and len(v_eps) < MAX_ANCHORS_PER_NODE:
+                    v_eps.append(vi)
+        elif norm_status == "DRAFT":
+            for a in anchors:
+                if a not in self.failed_episodes and (contrast_failed_ep is None or a != int(contrast_failed_ep)):
+                    if a not in v_eps:
+                        v_eps.append(a)
+
+        if unverified is None:
+            is_unverified = (len(v_eps) == 0) if norm_status == "DRAFT" else False
+        else:
+            is_unverified = bool(unverified)
+            if is_unverified:
+                v_eps = []
+
         dkey = self._dedup_key(slot_key, norm_status, proposition, regime)
-        if dkey in self._dedup_to_nid:
+        if allow_dedup and dkey in self._dedup_to_nid:
             nid = self._dedup_to_nid[dkey]
             existing = self.nodes[nid]
             if existing.status != "SUPERSEDED":
                 for a in anchors:
                     if a not in existing.anchors and len(existing.anchors) < MAX_ANCHORS_PER_NODE:
                         existing.anchors.append(a)
+                for vi in v_eps:
+                    if vi not in existing.verified_support_eps and len(existing.verified_support_eps) < MAX_ANCHORS_PER_NODE:
+                        existing.verified_support_eps.append(vi)
+                if existing.status == "DRAFT" and existing.verified_support_eps:
+                    existing.unverified = False
+                elif existing.status != "DRAFT" and not is_unverified:
+                    existing.unverified = False
                 if quote_verified:
                     existing.quote_verified = True
+                if source_turn_ids:
+                    for t_id in source_turn_ids:
+                        if t_id not in existing.source_turn_ids and len(existing.source_turn_ids) < 8:
+                            existing.source_turn_ids.append(t_id)
+                if compiled_at_ep > 0:
+                    existing.compiled_at_ep = max(existing.compiled_at_ep, int(compiled_at_ep))
+                if contrast_positive_ep is not None and existing.contrast_positive_ep is None:
+                    existing.contrast_positive_ep = int(contrast_positive_ep)
+                if contrast_failed_ep is not None and existing.contrast_failed_ep is None:
+                    existing.contrast_failed_ep = int(contrast_failed_ep)
                 return nid
 
         self._node_seq += 1
@@ -846,8 +1190,16 @@ class DiscriminativeHypergraph:
             source_ep=int(source_ep),
             source_turn_ids=list(source_turn_ids or []),
             anchors=anchors,
+            verified_support_eps=v_eps,
+            unverified=is_unverified,
             keys=keys,
             anchor_ctx_keys=sorted(set(ctx_keys)),
+            compiled_at_ep=int(compiled_at_ep),
+            contrast_positive_ep=int(contrast_positive_ep) if contrast_positive_ep is not None else None,
+            contrast_failed_ep=int(contrast_failed_ep) if contrast_failed_ep is not None else None,
+            is_composite=bool(is_composite),
+            constituent_support_groups=[list(g) for g in (constituent_support_groups or [])],
+            min_constituent_support_ep=int(min_constituent_support_ep),
         )
         self._dedup_to_nid[dkey] = nid
         return nid
@@ -862,13 +1214,24 @@ class DiscriminativeHypergraph:
     ) -> str | None:
         if kind not in base.LINK_KINDS:
             return None
-        srcs = [s for s in source_ids if s in self.nodes and s != target_id]
-        if not srcs or target_id not in self.nodes:
+        target_str = str(target_id or "").strip()
+        if not target_str:
             return None
+        if kind == "requires":
+            # Never drop self-dependencies or unknown/missing prerequisite targets at ingestion!
+            srcs = [s for s in source_ids if s in self.nodes]
+            if not srcs:
+                return None
+        else:
+            srcs = [s for s in source_ids if s in self.nodes and s != target_str]
+            if not srcs or target_str not in self.nodes:
+                return None
         srcs = sorted(set(srcs), key=lambda x: int(x[1:]) if x[1:].isdigit() else 0)
         for e in self.edges:
-            if e.kind == kind and e.source_ids == srcs and e.target_id == target_id:
-                return None
+            if e.kind == kind and e.source_ids == srcs and e.target_id == target_str:
+                if int(episode_id) > e.episode_id:
+                    e.episode_id = int(episode_id)
+                return e.edge_id
         self._edge_seq += 1
         eid = f"E{self._edge_seq}"
         self.edges.append(
@@ -876,7 +1239,7 @@ class DiscriminativeHypergraph:
                 edge_id=eid,
                 kind=kind,
                 source_ids=srcs,
-                target_id=target_id,
+                target_id=target_str,
                 rationale=(rationale or "").strip()[:240],
                 episode_id=int(episode_id),
             )
@@ -884,104 +1247,338 @@ class DiscriminativeHypergraph:
         return eid
 
     def _incoming_corrects(self, nid: str) -> list[base.HyperEdge]:
-        return [e for e in self.edges if e.kind == "corrects" and e.target_id == nid]
+        return [
+            e
+            for e in self.edges
+            if e.kind == "corrects" and (e.target_id == nid or self._resolve_active_target(e.target_id) == nid)
+        ]
 
-    def _reaches_corrects(self, src_id: str, target_id: str) -> int | None:
-        best: int | None = None
-        stack: list[tuple[str, int | None]] = [(src_id, None)]
+    def _resolve_active_target(self, pid: str) -> str | None:
+        if pid not in self.nodes:
+            return None
         seen: set[str] = set()
-        while stack:
-            cur, first_seq = stack.pop()
-            if cur in seen:
-                continue
+        cur = pid
+        while cur in self.nodes and self.nodes[cur].status == "SUPERSEDED":
+            nxt = self.nodes[cur].merged_into
+            if not nxt or cur in seen:
+                return None
             seen.add(cur)
-            for e in self._incoming_corrects(cur):
-                eseq = int(e.edge_id[1:]) if e.edge_id[1:].isdigit() else 0
-                fs = eseq if first_seq is None else first_seq
-                if target_id in e.source_ids:
-                    best = fs if best is None else max(best, fs)
+            cur = nxt
+        return cur if cur in self.nodes else None
+
+    def _node_evidence_ep(self, nid: str) -> int:
+        node = self.nodes.get(nid)
+        if node is None:
+            return 0
+        valid_eps = self.valid_supporting_anchors(node)
+        if valid_eps:
+            return max(valid_eps)
+        return max(0, int(node.source_ep or 0))
+
+    def _corrects_chronology_stamp(self, edge: base.HyperEdge, resolved_srcs: list[str]) -> tuple[int, int, int]:
+        src_ep = min((self._node_evidence_ep(s) for s in resolved_srcs), default=0)
+        edge_ep = max(0, int(edge.episode_id or 0))
+        return (max(src_ep, edge_ep), edge_ep, src_ep)
+
+    def _solve_validity(
+        self,
+    ) -> tuple[set[str], set[str], set[str], set[str], dict[str, list[str]], dict[str, list[str]]]:
+        """Solve Stratified / Well-Founded fixed point over `requires` grounding and chronological `corrects`."""
+        superseded_ids = {nid for nid, n in self.nodes.items() if n.status == "SUPERSEDED"}
+        explicit_falsified = {
+            nid for nid, n in self.nodes.items() if n.status == "FALSIFIED" and not n.unverified
+        }
+        unverified_ids = {
+            nid for nid, n in self.nodes.items() if n.status != "SUPERSEDED" and n.unverified
+        }
+        raw_candidates = {
+            nid for nid, n in self.nodes.items() if n.status == "DRAFT" and not n.unverified
+        }
+        verified_corrector_pool = set(raw_candidates)
+
+        raw_requires: dict[str, list[tuple[str, str | None]]] = {}
+        norm_corrects: list[tuple[base.HyperEdge, list[str], str, tuple[int, int, int]]] = []
+        outgoing_corrects: dict[str, set[str]] = {}
+
+        for e in self.edges:
+            if e.kind == "requires":
+                resolved_t = self._resolve_active_target(e.target_id)
+                for raw_s in e.source_ids:
+                    res_s = self._resolve_active_target(raw_s) or raw_s
+                    raw_requires.setdefault(res_s, []).append((e.target_id, resolved_t))
+            elif e.kind == "corrects":
+                resolved_t = self._resolve_active_target(e.target_id) or e.target_id
+                res_srcs: list[str] = []
+                for raw_s in e.source_ids:
+                    rs = self._resolve_active_target(raw_s) or raw_s
+                    if rs != resolved_t and rs not in res_srcs:
+                        res_srcs.append(rs)
+                if not res_srcs:
+                    continue
+                stamp = self._corrects_chronology_stamp(e, res_srcs)
+                norm_corrects.append((e, res_srcs, resolved_t, stamp))
+                for rs in res_srcs:
+                    outgoing_corrects.setdefault(rs, set()).add(resolved_t)
+
+        def _grounded_under(pool_candidates: set[str], excluded: set[str]) -> set[str]:
+            avail = pool_candidates - excluded
+            grounded: set[str] = set()
+            while True:
+                added = False
+                for nid in sorted(avail - grounded):
+                    reqs = raw_requires.get(nid, [])
+                    if all(res_t is not None and res_t in grounded for (_, res_t) in reqs):
+                        grounded.add(nid)
+                        added = True
+                if not added:
+                    break
+            return grounded
+
+        def _transitive_reqs(nid: str, allowed_set: set[str]) -> tuple[list[str], list[str]]:
+            reqs: list[str] = []
+            broken: list[str] = []
+            queue = list(raw_requires.get(nid, []))
+            visited: set[str] = set()
+            while queue:
+                orig_t, res_t = queue.pop(0)
+                key_t = res_t if res_t is not None else orig_t
+                if key_t in visited:
+                    continue
+                visited.add(key_t)
+                if key_t == nid or res_t is None or res_t not in allowed_set:
+                    broken.append(key_t)
                 else:
-                    for s in e.source_ids:
-                        stack.append((s, fs))
-        return best
+                    reqs.append(res_t)
+                    queue.extend(raw_requires.get(res_t, []))
+            return reqs, broken
+
+        # Exclude internally inconsistent self-undermining correctors (nodes correcting their own prerequisite).
+        base_grounded0 = _grounded_under(raw_candidates, set())
+        self_undermined_map: dict[str, list[str]] = {}
+        for nid in sorted(base_grounded0):
+            t_reqs, _ = _transitive_reqs(nid, base_grounded0)
+            und = [r for r in t_reqs if r in outgoing_corrects.get(nid, set())]
+            if und:
+                self_undermined_map[nid] = und
+
+        base_candidates = raw_candidates - set(self_undermined_map.keys())
+
+        def _undominated_corrects(current_u: set[str]) -> list[tuple[list[str], str, tuple[int, int, int]]]:
+            eligible_in_u = [
+                (srcs, tgt, st)
+                for (_e, srcs, tgt, st) in norm_corrects
+                if all(s in current_u and s in verified_corrector_pool for s in srcs)
+            ]
+            active_edges: list[tuple[list[str], str, tuple[int, int, int]]] = []
+            for (_e, srcs, tgt, st) in norm_corrects:
+                if not all(s in verified_corrector_pool for s in srcs):
+                    continue
+                dominated = any(
+                    tgt in rev_srcs
+                    and any(s in rev_tgt_set for s in srcs)
+                    and rev_st > st
+                    for (rev_srcs, rev_tgt, rev_st) in eligible_in_u
+                    for rev_tgt_set in ({rev_tgt},)
+                )
+                if not dominated:
+                    active_edges.append((srcs, tgt, st))
+            return active_edges
+
+        def _superseded_by(correctors: set[str], current_u: set[str]) -> set[str]:
+            out: set[str] = set()
+            for srcs, tgt, _st in _undominated_corrects(current_u):
+                if tgt in base_candidates and all(s in correctors and s in verified_corrector_pool for s in srcs):
+                    out.add(tgt)
+            return out
+
+        # Well-Founded alternating fixed point (L, U)
+        upper_u = _grounded_under(base_candidates, set())
+        lower_l: set[str] = set()
+        seen_states: set[tuple[frozenset[str], frozenset[str]]] = set()
+        max_iters = len(base_candidates) * 2 + 6
+        for _ in range(max_iters):
+            state_key = (frozenset(lower_l), frozenset(upper_u))
+            if state_key in seen_states:
+                break
+            seen_states.add(state_key)
+            next_l = _grounded_under(base_candidates, _superseded_by(upper_u, upper_u))
+            next_u = _grounded_under(base_candidates, _superseded_by(next_l, upper_u))
+            if next_l == lower_l and next_u == upper_u:
+                break
+            lower_l, upper_u = next_l, next_u
+
+        active_ids = set(lower_l)
+        corrected_drafts = _superseded_by(active_ids, upper_u) & base_candidates
+        falsified_ids = explicit_falsified | corrected_drafts
+        withheld_ids = (
+            (set(self.nodes.keys()) - superseded_ids - active_ids - falsified_ids)
+            | unverified_ids
+        )
+
+        req_closure: dict[str, list[str]] = {}
+        for nid in sorted(active_ids):
+            reqs, _ = _transitive_reqs(nid, active_ids)
+            if reqs:
+                req_closure[nid] = reqs
+
+        broken_prereqs: dict[str, list[str]] = {}
+        for nid in sorted(withheld_ids):
+            if nid in unverified_ids:
+                broken_prereqs[nid] = ["unverified_support"]
+            elif nid in self_undermined_map:
+                broken_prereqs[nid] = list(self_undermined_map[nid])
+            elif nid in (upper_u - lower_l):
+                broken_prereqs[nid] = ["unresolved_conflict"]
+            else:
+                _, brk = _transitive_reqs(nid, active_ids)
+                broken_prereqs[nid] = brk if brk else ["ungrounded_cycle"]
+
+        return active_ids, falsified_ids, withheld_ids, superseded_ids, req_closure, broken_prereqs
 
     def _is_base_active(self, nid: str, _visiting: set[str] | None = None) -> bool:
-        node = self.nodes.get(nid)
-        if node is None or node.status in ("FALSIFIED", "SUPERSEDED"):
-            return False
-        visiting = set(_visiting or ()) | {nid}
-        for e in self._incoming_corrects(nid):
-            eseq = int(e.edge_id[1:]) if e.edge_id[1:].isdigit() else 0
-            for s in e.source_ids:
-                if s in visiting:
-                    continue
-                back = self._reaches_corrects(s, nid)
-                if back is not None and back > eseq:
-                    continue
-                if self._is_base_active(s, visiting):
-                    return False
-        return True
+        active_ids, _, _, _, _, _ = self._solve_validity()
+        return nid in active_ids
 
     def live_correctors(self, nid: str) -> list[str]:
+        active_ids, _, _, _, _, _ = self._solve_validity()
         out: list[str] = []
+        allowed_u = active_ids | {nid}
+        # Compute undominated incoming corrects from active_ids
+        cand_edges: list[tuple[str, tuple[int, int, int]]] = []
         for e in self._incoming_corrects(nid):
-            for s in e.source_ids:
-                if s not in out and self._is_base_active(s, {nid}):
-                    out.append(s)
+            res_srcs = [self._resolve_active_target(s) or s for s in e.source_ids]
+            res_srcs = [s for s in res_srcs if s != nid]
+            if not res_srcs or not all(s in active_ids for s in res_srcs):
+                continue
+            st = self._corrects_chronology_stamp(e, res_srcs)
+            # Verify no reverse edge from nid (if nid were in allowed_u) strictly dominates st
+            rev_dominated = False
+            if nid in self.nodes and self.nodes[nid].status == "DRAFT" and not self.nodes[nid].unverified:
+                for e_rev in self.edges:
+                    if e_rev.kind != "corrects":
+                        continue
+                    rev_tgt = self._resolve_active_target(e_rev.target_id) or e_rev.target_id
+                    if rev_tgt not in res_srcs:
+                        continue
+                    rev_srcs = [self._resolve_active_target(x) or x for x in e_rev.source_ids]
+                    if nid in rev_srcs and all(x in allowed_u for x in rev_srcs):
+                        if self._corrects_chronology_stamp(e_rev, rev_srcs) > st:
+                            rev_dominated = True
+                            break
+            if not rev_dominated:
+                for s in res_srcs:
+                    cand_edges.append((s, st))
+        cand_edges.sort(key=lambda item: item[1], reverse=True)
+        for s, _ in cand_edges:
+            if s not in out:
+                out.append(s)
         return out
+
+    def _shares_corrects_edge(self, a_id: str, b_id: str) -> bool:
+        for e in self.edges:
+            if e.kind != "corrects":
+                continue
+            if (e.target_id == a_id and b_id in e.source_ids) or (e.target_id == b_id and a_id in e.source_ids):
+                return True
+        return False
 
     def compact_supplement_clusters(
         self,
         max_chain_nodes: int = 2,
         now_episode: int = 0,
     ) -> dict[str, Any]:
-        """Fold active `supplements` clusters exceeding `max_chain_nodes` into an anchor-union DRAFT."""
+        """Fold active `supplements` clusters exceeding `max_chain_nodes` with preflight dedup & changepoint safety."""
         compacted = 0
         superseded_count = 0
         merged_ids: list[str] = []
+        eff_now = int(now_episode) if int(now_episode) > 0 else max(
+            (int(n.source_ep or 0) for n in self.nodes.values()),
+            default=0,
+        )
+
+        active_ids, _, _, _, _, _ = self._solve_validity()
 
         # Group active incoming supplements by active base target
         supp_by_target: dict[str, list[str]] = {}
         for e in self.edges:
             if e.kind != "supplements":
                 continue
-            if not self._is_base_active(e.target_id):
+            if e.target_id not in active_ids:
                 continue
             for s in e.source_ids:
-                if self._is_base_active(s) and s != e.target_id:
+                if s in active_ids and s != e.target_id:
                     lst = supp_by_target.setdefault(e.target_id, [])
                     if s not in lst:
                         lst.append(s)
 
+        def _constituent_groups_for(node: DiscHyperNode) -> list[list[int]]:
+            if node.is_composite and node.constituent_support_groups:
+                return [list(g) for g in node.constituent_support_groups]
+            sup = self.valid_supporting_anchors(node, now_episode=eff_now)
+            return [sup]
+
         for base_id, supp_ids in sorted(supp_by_target.items()):
-            if not self._is_base_active(base_id):
+            active_ids, _, _, _, _, _ = self._solve_validity()
+            if base_id not in active_ids:
                 continue
-            live_supps = [s for s in supp_ids if self._is_base_active(s)]
-            if len(live_supps) <= max_chain_nodes:
+            base_node = self.nodes[base_id]
+            if base_node.unverified:
+                continue
+            base_pre_cp = self.is_pre_changepoint_unverified(base_node, eff_now)
+
+            # Only fold supplements in the exact same changepoint verification class as base_node!
+            same_class_supps = [
+                s
+                for s in supp_ids
+                if s in active_ids
+                and not self.nodes[s].unverified
+                and self.is_pre_changepoint_unverified(self.nodes[s], eff_now) == base_pre_cp
+            ]
+            if len(same_class_supps) <= max_chain_nodes:
                 continue
 
-            # Greedily pack base + supplements up to MAX_ANCHORS_PER_NODE (32) anchors
+            # Greedily pack base + non-conflicting supplements up to MAX_ANCHORS_PER_NODE (32) anchors
             folded_ids: list[str] = [base_id]
-            union_anchors: list[int] = list(self.nodes[base_id].anchors)
-            for sid in live_supps:
+            union_anchors: list[int] = []
+            for a in self.valid_supporting_anchors(base_node, now_episode=eff_now):
+                if a and a not in union_anchors:
+                    union_anchors.append(a)
+            for a in base_node.anchors:
+                if a and a not in self.failed_episodes and a not in union_anchors and len(union_anchors) < MAX_ANCHORS_PER_NODE:
+                    union_anchors.append(a)
+
+            for sid in same_class_supps:
+                if any(self._shares_corrects_edge(sid, fid) for fid in folded_ids):
+                    continue
                 cand_anchors = list(union_anchors)
                 for a in self.nodes[sid].anchors:
-                    if a not in cand_anchors:
+                    if a and a not in self.failed_episodes and a not in cand_anchors:
                         cand_anchors.append(a)
                 if len(cand_anchors) <= MAX_ANCHORS_PER_NODE:
                     folded_ids.append(sid)
                     union_anchors = cand_anchors
-            if len(folded_ids) <= 1:
+            if len(folded_ids) - 1 <= max_chain_nodes:
                 continue
 
-            base_node = self.nodes[base_id]
             # Synthesize compact non-redundant proposition & qualifiers from folded cluster
             props: list[str] = [base_node.proposition]
             conds: list[str] = list(base_node.conditions)
             omits: list[str] = list(base_node.omissions)
             turn_ids: list[int] = list(base_node.source_turn_ids)
             ctx_keys: set[str] = set(base_node.anchor_ctx_keys)
-            latest_ep = max([now_episode, base_node.source_ep] + [self.nodes[x].source_ep for x in folded_ids])
+            const_groups: list[list[int]] = _constituent_groups_for(base_node)
+
+            evidence_candidates = [
+                self.nodes[x].source_ep
+                for x in folded_ids
+                if self.nodes[x].source_ep in union_anchors
+            ]
+            if evidence_candidates:
+                evidence_source_ep = max(evidence_candidates)
+            elif union_anchors:
+                evidence_source_ep = max(union_anchors)
+            else:
+                evidence_source_ep = base_node.source_ep
 
             for sid in folded_ids[1:]:
                 sn = self.nodes[sid]
@@ -997,27 +1594,108 @@ class DiscriminativeHypergraph:
                     if t not in turn_ids and len(turn_ids) < 8:
                         turn_ids.append(t)
                 ctx_keys.update(sn.anchor_ctx_keys)
+                const_groups.extend(_constituent_groups_for(sn))
 
+            min_const_ep = min((max(g, default=0) for g in const_groups), default=0)
             merged_prop = " ; ".join(props)[:300]
-            merged_id = self.add_node(
-                slot_key=base_node.slot_key,
-                kind=base_node.kind,
-                role=base_node.role,
-                status="DRAFT",
-                proposition=merged_prop,
-                regime=base_node.regime,
-                conditions=conds,
-                omissions=omits,
-                quote=base_node.quote,
-                source_ep=latest_ep,
-                extra_anchors=union_anchors,
-                source_turn_ids=turn_ids,
-                ctx_keys=ctx_keys,
-            )
-            if merged_id is None or merged_id in folded_ids:
+            norm_reg = (base_node.regime or "global").strip()[:140] or "global"
+            norm_slot = re.sub(r"[^a-z0-9_]+", "_", (base_node.slot_key or "general").lower()).strip("_") or "general"
+            dkey = self._dedup_key(norm_slot, "DRAFT", merged_prop, norm_reg)
+            folded_set = set(folded_ids)
+
+            # Preflight dedup collision & capacity check BEFORE mutating any node!
+            existing_id = self._dedup_to_nid.get(dkey)
+            if existing_id is not None and self.nodes[existing_id].status != "SUPERSEDED":
+                if existing_id in folded_set:
+                    # Allocate a fresh successor node so no folded member is mutated in-place before supersession
+                    merged_id = self.add_node(
+                        slot_key=base_node.slot_key,
+                        kind=base_node.kind,
+                        role=base_node.role,
+                        status="DRAFT",
+                        proposition=merged_prop,
+                        regime=base_node.regime,
+                        conditions=conds,
+                        omissions=omits,
+                        quote=base_node.quote,
+                        source_ep=evidence_source_ep,
+                        exact_anchors=union_anchors,
+                        verified_support_eps=union_anchors,
+                        unverified=False,
+                        compiled_at_ep=int(now_episode),
+                        source_turn_ids=turn_ids,
+                        ctx_keys=ctx_keys,
+                        is_composite=True,
+                        constituent_support_groups=const_groups,
+                        min_constituent_support_ep=min_const_ep,
+                        allow_dedup=False,
+                    )
+                else:
+                    existing = self.nodes[existing_id]
+                    if (
+                        existing.status != "DRAFT"
+                        or existing.unverified
+                        or existing_id not in active_ids
+                        or self.is_pre_changepoint_unverified(existing, eff_now) != base_pre_cp
+                        or any(self._shares_corrects_edge(existing_id, fid) for fid in folded_ids)
+                    ):
+                        continue
+                    combined_anchors = list(existing.anchors)
+                    for a in union_anchors:
+                        if a not in combined_anchors:
+                            combined_anchors.append(a)
+                    if len(combined_anchors) > MAX_ANCHORS_PER_NODE:
+                        continue
+                    combined_verified = list(existing.verified_support_eps)
+                    for a in union_anchors:
+                        if a not in combined_verified and a not in self.failed_episodes:
+                            combined_verified.append(a)
+                    if len(combined_verified) > MAX_ANCHORS_PER_NODE:
+                        continue
+                    existing.anchors = combined_anchors
+                    existing.verified_support_eps = combined_verified
+                    existing.source_ep = max(int(existing.source_ep or 0), int(evidence_source_ep or 0))
+                    existing.compiled_at_ep = max(int(existing.compiled_at_ep or 0), int(now_episode))
+                    for c in conds:
+                        if c not in existing.conditions and len(existing.conditions) < 3:
+                            existing.conditions.append(c)
+                    for o in omits:
+                        if o not in existing.omissions and len(existing.omissions) < 3:
+                            existing.omissions.append(o)
+                    if existing.is_composite:
+                        existing.constituent_support_groups.extend(const_groups)
+                        existing.min_constituent_support_ep = min(
+                            (max(g, default=0) for g in existing.constituent_support_groups),
+                            default=0,
+                        )
+                    merged_id = existing_id
+            else:
+                merged_id = self.add_node(
+                    slot_key=base_node.slot_key,
+                    kind=base_node.kind,
+                    role=base_node.role,
+                    status="DRAFT",
+                    proposition=merged_prop,
+                    regime=base_node.regime,
+                    conditions=conds,
+                    omissions=omits,
+                    quote=base_node.quote,
+                    source_ep=evidence_source_ep,
+                    exact_anchors=union_anchors,
+                    verified_support_eps=union_anchors,
+                    unverified=False,
+                    compiled_at_ep=int(now_episode),
+                    source_turn_ids=turn_ids,
+                    ctx_keys=ctx_keys,
+                    is_composite=True,
+                    constituent_support_groups=const_groups,
+                    min_constituent_support_ep=min_const_ep,
+                    allow_dedup=False,
+                )
+
+            if merged_id is None or merged_id in folded_set:
                 continue
 
-            folded_set = set(folded_ids)
             for fid in folded_ids:
                 self.nodes[fid].status = "SUPERSEDED"
                 self.nodes[fid].merged_into = merged_id
@@ -1026,20 +1704,33 @@ class DiscriminativeHypergraph:
                 if n.merged_into in folded_set:
                     n.merged_into = merged_id
 
-            # Carry forward external requires/supplements edges onto merged_id
+            # Carry forward external requires/supplements/corrects edges onto merged_id preserving edge chronology
             existing_edges = list(self.edges)
             for e in existing_edges:
+                edge_ep = int(e.episode_id) if int(e.episode_id) > 0 else int(evidence_source_ep)
                 if e.kind == "requires":
                     if any(s in folded_set for s in e.source_ids) and e.target_id not in folded_set:
-                        self.add_edge("requires", [merged_id], e.target_id, e.rationale, latest_ep)
+                        self.add_edge("requires", [merged_id], e.target_id, e.rationale, edge_ep)
                     elif e.target_id in folded_set:
                         ext_srcs = [s for s in e.source_ids if s not in folded_set]
                         if ext_srcs:
-                            self.add_edge("requires", ext_srcs, merged_id, e.rationale, latest_ep)
+                            self.add_edge("requires", ext_srcs, merged_id, e.rationale, edge_ep)
                 elif e.kind == "supplements" and e.target_id in folded_set:
-                    rem_srcs = [s for s in e.source_ids if s not in folded_set and self._is_base_active(s)]
+                    rem_srcs = [
+                        s
+                        for s in e.source_ids
+                        if s not in folded_set and s in self.nodes and self.nodes[s].status == "DRAFT"
+                    ]
                     if rem_srcs:
-                        self.add_edge("supplements", rem_srcs, merged_id, e.rationale, latest_ep)
+                        self.add_edge("supplements", rem_srcs, merged_id, e.rationale, edge_ep)
+                elif e.kind == "corrects":
+                    if any(s in folded_set for s in e.source_ids) and e.target_id not in folded_set:
+                        new_srcs = [merged_id if s in folded_set else s for s in e.source_ids]
+                        self.add_edge("corrects", new_srcs, e.target_id, e.rationale, edge_ep)
+                    elif e.target_id in folded_set:
+                        ext_srcs = [s for s in e.source_ids if s not in folded_set]
+                        if ext_srcs:
+                            self.add_edge("corrects", ext_srcs, merged_id, e.rationale, edge_ep)
 
             compacted += 1
             superseded_count += len(folded_ids)
@@ -1098,67 +1789,28 @@ class DiscriminativeHypergraph:
         ctx_keys: frozenset[str] = frozenset(),
         bg_keys: frozenset[str] = frozenset(),
     ) -> dict[str, Any]:
-        """Compute fail-closed closure Cl_T over active DRAFT and FALSIFIED nodes (excluding SUPERSEDED)."""
+        """Compute fail-closed closure Cl_T over active DRAFT, withheld, and FALSIFIED nodes."""
         c = ctx_keys - bg_keys
-        active_ids: set[str] = set()
-        falsified_ids: set[str] = set()
-        superseded_ids: set[str] = set()
+        (
+            active_ids,
+            falsified_ids,
+            withheld_ids,
+            superseded_ids,
+            req_closure,
+            broken_prereqs,
+        ) = self._solve_validity()
 
-        for nid, node in self.nodes.items():
-            if node.status == "SUPERSEDED":
-                superseded_ids.add(nid)
-            elif self._is_base_active(nid):
-                active_ids.add(nid)
-            else:
-                falsified_ids.add(nid)
-
-        requires_map: dict[str, list[str]] = {}
         supplements_map: dict[str, list[str]] = {}
         for e in self.edges:
-            if e.kind == "requires":
-                for s in e.source_ids:
-                    requires_map.setdefault(s, []).append(e.target_id)
-            elif e.kind == "supplements":
+            if e.kind == "supplements":
                 for s in e.source_ids:
                     supplements_map.setdefault(e.target_id, []).append(s)
 
-        req_closure: dict[str, list[str]] = {}
         supp_closure: dict[str, list[str]] = {}
-        broken_prereqs: dict[str, list[str]] = {}
-
         for nid in sorted(active_ids):
-            reqs: list[str] = []
-            broken: list[str] = []
-            stack = list(requires_map.get(nid, []))
-            seen_r: set[str] = {nid}
-            while stack:
-                pid = stack.pop(0)
-                if pid in seen_r:
-                    continue
-                seen_r.add(pid)
-                if pid in superseded_ids and self.nodes[pid].merged_into:
-                    pid = self.nodes[pid].merged_into
-                    if pid in seen_r:
-                        continue
-                    seen_r.add(pid)
-                if pid in falsified_ids:
-                    broken.append(pid)
-                elif pid in active_ids:
-                    reqs.append(pid)
-                    stack.extend(requires_map.get(pid, []))
-            if reqs:
-                req_closure[nid] = reqs
-            if broken:
-                broken_prereqs[nid] = broken
-
             supps = [sid for sid in supplements_map.get(nid, []) if sid in active_ids]
             if supps:
                 supp_closure[nid] = supps
-
-        # Fail-closed withholding: any active node with a broken prerequisite is withheld from active
-        withheld_by_prereq = {nid for nid, brk in broken_prereqs.items() if brk}
-        active_ids -= withheld_by_prereq
-        falsified_ids |= withheld_by_prereq
 
         node_records: list[dict[str, Any]] = []
         demoted_count = 0
@@ -1181,16 +1833,17 @@ class DiscriminativeHypergraph:
                 }
             )
 
+        # Hard invariant: `corrected_by` and `replacement_texts` may ONLY reference final valid `active_ids`!
         falsified_records: list[dict[str, Any]] = []
         for nid in sorted(falsified_ids, key=lambda x: -self.nodes[x].source_ep):
             node = self.nodes[nid]
-            corrs = self.live_correctors(nid)
+            corrs = [cid for cid in self.live_correctors(nid) if cid in active_ids]
             falsified_records.append(
                 {
                     "node": node,
                     "corrected_by": corrs,
                     "replacement_texts": [
-                        self.nodes[cid].proposition for cid in corrs if cid in self.nodes
+                        self.nodes[cid].proposition for cid in corrs if cid in active_ids
                     ],
                 }
             )
@@ -1198,6 +1851,7 @@ class DiscriminativeHypergraph:
         digest_payload = {
             "active": sorted(active_ids),
             "falsified": sorted(falsified_ids),
+            "withheld": sorted(withheld_ids),
             "superseded": sorted(superseded_ids),
             "requires": {k: sorted(v) for k, v in sorted(req_closure.items()) if k in active_ids},
         }
@@ -1210,13 +1864,16 @@ class DiscriminativeHypergraph:
             "falsified_records": falsified_records,
             "active_ids": sorted(active_ids),
             "falsified_ids": sorted(falsified_ids),
+            "withheld_ids": sorted(withheld_ids),
             "superseded_ids": sorted(superseded_ids),
+            "broken_prereqs": broken_prereqs,
             "visible_t_digest": visible_digest,
             "counts": {
                 "nodes": len(self.nodes),
                 "verified": len(active_ids),  # backward-compatible key for aggregate_report
                 "draft_active": len(active_ids),
                 "demoted_low_yield": demoted_count,
+                "withheld_prereq": len(withheld_ids),
                 "superseded": len(superseded_ids),
                 "falsified": len(falsified_ids),
                 "edges": len(self.edges),
@@ -1246,7 +1903,7 @@ def apply_discriminative_consolidation(
     contrast_pair: Optional[dict[str, Any]] = None,
     max_supplement_chain: int = 2,
 ) -> dict[str, Any]:
-    """Admit discriminative DRAFT/FALSIFIED updates, dual-anchor contrastive rules, and compact supplements."""
+    """Admit discriminative updates verified strictly against environment `role == 'feedback'` rows."""
     stats: dict[str, Any] = {
         "nodes_added": 0,
         "edges_added": 0,
@@ -1258,86 +1915,238 @@ def apply_discriminative_consolidation(
     if not isinstance(payload, dict):
         return stats
 
-    transcript = store.episode_transcript_text(episode_id)
     trace = store.read_episode_trace(episode_id)
-    valid_turns = {r["turn_index"] for r in trace}
+    ep_outcome = store.classify_episode_outcome(episode_id)
+    if ep_outcome == "failed":
+        graph.failed_episodes.add(int(episode_id))
 
-    prev_active_by_slot: dict[str, list[str]] = {}
-    for nid, n in graph.nodes.items():
-        if graph._is_base_active(nid):
-            prev_active_by_slot.setdefault(n.slot_key, []).append(nid)
-
-    contrast_anchors: list[int] = []
+    pos_contrast_ep: int | None = None
+    neg_contrast_ep: int | None = None
     if contrast_pair:
-        contrast_anchors = [
-            int(contrast_pair["positive_episode"]),
-            int(contrast_pair["negative_episode"]),
-        ]
+        raw_pos = contrast_pair.get("positive_episode") or contrast_pair.get("succeeded_ep")
+        raw_neg = contrast_pair.get("negative_episode") or contrast_pair.get("failed_episode")
+        if raw_pos is not None:
+            pos_contrast_ep = int(raw_pos)
+        if raw_neg is not None:
+            neg_contrast_ep = int(raw_neg)
+            graph.failed_episodes.add(neg_contrast_ep)
+
+    def _verify_episode_feedback(
+        target_ep_id: int,
+        requested_turns: list[int],
+        raw_quote: str,
+        proposition_text: str = "",
+    ) -> tuple[list[int], bool, str]:
+        ep_trace = trace if int(target_ep_id) == int(episode_id) else store.read_episode_trace(int(target_ep_id))
+        fb_by_turn: dict[int, str] = {}
+        for r in ep_trace:
+            if str(r.get("role") or "") == "feedback":
+                t_i = int(r["turn_index"])
+                txt = str(r.get("content") or "")
+                fb_by_turn[t_i] = f"{fb_by_turn[t_i]}\n{txt}" if t_i in fb_by_turn else txt
+        fb_all = "\n".join(fb_by_turn[t] for t in sorted(fb_by_turn))
+        clean_q = str(raw_quote or "").strip()[:220]
+
+        resolved: list[int] = []
+        if requested_turns:
+            for t in requested_turns:
+                if t in fb_by_turn and t not in resolved:
+                    resolved.append(t)
+        elif clean_q:
+            for t, fb_txt in sorted(fb_by_turn.items()):
+                if _contains_verbatim_span(fb_txt, clean_q) and t not in resolved:
+                    resolved.append(t)
+
+        joined_res = "\n".join(fb_by_turn[t] for t in resolved) if resolved else ""
+        if clean_q:
+            q_ok = bool(resolved and _contains_verbatim_span(joined_res, clean_q))
+        else:
+            q_ok = False
+
+        prop_overlap = bool(
+            resolved
+            and proposition_text
+            and len(base.entity_keys(joined_res) & base.entity_keys(proposition_text)) >= 2
+        )
+        witness_ok = len(resolved) > 0 and (not clean_q or q_ok or prop_overlap)
+        return (resolved if witness_ok else []), q_ok, fb_all
 
     ref_map: dict[str, str] = {}
+    explicit_node_corrects: list[tuple[str, Any]] = []
     for idx, raw in enumerate((payload.get("nodes") or [])[:4], start=1):
         if not isinstance(raw, dict):
             continue
-        tids = [
+        requested_turns = [
             int(t)
             for t in (raw.get("turn_indices") or [])
-            if isinstance(t, int) and t in valid_turns
+            if isinstance(t, int) and not isinstance(t, bool)
         ]
-        if not tids and trace:
-            tids = [trace[-1]["turn_index"]]
+        raw_quote = str(raw.get("quote", ""))
+        clean_quote = raw_quote.strip()[:220]
 
         kind = str(raw.get("kind", "learning"))
-        extra_anc = contrast_anchors if (contrast_anchors and kind in ("learning", "strategy", "pitfall")) else []
-        role = "learning" if (kind == "learning" or bool(extra_anc)) else "knowledge"
+        raw_status = str(raw.get("status", "DRAFT")).upper()
+        is_falsified = raw_status == "FALSIFIED"
+        has_contrast = contrast_pair is not None and kind in ("learning", "strategy", "pitfall")
+        role = "learning" if (kind == "learning" or has_contrast) else "knowledge"
+
+        node_contrast_pos_ep: int | None = pos_contrast_ep
+        node_contrast_failed_ep: int | None = None
+        verified_eps: list[int] = []
+        support_anchors: list[int] = []
+        resolved_turns: list[int] = []
+        node_quote_verified = False
+        node_unverified = True
+        node_source_ep = int(episode_id)
+        fb_text_for_keys = ""
+
+        if is_falsified:
+            fal_ep = (
+                neg_contrast_ep
+                if (neg_contrast_ep is not None and 0 < neg_contrast_ep <= int(episode_id))
+                else int(episode_id)
+            )
+            res_t, q_ok, fb_txt = _verify_episode_feedback(fal_ep, requested_turns, clean_quote)
+            fb_text_for_keys = fb_txt
+            node_source_ep = fal_ep
+            if res_t:
+                resolved_turns = res_t
+                node_quote_verified = q_ok
+                support_anchors = [fal_ep] if 0 < fal_ep <= int(episode_id) else []
+                node_unverified = False
+            else:
+                support_anchors = []
+                node_unverified = True
+        else:
+            if ep_outcome == "failed":
+                node_contrast_failed_ep = int(episode_id)
+            elif neg_contrast_ep is not None:
+                node_contrast_failed_ep = neg_contrast_ep
+
+            # Check current episode feedback strictly on succeeded episodes so failed-episode guesses never enter active_ids.
+            prop_txt = str(raw.get("proposition", ""))
+            if ep_outcome == "succeeded" and int(episode_id) > 0:
+                res_t, q_ok, fb_txt = _verify_episode_feedback(int(episode_id), requested_turns, clean_quote, prop_txt)
+                fb_text_for_keys = fb_txt
+                if res_t:
+                    resolved_turns = res_t
+                    node_quote_verified = q_ok
+                    verified_eps = [int(episode_id)]
+                    support_anchors = [int(episode_id)]
+                    node_source_ep = int(episode_id)
+                    node_unverified = False
+
+            # If current episode did not provide verified support and a contrastive positive episode exists,
+            # credit pos_contrast_ep ONLY if a non-empty quote is verified in pos_contrast_ep's own feedback rows!
+            if (
+                node_unverified
+                and pos_contrast_ep is not None
+                and 0 < pos_contrast_ep <= int(episode_id)
+                and pos_contrast_ep != int(episode_id)
+                and clean_quote
+                and store.classify_episode_outcome(pos_contrast_ep) == "succeeded"
+            ):
+                pos_res_t, pos_q_ok, pos_fb_txt = _verify_episode_feedback(
+                    pos_contrast_ep,
+                    requested_turns,
+                    clean_quote,
+                )
+                if pos_q_ok and pos_res_t:
+                    resolved_turns = pos_res_t
+                    node_quote_verified = True
+                    verified_eps = [pos_contrast_ep]
+                    support_anchors = [pos_contrast_ep]
+                    node_source_ep = pos_contrast_ep
+                    node_unverified = False
+                    fb_text_for_keys = pos_fb_txt
 
         before = len(graph.nodes)
         nid = graph.add_node(
             slot_key=str(raw.get("slot_key", "general")),
             kind=kind,
             role=role,
-            status=str(raw.get("status", "DRAFT")),
+            status=raw_status,
             proposition=str(raw.get("proposition", "")),
             regime=str(raw.get("regime", "global")),
             conditions=list(raw.get("conditions") or []),
             omissions=list(raw.get("omissions") or []),
             do_not_copy=str(raw.get("do_not_copy", "")),
-            quote=str(raw.get("quote", "")),
-            source_ep=episode_id,
-            extra_anchors=extra_anc,
-            source_turn_ids=tids,
-            transcript_text=transcript,
+            quote=clean_quote,
+            source_ep=node_source_ep,
+            exact_anchors=support_anchors,
+            max_anchor_ep=int(episode_id),
+            contrast_positive_ep=node_contrast_pos_ep,
+            contrast_failed_ep=node_contrast_failed_ep,
+            source_turn_ids=resolved_turns,
+            transcript_text=fb_text_for_keys,
             ctx_keys=ctx_keys,
+            verified_support_eps=verified_eps,
+            unverified=node_unverified,
+            quote_verified_override=node_quote_verified,
         )
         if nid is None:
             continue
         ref_map[f"@{idx}"] = nid
         if len(graph.nodes) > before:
             stats["nodes_added"] += 1
-        if graph.nodes[nid].quote_verified:
+        if node_quote_verified:
             stats["quotes_verified"] += 1
+        for decl_key in ("corrects", "supersedes"):
+            if raw.get(decl_key) is not None:
+                explicit_node_corrects.append((nid, raw.get(decl_key)))
+        if is_falsified and not node_unverified and ep_outcome == "failed":
+            cur_node = graph.nodes[nid]
+            for prev_id, prev_node in list(graph.nodes.items()):
+                if (
+                    prev_id != nid
+                    and prev_node.status == "DRAFT"
+                    and prev_node.slot_key == cur_node.slot_key
+                    and prev_node.regime == cur_node.regime
+                    and prev_node.proposition.strip() == cur_node.proposition.strip()
+                ):
+                    prev_node.status = "FALSIFIED"
 
-    def resolve_ref(ref: Any) -> str | None:
+    def resolve_ref(ref: Any, *, allow_unknown_for_requires: bool = False) -> str | None:
         s = str(ref or "").strip()
+        if not s:
+            return None
         if s in ref_map:
             return ref_map[s]
         if s in graph.nodes:
             if graph.nodes[s].status == "SUPERSEDED" and graph.nodes[s].merged_into:
                 return graph.nodes[s].merged_into
             return s
+        if allow_unknown_for_requires:
+            return s
         return None
 
-    for raw_edge in (payload.get("edges") or [])[:6]:
+    edge_specs = list((payload.get("edges") or [])[:6])
+    for decl_key in ("corrects", "supersedes"):
+        for extra_c in payload.get(decl_key) or []:
+            if isinstance(extra_c, dict):
+                spec = dict(extra_c)
+                spec.setdefault("kind", "corrects")
+                edge_specs.append(spec)
+    for src_nid, raw_targets in explicit_node_corrects:
+        t_list = raw_targets if isinstance(raw_targets, list) else [raw_targets]
+        for t_ref in t_list:
+            edge_specs.append({"kind": "corrects", "sources": [src_nid], "target": t_ref})
+
+    for raw_edge in edge_specs:
         if not isinstance(raw_edge, dict):
             continue
         kind = str(raw_edge.get("kind", "")).strip().lower()
+        if kind == "supersedes":
+            kind = "corrects"
         raw_srcs = raw_edge.get("sources")
         if raw_srcs is None and raw_edge.get("source") is not None:
             raw_srcs = [raw_edge.get("source")]
         if not isinstance(raw_srcs, list):
             raw_srcs = [raw_srcs]
         src_ids = [rid for rid in (resolve_ref(x) for x in raw_srcs) if rid is not None]
-        tgt_id = resolve_ref(raw_edge.get("target"))
+        tgt_id = resolve_ref(raw_edge.get("target"), allow_unknown_for_requires=(kind == "requires"))
         if src_ids and tgt_id:
+            # Never mutate target.status = "FALSIFIED" here; compute_closure solves grounded supersession dynamically!
             if graph.add_edge(
                 kind=kind,
                 source_ids=src_ids,
@@ -1346,30 +2155,6 @@ def apply_discriminative_consolidation(
                 episode_id=episode_id,
             ):
                 stats["edges_added"] += 1
-
-    # Slot-key continuity: new DRAFT updating same slot_key & regime supersedes older conflicting DRAFT
-    for _, nid in ref_map.items():
-        node = graph.nodes[nid]
-        if node.status != "DRAFT":
-            continue
-        for prev_id in prev_active_by_slot.get(node.slot_key, []):
-            if prev_id == nid or not graph._is_base_active(prev_id):
-                continue
-            prev = graph.nodes[prev_id]
-            if prev.regime != node.regime:
-                continue
-            has_edge = any(
-                e.target_id == prev_id and nid in e.source_ids for e in graph.edges
-            )
-            if not has_edge and base._jaccard(base._tokset(prev.proposition), base._tokset(node.proposition)) < 0.65:
-                if graph.add_edge(
-                    kind="corrects",
-                    source_ids=[nid],
-                    target_id=prev_id,
-                    rationale="updated slot hypothesis in later episode",
-                    episode_id=episode_id,
-                ):
-                    stats["auto_corrects"] += 1
 
     comp = graph.compact_supplement_clusters(
         max_chain_nodes=max_supplement_chain,
@@ -1380,6 +2165,60 @@ def apply_discriminative_consolidation(
     return stats
 
 
+def _format_qualified_draft_line(
+    graph: DiscriminativeHypergraph,
+    rec: dict[str, Any],
+    now_episode: int,
+) -> tuple[str, bool]:
+    """Shared single-line formatter for inline & watchdog qualified DRAFT delivery."""
+    n: DiscHyperNode = rec["node"]
+    cp_ep = int(getattr(graph, "last_changepoint_ep", 0) or 0)
+    pre_cp = graph.is_pre_changepoint_unverified(n, now_episode)
+    anc_str = ",".join(f"ep{a}" for a in n.anchors[:4])
+    if len(n.anchors) > 4:
+        anc_str += f"+{len(n.anchors) - 4}"
+    if pre_cp:
+        status_tag = "DRAFT_PRE_CHANGEPOINT(RE-VERIFY)"
+    else:
+        min_ep = cp_ep if cp_ep > 0 else 1
+        post_anc = graph.valid_supporting_anchors(n, now_episode=now_episode, min_ep=min_ep)
+        status_tag = f"DRAFT+CORROBORATED(x{len(post_anc)})" if len(post_anc) >= 2 else n.status
+    cond_str = "; ".join(_single_line(c) for c in n.conditions[:2] if _single_line(c))
+    omit_str = "; ".join(_single_line(o) for o in n.omissions[:2] if _single_line(o))
+    prop_str = _single_line(n.proposition)
+    reg_str = _single_line(n.regime) or "global"
+    rendered = (
+        f"- [{n.node_id} {status_tag}/{n.role} {anc_str} | scope={reg_str}] {prop_str} "
+        f"[COND: {cond_str} | OMIT/VERIFY: {omit_str}]"
+    )
+    return rendered, pre_cp
+
+
+def _is_replacement_bundle_admitted_and_verified(
+    graph: DiscriminativeHypergraph,
+    cid: str,
+    reqs_by_id: dict[str, list[str]],
+    admitted_ids: set[str],
+    now_episode: int,
+) -> bool:
+    if cid not in admitted_ids or cid not in graph.nodes:
+        return False
+    cnode = graph.nodes[cid]
+    if cnode.status != "DRAFT" or cnode.unverified:
+        return False
+    if graph.is_pre_changepoint_unverified(cnode, now_episode):
+        return False
+    for rid in reqs_by_id.get(cid, []):
+        if rid not in admitted_ids or rid not in graph.nodes:
+            return False
+        rnode = graph.nodes[rid]
+        if rnode.status != "DRAFT" or rnode.unverified:
+            return False
+        if graph.is_pre_changepoint_unverified(rnode, now_episode):
+            return False
+    return True
+
+
 def render_discriminative_hypergraph_block(
     graph: DiscriminativeHypergraph,
     closure: dict[str, Any],
@@ -1387,19 +2226,20 @@ def render_discriminative_hypergraph_block(
     now_episode: int,
     max_chars: int = 5000,
 ) -> tuple[str, list[str]]:
-    """Render bounded high-SNR Step-0 Discriminative Frontier (excluding demoted & superseded nodes)."""
-    if not graph.nodes:
+    """Render UTF-8 byte-bounded Step-0 Discriminative Frontier with span-exact delivery accounting."""
+    if not graph.nodes or int(max_chars) <= 0:
         return "", []
 
+    byte_limit = int(max_chars)
     eligible_active = [r for r in closure["active_records"] if not r.get("demoted", False)]
-
     cp_ep = int(getattr(graph, "last_changepoint_ep", 0) or 0)
 
     def _is_pre_changepoint_unverified(n: DiscHyperNode) -> bool:
-        if cp_ep <= 0:
-            return False
-        max_anc = max(n.anchors) if n.anchors else n.source_ep
-        return max_anc < cp_ep
+        return graph.is_pre_changepoint_unverified(n, now_episode)
+
+    def _valid_post_anchors(n: DiscHyperNode) -> list[int]:
+        min_ep = cp_ep if cp_ep > 0 else 1
+        return graph.valid_supporting_anchors(n, now_episode=now_episode, min_ep=min_ep)
 
     def score_active(rec: dict[str, Any]) -> float:
         n: DiscHyperNode = rec["node"]
@@ -1409,7 +2249,7 @@ def render_discriminative_hypergraph_block(
         )
         scope_bonus = 2.0 if rec["scope_match"] > 0 else (-1.0 if rec["scope_mismatch"] else 0.0)
         pre_cp = _is_pre_changepoint_unverified(n)
-        post_anchors = [a for a in n.anchors if a >= cp_ep] if cp_ep > 0 else list(n.anchors)
+        post_anchors = _valid_post_anchors(n)
         corrob = 0.0 if pre_cp else (0.35 * min(4, max(0, len(post_anchors) - 1)))
         cp_penalty = -0.45 if pre_cp else 0.0
         recency = 0.35 / (1.0 + max(0, now_episode - n.source_ep) * 0.15)
@@ -1422,105 +2262,126 @@ def render_discriminative_hypergraph_block(
     falsified_sorted = sorted(
         closure["falsified_records"],
         key=lambda r: (
-            base._lexical_relevance(f"{r['node'].slot_key} {r['node'].proposition}", query_prompt)
+            (0.6 if (cp_ep > 0 and r["node"].source_ep >= cp_ep) else 0.0)
+            + base._lexical_relevance(f"{r['node'].slot_key} {r['node'].proposition}", query_prompt)
             + 0.45 / (1.0 + max(0, now_episode - r["node"].source_ep) * 0.2)
         ),
         reverse=True,
     )
 
-    # Atomic prerequisite inclusion: only admit an active rule if all its active prerequisites fit & aren't demoted
     active_by_id = {r["node"].node_id: r for r in active_sorted}
-    selected_active: list[dict[str, Any]] = []
-    seen_active: set[str] = set()
+    reqs_by_id = {r["node"].node_id: list(r.get("requires") or []) for r in closure["active_records"]}
+
+    header = "=== [DISCRIMINATIVE FRONTIER D (Bounded Closure Cl_T)] ==="
+    draft_hdr = "QUALIFIER-BEARING DRAFT RULES & CONTRASTIVE LEARNINGS:"
+    fal_hdr = "FALSIFIED HYPOTHESES — DO NOT REPEAT (corrects):"
+    footer = "=== [END DISCRIMINATIVE FRONTIER D] ==="
+    c = closure["counts"]
+
+    def _assemble_exact_block(
+        d_items: list[tuple[str, str]],
+        f_items: list[tuple[str, str]],
+        n_pre_cp: int,
+    ) -> str:
+        deferred_d = max(0, len(eligible_active) - len(d_items))
+        summary_ln = (
+            f"Visible_T sha256:{closure['visible_t_digest'][:16]} "
+            f"(nodes={c['nodes']} draft_active={c['draft_active']} superseded={c['superseded']} "
+            f"demoted={c['demoted_low_yield']} falsified={c['falsified']} "
+            f"deferred={deferred_d} pre_changepoint={n_pre_cp})"
+        )
+        out_lines = [header]
+        if d_items:
+            out_lines.append(draft_hdr)
+            out_lines.extend(ln for (_, ln) in d_items)
+        if f_items:
+            out_lines.append(fal_hdr)
+            out_lines.extend(ln for (_, ln) in f_items)
+        out_lines.append(summary_ln)
+        out_lines.append(footer)
+        return "\n".join(out_lines)
+
+    # Bound falsified guardrails to at most 28% of byte_limit so DO NOT REPEAT lines never crowd out active rules.
+    draft_byte_cap = int(byte_limit * 0.72) if falsified_sorted else byte_limit
+    fal_byte_cap = max(360, int(byte_limit * 0.28)) if (falsified_sorted and eligible_active) else byte_limit
+    used_draft_bytes = 0
+    draft_items: list[tuple[str, str]] = []
+    admitted_active: set[str] = set()
+    pre_cp_count = 0
+
     for rec in active_sorted:
         nid = rec["node"].node_id
+        if nid in admitted_active:
+            continue
         reqs = rec["requires"]
         if any(rid not in active_by_id for rid in reqs):
             continue
-        for rid in reqs:
-            if rid not in seen_active:
-                selected_active.append(active_by_id[rid])
-                seen_active.add(rid)
-        if nid not in seen_active:
-            selected_active.append(rec)
-            seen_active.add(nid)
+        bundle_ids = [rid for rid in reqs if rid not in admitted_active] + [nid]
+        bundle_rendered = [(bid, *_format_qualified_draft_line(graph, active_by_id[bid], now_episode)) for bid in bundle_ids]
+        bundle_bytes = sum(_utf8_len(ln) + 1 for (_, ln, _) in bundle_rendered)
+        if falsified_sorted and (used_draft_bytes + bundle_bytes > draft_byte_cap):
+            continue
+        cand_drafts = draft_items + [(bid, ln) for (bid, ln, _) in bundle_rendered]
+        cand_pre_cp = pre_cp_count + sum(1 for (_, _, is_pre) in bundle_rendered if is_pre)
+        if _utf8_len(_assemble_exact_block(cand_drafts, [], cand_pre_cp)) > byte_limit:
+            continue
+        draft_items = cand_drafts
+        pre_cp_count = cand_pre_cp
+        used_draft_bytes += bundle_bytes
+        for bid, _, _ in bundle_rendered:
+            admitted_active.add(bid)
 
-    lines: list[str] = ["=== [DISCRIMINATIVE FRONTIER D (Bounded Closure Cl_T)] ==="]
-    delivered_ids: list[str] = []
-
-    draft_budget = int(max_chars * 0.64)
-    fal_budget = max_chars - draft_budget - 220
-    used_draft = 0
-    draft_lines: list[str] = []
-
-    pre_cp_count = 0
-    for rec in selected_active:
-        n: DiscHyperNode = rec["node"]
-        anc_str = ",".join(f"ep{a}" for a in n.anchors[:4])
-        if len(n.anchors) > 4:
-            anc_str += f"+{len(n.anchors) - 4}"
-        pre_cp = _is_pre_changepoint_unverified(n)
-        if pre_cp:
-            pre_cp_count += 1
-            status_tag = "DRAFT_PRE_CHANGEPOINT(RE-VERIFY)"
-        else:
-            post_anc = [a for a in n.anchors if a >= cp_ep] if cp_ep > 0 else list(n.anchors)
-            status_tag = (
-                f"DRAFT+CORROBORATED(x{len(post_anc)})"
-                if len(post_anc) >= 2
-                else n.status
-            )
-        cond_str = "; ".join(n.conditions[:2])
-        omit_str = "; ".join(n.omissions[:2])
-        line = (
-            f"- [{n.node_id} {status_tag}/{n.role} {anc_str} | scope={n.regime}] {n.proposition} "
-            f"[COND: {cond_str} | OMIT/VERIFY: {omit_str}]"
-        )
-        if used_draft + len(line) + 1 > draft_budget and draft_lines:
-            break
-        draft_lines.append(line)
-        delivered_ids.append(n.node_id)
-        used_draft += len(line) + 1
-
-    if draft_lines:
-        lines.append("QUALIFIER-BEARING DRAFT RULES & CONTRASTIVE LEARNINGS:")
-        lines.extend(draft_lines)
-
-    fal_lines: list[str] = []
-    used_fal = 0
+    fal_items: list[tuple[str, str]] = []
+    used_fal_bytes = 0
     for rec in falsified_sorted:
-        n = rec["node"]
-        corrs = rec["corrected_by"]
-        avoid = n.do_not_copy or n.proposition
-        if corrs:
-            repl = " | ".join(rec["replacement_texts"][:1])
+        n: DiscHyperNode = rec["node"]
+        # C6: Only emit CORRECTED BY / INSTEAD when replacement bundle is actually admitted & post-changepoint verified!
+        qualified_corrs = [
+            cid
+            for cid in rec["corrected_by"]
+            if _is_replacement_bundle_admitted_and_verified(
+                graph,
+                cid,
+                reqs_by_id,
+                admitted_active,
+                now_episode,
+            )
+        ]
+        raw_avoid = _single_line(n.do_not_copy or n.proposition)
+        # Prevent double-negation polarity inversion ("DO NOT REPEAT: Do not ...") when reflector wrote a prohibitive rule.
+        avoid_clean = re.sub(r"^(?:do\s+not|don't|never)\s+", "", raw_avoid, flags=re.I).strip() or raw_avoid
+        if qualified_corrs:
+            repl = _single_line(graph.nodes[qualified_corrs[0]].proposition)
             line = (
-                f"- [FALSIFIED {n.node_id} ep{n.source_ep} -> CORRECTED BY {','.join(corrs)}] "
-                f"DO NOT REPEAT: {avoid} | INSTEAD: {repl}"
+                f"- [FALSIFIED {n.node_id} ep{n.source_ep} -> CORRECTED BY {','.join(qualified_corrs)}] "
+                f"DO NOT REPEAT: {avoid_clean}"
+                + (f" | INSTEAD: {repl}" if repl else "")
             )
         else:
-            line = f"- [FALSIFIED {n.node_id} ep{n.source_ep}] DO NOT REPEAT: {avoid}"
-        if used_fal + len(line) + 1 > fal_budget and fal_lines:
-            break
-        fal_lines.append(line)
-        delivered_ids.append(n.node_id)
-        used_fal += len(line) + 1
+            line = f"- [FALSIFIED {n.node_id} ep{n.source_ep}] DO NOT REPEAT: {avoid_clean}"
+        line_bytes = _utf8_len(line) + 1
+        if draft_items and (used_fal_bytes + line_bytes > fal_byte_cap):
+            continue
+        cand_fals = fal_items + [(n.node_id, line)]
+        if _utf8_len(_assemble_exact_block(draft_items, cand_fals, pre_cp_count)) > byte_limit:
+            continue
+        fal_items = cand_fals
+        used_fal_bytes += line_bytes
 
-    if fal_lines:
-        lines.append("FALSIFIED HYPOTHESES — DO NOT REPEAT (corrects):")
-        lines.extend(fal_lines)
+    block = _assemble_exact_block(draft_items, fal_items, pre_cp_count)
+    if _utf8_len(block) > byte_limit:
+        # Only reachable when zero items were admitted and byte_limit is smaller than the empty envelope.
+        minimal = f"{header}\n{footer}"
+        if _utf8_len(minimal) <= byte_limit:
+            return minimal, []
+        return _utf8_truncate(header, byte_limit), []
 
-    c = closure["counts"]
-    deferred_d = max(0, len(eligible_active) - len(draft_lines))
-    lines.append(
-        f"Visible_T sha256:{closure['visible_t_digest'][:16]} "
-        f"(nodes={c['nodes']} draft_active={c['draft_active']} superseded={c['superseded']} "
-        f"demoted={c['demoted_low_yield']} falsified={c['falsified']} deferred={deferred_d} pre_changepoint={pre_cp_count})"
-    )
-    lines.append("=== [END DISCRIMINATIVE FRONTIER D] ===")
-    block = "\n".join(lines)
-    if len(block) > max_chars:
-        block = block[: max_chars - 42].rsplit("\n", 1)[0] + "\n=== [END DISCRIMINATIVE FRONTIER D] ==="
+    # Verify exact serialized span presence for every admitted item
+    delivered_ids: list[str] = []
+    for nid, exact_line in [*draft_items, *fal_items]:
+        idx = block.find(exact_line)
+        if idx >= 0:
+            delivered_ids.append(nid)
     return block, delivered_ids
 
 
@@ -1537,6 +2398,10 @@ def assemble_discriminative_context(
     """Assemble bounded Step-0 Discriminative Frontier D (<= 5 kB) + Signal-Ranked M0 (<= 32 kB)."""
     ctx_keys = base.entity_keys(query_prompt)
     closed_eps = store.scan_recent_timeline(limit=40, exclude_episode=exclude_episode)
+    for ep_meta in closed_eps:
+        eid = int(ep_meta["episode_id"])
+        if store.classify_episode_outcome(eid) == "failed":
+            graph.failed_episodes.add(eid)
     bg_sets = [base.entity_keys(store.episode_transcript_text(e["episode_id"], max_chars=2500)) for e in closed_eps[:8]]
     bg_keys = base.background_keys(bg_sets)
 
@@ -1565,7 +2430,7 @@ def assemble_discriminative_context(
     pre_cp_d = sum(
         1
         for nid in d_ids
-        if cp_ep > 0 and nid in graph.nodes and (max(graph.nodes[nid].anchors or [graph.nodes[nid].source_ep]) < cp_ep)
+        if cp_ep > 0 and nid in graph.nodes and graph.is_pre_changepoint_unverified(graph.nodes[nid], now_episode)
     )
     cov_line = (
         f"[CoverageReceipt matched_episodes={fts_total}/{total_eps} "
@@ -1597,47 +2462,131 @@ def lookup_watchdog_hint_disc(
     last_action: str,
     exclude_episode: int | None,
     signal_class: str = "",
+    now_episode: int = 0,
     max_chars: int = 600,
 ) -> str:
-    """$0 mid-episode watchdog firing on both generic errors and duplicate-action E loops."""
+    """$0 mid-episode watchdog enforcing identical atomic-bundle & changepoint gating as inline Step-0."""
+    byte_limit = int(max_chars)
+    if byte_limit <= 0:
+        return ""
+
+    prefix_hdr = "[E/D WATCHDOG]\n"
+    used_bytes = _utf8_len(prefix_hdr)
     hints: list[str] = []
+
     if signal_class == "redundant_retry":
-        hints.append(
+        loop_msg = (
             "[E LOOP-BREAKER] Identical action and feedback already observed in this episode; "
             "choose a distinct tool/query or advance to the next step rather than repeating."
         )
+        if used_bytes + _utf8_len(loop_msg) <= byte_limit:
+            hints.append(loop_msg)
+            used_bytes += _utf8_len(loop_msg) + 1
 
     is_err = base._is_generic_error(feedback_content)
     if not is_err and not hints:
         return ""
 
     if is_err:
+        eff_now = int(now_episode)
+        if eff_now <= 0:
+            eff_now = max(
+                int(getattr(graph, "last_changepoint_ep", 0) or 0),
+                max((int(n.source_ep or 0) for n in graph.nodes.values()), default=0),
+            )
         probe = f"{feedback_content[:300]} {last_action[:200]}"
         closure = graph.compute_closure(ctx_keys=base.entity_keys(probe))
-        scored: list[tuple[float, str]] = []
+        active_by_id = {
+            r["node"].node_id: r
+            for r in closure["active_records"]
+            if not r.get("demoted", False)
+        }
+        reqs_by_id = {r["node"].node_id: list(r.get("requires") or []) for r in closure["active_records"]}
+
+        scored_bundles: list[tuple[float, list[str], set[str]]] = []
+        for rec in closure["active_records"]:
+            if rec.get("demoted", False):
+                continue
+            n = rec["node"]
+            reqs = rec.get("requires") or []
+            if any(rid not in active_by_id for rid in reqs):
+                continue
+            rel = base._lexical_relevance(f"{n.slot_key} {n.proposition}", probe)
+            if rel >= 0.2:
+                bundle_ids = [*reqs, n.node_id]
+                bundle_lines = [
+                    _format_qualified_draft_line(graph, active_by_id[bid], eff_now)[0]
+                    for bid in bundle_ids
+                ]
+                scored_bundles.append((rel, bundle_lines, set(bundle_ids)))
+
         for rec in closure["falsified_records"]:
             n = rec["node"]
             rel = base._lexical_relevance(f"{n.slot_key} {n.proposition} {n.do_not_copy}", probe)
             if rel >= 0.15:
-                repl = rec["replacement_texts"][0] if rec["replacement_texts"] else ""
-                msg = f"[{n.node_id} FALSIFIED] Avoid: {n.do_not_copy or n.proposition}" + (f" -> {repl}" if repl else "")
-                scored.append((rel + 0.2, msg))
-        for rec in closure["active_records"]:
-            n = rec["node"]
-            rel = base._lexical_relevance(f"{n.slot_key} {n.proposition}", probe)
-            if rel >= 0.2:
-                scored.append((rel, f"[{n.node_id} DRAFT] {n.proposition}"))
-        scored.sort(key=lambda x: -x[0])
-        for _, msg in scored[:2]:
-            hints.append(msg)
+                avoid = _single_line(n.do_not_copy or n.proposition)
+                # Check if a single active corrector's complete bundle is non-demoted & post-changepoint verified
+                best_corr_bundle: list[str] = []
+                best_corr_id = ""
+                for cid in rec["corrected_by"]:
+                    if cid not in active_by_id:
+                        continue
+                    c_reqs = reqs_by_id.get(cid, [])
+                    if any(rid not in active_by_id for rid in c_reqs):
+                        continue
+                    full_set = set(c_reqs) | {cid}
+                    if _is_replacement_bundle_admitted_and_verified(
+                        graph,
+                        cid,
+                        reqs_by_id,
+                        full_set,
+                        eff_now,
+                    ):
+                        best_corr_id = cid
+                        best_corr_bundle = [
+                            _format_qualified_draft_line(graph, active_by_id[bid], eff_now)[0]
+                            for bid in [*c_reqs, cid]
+                        ]
+                        break
+                if best_corr_id:
+                    repl = _single_line(graph.nodes[best_corr_id].proposition)
+                    fal_msg = (
+                        f"- [FALSIFIED {n.node_id} -> CORRECTED BY {best_corr_id}] "
+                        f"DO NOT REPEAT: {avoid} | INSTEAD: {repl}"
+                    )
+                    scored_bundles.append((rel + 0.2, [*best_corr_bundle, fal_msg], {n.node_id, best_corr_id}))
+                else:
+                    fal_msg = f"- [FALSIFIED {n.node_id}] DO NOT REPEAT: {avoid}"
+                    scored_bundles.append((rel + 0.2, [fal_msg], {n.node_id}))
 
-        if len("\n".join(hints)) < max_chars - 120:
+        scored_bundles.sort(key=lambda x: -x[0])
+        added_count = 0
+        seen_lines: set[str] = set()
+        for _, bundle_lines, _ in scored_bundles:
+            if added_count >= 2:
+                break
+            new_lines = [ln for ln in bundle_lines if ln not in seen_lines]
+            cost = sum(_utf8_len(ln) + 1 for ln in new_lines)
+            if used_bytes + cost > byte_limit:
+                continue
+            hints.extend(new_lines)
+            seen_lines.update(new_lines)
+            used_bytes += cost
+            added_count += 1
+
+        if used_bytes < byte_limit - 120:
             hits = store.search_episodes_fts(probe, limit=2, exclude_episode=exclude_episode)
             for h in hits[:1]:
                 if h["hits"]:
-                    snip = h["hits"][0]["snippet"].replace("\n", " ")[:180]
-                    hints.append(f"[M0 ep{h['episode_id']} t{h['hits'][0]['turn_index']}] {snip}")
+                    snip = _single_line(h["hits"][0]["snippet"])[:160]
+                    m0_ln = f"[M0 ep{h['episode_id']} t{h['hits'][0]['turn_index']}] {snip}"
+                    if used_bytes + _utf8_len(m0_ln) + 1 <= byte_limit:
+                        hints.append(m0_ln)
+                        used_bytes += _utf8_len(m0_ln) + 1
 
     if not hints:
         return ""
-    return ("[E/D WATCHDOG]\n" + "\n".join(hints))[:max_chars]
+    rendered_hint = prefix_hdr + "\n".join(hints)
+    if _utf8_len(rendered_hint) > byte_limit:
+        return _utf8_truncate(rendered_hint, byte_limit)
+    return rendered_hint

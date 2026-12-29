@@ -46,6 +46,7 @@ BES = importlib.import_module("experiments.beam-unified.beam_eval_shared")
 WB = importlib.import_module("experiments.beam-watchdog.watchdog_branch")
 RDA = importlib.import_module("experiments.beam-unified.run_dgraph_ablation")
 RDV = importlib.import_module("experiments.beam-unified.run_det_vs_llm_spine")
+PMS = importlib.import_module("experiments.beam-unified.paged_m0_search")
 
 RUN_DIR = BES.RUN_DIR
 LEDGER_PATH = RUN_DIR / "ledger_discriminative_inline.jsonl"
@@ -53,7 +54,7 @@ CACHE_DIR = RUN_DIR / "cache_discriminative_inline"
 LOCK_PATH = CACHE_DIR / "ledger.lock"
 SUMMARY_OUT = HERE / "reports" / "discriminative_inline_benchmark_summary.json"
 
-HARD_CAP_USD = 4.50
+HARD_CAP_USD = 5.00
 WORKERS = 12
 SEED = 20261209
 READER_MODEL = BES.DS
@@ -714,6 +715,298 @@ SYSTEM_CLOSURE_SQL = UP.SYSTEM_UNIFIED.replace(
     + CLOSURE_SQL_TOOL_DOC,
 )
 
+PAGED_SEARCH_TOOL_DOC = (
+    '- {"action": "search_m0", "query": "<keywords>", "scope": "user" (default) | "assistant" | "all", '
+    '"mode": "ranked" (default) | "exact_conjunction", "order": "relevance" (default) | "chronological", '
+    '"batch": null | <int>, "batch_range": null | [b_lo, b_hi], "cursor": null | "<pm0c1:...>"} -> paged turns (16/page) '
+    "with ReadExcerpt previews and a neutral SearchReceipt reporting exact_matches, remaining_page, unread_batches (batches "
+    "not yet read via read_turns), and next_cursor."
+)
+SYSTEM_PAGED_M0 = UP.SYSTEM_UNIFIED.replace(
+    '- {"action": "search_m0", "query": "<keywords>", "scope": "user" (default) | "all" (adds Assistant advice/code),\n'
+    '  "batch": null | <int>, "batch_range": null | [b_lo, b_hi]} -> top 16 turns with previews centered on the match, each tagged\n'
+    "  matched_in: user | asst_only.",
+    PAGED_SEARCH_TOOL_DOC,
+)
+
+
+class UniformPagedM0DiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
+    """P0+P1 Uniform Runtime: WFS-filtered AuthorizedM0Snapshot + role-scoped cursor-paged search_m0 (0 query-type regexes)."""
+
+    def __init__(self, conv: dict, comp_llm_diary: dict):
+        self.auth_snapshot = PMS.AuthorizedM0Snapshot.from_beam_conversation(conv, diary=comp_llm_diary)
+        active_nids = {str(n["nid"]) for n in self.auth_snapshot.active_diary_nodes}
+        all_known_nids = set(self.auth_snapshot.diary_node_status.keys())
+        filtered_nodes = [dict(n) for n in (comp_llm_diary.get("nodes") or []) if str(n.get("nid")) in active_nids]
+        filtered_edges = [
+            dict(e)
+            for e in (comp_llm_diary.get("edges") or [])
+            if _edge_endpoints(e)[0] in all_known_nids and _edge_endpoints(e)[1] in all_known_nids
+            and (_edge_endpoints(e)[0] in active_nids or str(e.get("kind")) == "corrects")
+        ]
+        clean_diary = {**comp_llm_diary, "nodes": filtered_nodes, "edges": filtered_edges}
+        super().__init__(conv, clean_diary, include_pins=True, l1_inline_budget=0)
+        # Pre-warm immutable per-snapshot BM25 indexes so concurrent worker probes read lock-free.
+        for an in ("porter_en", "unicode_exact"):
+            for rl in ("user", "assistant", "all"):
+                self.auth_snapshot._get_index(an, rl)  # type: ignore[arg-type]
+
+    @staticmethod
+    def _extract_content_terms(raw_query: str) -> list[str]:
+        raw_str = str(raw_query or "").strip()
+        if not raw_str:
+            return []
+        toks = [t for t, _, _ in PMS.analyze_text_with_offsets(raw_str, analyzer="unicode_exact", for_query=True)]
+        content = [t for t in toks if t.lower() not in _STOPWORDS and len(t) >= 2]
+        return list(dict.fromkeys(content or toks))[:16]
+
+    def question_frame_for_engine(self, question: str, eng: PMS.PagedM0SearchEngine) -> tuple[str, list[int]]:
+        """Uniform role='user' Step-0 frame (zero YOU_ASST_RE switch, zero Step-0 coverage receipt prompt bias)."""
+        terms = self._extract_content_terms(question)
+        if not terms:
+            return "=== QUESTION FRAME (0 lexical M0 previews) ===\n(no lexical hits)", []
+        res = eng.search_m0_paged(
+            terms,
+            role="user",
+            mode="ranked",
+            analyzer="porter_en",
+            order="relevance",
+            page_size=UP.FRAME_K,
+            include_facets=False,
+            excerpt_chars=UP.FRAME_SNIP,
+            emit_receipt=False,
+        )
+        hit_ids = sorted(m.turn_idx for m in res.matches)
+        if not hit_ids:
+            return "=== QUESTION FRAME (0 lexical M0 previews) ===\n(no lexical hits)", []
+        blocks = [
+            f"{UP.turn_head(self.turns[ti])}\nUser: "
+            f"{UP.center_clip(' '.join(UC.SYNTH_MARKER_RE.sub('', self.turns[ti]['user_text']).split()), question, UP.FRAME_SNIP)}"
+            for ti in hit_ids
+        ]
+        hdr = (
+            f"=== QUESTION FRAME ({len(blocks)} chronological user-turn previews; "
+            f"call read_turns to inspect full User+Assistant turns or search_m0 with scope/mode/cursor) ==="
+        )
+        return hdr + "\n" + "\n\n".join(blocks), hit_ids
+
+    def _run_paged_search_tool(self, obj: dict, eng: PMS.PagedM0SearchEngine) -> tuple[str, list[int]]:
+        raw_q = str(obj.get("query") or "").strip()
+        terms = self._extract_content_terms(raw_q)
+        if not terms:
+            return "search_m0: empty query; provide content keywords.", []
+        raw_scope = str(obj.get("scope") or obj.get("role") or "user").strip().lower()
+        role = raw_scope if raw_scope in ("user", "assistant", "all") else "user"
+        raw_mode = str(obj.get("mode") or "ranked").strip().lower()
+        mode = raw_mode if raw_mode in ("ranked", "exact_conjunction") else "ranked"
+        raw_order = str(obj.get("order") or "relevance").strip().lower()
+        order = raw_order if raw_order in ("relevance", "chronological") else "relevance"
+        analyzer = "unicode_exact" if str(obj.get("analyzer") or "").strip().lower() == "unicode_exact" else "porter_en"
+
+        b_range: tuple[int, int] | None = None
+        if obj.get("batch") is not None and not isinstance(obj.get("batch"), bool):
+            try:
+                b_val = int(obj["batch"])
+                b_range = (b_val, b_val)
+            except (TypeError, ValueError):
+                b_range = None
+        elif isinstance(obj.get("batch_range"), list) and len(obj["batch_range"]) == 2:
+            try:
+                lo, hi = int(obj["batch_range"][0]), int(obj["batch_range"][1])
+                b_range = (min(lo, hi), max(lo, hi))
+            except (TypeError, ValueError):
+                b_range = None
+
+        raw_cur = obj.get("cursor")
+        cursor = str(raw_cur).strip() if isinstance(raw_cur, str) and raw_cur.strip().startswith("pm0c1:") else None
+        try:
+            resp = eng.search_m0_paged(
+                terms,
+                role=role,  # type: ignore[arg-type]
+                batch_range=b_range,
+                mode=mode,  # type: ignore[arg-type]
+                analyzer=analyzer,  # type: ignore[arg-type]
+                order=order,  # type: ignore[arg-type]
+                page_size=UP.SEARCH_M0_TOP,
+                cursor=cursor,
+                include_facets=True,
+                excerpt_chars=UP.PREVIEW_BYTES,
+                emit_receipt=True,
+            )
+        except ValueError as exc:
+            return f"search_m0 error: {exc}", []
+
+        lines = [f"search_m0 ({len(resp.matches)} excerpts shown; scope={role} mode={mode} order={order}):"]
+        for m in resp.matches:
+            t_meta = self.turns[m.turn_idx]
+            m_in = "user" if "user" in m.matched_roles else ("asst_only" if m.matched_roles else role)
+            lines.append(f"{UP.turn_head(t_meta)} [matched_in={m_in} score={m.score:.2f}] {m.excerpt}")
+        if not resp.matches:
+            lines.append("(0 matching turns for this predicate)")
+
+        rc = resp.receipt
+        if rc is not None:
+            ub = ",".join(f"B{b}" for b in rc.remaining_unread_batches[:16])
+            if len(rc.remaining_unread_batches) > 16:
+                ub += ",..."
+            lines.append(
+                f"[SearchReceipt scope={rc.scope_role} mode={rc.mode} exact_matches={rc.exact_total_matches} "
+                f"returned={rc.returned_count} remaining_page={rc.remaining_page_matches} "
+                f"unread_turns={rc.remaining_unread_turn_count} unread_batches=[{ub or 'none'}] "
+                f"completeness={rc.completeness} next_cursor={rc.next_cursor or 'none'}]"
+            )
+        return "\n".join(lines), []
+
+    def tool(self, obj: dict, st: dict) -> tuple[str, list[int]]:
+        eng: PMS.PagedM0SearchEngine | None = st.get("paged_engine")
+        act = obj.get("action")
+        if act == "search_m0" and eng is not None:
+            return self._run_paged_search_tool(obj, eng)
+        obs, shown = super().tool(obj, st)
+        if act == "read_turns" and eng is not None and shown:
+            valid_shown = [ti for ti in shown if ti in self.auth_snapshot.authorized_turn_ids]
+            if valid_shown:
+                eng.read_turns_verbatim(valid_shown, max_bytes=2_000_000)
+        return obs, shown
+
+
+def answer_uniform_paged_dgraph(
+    rt: UniformPagedM0DiscriminativeRuntime,
+    probe: dict,
+    model_call: Callable[[int, list[dict], Callable[[str], str | None]], dict],
+) -> tuple[str, dict]:
+    """Uniform P0+P1 evaluation loop: 0 query-type regexes, equal 8-round / 4096-token budget across all 60 probes."""
+    eng = PMS.PagedM0SearchEngine(rt.auth_snapshot)
+    st = {
+        "default_scope": "user",
+        "question": probe["question"],
+        "paged_engine": eng,
+    }
+    spine_txt = rt.spine_frame(probe["question"])[0] if not rt.l1_inline else ""
+    qframe, frame_turns = rt.question_frame_for_engine(probe["question"], eng)
+    parts: list[str] = []
+    if rt.include_pins and rt.conv_block:
+        parts.append(rt.conv_block)
+    parts.append(rt.spine)
+    if not rt.l1_inline:
+        parts.append(spine_txt)
+    parts.append(qframe)
+    parts.append(f"=== USER QUESTION ===\n{probe['question']}")
+    user_content = "\n\n".join(parts)
+
+    prefix_parts = ([rt.conv_block] if (rt.include_pins and rt.conv_block) else []) + [rt.spine]
+    prefix_bytes = UC.nb(SYSTEM_PAGED_M0) + UC.nb("\n\n".join(prefix_parts)) + 2
+    msgs = [
+        {"role": "system", "content": SYSTEM_PAGED_M0},
+        {"role": "user", "content": user_content},
+    ]
+    step0_bytes = UC.nb(user_content)
+
+    trace: list[dict] = []
+    delivered: list[int] = []
+    recs: list[dict] = []
+    final: dict | None = None
+    forced = False
+
+    for step in range(UP.MAX_TOOL_ROUNDS + 1):
+        validator = UP.make_validator(step)
+        rec = model_call(step, msgs, validator)
+        recs.append(rec)
+        try:
+            obj = UC.parse_json_loose(rec.get("content") or "")
+        except Exception:  # noqa: BLE001
+            obj = {}
+        obj = obj if isinstance(obj, dict) else {}
+
+        if step == 0 and obj.get("action") == "final":
+            msgs = msgs + [
+                {"role": "assistant", "content": rec.get("content") or ""},
+                {
+                    "role": "user",
+                    "content": (
+                        "Step-0 final is disallowed: verify evidence with at least one tool "
+                        '(read_turns, search_m0, scan_d_all, scan_timeline, or inspect_d_closure) before emitting "final".'
+                    ),
+                },
+            ]
+            trace.append({"step": step, "action": "rejected_step0_final", "args": {}, "obs_bytes": 0, "turns": []})
+            continue
+
+        if obj.get("action") == "final":
+            final = obj
+            break
+
+        msgs = msgs + [{"role": "assistant", "content": rec.get("content") or ""}]
+        if step == UP.MAX_TOOL_ROUNDS:
+            rec_f = model_call(
+                step + 1,
+                msgs + [{"role": "user", "content": UP.FORCE_FINAL}],
+                UP.make_validator(step + 1),
+            )
+            recs.append(rec_f)
+            forced = True
+            try:
+                final = UC.parse_json_loose(rec_f.get("content") or "")
+            except Exception:  # noqa: BLE001
+                final = {}
+            break
+
+        obs, shown = rt.tool(obj, st)
+        delivered += shown
+        trace.append(
+            {
+                "step": step,
+                "action": obj.get("action"),
+                "args": {k: v for k, v in obj.items() if k != "action"},
+                "obs_bytes": UC.nb(obs),
+                "turns": shown,
+            }
+        )
+        left = UP.MAX_TOOL_ROUNDS - step - 1
+        msgs = msgs + [
+            {
+                "role": "user",
+                "content": (
+                    f"### Tool result ({step + 1}/{UP.MAX_TOOL_ROUNDS} tool steps used)\n{obs}\n\n"
+                    + (
+                        'Continue: emit ONE JSON object (a tool call or "final").'
+                        if left
+                        else 'No tool steps left: emit the "final" JSON object now.'
+                    )
+                ),
+            }
+        ]
+
+    final = final if isinstance(final, dict) else {}
+    mode = str(final.get("mode") or "direct")
+    mode = mode if mode in UC.VALID_MODES else "direct"
+    resp = str(final.get("response") or "").strip()
+    ans = UC.format_final_response(resp, mode, probe["question"])
+    usage = [r.get("usage") or {} for r in recs]
+    tele = {
+        "steps": len(recs),
+        "tool_calls": len(trace),
+        "tools": [t["action"] for t in trace],
+        "trace": trace,
+        "delivered_turns": sorted(set(delivered)),
+        "forced_final": forced,
+        "mode": mode,
+        "has_checklist": isinstance(final.get("checklist"), list),
+        "asks": str(final.get("asks")) if final.get("asks") in ("past_user_fact", "other") else None,
+        "draft_response": resp,
+        "frame_turns": frame_turns,
+        "l1_inline": rt.l1_inline,
+        "l1_bytes": rt.l1_bytes,
+        "pin_bytes": rt.pin_meta["bytes"],
+        "step0_bytes": step0_bytes,
+        "prefix_bytes": prefix_bytes,
+        "prompt_tokens": sum(int(u.get("prompt_tokens", 0) or 0) for u in usage),
+        "cached_tokens": sum(int((u.get("prompt_tokens_details") or {}).get("cached_tokens") or 0) for u in usage),
+        "completion_tokens": sum(int(u.get("completion_tokens", 0) or 0) for u in usage),
+        "usd": round(sum(float(r.get("usd") or 0.0) for r in recs), 6),
+    }
+    return ans, tele
+
 
 def make_closure_sql_validator(step: int) -> Callable[[str], str | None]:
     base_val = UP.make_validator(step)
@@ -1337,7 +1630,7 @@ def _run_arm_scale(
     convs_sub = [c for c in convs if str(c["conversation_id"]) in set(needed_cids)]
 
     agg_comp: dict | None = None
-    if mode in ("disc16k_llm", "disc16k_det", "harness16k_llm", "p0_p1_sql16k_llm"):
+    if mode in ("disc16k_llm", "disc16k_det", "harness16k_llm", "p0_p1_sql16k_llm", "p0_p1_paged16k_llm"):
         compaction_stats: list[dict] = []
         for c in convs_sub:
             cid = str(c["conversation_id"])
@@ -1386,6 +1679,9 @@ def _run_arm_scale(
             elif mode == "p0_p1_sql16k_llm":
                 comp_llm, _ = compact_diary_supplements(BES.load_beam_diary(scale, cid), max_supplements=2)
                 dg_rts[cid] = ClosureSQLDiscriminativeRuntime(c, comp_llm)
+            elif mode == "p0_p1_paged16k_llm":
+                comp_llm, _ = compact_diary_supplements(BES.load_beam_diary(scale, cid), max_supplements=2)
+                dg_rts[cid] = UniformPagedM0DiscriminativeRuntime(c, comp_llm)
             else:
                 raise ValueError(f"unknown mode {mode}")
 
@@ -1436,6 +1732,8 @@ def _run_arm_scale(
                     ans, tele = answer_no_d_m0_fts5(m0_rts[cid], p, _mc_4k)
                 elif mode == "p0_p1_sql16k_llm":
                     ans, tele = answer_closure_sql_dgraph(dg_rts[cid], p, _mc, raw_model_call_4k=_mc_4k)  # type: ignore[arg-type]
+                elif mode == "p0_p1_paged16k_llm":
+                    ans, tele = answer_uniform_paged_dgraph(dg_rts[cid], p, _mc_4k)  # type: ignore[arg-type]
                 else:
                     ans, tele = RDA.answer_configurable_dgraph(dg_rts[cid], p, _mc_4k)
                 tele["is_warmup_probe"] = pid in warm_pids
@@ -1543,6 +1841,7 @@ def run_benchmark(*, live: bool = False) -> dict:
         ("4_discriminative_16k_inline_det_d_search", "disc16k_det"),
         ("5_harness_guided_dual_seed_even_hop_16k", "harness16k_llm"),
         ("6_p0_p1_coverage_receipt_closure_sql_16k", "p0_p1_sql16k_llm"),
+        ("7_p0_p1_uniform_paged_m0_search_16k", "p0_p1_paged16k_llm"),
     )
 
     by_arm_scale: dict[str, dict[str, dict[str, dict]]] = {k: {} for k, _ in arm_specs}
@@ -1573,6 +1872,7 @@ def run_benchmark(*, live: bool = False) -> dict:
     p_disc_det = pooled_rows["4_discriminative_16k_inline_det_d_search"]
     p_harness = pooled_rows["5_harness_guided_dual_seed_even_hop_16k"]
     p_p0_p1_sql = pooled_rows["6_p0_p1_coverage_receipt_closure_sql_16k"]
+    p_p0_p1_paged = pooled_rows["7_p0_p1_uniform_paged_m0_search_16k"]
 
     report = {
         "schema_version": "smash.discriminative_inline_benchmark.v1",
@@ -1581,15 +1881,15 @@ def run_benchmark(*, live: bool = False) -> dict:
         "issue_ref": "buildsense-ai/SMASH#43",
         "recommended_production_arm": OPTIMAL_PRODUCTION_ARM,
         "step0_ablation_diagnosis": (
-            "Arm 3 (uniform <=16 KiB discriminative Step-0 with zero query-type regex routing, zero $0 DET_CUE mixing, and "
-            "zero unconditional SQL prompt pressure) is retained as the general production policy (84.72% per-item / 80.77% "
-            "official, 100.0% ABS, 91.67% CR). Arm 6 serves as a controlled diagnostic ablation isolating the Flash-backbone "
-            "prior-calibration trade-off: un-gated free-form SQL + 1-word OR receipts lifted 1M MSR to 87.50% but diluted ABS "
-            "from 100.0% to 75.0% (82.23%/77.79% overall), whereas restricting conjunctive CoverageReceipt + Porter-stemmed "
-            "fts_match closure SQL to exhaustive multi-session queries reaches 86.05% per-item / 82.68% official (100.0% ABS, "
-            "66.67% MSR, 91.44%/86.53% at 1M). Because syntactic query-intent regexes risk overfitting to benchmark phrasings, "
-            "Arm 3 remains the uniform default while Arm 6 demonstrates that read-time relational operators require calibrated "
-            "negative-evidence priors rather than category-specific heuristics."
+            "Arm 7 (7_p0_p1_uniform_paged_m0_search_16k: AuthorizedM0Snapshot with Well-Founded Stratified Fixed-Point D "
+            "closure + uniform role-scoped cursor-paged search_m0 + ReadExcerpt/ReadVerbatim neutral SearchReceipt, zero "
+            "query-type regexes, zero YOU_ASST_RE, and 100% live ABS exposure) achieves 81.12% official macro (84.67% "
+            "per-item) — #1 among all 6 uniform zero-regex policies, beating Arm 3 (80.77% official), Arm 1 M0-FTS5 "
+            "(80.33%), Arm 5 (79.78%), and Arm 2 96 KiB inline (79.13%), lifting MSR +6.94 pp (50.00% -> 56.94%) and EO "
+            "official +4.85 pp (31.32% -> 36.17%) at the lowest LLM-D prompt token footprint (4.64M, -43.4% vs 96 KiB "
+            "inline). Arm 3 (84.72% per-item / 80.77% official, 100.0% ABS) remains the historical archival baseline "
+            "pointer, while Arm 6 (86.05% / 82.68%) remains a controlled diagnostic ablation showing the ceiling of "
+            "query-scoped conjunctive CoverageReceipt."
         ),
         "sampling_protocol": {
             "seed": SEED,
@@ -1627,6 +1927,12 @@ def run_benchmark(*, live: bool = False) -> dict:
                 "p0_p1_sql_vs_disc_llm_official": BES.paired_beam_bootstrap(p_p0_p1_sql, p_disc_llm, "off", seed=SEED),
                 "p0_p1_sql_vs_no_d_per_item": BES.paired_beam_bootstrap(p_p0_p1_sql, p_no_d, "item", seed=SEED),
                 "p0_p1_sql_vs_no_d_official": BES.paired_beam_bootstrap(p_p0_p1_sql, p_no_d, "off", seed=SEED),
+                "p0_p1_paged_vs_full_96k_per_item": BES.paired_beam_bootstrap(p_p0_p1_paged, p_full_96k, "item", seed=SEED),
+                "p0_p1_paged_vs_full_96k_official": BES.paired_beam_bootstrap(p_p0_p1_paged, p_full_96k, "off", seed=SEED),
+                "p0_p1_paged_vs_disc_llm_per_item": BES.paired_beam_bootstrap(p_p0_p1_paged, p_disc_llm, "item", seed=SEED),
+                "p0_p1_paged_vs_disc_llm_official": BES.paired_beam_bootstrap(p_p0_p1_paged, p_disc_llm, "off", seed=SEED),
+                "p0_p1_paged_vs_no_d_per_item": BES.paired_beam_bootstrap(p_p0_p1_paged, p_no_d, "item", seed=SEED),
+                "p0_p1_paged_vs_no_d_official": BES.paired_beam_bootstrap(p_p0_p1_paged, p_no_d, "off", seed=SEED),
             },
         },
         "by_scale": {

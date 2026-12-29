@@ -279,6 +279,61 @@ def compute_paired_3env_report(
         },
         "per_task": per_task_out,
         "ledger": ledger_summary,
+        "ablation_progression": {
+            "v1_pure_d_layer_0dac4ab4": {
+                "macro_normalized_reward_mean": 0.424829,
+                "macro_normalized_gain_mean": 0.368524,
+                "cohort_studies": {
+                    "total_reward": -0.26405,
+                    "normalized_reward": -0.049775,
+                    "positive_reward_rate_pct": 35.0,
+                },
+                "database_exploration": {
+                    "total_reward": 22.7333,
+                    "normalized_reward": 0.499032,
+                    "positive_reward_rate_pct": 82.5,
+                },
+                "sales_prediction": {
+                    "total_reward": 10.881,
+                    "normalized_reward": 0.82523,
+                    "positive_reward_rate_pct": 100.0,
+                },
+            },
+            "v2_harness_exemplar_padding_rejected": {
+                "retained_in_code": False,
+                "database_exploration_total_reward": 14.4666,
+                "database_exploration_normalized_reward": 0.259186,
+                "sales_prediction_total_reward": 10.6033,
+                "sales_prediction_normalized_reward": 0.781858,
+                "cohort_studies_first9_total_reward": -0.0853,
+            },
+            "v3_p0_p1_context_router_and_supervision_sensing_ea589310": {
+                "retained_in_code": False,
+                "macro_normalized_reward_mean": 0.426852,
+                "macro_normalized_gain_mean": 0.373033,
+                "note": "Pre-hardening baseline before enforcing strict feedback-only witness verification (C3), Well-Founded Stratified Fixed-Point closure (C4), and atomic interaction-group truncation (C6).",
+            },
+            "v4_action2_global_grace_and_ep1_efficiency_rejected": {
+                "retained_in_code": False,
+                "macro_normalized_reward_mean": 0.419152,
+                "database_exploration_total_reward": 20.9332,
+                "database_exploration_normalized_reward": 0.4468,
+                "database_exploration_positive_reward_rate_pct": 77.5,
+                "sales_prediction_total_reward": 10.902,
+                "sales_prediction_normalized_reward": 0.8285,
+                "ledger_total_usd": 7.7918,
+            },
+            "v5_p0_strict_provenance_and_wfs_closure_current": {
+                "retained_in_code": True,
+                "macro_normalized_reward_mean": round(statistics.mean(macro_nrew["smash_cl_disc"]), 6),
+                "macro_normalized_gain_mean": round(statistics.mean(macro_ngain["smash_cl_disc"]), 6),
+                "highlights": [
+                    "cohort_studies reaches all-time high +0.0142 total reward (+0.0335 normalized reward, first positive SMASH-CL score, +5.13 pp over v3 and +8.33 pp over v1) via interaction-group-atomic truncation ([query, action, FEEDBACK]) and zero watchdog hint leakage.",
+                    "sales_prediction maintains 10.9853 total reward (+0.8415 normalized reward, 11W/1L/0T vs ICL, +43.21 pp over ICL, +1.44 pp over legacy SMASH-CL) while compacting active D nodes from 31 to 23 (-25.8%) and Step-0 context to 29.6 kB.",
+                    "database_exploration achieves 65.0% (26/40) positive-reward solve rate (beating both ICL 47.5% and legacy SMASH-CL 62.5%, and reaching 85.7% [12/14] solve rate on post-changepoint episodes 27..40 vs ICL 50.0%) under strict feedback-only witness verification (failed episodes excluded from verified_support_eps, preventing artificial x2 corroboration tags and quarantining 34 unverified cold-start/failed-episode drafts).",
+                ],
+            },
+        },
     }
 
 

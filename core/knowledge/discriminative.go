@@ -1,6 +1,8 @@
 package knowledge
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"math"
 	"sort"
 	"strconv"
@@ -12,10 +14,12 @@ import (
 // high-signal envelope (keeping larger descriptive L1/L2 directories behind
 // on-demand search/read rather than diluting prompt attention).
 const (
-	DefaultInlineByteBudget             = 16 << 10
-	DefaultMinDeliveriesForDraftDemote  = 3
-	DefaultMinFailedRunsForDraftDemote  = 2
-	InlineSelectionReceiptVersion       = "inline-selection/1"
+	DefaultInlineByteBudget            = 16 << 10
+	DefaultMinDeliveriesForDraftDemote = 3
+	DefaultMinFailedRunsForDraftDemote = 2
+	InlineSelectionReceiptVersion      = "inline-selection/1"
+	PagedSearchReceiptVersion          = "paged-search-receipt/1"
+	pagedSearchCursorPrefix            = "psr1"
 )
 
 // CallVisibilityDiff partitions two execution-hyperedge visibility sets
@@ -323,6 +327,30 @@ func CompactSupplementCluster(spec SupplementCompactionSpec) (SupplementCompacti
 				cluster[l.Source.ID] = true
 				changed = true
 			}
+		}
+	}
+
+	// Refuse to fold a supplement cluster that contains a live internal corrects
+	// conflict so compaction never silently erases an active contradiction.
+	for _, l := range spec.Document.Links {
+		if l.Kind != LinkKindCorrects {
+			continue
+		}
+		if l.Source.Kind != AnchorKindKnowledgeEntry || l.Target.Kind != AnchorKindKnowledgeEntry {
+			continue
+		}
+		if l.Source.DocumentID != spec.Document.ID || l.Target.DocumentID != spec.Document.ID {
+			continue
+		}
+		if (l.Source.Revision != "" && l.Source.Revision != spec.Document.Revision) ||
+			(l.Target.Revision != "" && l.Target.Revision != spec.Document.Revision) {
+			continue
+		}
+		if cluster[l.Source.ID] && cluster[l.Target.ID] {
+			return SupplementCompactionResult{}, Invalidf(
+				"supplement compaction refused: cluster around %q contains live internal corrects conflict (%s -> %s)",
+				spec.RootEntryID, l.Source.ID, l.Target.ID,
+			)
 		}
 	}
 
@@ -1223,19 +1251,28 @@ type AnchoredObservation struct {
 	ID           string             `json:"id"`
 	SlotKey      string             `json:"slot_key"`
 	Regime       string             `json:"regime,omitempty"`
+	SourceRole   string             `json:"source_role,omitempty"`
 	Dimensions   map[string]string  `json:"dimensions,omitempty"`
 	Metrics      map[string]float64 `json:"metrics"`
 	SourceAnchor Anchor             `json:"source_anchor"`
 }
 
-// ValidateAnchoredObservation verifies non-empty SlotKey, valid SourceAnchor,
-// and finite float64 metrics.
+// ValidateAnchoredObservation verifies non-empty SlotKey, byte-anchored
+// session_result SourceAnchor, explicit environment or tool_result SourceRole,
+// and finite float64 metrics, failing closed on empty, organic, assistant,
+// prediction, learning, or unknown roles.
 func ValidateAnchoredObservation(obs AnchoredObservation) error {
 	if strings.TrimSpace(obs.SlotKey) == "" {
 		return Invalidf("anchored observation requires non-empty slot_key")
 	}
+	if !isEnvironmentWitnessRole(obs.SourceRole) {
+		return Invalidf("anchored observation %q requires environment or tool_result source_role, got %q", obs.SlotKey, obs.SourceRole)
+	}
 	if err := ValidateAnchor(obs.SourceAnchor); err != nil {
 		return err
+	}
+	if obs.SourceAnchor.Kind != AnchorKindSessionResult {
+		return Invalidf("anchored observation %q requires session_result source_anchor, got %q", obs.SlotKey, obs.SourceAnchor.Kind)
 	}
 	if len(obs.Metrics) == 0 {
 		return Invalidf("anchored observation %q requires at least one numeric metric", obs.SlotKey)
@@ -1265,7 +1302,7 @@ func FilterVisibleObservations(obs []AnchoredObservation, visible, withheld map[
 }
 
 // ConjunctiveCoverageInput parameterizes high-IDF conjunctive Step-0 blind-spot
-// calculation and multi-session intent gating.
+// diagnostic telemetry.
 type ConjunctiveCoverageInput struct {
 	TotalSessions                int   `json:"total_sessions"`
 	ConjunctiveHitSessions       []int `json:"conjunctive_hit_sessions"`
@@ -1275,9 +1312,10 @@ type ConjunctiveCoverageInput struct {
 	IsExhaustiveAggregationQuery bool  `json:"is_exhaustive_aggregation_query"`
 }
 
-// ConjunctiveCoverageReceipt reports conjunctive entity-attribute session hits
-// outside Step-0 while suppressing false-positive search pressure on single-fact
-// and missing-attribute abstention queries.
+// ConjunctiveCoverageReceipt records diagnostic set-difference telemetry over
+// conjunctive entity-attribute session hits outside Step-0. RequiresActiveSearch
+// and AllowExtendedToolBudget are strictly diagnostic telemetry flags, never a
+// semantic existence biconditional.
 type ConjunctiveCoverageReceipt struct {
 	TotalSessions                  int   `json:"total_sessions"`
 	ConjunctiveHitCount            int   `json:"conjunctive_hit_count"`
@@ -1288,9 +1326,10 @@ type ConjunctiveCoverageReceipt struct {
 	AllowExtendedToolBudget        bool  `json:"allow_extended_tool_budget"`
 }
 
-// BuildConjunctiveCoverageReceipt computes exact uninspected conjunctive hit
-// sessions and gates extended tool rounds strictly to exhaustive aggregation
-// queries so abstention priors are never diluted by 1-word OR matches.
+// BuildConjunctiveCoverageReceipt computes diagnostic set-difference telemetry
+// for uninspected conjunctive hit sessions. RequiresActiveSearch and
+// AllowExtendedToolBudget serve solely as diagnostic telemetry; runtime search
+// accounting should prefer BuildPagedSearchReceipt.
 func BuildConjunctiveCoverageReceipt(in ConjunctiveCoverageInput) ConjunctiveCoverageReceipt {
 	step0Set := make(map[int]bool, len(in.Step0Sessions))
 	for _, s := range in.Step0Sessions {
@@ -1328,22 +1367,397 @@ func BuildConjunctiveCoverageReceipt(in ConjunctiveCoverageInput) ConjunctiveCov
 	}
 }
 
+// PagedSearchReceiptInput parameterizes neutral, scope-bound search delivery
+// accounting over an authorized snapshot projection A_sigma, separating full
+// ReadVerbatim turn reads (F) from clipped ReadExcerpt previews (P).
+type PagedSearchReceiptInput struct {
+	SnapshotRevision       string      `json:"snapshot_revision"`
+	ScopeRole              string      `json:"scope_role"`
+	PredicateMode          string      `json:"predicate_mode"`
+	QueryDigest            string      `json:"query_digest"`
+	AuthorizedMatchTurns   []int       `json:"authorized_match_turns"`
+	TurnBatch              map[int]int `json:"turn_batch,omitempty"`
+	DeliveredVerbatimTurns []int       `json:"delivered_verbatim_turns,omitempty"`
+	DeliveredExcerptTurns  []int       `json:"delivered_excerpt_turns,omitempty"`
+	PageOffset             int         `json:"page_offset"`
+	PageLimit              int         `json:"page_limit"`
+	ExactTotalKnown        bool        `json:"exact_total_known"`
+}
+
+// PagedSearchReceipt reports neutral, zero-regex search accounting. Turns that
+// were only previewed via ReadExcerpt (P) remain in RemainingUnreadTurns (M \ F)
+// and their batches remain in RemainingUnreadBatches (batches(M \ F)).
+// DeliveredVerbatimCount and ReturnedExcerptCount are strictly intersected with
+// the authorized match set M so out-of-scope turn IDs never inflate match counts.
+type PagedSearchReceipt struct {
+	Version                string `json:"version"`
+	ScopeRole              string `json:"scope_role"`
+	PredicateMode          string `json:"predicate_mode"`
+	ExactTotalMatches      *int   `json:"exact_total_matches,omitempty"`
+	ReturnedExcerptCount   int    `json:"returned_excerpt_count"`
+	DeliveredVerbatimCount int    `json:"delivered_verbatim_count"`
+	RemainingUnreadTurns   []int  `json:"remaining_unread_turns"`
+	RemainingUnreadBatches []int  `json:"remaining_unread_batches"`
+	MissingBatchMetadata   bool   `json:"missing_batch_metadata,omitempty"`
+	Completeness           string `json:"completeness"`
+	NextCursor             string `json:"next_cursor,omitempty"`
+}
+
+func pagedSearchCursorHash(snapshotRevision, scopeRole, predicateMode, queryDigest string, offset int) string {
+	h := sha256.New()
+	writeField := func(s string) {
+		h.Write([]byte(strconv.Itoa(len(s))))
+		h.Write([]byte(":"))
+		h.Write([]byte(s))
+		h.Write([]byte("\n"))
+	}
+	writeField(PagedSearchReceiptVersion)
+	writeField(snapshotRevision)
+	writeField(scopeRole)
+	writeField(predicateMode)
+	writeField(queryDigest)
+	writeField(strconv.Itoa(offset))
+	sum := h.Sum(nil)
+	return hex.EncodeToString(sum)[:16]
+}
+
+func encodePagedSearchCursor(snapshotRevision, scopeRole, predicateMode, queryDigest string, offset int) string {
+	return pagedSearchCursorPrefix + ":" + strconv.Itoa(offset) + ":" +
+		pagedSearchCursorHash(snapshotRevision, scopeRole, predicateMode, queryDigest, offset)
+}
+
+// BuildPagedSearchReceipt derives deterministic, scope-bound ReadExcerpt vs.
+// ReadVerbatim delivery accounting and a SHA-256-bound continuation cursor.
+func BuildPagedSearchReceipt(in PagedSearchReceiptInput) PagedSearchReceipt {
+	matchSet := make(map[int]bool, len(in.AuthorizedMatchTurns))
+	matches := make([]int, 0, len(in.AuthorizedMatchTurns))
+	for _, t := range in.AuthorizedMatchTurns {
+		if !matchSet[t] {
+			matchSet[t] = true
+			matches = append(matches, t)
+		}
+	}
+	sort.Ints(matches)
+
+	// Strictly intersect F and P with the authorized match set M so out-of-scope
+	// or unrelated turn deliveries can never exceed len(M).
+	verbatimSet := make(map[int]bool, len(matches))
+	for _, t := range in.DeliveredVerbatimTurns {
+		if matchSet[t] {
+			verbatimSet[t] = true
+		}
+	}
+	excerptSet := make(map[int]bool, len(matches))
+	for _, t := range in.DeliveredExcerptTurns {
+		if matchSet[t] {
+			excerptSet[t] = true
+		}
+	}
+
+	deliveredMatchCount := 0
+	unreadTurns := make([]int, 0, len(matches))
+	unreadBatchSet := make(map[int]bool)
+	unreadBatches := make([]int, 0)
+	missingBatchMetadata := false
+	for _, t := range matches {
+		if verbatimSet[t] || excerptSet[t] {
+			deliveredMatchCount++
+		}
+		if verbatimSet[t] {
+			continue
+		}
+		unreadTurns = append(unreadTurns, t)
+		b, ok := in.TurnBatch[t]
+		if !ok {
+			missingBatchMetadata = true
+			continue
+		}
+		if !unreadBatchSet[b] {
+			unreadBatchSet[b] = true
+			unreadBatches = append(unreadBatches, b)
+		}
+	}
+	sort.Ints(unreadBatches)
+
+	var exactTotal *int
+	if in.ExactTotalKnown {
+		n := len(matches)
+		exactTotal = &n
+	}
+
+	offset := in.PageOffset
+	if offset < 0 {
+		offset = 0
+	}
+	var nextCursor string
+	if in.PageLimit > 0 && offset+in.PageLimit < len(matches) {
+		nextOffset := offset + in.PageLimit
+		nextCursor = encodePagedSearchCursor(
+			in.SnapshotRevision,
+			in.ScopeRole,
+			in.PredicateMode,
+			in.QueryDigest,
+			nextOffset,
+		)
+	}
+
+	completeness := "exact"
+	switch {
+	case !in.ExactTotalKnown || missingBatchMetadata || in.PageOffset < 0:
+		completeness = "partial"
+	case nextCursor != "":
+		completeness = "paginated"
+	case deliveredMatchCount < len(matches):
+		if offset > 0 && offset < len(matches) && deliveredMatchCount >= len(matches)-offset {
+			completeness = "paginated"
+		} else {
+			completeness = "partial"
+		}
+	}
+
+	return PagedSearchReceipt{
+		Version:                PagedSearchReceiptVersion,
+		ScopeRole:              in.ScopeRole,
+		PredicateMode:          in.PredicateMode,
+		ExactTotalMatches:      exactTotal,
+		ReturnedExcerptCount:   len(excerptSet),
+		DeliveredVerbatimCount: len(verbatimSet),
+		RemainingUnreadTurns:   unreadTurns,
+		RemainingUnreadBatches: unreadBatches,
+		MissingBatchMetadata:   missingBatchMetadata,
+		Completeness:           completeness,
+		NextCursor:             nextCursor,
+	}
+}
+
+// VerifyPagedSearchCursor checks a psr1:<offset>:<hash16> cursor against the
+// active authorized snapshot revision, role scope, predicate mode, query digest,
+// and expected offset, failing closed with ErrInvalid on tampering or revocation.
+func VerifyPagedSearchCursor(cursor, snapshotRevision, scopeRole, predicateMode, queryDigest string, expectedOffset int) error {
+	if strings.TrimSpace(snapshotRevision) == "" {
+		return Invalidf("paged search cursor requires non-empty snapshot revision")
+	}
+	if expectedOffset < 0 {
+		return Invalidf("paged search cursor expected offset %d < 0", expectedOffset)
+	}
+	if strings.TrimSpace(cursor) == "" {
+		return Invalidf("paged search cursor must not be empty")
+	}
+	parts := strings.Split(cursor, ":")
+	if len(parts) != 3 || parts[0] != pagedSearchCursorPrefix {
+		return Invalidf("malformed paged search cursor %q", cursor)
+	}
+	off, err := strconv.Atoi(parts[1])
+	if err != nil || off < 0 {
+		return Invalidf("invalid paged search cursor offset in %q", cursor)
+	}
+	if off != expectedOffset {
+		return Invalidf("paged search cursor offset %d != expected %d", off, expectedOffset)
+	}
+	wantHash := pagedSearchCursorHash(snapshotRevision, scopeRole, predicateMode, queryDigest, off)
+	if len(parts[2]) != 16 || parts[2] != wantHash {
+		return Invalidf("paged search cursor binding mismatch for snapshot %q", snapshotRevision)
+	}
+	return nil
+}
+
 // ShouldReverifyPreChangepoint returns true iff changepointEpisode > 0,
 // currentEpisode >= changepointEpisode, and no witness anchor of the rule
-// has been verified at or after changepointEpisode. Global episode timers
-// never blindly clear re-verification on un-tested slots.
+// falls within [changepointEpisode, currentEpisode]. Out-of-range future
+// episode integers (ep > currentEpisode) never clear re-verification.
 func ShouldReverifyPreChangepoint(anchorEpisodes []int, changepointEpisode, currentEpisode int) bool {
 	if changepointEpisode <= 0 || currentEpisode < changepointEpisode {
 		return false
 	}
-	maxAnchor := 0
 	for _, ep := range anchorEpisodes {
-		if ep >= changepointEpisode {
+		if ep >= changepointEpisode && ep <= currentEpisode {
 			return false
 		}
-		if ep > maxAnchor {
-			maxAnchor = ep
+	}
+	return true
+}
+
+// SupportWitness records a typed post-changepoint environment or tool_result
+// observation with content hash, covered slot/scope, entailment check, and outcome.
+type SupportWitness struct {
+	Episode         int    `json:"episode"`
+	Turn            int    `json:"turn"`
+	Role            string `json:"role"`
+	ContentHash     string `json:"content_hash"`
+	CoversSlot      string `json:"covers_slot"`
+	CoversScope     string `json:"covers_scope,omitempty"`
+	EntailsProperty bool   `json:"entails_property"`
+	Outcome         string `json:"outcome"`
+}
+
+func isEnvironmentWitnessRole(role string) bool {
+	switch role {
+	case "environment", "tool_result":
+		return true
+	default:
+		return false
+	}
+}
+
+func isLowerHex64(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for i := 0; i < 64; i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
 		}
 	}
-	return maxAnchor < changepointEpisode
+	return true
+}
+
+func canonicalSHA256Hex(h string) (string, bool) {
+	raw := strings.TrimPrefix(h, hashPrefix)
+	if !isLowerHex64(raw) {
+		return "", false
+	}
+	return raw, true
+}
+
+func witnessDigestKey(episode, turn int, role, contentHash string) string {
+	return strconv.Itoa(episode) + ":" + strconv.Itoa(turn) + ":" + role + ":" + contentHash
+}
+
+func isWitnessDigestVerified(verifiedDigests map[string]bool, w SupportWitness, hexDigest string) bool {
+	if len(verifiedDigests) == 0 {
+		return false
+	}
+	if verifiedDigests[witnessDigestKey(w.Episode, w.Turn, w.Role, w.ContentHash)] {
+		return true
+	}
+	if verifiedDigests[witnessDigestKey(w.Episode, w.Turn, w.Role, hexDigest)] {
+		return true
+	}
+	return verifiedDigests[witnessDigestKey(w.Episode, w.Turn, w.Role, hashPrefix+hexDigest)]
+}
+
+// VerifyPostChangepointSupportAt verifies post-changepoint support at an
+// explicit decision cutoff (currentEpisode, currentTurn) against an
+// authoritative verifiedDigests registry ("<episode>:<turn>:<role>:<content_hash>").
+// It fails closed when currentTurn < 0, verifiedDigests is empty, any witness
+// carries Turn < 0, Turn > currentTurn in currentEpisode, or a non-SHA-256
+// ContentHash, or when no verified environment/tool_result support witness
+// survives same-or-later contradictions up to the decision cutoff.
+func VerifyPostChangepointSupportAt(
+	slotKey, requiredScope string,
+	changepointEpisode, currentEpisode, currentTurn int,
+	verifiedDigests map[string]bool,
+	witnesses []SupportWitness,
+) bool {
+	slotKey = strings.TrimSpace(slotKey)
+	requiredScope = strings.TrimSpace(requiredScope)
+	if slotKey == "" || changepointEpisode <= 0 || currentEpisode < changepointEpisode || currentTurn < 0 || len(verifiedDigests) == 0 {
+		return false
+	}
+
+	var supports []SupportWitness
+	var contradictions []SupportWitness
+	for _, w := range witnesses {
+		if w.Episode < changepointEpisode || w.Episode > currentEpisode {
+			continue
+		}
+		if w.Turn < 0 {
+			continue
+		}
+		if w.Episode == currentEpisode && w.Turn > currentTurn {
+			continue
+		}
+		if !isEnvironmentWitnessRole(w.Role) {
+			continue
+		}
+		if strings.TrimSpace(w.CoversSlot) != slotKey {
+			continue
+		}
+		if requiredScope != "" && strings.TrimSpace(w.CoversScope) != requiredScope {
+			continue
+		}
+		switch strings.TrimSpace(w.Outcome) {
+		case "succeeded":
+			hexDigest, ok := canonicalSHA256Hex(w.ContentHash)
+			if ok && w.EntailsProperty && isWitnessDigestVerified(verifiedDigests, w, hexDigest) {
+				supports = append(supports, w)
+			}
+		case "contradicted", "invalidated":
+			contradictions = append(contradictions, w)
+		}
+	}
+
+	for _, s := range supports {
+		defeated := false
+		for _, c := range contradictions {
+			if c.Episode > s.Episode || (c.Episode == s.Episode && c.Turn >= s.Turn) {
+				defeated = true
+				break
+			}
+		}
+		if !defeated {
+			return true
+		}
+	}
+	return false
+}
+
+// VerifyPostChangepointSupport returns true iff at least one environment or
+// tool_result SupportWitness within [changepointEpisode, currentEpisode] carries
+// Turn >= 0 and a valid 64-hex SHA-256 ContentHash, matches (slotKey, requiredScope),
+// succeeded, and entails the required property, with no same-episode or later-episode
+// contradicting or invalidated witness matching (slotKey, requiredScope).
+// Because this episode-level helper lacks an explicit currentTurn cutoff and
+// verifiedDigests registry, unverified higher turn numbers in the same episode
+// never override an episode-level contradiction or invalidation; callers requiring
+// sub-episode turn-ordered recovery must use VerifyPostChangepointSupportAt.
+func VerifyPostChangepointSupport(slotKey, requiredScope string, changepointEpisode, currentEpisode int, witnesses []SupportWitness) bool {
+	slotKey = strings.TrimSpace(slotKey)
+	requiredScope = strings.TrimSpace(requiredScope)
+	if slotKey == "" || changepointEpisode <= 0 || currentEpisode < changepointEpisode {
+		return false
+	}
+
+	var supports []SupportWitness
+	var contradictions []SupportWitness
+	for _, w := range witnesses {
+		if w.Episode < changepointEpisode || w.Episode > currentEpisode {
+			continue
+		}
+		if w.Turn < 0 {
+			continue
+		}
+		if !isEnvironmentWitnessRole(w.Role) {
+			continue
+		}
+		if strings.TrimSpace(w.CoversSlot) != slotKey {
+			continue
+		}
+		if requiredScope != "" && strings.TrimSpace(w.CoversScope) != requiredScope {
+			continue
+		}
+		switch strings.TrimSpace(w.Outcome) {
+		case "succeeded":
+			if _, ok := canonicalSHA256Hex(w.ContentHash); ok && w.EntailsProperty {
+				supports = append(supports, w)
+			}
+		case "contradicted", "invalidated":
+			contradictions = append(contradictions, w)
+		}
+	}
+
+	for _, s := range supports {
+		defeated := false
+		for _, c := range contradictions {
+			if c.Episode >= s.Episode {
+				defeated = true
+				break
+			}
+		}
+		if !defeated {
+			return true
+		}
+	}
+	return false
 }

@@ -1,10 +1,10 @@
 {
   "schema_version": "smash.discriminative_inline_benchmark.v1",
   "experiment": "beam-60probe-discriminative-16k-inline-and-supplement-compaction-ds",
-  "generated_utc": "2026-12-28T23:17:05Z",
+  "generated_utc": "2026-12-29T01:00:32Z",
   "issue_ref": "buildsense-ai/SMASH#43",
   "recommended_production_arm": "3_discriminative_16k_inline_llm_d_search",
-  "step0_ablation_diagnosis": "Arm 3 (uniform <=16 KiB discriminative Step-0 with zero query-type regex routing, zero $0 DET_CUE mixing, and zero unconditional SQL prompt pressure) is retained as the general production policy (84.72% per-item / 80.77% official, 100.0% ABS, 91.67% CR). Arm 6 serves as a controlled diagnostic ablation isolating the Flash-backbone prior-calibration trade-off: un-gated free-form SQL + 1-word OR receipts lifted 1M MSR to 87.50% but diluted ABS from 100.0% to 75.0% (82.23%/77.79% overall), whereas restricting conjunctive CoverageReceipt + Porter-stemmed fts_match closure SQL to exhaustive multi-session queries reaches 86.05% per-item / 82.68% official (100.0% ABS, 66.67% MSR, 91.44%/86.53% at 1M). Because syntactic query-intent regexes risk overfitting to benchmark phrasings, Arm 3 remains the uniform default while Arm 6 demonstrates that read-time relational operators require calibrated negative-evidence priors rather than category-specific heuristics.",
+  "step0_ablation_diagnosis": "Arm 7 (7_p0_p1_uniform_paged_m0_search_16k: AuthorizedM0Snapshot with Well-Founded Stratified Fixed-Point D closure + uniform role-scoped cursor-paged search_m0 + ReadExcerpt/ReadVerbatim neutral SearchReceipt, zero query-type regexes, zero YOU_ASST_RE, and 100% live ABS exposure) achieves 81.12% official macro (84.67% per-item) — #1 among all 6 uniform zero-regex policies, beating Arm 3 (80.77% official), Arm 1 M0-FTS5 (80.33%), Arm 5 (79.78%), and Arm 2 96 KiB inline (79.13%), lifting MSR +6.94 pp (50.00% -> 56.94%) and EO official +4.85 pp (31.32% -> 36.17%) at the lowest LLM-D prompt token footprint (4.64M, -43.4% vs 96 KiB inline). Arm 3 (84.72% per-item / 80.77% official, 100.0% ABS) remains the historical archival baseline pointer, while Arm 6 (86.05% / 82.68%) remains a controlled diagnostic ablation showing the ceiling of query-scoped conjunctive CoverageReceipt.",
   "sampling_protocol": {
     "seed": 20261209,
     "n_total": 60,
@@ -343,6 +343,51 @@
           "completion_tokens": 176776,
           "forced_finals": 0
         }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 60,
+        "per_item": 84.67,
+        "official": 81.12,
+        "cats_per_item": {
+          "ABS": 91.67,
+          "CR": 91.67,
+          "EO": 71.67,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 56.94,
+          "PF": 94.44,
+          "SUM": 68.06,
+          "TR": 88.89
+        },
+        "cats_official": {
+          "ABS": 91.67,
+          "CR": 91.67,
+          "EO": 36.17,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 56.94,
+          "PF": 94.44,
+          "SUM": 68.06,
+          "TR": 88.89
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 15900.9,
+          "prefix_bytes_mean": 19375.7,
+          "l1_bytes_mean": 33438.1,
+          "pin_bytes_mean": 9050.3,
+          "steps_mean": 5.22,
+          "tool_calls_mean": 4.22,
+          "kv_cache_pct": 78.43,
+          "kv_cache_pct_warm_probes": 78.88,
+          "kv_cache_pct_20probe_normalized": 78.82,
+          "prompt_tokens": 4637992,
+          "cached_tokens": 3637696,
+          "completion_tokens": 167177,
+          "forced_finals": 0
+        }
       }
     },
     "paired_comparisons": {
@@ -599,6 +644,102 @@
         "wins": 11,
         "losses": 6,
         "ties": 43,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_paged_vs_full_96k_per_item": {
+        "diff_pp": 2.31,
+        "cluster_ci95_pp": [
+          -3.05,
+          6.2
+        ],
+        "probe_ci95_pp": [
+          -2.45,
+          7.62
+        ],
+        "wins": 10,
+        "losses": 9,
+        "ties": 41,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_paged_vs_full_96k_official": {
+        "diff_pp": 1.99,
+        "cluster_ci95_pp": [
+          -2.85,
+          5.64
+        ],
+        "probe_ci95_pp": [
+          -2.69,
+          7.18
+        ],
+        "wins": 9,
+        "losses": 9,
+        "ties": 42,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_paged_vs_disc_llm_per_item": {
+        "diff_pp": -0.06,
+        "cluster_ci95_pp": [
+          -3.88,
+          2.72
+        ],
+        "probe_ci95_pp": [
+          -3.19,
+          3.13
+        ],
+        "wins": 6,
+        "losses": 8,
+        "ties": 46,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_paged_vs_disc_llm_official": {
+        "diff_pp": 0.35,
+        "cluster_ci95_pp": [
+          -3.35,
+          3.12
+        ],
+        "probe_ci95_pp": [
+          -2.63,
+          3.39
+        ],
+        "wins": 6,
+        "losses": 7,
+        "ties": 47,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_paged_vs_no_d_per_item": {
+        "diff_pp": -0.13,
+        "cluster_ci95_pp": [
+          -2.43,
+          2.08
+        ],
+        "probe_ci95_pp": [
+          -2.56,
+          2.1
+        ],
+        "wins": 7,
+        "losses": 9,
+        "ties": 44,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "p0_p1_paged_vs_no_d_official": {
+        "diff_pp": 0.78,
+        "cluster_ci95_pp": [
+          -1.45,
+          2.75
+        ],
+        "probe_ci95_pp": [
+          -1.73,
+          3.25
+        ],
+        "wins": 8,
+        "losses": 8,
+        "ties": 44,
         "n_probes": 60,
         "n_clusters": 22
       }
@@ -875,6 +1016,51 @@
           "completion_tokens": 50880,
           "forced_finals": 0
         }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 20,
+        "per_item": 83.96,
+        "official": 80.52,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 81.25,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 70.83,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 46.82,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 70.83,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 11844.5,
+          "prefix_bytes_mean": 15397.0,
+          "l1_bytes_mean": 12600.6,
+          "pin_bytes_mean": 5792.2,
+          "steps_mean": 5.25,
+          "tool_calls_mean": 4.25,
+          "kv_cache_pct": 77.57,
+          "kv_cache_pct_warm_probes": 76.84,
+          "kv_cache_pct_20probe_normalized": 76.93,
+          "prompt_tokens": 1355985,
+          "cached_tokens": 1051904,
+          "completion_tokens": 58708,
+          "forced_finals": 0
+        }
       }
     },
     "500k": {
@@ -1145,6 +1331,51 @@
           "prompt_tokens": 1465999,
           "cached_tokens": 1164608,
           "completion_tokens": 56861,
+          "forced_finals": 0
+        }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 20,
+        "per_item": 82.92,
+        "official": 81.96,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 50.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 75.0,
+          "TR": 66.67
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 40.48,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 75.0,
+          "TR": 66.67
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 15604.0,
+          "prefix_bytes_mean": 18968.3,
+          "l1_bytes_mean": 27925.0,
+          "pin_bytes_mean": 8280.3,
+          "steps_mean": 4.7,
+          "tool_calls_mean": 3.7,
+          "kv_cache_pct": 78.17,
+          "kv_cache_pct_warm_probes": 79.75,
+          "kv_cache_pct_20probe_normalized": 79.07,
+          "prompt_tokens": 1285879,
+          "cached_tokens": 1005120,
+          "completion_tokens": 45220,
           "forced_finals": 0
         }
       }
@@ -1419,9 +1650,57 @@
           "completion_tokens": 69035,
           "forced_finals": 0
         }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 20,
+        "per_item": 87.13,
+        "official": 80.87,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 100.0,
+          "EO": 83.75,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 70.83,
+          "PF": 83.33,
+          "SUM": 58.33,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 100.0,
+          "EO": 21.21,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 70.83,
+          "PF": 83.33,
+          "SUM": 58.33,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 20254.2,
+          "prefix_bytes_mean": 23761.6,
+          "l1_bytes_mean": 59788.7,
+          "pin_bytes_mean": 13078.4,
+          "steps_mean": 5.7,
+          "tool_calls_mean": 4.7,
+          "kv_cache_pct": 79.19,
+          "kv_cache_pct_warm_probes": 79.44,
+          "kv_cache_pct_20probe_normalized": 79.41,
+          "prompt_tokens": 1996128,
+          "cached_tokens": 1580672,
+          "completion_tokens": 63249,
+          "forced_finals": 0
+        }
       }
     }
   },
-  "ledger_settled_usd": 3.1787,
-  "call_stats": {}
+  "ledger_settled_usd": 3.5185,
+  "call_stats": {
+    "paid_api_call": 706,
+    "local_cache_hit": 339
+  }
 }
