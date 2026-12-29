@@ -1,0 +1,526 @@
+{
+  "schema_version": "smash.cl_discriminative_v6_opt_3env.v1",
+  "backbone": "catsco/deepseek-flash",
+  "tasks_evaluated": [
+    "cohort_studies",
+    "database_exploration",
+    "sales_prediction"
+  ],
+  "n_instances_total": 72,
+  "preserves_confirmatory_cl_bench_reports": true,
+  "macro_3env_summary": {
+    "stateless_normalized_reward_mean": 0.066576,
+    "icl_normalized_reward_mean": 0.325345,
+    "smash_cl_normalized_reward_mean": 0.431119,
+    "smash_cl_disc_normalized_reward_mean": 0.405451,
+    "icl_normalized_gain_mean": 0.27137,
+    "smash_cl_normalized_gain_mean": 0.385203,
+    "smash_cl_disc_normalized_gain_mean": 0.355804,
+    "delta_normalized_reward_vs_icl": 0.080106,
+    "delta_normalized_reward_vs_smash_cl": -0.025668,
+    "smash_cl_disc_v5_frozen_normalized_reward_mean": 0.389031,
+    "smash_cl_disc_v5_frozen_normalized_gain_mean": 0.339549,
+    "delta_normalized_reward_vs_v5_frozen": 0.01642
+  },
+  "pooled_normalized_r_max_paired": {
+    "smash_cl_disc_vs_icl": {
+      "n": 72,
+      "mean_delta": -0.000237,
+      "ci95": [
+        -0.090897,
+        0.081023
+      ],
+      "wins": 30,
+      "losses": 30,
+      "ties": 12,
+      "p_sign": 1.0,
+      "p_wilcoxon": 0.712813
+    },
+    "smash_cl_disc_vs_smash_cl": {
+      "n": 72,
+      "mean_delta": -0.021333,
+      "ci95": [
+        -0.092267,
+        0.052945
+      ],
+      "wins": 27,
+      "losses": 32,
+      "ties": 13,
+      "p_sign": 0.602923,
+      "p_wilcoxon": 0.457194
+    },
+    "smash_cl_disc_vs_stateless": {
+      "n": 72,
+      "mean_delta": 0.2048,
+      "ci95": [
+        0.108429,
+        0.297333
+      ],
+      "wins": 46,
+      "losses": 18,
+      "ties": 8,
+      "p_sign": 0.000617,
+      "p_wilcoxon": 1e-05
+    },
+    "smash_cl_disc_vs_v5_frozen": {
+      "n": 72,
+      "mean_delta": 0.029565,
+      "ci95": [
+        -0.028791,
+        0.090471
+      ],
+      "wins": 29,
+      "losses": 32,
+      "ties": 11,
+      "p_sign": 0.798153,
+      "p_wilcoxon": 0.457229
+    }
+  },
+  "per_task": {
+    "cohort_studies": {
+      "n_instances": 20,
+      "reference_total": 3.24404,
+      "g54_stateless_baseline_total": -0.097713,
+      "stateless": {
+        "mean_per_instance_reward": 0.021899,
+        "total_reward": 0.437976,
+        "normalized_reward": 0.160302,
+        "normalized_gain": 0.0,
+        "positive_reward_instances": 16,
+        "positive_reward_rate_pct": 80.0
+      },
+      "icl": {
+        "mean_per_instance_reward": 0.041634,
+        "total_reward": 0.83268,
+        "normalized_reward": 0.278415,
+        "normalized_gain": 0.140661,
+        "positive_reward_instances": 18,
+        "positive_reward_rate_pct": 90.0
+      },
+      "smash_cl": {
+        "mean_per_instance_reward": 0.013882,
+        "total_reward": 0.277636,
+        "normalized_reward": 0.112321,
+        "normalized_gain": -0.03546,
+        "positive_reward_instances": 10,
+        "positive_reward_rate_pct": 50.0
+      },
+      "smash_cl_disc": {
+        "mean_per_instance_reward": 0.002889,
+        "total_reward": 0.057778,
+        "normalized_reward": 0.04653,
+        "normalized_gain": -0.112204,
+        "positive_reward_instances": 10,
+        "positive_reward_rate_pct": 50.0,
+        "hypergraph_stats": {
+          "nodes": 0,
+          "draft_active": 0,
+          "superseded": 0,
+          "demoted_low_yield": 0,
+          "falsified": 0,
+          "edges": 0,
+          "corrects": 0,
+          "requires": 0,
+          "supplements": 0,
+          "episodes_reflected": 0
+        },
+        "step0_mean_chars": 415503.8,
+        "step0_max_chars": 510204,
+        "step0_d_mean_chars": 0,
+        "step0_m0_mean_chars": 415503.8,
+        "steps_zero_submissions": 0
+      },
+      "delta_normalized_reward_vs_icl": -0.231885,
+      "delta_normalized_reward_vs_smash_cl": -0.065791,
+      "paired_vs_icl": {
+        "n": 20,
+        "mean_delta": -0.038745,
+        "ci95": [
+          -0.061992,
+          -0.019504
+        ],
+        "wins": 4,
+        "losses": 16,
+        "ties": 0,
+        "p_sign": 0.011818,
+        "p_wilcoxon": 0.001325
+      },
+      "paired_vs_smash_cl": {
+        "n": 20,
+        "mean_delta": -0.010993,
+        "ci95": [
+          -0.042752,
+          0.021288
+        ],
+        "wins": 7,
+        "losses": 13,
+        "ties": 0,
+        "p_sign": 0.263176,
+        "p_wilcoxon": 0.191334
+      },
+      "paired_vs_stateless": {
+        "n": 20,
+        "mean_delta": -0.01901,
+        "ci95": [
+          -0.055881,
+          0.016703
+        ],
+        "wins": 6,
+        "losses": 14,
+        "ties": 0,
+        "p_sign": 0.115318,
+        "p_wilcoxon": 0.116888
+      },
+      "smash_cl_disc_v5_frozen": {
+        "mean_per_instance_reward": 0.000712,
+        "total_reward": 0.014242,
+        "normalized_reward": 0.033502,
+        "normalized_gain": -0.127401,
+        "positive_reward_instances": 9,
+        "positive_reward_rate_pct": 45.0
+      },
+      "delta_normalized_reward_vs_v5_frozen": 0.013028,
+      "paired_vs_v5_frozen": {
+        "n": 20,
+        "mean_delta": 0.002177,
+        "ci95": [
+          -0.011603,
+          0.014219
+        ],
+        "wins": 10,
+        "losses": 10,
+        "ties": 0,
+        "p_sign": 1.0,
+        "p_wilcoxon": 0.736875
+      }
+    },
+    "database_exploration": {
+      "n_instances": 40,
+      "reference_total": 40.0,
+      "g54_stateless_baseline_total": 5.533333,
+      "stateless": {
+        "mean_per_instance_reward": 0.137504,
+        "total_reward": 5.50015,
+        "normalized_reward": -0.000963,
+        "normalized_gain": 0.0,
+        "positive_reward_instances": 20,
+        "positive_reward_rate_pct": 50.0
+      },
+      "icl": {
+        "mean_per_instance_reward": 0.386665,
+        "total_reward": 15.4666,
+        "normalized_reward": 0.288199,
+        "normalized_gain": 0.288884,
+        "positive_reward_instances": 19,
+        "positive_reward_rate_pct": 47.5
+      },
+      "smash_cl": {
+        "mean_per_instance_reward": 0.443333,
+        "total_reward": 17.7333,
+        "normalized_reward": 0.353964,
+        "normalized_gain": 0.372175,
+        "positive_reward_instances": 25,
+        "positive_reward_rate_pct": 62.5
+      },
+      "smash_cl_disc": {
+        "mean_per_instance_reward": 0.439995,
+        "total_reward": 17.5998,
+        "normalized_reward": 0.350091,
+        "normalized_gain": 0.368411,
+        "positive_reward_instances": 29,
+        "positive_reward_rate_pct": 72.5,
+        "hypergraph_stats": {
+          "nodes": 146,
+          "draft_active": 63,
+          "superseded": 37,
+          "demoted_low_yield": 0,
+          "falsified": 16,
+          "edges": 169,
+          "corrects": 10,
+          "requires": 41,
+          "supplements": 118,
+          "episodes_reflected": 39
+        },
+        "step0_mean_chars": 33801.3,
+        "step0_max_chars": 36960,
+        "step0_d_mean_chars": 4340.7,
+        "step0_m0_mean_chars": 29293.5,
+        "steps_zero_submissions": 0
+      },
+      "delta_normalized_reward_vs_icl": 0.061892,
+      "delta_normalized_reward_vs_smash_cl": -0.003873,
+      "paired_vs_icl": {
+        "n": 40,
+        "mean_delta": 0.05333,
+        "ci95": [
+          -0.060003,
+          0.159995
+        ],
+        "wins": 15,
+        "losses": 13,
+        "ties": 12,
+        "p_sign": 0.850554,
+        "p_wilcoxon": 0.466194
+      },
+      "paired_vs_smash_cl": {
+        "n": 40,
+        "mean_delta": -0.003338,
+        "ci95": [
+          -0.09,
+          0.078332
+        ],
+        "wins": 14,
+        "losses": 13,
+        "ties": 13,
+        "p_sign": 1.0,
+        "p_wilcoxon": 0.971252
+      },
+      "paired_vs_stateless": {
+        "n": 40,
+        "mean_delta": 0.302491,
+        "ci95": [
+          0.211657,
+          0.402495
+        ],
+        "wins": 29,
+        "losses": 3,
+        "ties": 8,
+        "p_sign": 3e-06,
+        "p_wilcoxon": 4e-06
+      },
+      "smash_cl_disc_v5_frozen": {
+        "mean_per_instance_reward": 0.39,
+        "total_reward": 15.6,
+        "normalized_reward": 0.29207,
+        "normalized_gain": 0.312025,
+        "positive_reward_instances": 26,
+        "positive_reward_rate_pct": 65.0
+      },
+      "delta_normalized_reward_vs_v5_frozen": 0.058021,
+      "paired_vs_v5_frozen": {
+        "n": 40,
+        "mean_delta": 0.049995,
+        "ci95": [
+          -0.046672,
+          0.144995
+        ],
+        "wins": 17,
+        "losses": 12,
+        "ties": 11,
+        "p_sign": 0.458258,
+        "p_wilcoxon": 0.335933
+      }
+    },
+    "sales_prediction": {
+      "n_instances": 12,
+      "reference_total": 12.0,
+      "g54_stateless_baseline_total": 5.5973,
+      "stateless": {
+        "mean_per_instance_reward": 0.487992,
+        "total_reward": 5.8559,
+        "normalized_reward": 0.040389,
+        "normalized_gain": 0.0,
+        "positive_reward_instances": 12,
+        "positive_reward_rate_pct": 100.0
+      },
+      "icl": {
+        "mean_per_instance_reward": 0.684892,
+        "total_reward": 8.2187,
+        "normalized_reward": 0.409421,
+        "normalized_gain": 0.384564,
+        "positive_reward_instances": 12,
+        "positive_reward_rate_pct": 100.0
+      },
+      "smash_cl": {
+        "mean_per_instance_reward": 0.907733,
+        "total_reward": 10.8928,
+        "normalized_reward": 0.827073,
+        "normalized_gain": 0.818893,
+        "positive_reward_instances": 12,
+        "positive_reward_rate_pct": 100.0
+      },
+      "smash_cl_disc": {
+        "mean_per_instance_reward": 0.903817,
+        "total_reward": 10.8458,
+        "normalized_reward": 0.819732,
+        "normalized_gain": 0.811205,
+        "positive_reward_instances": 12,
+        "positive_reward_rate_pct": 100.0,
+        "hypergraph_stats": {
+          "nodes": 40,
+          "draft_active": 23,
+          "superseded": 16,
+          "demoted_low_yield": 0,
+          "falsified": 0,
+          "edges": 40,
+          "corrects": 0,
+          "requires": 6,
+          "supplements": 34,
+          "episodes_reflected": 11
+        },
+        "step0_mean_chars": 30222.4,
+        "step0_max_chars": 30732,
+        "step0_d_mean_chars": 4474.5,
+        "step0_m0_mean_chars": 25595.3,
+        "steps_zero_submissions": 0
+      },
+      "delta_normalized_reward_vs_icl": 0.410311,
+      "delta_normalized_reward_vs_smash_cl": -0.007341,
+      "paired_vs_icl": {
+        "n": 12,
+        "mean_delta": 0.218925,
+        "ci95": [
+          0.065083,
+          0.424883
+        ],
+        "wins": 11,
+        "losses": 1,
+        "ties": 0,
+        "p_sign": 0.006348,
+        "p_wilcoxon": 0.00604
+      },
+      "paired_vs_smash_cl": {
+        "n": 12,
+        "mean_delta": -0.003917,
+        "ci95": [
+          -0.018525,
+          0.008975
+        ],
+        "wins": 6,
+        "losses": 6,
+        "ties": 0,
+        "p_sign": 1.0,
+        "p_wilcoxon": 0.937473
+      },
+      "paired_vs_stateless": {
+        "n": 12,
+        "mean_delta": 0.415825,
+        "ci95": [
+          0.321825,
+          0.500212
+        ],
+        "wins": 11,
+        "losses": 1,
+        "ties": 0,
+        "p_sign": 0.006348,
+        "p_wilcoxon": 0.002873
+      },
+      "smash_cl_disc_v5_frozen": {
+        "mean_per_instance_reward": 0.915442,
+        "total_reward": 10.9853,
+        "normalized_reward": 0.84152,
+        "normalized_gain": 0.834023,
+        "positive_reward_instances": 12,
+        "positive_reward_rate_pct": 100.0
+      },
+      "delta_normalized_reward_vs_v5_frozen": -0.021788,
+      "paired_vs_v5_frozen": {
+        "n": 12,
+        "mean_delta": -0.011625,
+        "ci95": [
+          -0.02945,
+          0.001117
+        ],
+        "wins": 2,
+        "losses": 10,
+        "ties": 0,
+        "p_sign": 0.038574,
+        "p_wilcoxon": 0.03417
+      }
+    }
+  },
+  "ledger": {
+    "total_cost_usd": 1.9365,
+    "by_model": {
+      "catsco/deepseek-flash": {
+        "calls": 996,
+        "cost_usd": 1.9365,
+        "prompt_tokens": 24433806,
+        "completion_tokens": 1789281,
+        "cached_tokens": 18896384,
+        "avg_latency_s": 11.949
+      }
+    },
+    "by_kind": {
+      "respond": {
+        "calls": 890,
+        "cost_usd": 1.6479
+      },
+      "reflector": {
+        "calls": 89,
+        "cost_usd": 0.2429
+      },
+      "agent": {
+        "calls": 17,
+        "cost_usd": 0.0456
+      }
+    },
+    "calls": 996,
+    "errors": 0
+  },
+  "ablation_progression": {
+    "v1_pure_d_layer_0dac4ab4": {
+      "macro_normalized_reward_mean": 0.424829,
+      "macro_normalized_gain_mean": 0.368524,
+      "cohort_studies": {
+        "total_reward": -0.26405,
+        "normalized_reward": -0.049775,
+        "positive_reward_rate_pct": 35.0
+      },
+      "database_exploration": {
+        "total_reward": 22.7333,
+        "normalized_reward": 0.499032,
+        "positive_reward_rate_pct": 82.5
+      },
+      "sales_prediction": {
+        "total_reward": 10.881,
+        "normalized_reward": 0.82523,
+        "positive_reward_rate_pct": 100.0
+      }
+    },
+    "v2_harness_exemplar_padding_rejected": {
+      "retained_in_code": false,
+      "database_exploration_total_reward": 14.4666,
+      "database_exploration_normalized_reward": 0.259186,
+      "sales_prediction_total_reward": 10.6033,
+      "sales_prediction_normalized_reward": 0.781858,
+      "cohort_studies_first9_total_reward": -0.0853
+    },
+    "v3_p0_p1_context_router_and_supervision_sensing_ea589310": {
+      "retained_in_code": false,
+      "macro_normalized_reward_mean": 0.426852,
+      "macro_normalized_gain_mean": 0.373033,
+      "note": "Pre-hardening baseline before enforcing strict feedback-only witness verification (C3), Well-Founded Stratified Fixed-Point closure (C4), and atomic interaction-group truncation (C6)."
+    },
+    "v4_action2_global_grace_and_ep1_efficiency_rejected": {
+      "retained_in_code": false,
+      "macro_normalized_reward_mean": 0.419152,
+      "database_exploration_total_reward": 20.9332,
+      "database_exploration_normalized_reward": 0.4468,
+      "database_exploration_positive_reward_rate_pct": 77.5,
+      "sales_prediction_total_reward": 10.902,
+      "sales_prediction_normalized_reward": 0.8285,
+      "ledger_total_usd": 7.7918
+    },
+    "v5_p0_strict_provenance_and_wfs_closure_frozen_fc168294": {
+      "retained_in_code": true,
+      "frozen_eval_commit": "fc16829476254565cf1906d769cfb76c7a4f54cf",
+      "macro_normalized_reward_mean": 0.389031,
+      "macro_normalized_gain_mean": 0.339549
+    },
+    "v6_passthrough_fifo_and_3tier_m0_regime_continuity": {
+      "retained_in_code": true,
+      "macro_normalized_reward_mean": 0.405451,
+      "macro_normalized_gain_mean": 0.355804,
+      "delta_normalized_reward_vs_icl": 0.080106,
+      "delta_normalized_reward_vs_smash_cl": -0.025668,
+      "delta_normalized_reward_vs_v5_frozen": 0.01642,
+      "ledger_total_usd": 1.9365
+    }
+  },
+  "v6_optimizations": [
+    "Exact ICLParityReferenceSystem FIFO and 500-token reserve parity on unsupervised changepoint-free raw_m0_passthrough (including CLI default invocation), transitioning automatically to 2000-token reserve and atomic interaction-group truncation upon evaluative supervision or changepoint notice.",
+    "Unified post-changepoint negative renderer suppressing stale pre-changepoint imperative DO NOT REPEAT warnings across Step-0 inline and mid-episode watchdog.",
+    "Three-tier regime- and outcome-ordered Step-0 M0 evidence packing (current-epoch non-failed -> pre-changepoint non-failed -> failed fallback) so failed or pre-changepoint FTS matches never evict current-epoch succeeded episodes."
+  ]
+}
