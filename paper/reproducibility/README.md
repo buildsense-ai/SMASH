@@ -9,7 +9,7 @@ This directory contains the zero-API deterministic verification scripts, cost/la
 All commands below run from the repository root with **zero LLM API calls** and **zero external embeddings** (requiring Python $\ge 3.10$ and Go $\ge 1.25$; PostgreSQL $\ge 14$ is optional for live `pgstore` integration tests, and Lean `4.36.0` via `elan`/`mise` is optional to recompile `formal/`):
 
 ```bash
-# 1. Verify all 72/72 manuscript claims, p-values, paired 95% CIs, Lean 4 invariants, & §6 remedies
+# 1. Verify all 75/75 manuscript claims, p-values, paired 95% CIs, Lean 4 invariants, & §6 remedies
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 
 # 2. Recompute headline metrics item-by-item from sanitized per_item_grades.json across all 20/20 suites (99/99)

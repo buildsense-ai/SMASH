@@ -10,7 +10,7 @@
   <a href="https://arxiv.org/abs/2612.38062"><img src="https://img.shields.io/badge/arXiv-2612.38062-b31b1b?logo=arxiv&logoColor=white" alt="arXiv:2612.38062"></a>
   <a href="paper/smash.pdf"><img src="https://img.shields.io/badge/Paper-PDF-2c4f82" alt="Paper (PDF)"></a>
   <a href="paper/smash_review.pdf"><img src="https://img.shields.io/badge/Review-1--col_PDF-64748b" alt="1-col Review"></a>
-  <a href="formal/README.md"><img src="https://img.shields.io/badge/Lean_4-38_Theorems-0f5449" alt="Lean 4: 38 Theorems"></a>
+  <a href="formal/README.md"><img src="https://img.shields.io/badge/Lean_4-39_Theorems-0f5449" alt="Lean 4: 39 Theorems"></a>
   <a href="paper/reproducibility/THEOREM_CODE_AUDIT.md"><img src="https://img.shields.io/badge/Audit-Theorem--Code-8a4b15" alt="Theorem-Code Audit"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-334155" alt="Apache-2.0"></a>
 </p>
@@ -48,14 +48,14 @@ Toolchains (**Go**, **Python**, **Lean 4.36.0**) and all offline verification ta
 # With mise (one-command toolchain & offline suite runner; `mise tasks` lists all targets)
 mise install
 mise run check    # runs `go` + `verify` + `test` + `docs` (Go modules, manuscript/provenance checks, & 22 Python unit suites)
-mise run formal   # builds 38 zero-sorry Lean 4 theorems + 3,240/3,240 guard & 520/520 3-way closure parity
+mise run formal   # builds 39 zero-sorry Lean 4 theorems + 3,240/3,240 guard & 520/520 3-way closure parity
 
 # Or run the underlying commands directly (Go ≥ 1.25, Python ≥ 3.10 stdlib):
 # 1. Go core kernel (closures, ReadReceipt, tool-boundary guards) & PostgreSQL reference store
 (cd core && go vet ./... && go test ./...)
 (cd pgstore && go vet ./... && go test ./...)   # set PGSTORE_REQUIRE_PG=1 when PostgreSQL is installed
 
-# 2. Manuscript checks (72/72), 20/20 per-item recomputations (99/99), lifecycle invariants (124/124), & archived conformance (60/60)
+# 2. Manuscript checks (75/75), 20/20 per-item recomputations (99/99), lifecycle invariants (124/124), & archived conformance (60/60)
 python3 -I paper/reproducibility/verify_v2_paper_numbers.py
 python3 -I paper/reproducibility/verify_per_item_recompute.py
 python3 -I paper/reproducibility/verify_closed_loop_mechanisms.py
@@ -78,7 +78,7 @@ For live benchmark re-runs with your own model keys, see [`experiments/README.md
 |---|---|---|
 | [`core/`](core/README.md) | Zero-dependency Go kernel: `applicability/2` closure encoder, turn-atomic `ReadReceipt`, `ClosureReceipt`, and `pledge-guard` ($`W^*_T`$ + entity-scoped notice fence) | [`core/README.md`](core/README.md) |
 | [`pgstore/`](pgstore/README.md) | Standalone PostgreSQL reference store (PG ≥ 14; benchmarked on 16.15): $`\mathcal{D} \to \mathcal{E} \to \mathcal{M}_0`$ `Backtrace` / `BacktraceFromEntry`, `ReadClosure`, `ReadClosureFrontier`, `CountClosureAware`, `SearchFTS`, `SearchProjectionsFTS` | [`pgstore/README.md`](pgstore/README.md) |
-| [`formal/`](formal/README.md) | 38 zero-`sorry` Lean 4 (`v4.36.0`) theorems across 6 modules + `3,240/3,240` guard and `520/520` three-way Lean/Python/Go parity harnesses | [`formal/README.md`](formal/README.md) |
+| [`formal/`](formal/README.md) | 39 zero-`sorry` Lean 4 (`v4.36.0`) theorems across 6 modules + `3,240/3,240` guard and `520/520` three-way Lean/Python/Go parity harnesses | [`formal/README.md`](formal/README.md) |
 | [`paper/`](paper/README.md) | Manuscript ([arXiv:2612.38062](https://arxiv.org/abs/2612.38062), [`smash.pdf`](paper/smash.pdf), [`smash_review.pdf`](paper/smash_review.pdf)), vector figures, and `$0` reproducibility verifiers | [`paper/README.md`](paper/README.md) · [`THEOREM_CODE_AUDIT.md`](paper/reproducibility/THEOREM_CODE_AUDIT.md) |
 | [`experiments/`](experiments/README.md) | All **20** self-contained experiment suites with committed summary JSONs, frozen split manifests, and sanitized `per_item_grades.json` (`20/20` offline recompute) | [`experiments/README.md`](experiments/README.md) |
 | [`reproduce/`](reproduce/README.md) & [`artifacts/`](artifacts/README.md) | Deterministic replay router, SHA-256 provenance verifier ([`PROVENANCE.json`](PROVENANCE.json)), and immutable archived conformance harnesses | [`reproduce/README.md`](reproduce/README.md) · [`artifacts/README.md`](artifacts/README.md) |
@@ -100,7 +100,7 @@ For live benchmark re-runs with your own model keys, see [`experiments/README.md
 
 ## Headline Results
 
-Every figure below is checked offline against committed artifacts by [`verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (`72/72`) and [`verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py) (`99/99` across `20/20` suites). Full per-arm CIs, dual-backbone matrices, and spend ledgers appear in [`paper/smash.pdf`](paper/smash.pdf) (§§4–5, App. A) and [`experiments/README.md`](experiments/README.md).
+Every figure below is checked offline against committed artifacts by [`verify_v2_paper_numbers.py`](paper/reproducibility/verify_v2_paper_numbers.py) (`75/75`) and [`verify_per_item_recompute.py`](paper/reproducibility/verify_per_item_recompute.py) (`99/99` across `20/20` suites). Full per-arm CIs, dual-backbone matrices, and spend ledgers appear in [`paper/smash.pdf`](paper/smash.pdf) (§§4–5, App. A) and [`experiments/README.md`](experiments/README.md).
 
 | Operation | Benchmark / Suite | SMASH | Baseline / Key Comparison |
 |---|---|---|---|
@@ -112,7 +112,7 @@ Every figure below is checked offline against committed artifacts by [`verify_v2
 | **3. Search $`\mathcal{D}+\mathcal{M}_0`$** (§4.3) | `LongMemEval-S` (500) & `LongMemEval-M` (120, `1.21M` tok) | `$0`-write **93.20%** (`-S`, Abs **29/30**); **84.17%** (`-M`) | `-M` vs. `80.00%` 4-round Iter. Dense ($`p = 0.38`$, `5.7×` cheaper @ $`K=1`$, `263×` faster index) & `69.17%` 1-shot Dense ($`+15.00\text{ pp}`$, $`p = 4.0 \times 10^{-5}`$) |
 | **3. Search & CL** (§4.3, App. A) | `LoCoMo-Plus` (401), `LoCoMo` (1,986), `STALE` (300), `CL-Bench` (301) | **78.12%** non-dev 361q (**78.55%** full-401); `STALE` **75.67 / 78.00%** | vs. `73.68%` (`73.07%`) 4-round Iter. Dense; `LoCoMo` Cat 1–4 **87.92%** (vs. `88.25%` paid Dense, Cat 5 **90.58%**); `CL-Bench` **0.3593** NormR vs. `0.3355` ICL (`sales` **0.827 vs. 0.409**) |
 | **4. Enforce $`\mathrm{Cl}_T`$** (§4.4) | NeurIPS'26 `MEME v1.1` (all 100 ep., 684q) & PostgreSQL gates | **88.45%** canonical (**89.62 / 89.91%** zero-template generic) | vs. `50.73%` (`51.02%`) Row-Level ($`p < 10^{-60}`$; Cascade **95.73%** vs. `4.27%`); cross-track leaks **64/90 → 0/90** (PG17) & **14/34 → 0/34** (`pgstore/` PG 16.15, `ReadClosure` **4.87 ms** P50) |
-| **4. Enforce $`W^*_T`$** (§4.4) | Controlled fault-injection: `SMASH-Conformance` (120c + 48c OOD) & `Diary-Compacted-Guard` (96u) | **0/48** unsafe on gold (**11–14/48** frozen `slot-edges`; **2/48** post-hoc `+qual`, **0/24** OOD); **88/96 (91.7%)** E2E (**0/24** unsafe) | vs. `25/48` call-scoped step guard & `43/48` unguarded; `Diary-Compacted-Guard` (`0` gold edges, `804/804` Go parity) beats active FTS5 `1/96`, `Dataflow+CP` `8/96`, `Sequential+CP` `27/96`, & Entity guard `48/96` + **38** Lean 4 theorems |
+| **4. Enforce $`W^*_T`$** (§4.4) | Controlled fault-injection: `SMASH-Conformance` (120c + 48c OOD) & `Diary-Compacted-Guard` (96u) | **0/48** unsafe on gold (**11–14/48** frozen `slot-edges`; **2/48** post-hoc `+qual`, **0/24** OOD); **88/96 (91.7%)** E2E (**0/24** unsafe) | vs. `25/48` call-scoped step guard & `43/48` unguarded; `Diary-Compacted-Guard` (`0` gold edges, `804/804` Go parity) beats active FTS5 `1/96`, `Dataflow+CP` `8/96`, `Sequential+CP` `27/96`, & Entity guard `48/96` + **39** Lean 4 theorems |
 
 ## Scope Boundaries & Architectural Remedies
 
@@ -123,7 +123,7 @@ SMASH's deployment trade-offs and formal guarantees are bounded by four explicit
 | **`10M`-token scaling & arithmetic counting** | `$0` $`\mathcal{D}_{\text{det}}`$ yields cluster-significant gains at `1M` (`+3.81 pp`, CI `[+1.05, +7.22]`), whereas once `BEAM-10M` folds to `L2`, multi-step FTS5 reaches similar held-out accuracy (`67.79 vs. 67.98`) at `1.47×` lower spend (`+24.7 pp` KV cache, `-15.4%` latency) due to 500-session counting and homonymous drafts. | `$0` SQLite `latest_first` scan + `AggregateReceipt` lifts `KU` **82.50% → 88.75%** (`full-200`); grouping by typed sub-plan/slot before `CountClosureAware` ($`\mathcal{H} \setminus W^{\uparrow}_T`$) avoids homonymous draft over-summing ([`beam_10m_sql_remedy_summary.json`](experiments/beam-10m/reports/beam_10m_sql_remedy_summary.json)). |
 | **Single-window histories & regime shifts** | Intra-session $`\mathcal{E}`$ spans one session; when an entire multi-episode trajectory fits in one window (`<= 75K–125K` tokens, 4/6 `CL-Bench` envs) or an opponent switches strategy unannounced (`exploitable_poker`), raw in-context turns adapt faster. | Activating $`\mathcal{H}`$ only on context overflow lifts `CL-Bench` 6-env NormR **0.3593 → 0.3775**; an 8-episode sliding decay window cuts post-warmup poker rule contamination **33.54% → 0.73%** ([`cl_bench_remedy_summary.json`](experiments/cl-bench/reports/cl_bench_remedy_summary.json)). |
 | **Encoded-edge & canonical-ID scope** | $`\mathrm{Cl}_T(S)`$ and $`W^*_T`$ verify log provenance ($`\mathrm{Visible}_T`$), not external world truth, over recorded edges and structured entity IDs; frozen `slot-edges` omits `supplements` qualifiers (`11–14/48` unsafe) and unregistered nicknames (`0/48` recall). | Post-hoc generic `+qualifier` reduces `SMASH-Conformance` unsafe writes to **2/48** (**0/24** OOD; [`qual_ood_heldout_summary.json`](experiments/conformance-slot-guard/reports/qual_ood_heldout_summary.json)); closed-registry `Propose–Verify + P3` fencing lifts nickname `corrects` recall to **44/48 (91.7%)** and blocks **48/48** ambiguous writes ([`alias_remedy_summary.json`](experiments/slot-edges/reports/alias_remedy_summary.json)). |
-| **Simulated litmus suites, pruning & $`T > 0`$** | `Compacted-SWE` / `Repo-Compacted-SWE` simulate compaction over official `git diff` targets, and `SMASH-Conformance` / `Diary-Compacted-Guard` are controlled fault-injection litmus suites rather than wild safety-rate estimates. | Evaluating organically compacted multi-session sandboxes, target extraction over arbitrary shell/SQL writes, closure-preserving online pruning (`ReadClosureFrontier`), and multi-seed $`T > 0`$ variance remain open future work. |
+| **Simulated litmus suites, pruning & $`T > 0`$** | `Compacted-SWE` / `Repo-Compacted-SWE` simulate compaction over official `git diff` targets, and `SMASH-Conformance` / `Diary-Compacted-Guard` are controlled fault-injection litmus suites rather than wild safety-rate estimates. | Anchor-union supplement compaction (`129.7×` chain reduction, `20.0×` PG `ReadClosureFrontier` speedup, `704/704` `CL-Bench` anchors retained; [`cl_discriminative_compaction_benchmark.json`](experiments/cl-bench/reports/cl_discriminative_compaction_benchmark.json)) and WFS `(L, U)` + uniform paged $`\mathcal{M}_0`$ search (`BEAM` **81.12%** official at `-43.4%` tokens; [`discriminative_inline_benchmark_summary.json`](experiments/beam-unified/reports/discriminative_inline_benchmark_summary.json)); wild multi-session sandboxes, arbitrary shell/SQL write extraction, and multi-seed $`T > 0`$ variance remain open future work. |
 
 ## Citation
 

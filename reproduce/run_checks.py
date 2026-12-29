@@ -24,6 +24,7 @@ UNIT_SUITE_COMMANDS: tuple[tuple[str, ...], ...] = (
     (sys.executable, "-I", "experiments/live-replanning/test_live_replan.py"),
     (sys.executable, "-m", "unittest", "experiments/beam-unified/test_unified.py"),
     (sys.executable, "-m", "unittest", "experiments/beam-unified/test_discriminative_inline.py"),
+    (sys.executable, "-m", "unittest", "experiments/beam-unified/test_paged_m0_search.py"),
     (sys.executable, "-I", "experiments/beam-unified/run_independent_det_ablation.py", "dry-check"),
     (sys.executable, "-m", "unittest", "experiments/beam-watchdog/test_watchdog.py"),
     (sys.executable, "-m", "unittest", "discover", "-s", "experiments/beam-10m", "-p", "test_*.py"),
