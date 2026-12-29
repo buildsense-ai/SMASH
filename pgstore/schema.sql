@@ -30,6 +30,8 @@ CREATE TABLE pm_projections (
     byte_end             int       NOT NULL,
     digest               bytea     NOT NULL CHECK (length(digest) = 32),
     body                 text      NOT NULL,
+    is_meta              boolean   NOT NULL DEFAULT false,
+    branch_state         text      NOT NULL DEFAULT 'active' CHECK (branch_state IN ('active', 'inactive')),
     seq                  bigserial NOT NULL UNIQUE,
     body_tsv             tsvector  GENERATED ALWAYS AS (to_tsvector('simple', body)) STORED,
     PRIMARY KEY (scope, projection_id),
@@ -203,10 +205,11 @@ CREATE TABLE pm_hg_artifacts (
 CREATE INDEX pm_hg_artifacts_projection ON pm_hg_artifacts (scope, projection_id) WHERE projection_id IS NOT NULL;
 
 CREATE TABLE pm_hg_hyperedges (
-    scope      text NOT NULL,
-    session_id text NOT NULL,
-    edge_id    text NOT NULL,
-    step_idx   int  NOT NULL CHECK (step_idx >= 0),
+    scope        text NOT NULL,
+    session_id   text NOT NULL,
+    edge_id      text NOT NULL,
+    step_idx     int  NOT NULL CHECK (step_idx >= 0),
+    branch_state text NOT NULL DEFAULT 'active' CHECK (branch_state IN ('active', 'inactive')),
     PRIMARY KEY (scope, session_id, edge_id)
 );
 
@@ -261,9 +264,24 @@ CREATE TABLE pm_hg_checkpoints (
     FOREIGN KEY (scope, session_id, last_message_ref) REFERENCES pm_hg_artifacts
 );
 
+CREATE TABLE pm_hg_delegations (
+    scope             text NOT NULL,
+    parent_session_id text NOT NULL,
+    parent_call_id    text NOT NULL,
+    parent_return_id  text NOT NULL,
+    child_session_id  text NOT NULL,
+    child_terminal_id text NOT NULL,
+    PRIMARY KEY (scope, parent_session_id, parent_call_id, child_session_id),
+    FOREIGN KEY (scope, parent_session_id, parent_call_id) REFERENCES pm_hg_artifacts (scope, session_id, artifact_id),
+    FOREIGN KEY (scope, parent_session_id, parent_return_id) REFERENCES pm_hg_artifacts (scope, session_id, artifact_id),
+    FOREIGN KEY (scope, child_session_id, child_terminal_id) REFERENCES pm_hg_artifacts (scope, session_id, artifact_id)
+);
+CREATE INDEX pm_hg_delegations_return ON pm_hg_delegations (scope, parent_session_id, parent_return_id);
+
 CREATE TRIGGER pm_hg_artifacts_immutable   BEFORE UPDATE OR DELETE ON pm_hg_artifacts   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_hyperedges_immutable  BEFORE UPDATE OR DELETE ON pm_hg_hyperedges  FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_vis_immutable         BEFORE UPDATE OR DELETE ON pm_hg_vis         FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_out_immutable         BEFORE UPDATE OR DELETE ON pm_hg_out         FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_fn_edges_immutable    BEFORE UPDATE OR DELETE ON pm_hg_fn_edges    FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_checkpoints_immutable BEFORE UPDATE OR DELETE ON pm_hg_checkpoints FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_delegations_immutable BEFORE UPDATE OR DELETE ON pm_hg_delegations FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();

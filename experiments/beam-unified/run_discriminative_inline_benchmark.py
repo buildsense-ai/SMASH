@@ -541,10 +541,29 @@ _DEFAULT_ALLOWED_CLOSURE_VIEWS = frozenset({
     "v_active_d",
     "v_d_observations",
 })
+_MAX_CLOSURE_SQL_PAREN_DEPTH = 64
 _FORBIDDEN_SQL_KEYWORDS = frozenset({
-    "insert", "update", "delete", "drop", "alter", "create", "replace",
-    "attach", "detach", "pragma", "vacuum", "reindex", "begin", "commit",
-    "rollback", "savepoint", "release", "transaction", "load_extension",
+    "insert", "update", "delete", "drop", "alter", "create",
+    "attach", "detach", "pragma", "vacuum", "reindex",
+    "begin", "commit", "rollback", "savepoint", "release", "transaction",
+    "load_extension", "grant", "revoke", "truncate", "copy",
+    "call", "do", "execute", "prepare", "deallocate",
+    "set", "reset", "show", "explain", "analyze", "lock",
+    "into", "merge", "returning", "values", "uescape",
+    "pg_read_file", "pg_read_binary_file", "pg_ls_dir", "pg_stat_file",
+    "lo_import", "lo_export", "readfile", "writefile",
+})
+_SELECT_CLAUSE_BOUNDARIES = frozenset({
+    "from", "where", "group", "having", "window", "order",
+    "limit", "offset", "fetch", "for", "union", "intersect", "except",
+    "select", "with", "join", "inner", "cross", "natural", "outer",
+    "on", "using", "lateral",
+})
+_SQL_RESERVED_TABLE_ALIAS = frozenset({
+    "from", "where", "group", "having", "window", "order",
+    "limit", "offset", "fetch", "for", "union", "intersect", "except",
+    "select", "with", "join", "inner", "left", "right", "full",
+    "cross", "natural", "outer", "on", "using", "lateral", "as", "into",
 })
 _OBS_QTY_RE = re.compile(
     r"(?:\$\s?\d[\d,]*(?:\.\d+)?)"
@@ -590,93 +609,598 @@ def is_exhaustive_multisession_query(question: str | None) -> bool:
     return bool(_EXHAUSTIVE_MULTISESSION_QUERY_RE.search(q))
 
 
-def validate_readonly_closure_sql(
-    sql_query: str,
-    allowed_views: Iterable[str] = _DEFAULT_ALLOWED_CLOSURE_VIEWS,
-) -> str | None:
-    """Validate that `sql_query` is a single comment-free read-only SELECT/WITH over closure-filtered views."""
-    trimmed = str(sql_query or "").strip()
-    if not trimmed:
-        return "closure SQL query must not be empty"
-    allowed = {str(v).strip().lower() for v in allowed_views if str(v).strip()} or set(_DEFAULT_ALLOWED_CLOSURE_VIEWS)
+_SQL_TOK_IDENT = "ident"
+_SQL_TOK_QUOTED_IDENT = "quoted_ident"
+_SQL_TOK_STRING = "string"
+_SQL_TOK_NUMBER = "number"
+_SQL_TOK_LPAREN = "lparen"
+_SQL_TOK_RPAREN = "rparen"
+_SQL_TOK_COMMA = "comma"
+_SQL_TOK_DOT = "dot"
+_SQL_TOK_OP = "op"
 
-    scrubbed_chars: list[str] = []
-    in_single = False
-    in_double = False
-    i = 0
+
+def _is_sql_ident_start(ch: str) -> bool:
+    return ("a" <= ch <= "z") or ("A" <= ch <= "Z") or ch == "_"
+
+
+def _is_sql_ident_continue(ch: str) -> bool:
+    return _is_sql_ident_start(ch) or ("0" <= ch <= "9")
+
+
+def _scan_closure_sql(raw: str) -> tuple[list[tuple[str, str]] | None, str | None]:
+    trimmed = str(raw or "").strip()
+    if not trimmed:
+        return None, "closure SQL query must not be empty"
+    tokens: list[tuple[str, str]] = []
     n = len(trimmed)
+    i = 0
     while i < n:
         ch = trimmed[i]
-        if in_single:
-            if ch == "'":
-                if i + 1 < n and trimmed[i + 1] == "'":
-                    i += 2
-                    continue
-                in_single = False
-            i += 1
-            continue
-        if in_double:
-            if ch == '"':
-                in_double = False
-                scrubbed_chars.append(" ")
-            else:
-                scrubbed_chars.append(ch)
-            i += 1
-            continue
-        if ch == "'":
-            in_single = True
-            scrubbed_chars.append(" '' ")
-            i += 1
-            continue
-        if ch == '"':
-            in_double = True
-            scrubbed_chars.append(" ")
+        oc = ord(ch)
+        if (oc < 0x20 and ch not in ("\t", "\n", "\r")) or oc == 0x7F:
+            return None, "control characters are disallowed in closure SQL"
+        if ch in (" ", "\t", "\n", "\r"):
             i += 1
             continue
         if ch == "-" and i + 1 < n and trimmed[i + 1] == "-":
-            return "SQL comments (--) are disallowed in closure SQL"
+            return None, "SQL comments (--) are disallowed in closure SQL"
         if ch == "/" and i + 1 < n and trimmed[i + 1] == "*":
-            return "SQL block comments (/*) are disallowed in closure SQL"
+            return None, "SQL block comments (/*) are disallowed in closure SQL"
+        if ch == "*" and i + 1 < n and trimmed[i + 1] == "/":
+            return None, "SQL block comments (*/) are disallowed in closure SQL"
         if ch == ";":
             if trimmed[i + 1 :].strip():
-                return "multiple SQL statements are disallowed in closure SQL"
+                return None, "multiple SQL statements are disallowed in closure SQL"
+            break
+        if ch == "$":
+            return None, "dollar-quoted strings and dollar tokens are disallowed in closure SQL"
+        if ch == "`":
+            return None, "backtick identifiers are disallowed in closure SQL"
+        if ch in ("[", "]"):
+            return None, "bracket identifiers are disallowed in closure SQL"
+        if ch == "\\":
+            return None, "backslash escapes are disallowed in closure SQL"
+
+        if ch == "'":
             i += 1
+            closed = False
+            while i < n:
+                if trimmed[i] == "\x00":
+                    return None, "control characters are disallowed in closure SQL"
+                if trimmed[i] == "'":
+                    if i + 1 < n and trimmed[i + 1] == "'":
+                        i += 2
+                        continue
+                    i += 1
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                return None, "unterminated quote in closure SQL"
+            tokens.append((_SQL_TOK_STRING, "''"))
             continue
-        scrubbed_chars.append(ch)
-        i += 1
 
-    if in_single or in_double:
-        return "unterminated quote in closure SQL"
+        if ch == '"':
+            i += 1
+            buf: list[str] = []
+            closed = False
+            while i < n:
+                if trimmed[i] == "\x00":
+                    return None, "control characters are disallowed in closure SQL"
+                if trimmed[i] == '"':
+                    if i + 1 < n and trimmed[i + 1] == '"':
+                        buf.append('"')
+                        i += 2
+                        continue
+                    i += 1
+                    closed = True
+                    break
+                buf.append(trimmed[i])
+                i += 1
+            if not closed:
+                return None, "unterminated quote in closure SQL"
+            if not buf:
+                return None, "empty double-quoted identifier in closure SQL"
+            tokens.append((_SQL_TOK_QUOTED_IDENT, "".join(buf)))
+            continue
 
-    tokens = [t.lower() for t in re.findall(r"[A-Za-z_][A-Za-z0-9_]*|[(),]", "".join(scrubbed_chars))]
+        if ("0" <= ch <= "9") or (ch == "." and i + 1 < n and "0" <= trimmed[i + 1] <= "9"):
+            start = i
+            while i < n and "0" <= trimmed[i] <= "9":
+                i += 1
+            if i < n and trimmed[i] == ".":
+                i += 1
+                while i < n and "0" <= trimmed[i] <= "9":
+                    i += 1
+            if i < n and trimmed[i] in ("e", "E"):
+                i += 1
+                if i < n and trimmed[i] in ("+", "-"):
+                    i += 1
+                if i >= n or not ("0" <= trimmed[i] <= "9"):
+                    return None, "malformed numeric literal in closure SQL"
+                while i < n and "0" <= trimmed[i] <= "9":
+                    i += 1
+            if i < n and (_is_sql_ident_start(trimmed[i]) or trimmed[i] == "$"):
+                return None, "malformed numeric literal in closure SQL"
+            tokens.append((_SQL_TOK_NUMBER, trimmed[start:i]))
+            continue
+
+        if _is_sql_ident_start(ch):
+            start = i
+            while i < n and _is_sql_ident_continue(trimmed[i]):
+                i += 1
+            word = trimmed[start:i].lower()
+            if len(word) == 1 and i < n and trimmed[i] in ("'", '"'):
+                return None, f"escaped or prefixed literal {trimmed[start:i]}{trimmed[i]} is disallowed in closure SQL"
+            if word == "u" and i + 1 < n and trimmed[i] == "&" and trimmed[i + 1] in ("'", '"'):
+                return None, "unicode escape literal U& is disallowed in closure SQL"
+            tokens.append((_SQL_TOK_IDENT, word))
+            continue
+
+        if ch == "(":
+            tokens.append((_SQL_TOK_LPAREN, "("))
+            i += 1
+        elif ch == ")":
+            tokens.append((_SQL_TOK_RPAREN, ")"))
+            i += 1
+        elif ch == ",":
+            tokens.append((_SQL_TOK_COMMA, ","))
+            i += 1
+        elif ch == ".":
+            tokens.append((_SQL_TOK_DOT, "."))
+            i += 1
+        elif ch == ":":
+            if i + 1 < n and trimmed[i + 1] == ":":
+                tokens.append((_SQL_TOK_OP, "::"))
+                i += 2
+            else:
+                return None, "named host parameter ':' is disallowed in closure SQL"
+        elif ch == "!":
+            if i + 1 < n and trimmed[i + 1] == "=":
+                tokens.append((_SQL_TOK_OP, "!="))
+                i += 2
+            elif i + 1 < n and trimmed[i + 1] == "~":
+                if i + 2 < n and trimmed[i + 2] == "*":
+                    tokens.append((_SQL_TOK_OP, "!~*"))
+                    i += 3
+                else:
+                    tokens.append((_SQL_TOK_OP, "!~"))
+                    i += 2
+            else:
+                return None, "unsupported operator '!' in closure SQL"
+        elif ch == "<":
+            if i + 1 < n and trimmed[i + 1] in ("=", ">", "<"):
+                tokens.append((_SQL_TOK_OP, trimmed[i : i + 2]))
+                i += 2
+            else:
+                tokens.append((_SQL_TOK_OP, "<"))
+                i += 1
+        elif ch == ">":
+            if i + 1 < n and trimmed[i + 1] in ("=", ">"):
+                tokens.append((_SQL_TOK_OP, trimmed[i : i + 2]))
+                i += 2
+            else:
+                tokens.append((_SQL_TOK_OP, ">"))
+                i += 1
+        elif ch == "|":
+            if i + 1 < n and trimmed[i + 1] == "|":
+                tokens.append((_SQL_TOK_OP, "||"))
+                i += 2
+            else:
+                tokens.append((_SQL_TOK_OP, "|"))
+                i += 1
+        elif ch == "-":
+            if i + 1 < n and trimmed[i + 1] == ">":
+                if i + 2 < n and trimmed[i + 2] == ">":
+                    tokens.append((_SQL_TOK_OP, "->>"))
+                    i += 3
+                else:
+                    tokens.append((_SQL_TOK_OP, "->"))
+                    i += 2
+            else:
+                tokens.append((_SQL_TOK_OP, "-"))
+                i += 1
+        elif ch == "~":
+            if i + 1 < n and trimmed[i + 1] == "*":
+                tokens.append((_SQL_TOK_OP, "~*"))
+                i += 2
+            else:
+                tokens.append((_SQL_TOK_OP, "~"))
+                i += 1
+        elif ch in ("+", "*", "/", "%", "=", "&", "^", "?"):
+            tokens.append((_SQL_TOK_OP, ch))
+            i += 1
+        else:
+            return None, f"unsupported character {ch!r} in closure SQL"
+
+    return tokens, None
+
+
+class _ClosureSQLParseError(ValueError):
+    """Internal parse rejection for closure SQL validation."""
+
+
+class _ClosureSQLParser:
+    def __init__(self, tokens: list[tuple[str, str]], allowed_set: set[str]):
+        self.tokens = tokens
+        self.pos = 0
+        self.depth = 0
+        self.allowed_set = allowed_set
+        self.referenced_view = False
+
+    def peek_kind(self, kind: str) -> bool:
+        return self.pos < len(self.tokens) and self.tokens[self.pos][0] == kind
+
+    def match_kind(self, kind: str) -> bool:
+        if self.peek_kind(kind):
+            self.pos += 1
+            return True
+        return False
+
+    def peek_ident(self, val: str) -> bool:
+        return self.pos < len(self.tokens) and self.tokens[self.pos][0] == _SQL_TOK_IDENT and self.tokens[self.pos][1] == val
+
+    def peek_ident_at(self, offset: int, val: str) -> bool:
+        idx = self.pos + offset
+        return 0 <= idx < len(self.tokens) and self.tokens[idx][0] == _SQL_TOK_IDENT and self.tokens[idx][1] == val
+
+    def match_ident(self, val: str) -> bool:
+        if self.peek_ident(val):
+            self.pos += 1
+            return True
+        return False
+
+    def describe_current(self) -> str:
+        if self.pos >= len(self.tokens):
+            return "EOF"
+        return repr(self.tokens[self.pos][1])
+
+    def enter_parens(self) -> None:
+        self.depth += 1
+        if self.depth > _MAX_CLOSURE_SQL_PAREN_DEPTH:
+            raise _ClosureSQLParseError(
+                f"parenthesis nesting exceeds maximum depth {_MAX_CLOSURE_SQL_PAREN_DEPTH} in closure SQL"
+            )
+
+    def leave_parens(self) -> None:
+        if not self.match_kind(_SQL_TOK_RPAREN):
+            raise _ClosureSQLParseError(f"expected ')' in closure SQL, got {self.describe_current()}")
+        self.depth -= 1
+
+    def parse_query(self, scope_ctes: set[str] | None = None) -> None:
+        local_ctes = set(scope_ctes or ())
+        if self.match_ident("with"):
+            is_recursive = self.match_ident("recursive")
+            while True:
+                if not self.peek_kind(_SQL_TOK_IDENT):
+                    raise _ClosureSQLParseError(f"expected CTE identifier after WITH, got {self.describe_current()}")
+                cte_name = self.tokens[self.pos][1]
+                if cte_name in _SQL_RESERVED_TABLE_ALIAS:
+                    raise _ClosureSQLParseError(f"invalid CTE identifier {cte_name!r} in closure SQL")
+                if cte_name in self.allowed_set or cte_name in local_ctes:
+                    raise _ClosureSQLParseError(f"CTE {cte_name!r} must not shadow an authorized view or duplicate CTE")
+                self.pos += 1
+
+                if self.match_kind(_SQL_TOK_LPAREN):
+                    self.enter_parens()
+                    self.parse_ident_list_until_rparen()
+
+                if not self.match_ident("as"):
+                    raise _ClosureSQLParseError(f"expected AS in CTE {cte_name!r} declaration, got {self.describe_current()}")
+                if not self.match_kind(_SQL_TOK_LPAREN):
+                    raise _ClosureSQLParseError(f"expected '(' after AS in CTE {cte_name!r} declaration, got {self.describe_current()}")
+                self.enter_parens()
+                body_scope = set(local_ctes)
+                if is_recursive:
+                    body_scope.add(cte_name)
+                self.parse_query(body_scope)
+                self.leave_parens()
+                local_ctes.add(cte_name)
+
+                if not self.match_kind(_SQL_TOK_COMMA):
+                    break
+        self.parse_select_chain(local_ctes)
+
+    def parse_select_chain(self, scope_ctes: set[str]) -> None:
+        self.parse_select_operand(scope_ctes)
+        while self.peek_ident("union") or self.peek_ident("intersect") or self.peek_ident("except"):
+            self.pos += 1
+            if not self.match_ident("all"):
+                self.match_ident("distinct")
+            self.parse_select_operand(scope_ctes)
+        self.parse_trailing_order_limit(scope_ctes)
+
+    def parse_select_operand(self, scope_ctes: set[str]) -> None:
+        if self.match_kind(_SQL_TOK_LPAREN):
+            self.enter_parens()
+            self.parse_query(scope_ctes)
+            self.leave_parens()
+            return
+        self.parse_select_core(scope_ctes)
+
+    def parse_select_core(self, scope_ctes: set[str]) -> None:
+        if not self.match_ident("select"):
+            raise _ClosureSQLParseError(f"closure SQL must start with SELECT or WITH, got {self.describe_current()}")
+        if self.match_ident("distinct"):
+            if self.match_ident("on"):
+                if not self.match_kind(_SQL_TOK_LPAREN):
+                    raise _ClosureSQLParseError(f"expected '(' after DISTINCT ON, got {self.describe_current()}")
+                self.enter_parens()
+                if self.parse_expr_parens(scope_ctes) == 0:
+                    raise _ClosureSQLParseError("DISTINCT ON expression list must not be empty")
+                self.leave_parens()
+        else:
+            self.match_ident("all")
+
+        if self.parse_clause_expr(scope_ctes, allow_comma=True) == 0:
+            raise _ClosureSQLParseError("SELECT projection list must not be empty")
+
+        if self.match_ident("from"):
+            self.parse_from_clause(scope_ctes)
+
+        if self.match_ident("where"):
+            if self.parse_clause_expr(scope_ctes, allow_comma=False) == 0:
+                raise _ClosureSQLParseError("WHERE predicate must not be empty")
+
+        if self.match_ident("group"):
+            if not self.match_ident("by"):
+                raise _ClosureSQLParseError(f"expected BY after GROUP, got {self.describe_current()}")
+            if self.parse_clause_expr(scope_ctes, allow_comma=True) == 0:
+                raise _ClosureSQLParseError("GROUP BY list must not be empty")
+
+        if self.match_ident("having"):
+            if self.parse_clause_expr(scope_ctes, allow_comma=False) == 0:
+                raise _ClosureSQLParseError("HAVING predicate must not be empty")
+
+        if self.match_ident("window"):
+            if self.parse_clause_expr(scope_ctes, allow_comma=True) == 0:
+                raise _ClosureSQLParseError("WINDOW clause must not be empty")
+
+        self.parse_trailing_order_limit(scope_ctes)
+
+    def parse_trailing_order_limit(self, scope_ctes: set[str]) -> None:
+        if self.peek_ident("for"):
+            raise _ClosureSQLParseError("FOR locking clause is disallowed in read-only closure SQL")
+        if self.match_ident("order"):
+            if not self.match_ident("by"):
+                raise _ClosureSQLParseError(f"expected BY after ORDER, got {self.describe_current()}")
+            if self.parse_clause_expr(scope_ctes, allow_comma=True) == 0:
+                raise _ClosureSQLParseError("ORDER BY list must not be empty")
+        while self.peek_ident("limit") or self.peek_ident("offset") or self.peek_ident("fetch"):
+            kw = self.tokens[self.pos][1]
+            self.pos += 1
+            if self.parse_clause_expr(scope_ctes, allow_comma=(kw == "limit")) == 0:
+                raise _ClosureSQLParseError(f"{kw.upper()} clause must not be empty")
+        if self.peek_ident("for"):
+            raise _ClosureSQLParseError("FOR locking clause is disallowed in read-only closure SQL")
+
+    def is_join_start(self) -> bool:
+        if self.pos >= len(self.tokens) or self.tokens[self.pos][0] != _SQL_TOK_IDENT:
+            return False
+        val = self.tokens[self.pos][1]
+        if val in ("join", "inner", "cross", "natural"):
+            return True
+        if val in ("left", "right", "full"):
+            return self.peek_ident_at(1, "join") or self.peek_ident_at(1, "outer")
+        return False
+
+    def consume_join_keywords(self) -> None:
+        if self.match_ident("natural"):
+            if self.match_ident("inner"):
+                pass
+            elif self.match_ident("left") or self.match_ident("right") or self.match_ident("full"):
+                self.match_ident("outer")
+            if not self.match_ident("join"):
+                raise _ClosureSQLParseError(f"expected JOIN after NATURAL, got {self.describe_current()}")
+            return
+        if self.match_ident("inner") or self.match_ident("cross"):
+            if not self.match_ident("join"):
+                raise _ClosureSQLParseError(f"expected JOIN, got {self.describe_current()}")
+            return
+        if self.match_ident("left") or self.match_ident("right") or self.match_ident("full"):
+            self.match_ident("outer")
+            if not self.match_ident("join"):
+                raise _ClosureSQLParseError(f"expected JOIN, got {self.describe_current()}")
+            return
+        if not self.match_ident("join"):
+            raise _ClosureSQLParseError(f"expected JOIN, got {self.describe_current()}")
+
+    def parse_from_clause(self, scope_ctes: set[str]) -> None:
+        self.parse_table_factor(scope_ctes, "FROM")
+        while True:
+            if self.peek_kind(_SQL_TOK_COMMA):
+                raise _ClosureSQLParseError("comma-joins in FROM clause are disallowed in closure SQL; use explicit JOIN")
+            if not self.is_join_start():
+                break
+            self.consume_join_keywords()
+            self.parse_table_factor(scope_ctes, "JOIN")
+            if self.match_ident("on"):
+                if self.parse_clause_expr(scope_ctes, allow_comma=False) == 0:
+                    raise _ClosureSQLParseError("JOIN ON predicate must not be empty")
+            elif self.match_ident("using"):
+                if not self.match_kind(_SQL_TOK_LPAREN):
+                    raise _ClosureSQLParseError(f"expected '(' after USING, got {self.describe_current()}")
+                self.enter_parens()
+                self.parse_ident_list_until_rparen()
+
+    def parse_table_factor(self, scope_ctes: set[str], after_kw: str) -> None:
+        if self.match_kind(_SQL_TOK_LPAREN):
+            self.enter_parens()
+            self.parse_query(scope_ctes)
+            self.leave_parens()
+            self.parse_optional_table_alias()
+            return
+
+        if not self.peek_kind(_SQL_TOK_IDENT):
+            raise _ClosureSQLParseError(f"unexpected token {self.describe_current()} after {after_kw}")
+        rel_name = self.tokens[self.pos][1]
+        self.pos += 1
+
+        if self.peek_kind(_SQL_TOK_DOT):
+            raise _ClosureSQLParseError(f"schema-qualified relation {rel_name!r} is disallowed in closure SQL")
+        if self.peek_kind(_SQL_TOK_LPAREN):
+            raise _ClosureSQLParseError(f"table-valued function {rel_name!r} is disallowed in closure SQL")
+
+        if rel_name in scope_ctes:
+            self.parse_optional_table_alias()
+            return
+        if rel_name not in self.allowed_set:
+            raise _ClosureSQLParseError(f"table {rel_name!r} is not an authorized closure-filtered view")
+        self.referenced_view = True
+        self.parse_optional_table_alias()
+
+    def parse_optional_table_alias(self) -> None:
+        has_alias = False
+        if self.match_ident("as"):
+            if self.peek_kind(_SQL_TOK_QUOTED_IDENT):
+                self.pos += 1
+                has_alias = True
+            elif self.peek_kind(_SQL_TOK_IDENT) and self.tokens[self.pos][1] not in _SQL_RESERVED_TABLE_ALIAS:
+                self.pos += 1
+                has_alias = True
+            else:
+                raise _ClosureSQLParseError(f"expected table alias after AS, got {self.describe_current()}")
+        elif self.peek_kind(_SQL_TOK_QUOTED_IDENT):
+            self.pos += 1
+            has_alias = True
+        elif self.peek_kind(_SQL_TOK_IDENT) and self.tokens[self.pos][1] not in _SQL_RESERVED_TABLE_ALIAS:
+            self.pos += 1
+            has_alias = True
+
+        if has_alias and self.match_kind(_SQL_TOK_LPAREN):
+            self.enter_parens()
+            self.parse_ident_list_until_rparen()
+
+    def parse_ident_list_until_rparen(self) -> None:
+        while True:
+            if not self.peek_kind(_SQL_TOK_IDENT) and not self.peek_kind(_SQL_TOK_QUOTED_IDENT):
+                raise _ClosureSQLParseError(f"expected column identifier in list, got {self.describe_current()}")
+            self.pos += 1
+            if self.match_kind(_SQL_TOK_COMMA):
+                continue
+            self.leave_parens()
+            return
+
+    def parse_clause_expr(self, scope_ctes: set[str], *, allow_comma: bool) -> int:
+        count = 0
+        while self.pos < len(self.tokens):
+            tk, tv = self.tokens[self.pos]
+            if tk == _SQL_TOK_RPAREN:
+                break
+            if tk == _SQL_TOK_COMMA:
+                if not allow_comma:
+                    break
+                self.pos += 1
+                count += 1
+                continue
+            if tk == _SQL_TOK_IDENT:
+                if tv == "is":
+                    if self.peek_ident_at(1, "distinct") and self.peek_ident_at(2, "from"):
+                        self.pos += 3
+                        count += 3
+                        continue
+                    if self.peek_ident_at(1, "not") and self.peek_ident_at(2, "distinct") and self.peek_ident_at(3, "from"):
+                        self.pos += 4
+                        count += 4
+                        continue
+                if self.is_join_start() or tv in _SELECT_CLAUSE_BOUNDARIES:
+                    break
+            if tk == _SQL_TOK_LPAREN:
+                self.pos += 1
+                self.enter_parens()
+                if self.peek_ident("select") or self.peek_ident("with"):
+                    self.parse_query(scope_ctes)
+                else:
+                    self.parse_expr_parens(scope_ctes)
+                self.leave_parens()
+                count += 1
+                continue
+            self.pos += 1
+            count += 1
+        return count
+
+    def parse_expr_parens(self, scope_ctes: set[str]) -> int:
+        count = 0
+        while self.pos < len(self.tokens):
+            tk, tv = self.tokens[self.pos]
+            if tk == _SQL_TOK_RPAREN:
+                break
+            if tk == _SQL_TOK_LPAREN:
+                self.pos += 1
+                self.enter_parens()
+                if self.peek_ident("select") or self.peek_ident("with"):
+                    self.parse_query(scope_ctes)
+                else:
+                    self.parse_expr_parens(scope_ctes)
+                self.leave_parens()
+                count += 1
+                continue
+            if tk == _SQL_TOK_IDENT:
+                if tv in ("union", "intersect", "except"):
+                    self.pos += 1
+                    if not self.match_ident("all"):
+                        self.match_ident("distinct")
+                    self.parse_select_chain(scope_ctes)
+                    count += 1
+                    continue
+                if tv in ("select", "with", "join"):
+                    raise _ClosureSQLParseError(
+                        f"unexpected {tv.upper()} inside parenthesized expression in closure SQL"
+                    )
+            self.pos += 1
+            count += 1
+        return count
+
+
+def validate_readonly_closure_sql(
+    sql_query: str,
+    allowed_views: Iterable[str] | None = None,
+) -> str | None:
+    """Validate that `sql_query` is a single comment-free read-only SELECT/WITH over closure-filtered views.
+
+    Mirrors Go `core/knowledge.ValidateReadOnlyClosureSQL` token-for-token and clause-for-clause.
+    """
+    tokens, scan_err = _scan_closure_sql(sql_query)
+    if scan_err is not None:
+        return scan_err
     if not tokens:
         return "closure SQL contains no tokens"
-    if tokens[0] not in ("select", "with"):
-        return f"closure SQL must start with SELECT or WITH, got {tokens[0]!r}"
-    for tok in tokens:
-        if tok in _FORBIDDEN_SQL_KEYWORDS:
-            return f"forbidden keyword {tok!r} in read-only closure SQL"
 
-    cte_names: set[str] = set()
-    if tokens[0] == "with":
-        for idx in range(1, len(tokens) - 1):
-            if tokens[idx + 1] == "as" and re.fullmatch(r"[a-z_][a-z0-9_]*", tokens[idx]) and tokens[idx] != "recursive":
-                cte_names.add(tokens[idx])
+    if allowed_views is None:
+        allowed_set = set(_DEFAULT_ALLOWED_CLOSURE_VIEWS)
+    else:
+        views_list = list(allowed_views)
+        if len(views_list) == 0:
+            allowed_set = set(_DEFAULT_ALLOWED_CLOSURE_VIEWS)
+        else:
+            allowed_set = {str(v).strip().lower() for v in views_list if str(v).strip()}
 
-    referenced_view = False
-    for idx in range(len(tokens) - 1):
-        if tokens[idx] in ("from", "join"):
-            nxt = tokens[idx + 1]
-            if nxt == "(":
-                continue
-            if not re.fullmatch(r"[a-z_][a-z0-9_]*", nxt):
-                return f"unexpected token {nxt!r} after {tokens[idx].upper()}"
-            if nxt in cte_names:
-                continue
-            if nxt not in allowed:
-                return f"table {nxt!r} is not an authorized closure-filtered view ({sorted(allowed)})"
-            referenced_view = True
-    if not referenced_view:
+    first_kind, first_val = tokens[0]
+    if first_kind != _SQL_TOK_LPAREN and (first_kind != _SQL_TOK_IDENT or first_val not in ("select", "with")):
+        return f"closure SQL must start with SELECT or WITH, got {first_val!r}"
+
+    for idx, (tk, tv) in enumerate(tokens):
+        if tk != _SQL_TOK_IDENT:
+            continue
+        if tv in _FORBIDDEN_SQL_KEYWORDS:
+            return f"forbidden keyword {tv!r} in read-only closure SQL"
+        if tv == "replace":
+            if idx == 0 or idx + 1 >= len(tokens) or tokens[idx + 1][0] != _SQL_TOK_LPAREN:
+                return f"forbidden keyword {tv!r} in read-only closure SQL"
+        if tv == "for" and idx + 1 < len(tokens) and tokens[idx + 1][0] == _SQL_TOK_IDENT:
+            if tokens[idx + 1][1] in ("update", "share", "no", "key"):
+                return "FOR locking clause is disallowed in read-only closure SQL"
+
+    parser = _ClosureSQLParser(tokens, allowed_set)
+    try:
+        parser.parse_query(None)
+    except _ClosureSQLParseError as exc:
+        return str(exc)
+
+    if parser.pos != len(parser.tokens):
+        return f"unexpected trailing token {parser.tokens[parser.pos][1]!r} in closure SQL"
+    if not parser.referenced_view:
         return "closure SQL must query at least one authorized closure-filtered view"
     return None
 

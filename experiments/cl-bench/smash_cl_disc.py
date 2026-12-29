@@ -321,10 +321,11 @@ DISCRIMINATIVE_SYSTEM_PROMPT = (
     "anchored to past episodes.\n"
     "2. [VERBATIM M0 EVIDENCE]: bounded lossless execution records from relevant (FTS5) "
     "and clean recent episodes.\n"
-    "Directly reuse corroborated schemas, column definitions, and structural invariants across "
-    "instances to minimize redundant exploratory calls (do not re-discover schemas already "
-    "established in D/M0), strictly obey DO NOT REPEAT warnings, and execute only the targeted "
-    "actions needed to compute the current instance's answer—never copy a prior episode's final "
+    "Directly reuse current-epoch corroborated schemas, column definitions, and structural invariants across "
+    "instances to minimize redundant exploratory calls (do not re-discover schemas already corroborated in "
+    "the current epoch, whereas when entries are marked PRE_CHANGEPOINT(RE-VERIFY) or no current-epoch "
+    "corroborated rules exist yet, inspect live environment metadata and validate candidate definitions "
+    "before submitting), strictly obey DO NOT REPEAT warnings, and never copy a prior episode's final "
     "numeric submission onto a new instance without computing it for the current instance."
 )
 
@@ -755,18 +756,74 @@ class EpisodeStoreDisc(base.EpisodeStore):
             by_ep = {e["episode_id"]: e for e in all_eps}
 
         outcomes = {eid: self.classify_episode_outcome(eid) for eid in by_ep}
-        post_recent = [e["episode_id"] for e in recent_list if e["episode_id"] >= changepoint_ep and outcomes.get(e["episode_id"]) != "failed"]
-        pre_recent = [e["episode_id"] for e in recent_list if e["episode_id"] < changepoint_ep and outcomes.get(e["episode_id"]) != "failed"]
-        fallback_recent = [e["episode_id"] for e in recent_list if outcomes.get(e["episode_id"]) == "failed"]
-        recent_ids = (post_recent + pre_recent + fallback_recent)[:k_recent]
+        post_recent_clean = [
+            e["episode_id"]
+            for e in recent_list
+            if e["episode_id"] >= changepoint_ep and outcomes.get(e["episode_id"]) != "failed"
+        ][:k_recent]
+        post_recent_failed = [
+            e["episode_id"]
+            for e in recent_list
+            if e["episode_id"] >= changepoint_ep and outcomes.get(e["episode_id"]) == "failed"
+        ]
+        pre_recent_failed = [
+            e["episode_id"]
+            for e in recent_list
+            if e["episode_id"] < changepoint_ep and outcomes.get(e["episode_id"]) == "failed"
+        ]
+        need_cold_post_bootstrap = bool(changepoint_ep > 0 and not post_recent_clean and post_recent_failed)
+        pre_clean_cap = max(0, k_recent - len(post_recent_clean) - (1 if need_cold_post_bootstrap else 0))
+        pre_recent_clean = [
+            e["episode_id"]
+            for e in recent_list
+            if e["episode_id"] < changepoint_ep and outcomes.get(e["episode_id"]) != "failed"
+        ][:pre_clean_cap]
+        clean_recent_ids = post_recent_clean + pre_recent_clean
+        fallback_recent = (post_recent_failed + pre_recent_failed)[: max(0, k_recent - len(clean_recent_ids))]
+        recent_ids = (clean_recent_ids + fallback_recent)[:k_recent]
 
-        post_fts = [eid for eid in fts_ep_ids if eid >= changepoint_ep and eid not in recent_ids and eid in by_ep]
-        pre_fts = [eid for eid in fts_ep_ids if eid < changepoint_ep and eid not in recent_ids and eid in by_ep]
-        fts_only = (post_fts + pre_fts)[:k_fts]
+        post_fts_clean = [
+            eid
+            for eid in fts_ep_ids
+            if eid >= changepoint_ep
+            and outcomes.get(eid) != "failed"
+            and eid not in post_recent_clean
+            and eid in by_ep
+        ][:k_fts]
+        pre_fts_clean = [
+            eid
+            for eid in fts_ep_ids
+            if eid < changepoint_ep
+            and outcomes.get(eid) != "failed"
+            and eid not in clean_recent_ids
+            and eid not in post_fts_clean
+            and eid in by_ep
+        ][: max(0, k_fts - len(post_fts_clean))]
+        post_fts_failed = [
+            eid
+            for eid in fts_ep_ids
+            if eid >= changepoint_ep
+            and outcomes.get(eid) == "failed"
+            and eid not in recent_ids
+            and eid in by_ep
+        ]
+        pre_fts_failed = [
+            eid
+            for eid in fts_ep_ids
+            if eid < changepoint_ep
+            and outcomes.get(eid) == "failed"
+            and eid not in recent_ids
+            and eid in by_ep
+        ]
+        fts_failed = (post_fts_failed + pre_fts_failed)[: max(0, k_fts - len(post_fts_clean) - len(pre_fts_clean))]
+        fts_only = post_fts_clean + pre_fts_clean + fts_failed
         ordered_ids = fts_only + list(reversed(recent_ids))
 
+        rendered_by_id: dict[int, tuple[int, str, str]] = {}
         rendered_blocks: list[tuple[int, str, str]] = []
         for eid in ordered_ids:
+            if eid in rendered_by_id:
+                continue
             ep_meta = by_ep.get(eid)
             if not ep_meta:
                 continue
@@ -775,15 +832,33 @@ class EpisodeStoreDisc(base.EpisodeStore):
             tag = f"{cp_prefix}FTS5_MATCH|{out_tag}" if eid in fts_ep_ids else f"{cp_prefix}RECENT|{out_tag}"
             rendered = self.render_episode_evidence(ep_meta, turn_cap=1600)
             if rendered:
-                rendered_blocks.append((eid, tag, rendered))
+                entry = (eid, tag, rendered)
+                rendered_by_id[eid] = entry
+                rendered_blocks.append(entry)
 
         header = "=== [VERBATIM M0 EVIDENCE (Bounded & Loop-Compressed via E)] ==="
         footer = "=== [END M0 EVIDENCE] ==="
         budget = max(0, int(max_chars) - _utf8_len(header) - _utf8_len(footer) - 8)
 
-        priority_list = [x for x in rendered_blocks if x[0] in fts_only] + list(
-            reversed([x for x in rendered_blocks if x[0] not in fts_only])
-        )
+        if changepoint_ep > 0 and post_recent_clean:
+            tier1_ids = [post_recent_clean[0], *post_fts_clean, *post_recent_clean[1:]]
+        elif need_cold_post_bootstrap:
+            tier1_ids = [post_recent_failed[0]]
+        else:
+            tier1_ids = [*post_fts_clean, *post_recent_clean]
+        tier2_ids = [*pre_fts_clean, *pre_recent_clean]
+        tier3_ids = [
+            *[eid for eid in fts_failed if eid >= changepoint_ep],
+            *[eid for eid in fallback_recent if eid >= changepoint_ep],
+            *[eid for eid in fts_failed if eid < changepoint_ep],
+            *[eid for eid in fallback_recent if eid < changepoint_ep],
+        ]
+        priority_list: list[tuple[int, str, str]] = []
+        seen_prio: set[int] = set()
+        for eid in [*tier1_ids, *tier2_ids, *tier3_ids]:
+            if eid not in seen_prio and eid in rendered_by_id:
+                seen_prio.add(eid)
+                priority_list.append(rendered_by_id[eid])
         kept_ids: set[int] = set()
         selected: list[tuple[int, str, str]] = []
         used = 0

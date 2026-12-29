@@ -453,11 +453,16 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         reflect_model: str = "",
         barrier_timeout_s: float = 45.0,
         stateless: bool = False,
-        truncation_policy: str = "interaction_group_atomic",
+        truncation_policy: str | None = None,
         icl_control: bool = False,
         policy_mode: str = "",
     ):
-        if truncation_policy not in ("interaction_group_atomic", "icl_fifo", "icl_control"):
+        if truncation_policy is not None and truncation_policy not in (
+            "auto",
+            "interaction_group_atomic",
+            "icl_fifo",
+            "icl_control",
+        ):
             raise ValueError(f"Unsupported truncation_policy: {truncation_policy!r}")
         self.icl_control = bool(
             icl_control
@@ -471,9 +476,10 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         else:
             self.model = model if "/" in model else f"openai/{model}"
         self.max_tokens = resolve_context_token_limit(self.model, max_tokens)
+        self._explicit_reserve_tokens = reserve_tokens is not None
         self.reserve_tokens = (500 if self.icl_control else 2000) if reserve_tokens is None else int(reserve_tokens)
         self.user_system_prompt = system_prompt
-        self.truncation_policy = "icl_fifo" if self.icl_control else truncation_policy
+        self.truncation_policy = "icl_fifo" if self.icl_control else (truncation_policy or "auto")
         self.d_char_budget = int(os.environ.get("SMASH_CL_D_MAX_CHARS", d_char_budget))
         self.m0_char_budget = int(os.environ.get("SMASH_CL_M0_MAX_CHARS", m0_char_budget))
         self.stateless = stateless or os.environ.get("SMASH_CL_STATELESS") == "1"
@@ -732,7 +738,7 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         route_dec = disc.select_context_route(
             cumulative_tokens=est_tokens,
             window_token_limit=self.max_tokens,
-            reserve_tokens=self.reserve_tokens,
+            reserve_tokens=self._effective_reserve_tokens(self._current_route),
             supervised_episodes=self._supervised_episodes,
             has_changepoint=self._has_changepoint,
         )
@@ -786,7 +792,7 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         query_content = "\n\n".join(parts)
 
         sys_msgs = self._system_messages()
-        if self.truncation_policy == "icl_fifo":
+        if self._effective_truncation_policy() == "icl_fifo":
             self._add_message("user", query_content)
             self._truncate_context(prefix_messages=sys_msgs, extra_tokens=schema_tokens)
         else:
@@ -1016,8 +1022,24 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         lower = self.model.lower()
         return "anthropic/" in lower or "claude" in lower
 
-    def _system_messages(self) -> list[dict[str, Any]]:
+    def _effective_reserve_tokens(self, route: str | None = None) -> int:
+        active_route = self._current_route if route is None else route
+        if self.icl_control or self._explicit_reserve_tokens:
+            return self.reserve_tokens
+        if active_route == "raw_m0_passthrough":
+            return 500
+        return self.reserve_tokens
+
+    def _effective_truncation_policy(self, route: str | None = None) -> str:
+        active_route = self._current_route if route is None else route
         if self.icl_control:
+            return "icl_fifo"
+        if self.truncation_policy in ("icl_fifo", "interaction_group_atomic"):
+            return self.truncation_policy
+        return "icl_fifo" if active_route == "raw_m0_passthrough" else "interaction_group_atomic"
+
+    def _system_messages(self) -> list[dict[str, Any]]:
+        if self.icl_control or self._current_route == "raw_m0_passthrough":
             if not self.user_system_prompt:
                 return []
             if self._is_anthropic_model():
@@ -1034,21 +1056,14 @@ class SmashCLDiscSystem(ContinualLearningSystem):
                     }
                 ]
             return [{"role": "system", "content": self.user_system_prompt}]
-        if self._current_route == "raw_m0_passthrough":
-            if not self.user_system_prompt:
-                return []
-            if self.truncation_policy == "icl_fifo":
-                return [{"role": "system", "content": self.user_system_prompt}]
-            content = self.user_system_prompt.strip()
-        else:
-            content = disc.DISCRIMINATIVE_SYSTEM_PROMPT
-            if self.user_system_prompt:
-                content = (content + "\n\n" + self.user_system_prompt).strip()
+        content = disc.DISCRIMINATIVE_SYSTEM_PROMPT
+        if self.user_system_prompt:
+            content = (content + "\n\n" + self.user_system_prompt).strip()
         return [{"role": "system", "content": content}] if content else []
 
     def _add_message(self, role: str, content: str) -> None:
         self.messages.append({"role": role, "content": content})
-        if self.truncation_policy == "icl_fifo":
+        if self._effective_truncation_policy() == "icl_fifo":
             self._truncate_context()
 
     def _estimate_message_tokens(self, messages: list[dict[str, Any]]) -> int:
@@ -1080,9 +1095,9 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         prefix_messages: list[dict[str, Any]] | None = None,
         extra_tokens: int = 0,
     ) -> None:
-        available = self.max_tokens - self.reserve_tokens
+        available = self.max_tokens - self._effective_reserve_tokens()
         prefix = list(prefix_messages or [])
-        if self.truncation_policy == "icl_fifo":
+        if self._effective_truncation_policy() == "icl_fifo":
             while self.messages:
                 current_tokens = self._count_message_tokens([*prefix, *self.messages]) + max(0, extra_tokens)
                 if current_tokens <= available:

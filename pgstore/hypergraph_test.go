@@ -695,3 +695,524 @@ func TestHypergraphCausalAndProducerInvariants(t *testing.T) {
 		}
 	}
 }
+
+func TestHypergraphRewoundBranchIsolationAndContrast(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	const sess = "sess-rewind-contrast"
+
+	bU0 := putAnchoredProjection(t, s, "src-rw-u0", "p-rw-u0", "migrate inv-db-us primary")
+	_ = bU0
+	putAnchoredProjection(t, s, "src-rw-r1", "p-rw-r1", "preflight replica check ok")
+	bCBad := putAnchoredProjection(t, s, "src-rw-cbad", "p-rw-cbad", "promote_unsafe(inv-db-us)")
+	putAnchoredProjection(t, s, "src-rw-rbad", "p-rw-rbad", "error: split brain risk")
+	bRDiag := putAnchoredProjection(t, s, "src-rw-rdiag", "p-rw-rdiag", "fencing token acquired on inv-db-us")
+	bCOk := putAnchoredProjection(t, s, "src-rw-cok", "p-rw-cok", "promote_fenced(inv-db-us)")
+	bCp := putAnchoredProjection(t, s, "src-rw-cp", "p-rw-cp", "compacted prefix and diagnostics")
+
+	for _, a := range []HGArtifact{
+		{ID: "u0", Kind: HGMessage, Step: 0, Body: "migrate inv-db-us primary", Entities: []string{"inv-db-us"}, ProjectionID: "p-rw-u0"},
+		{ID: "c1", Kind: HGToolCall, Step: 1, Body: "preflight(inv-db-us)", Entities: []string{"inv-db-us"}},
+		{ID: "r1", Kind: HGToolReturn, Step: 1, Body: "preflight replica check ok", Entities: []string{"inv-db-us"}, ProjectionID: "p-rw-r1"},
+		{ID: "c_bad", Kind: HGToolCall, Step: 2, Body: "promote_unsafe(inv-db-us)", Entities: []string{"inv-db-us"}, ProjectionID: "p-rw-cbad"},
+		{ID: "r_bad", Kind: HGToolReturn, Step: 2, Body: "error: split brain risk", Entities: []string{"inv-db-us"}, ProjectionID: "p-rw-rbad"},
+		{ID: "m_diag_prompt", Kind: HGMessage, Step: 2, Body: "acquire fencing token first", Entities: []string{"inv-db-us"}},
+		{ID: "c_diag", Kind: HGToolCall, Step: 3, Body: "acquire_fence(inv-db-us)", Entities: []string{"inv-db-us"}},
+		{ID: "r_diag", Kind: HGToolReturn, Step: 3, Body: "fencing token acquired on inv-db-us", Entities: []string{"inv-db-us"}, ProjectionID: "p-rw-rdiag"},
+		{ID: "c_sib_slack", Kind: HGToolCall, Step: 3, Body: "ping_slack(ops-room)", Entities: []string{"ops-room"}},
+		{ID: "r_sib_slack", Kind: HGToolReturn, Step: 3, Body: "slack pong", Entities: []string{"ops-room"}},
+		{ID: "cp4", Kind: HGCheckpoint, Step: 4, Body: "compacted prefix and diagnostics", ProjectionID: "p-rw-cp"},
+		{ID: "c_ok", Kind: HGToolCall, Step: 5, Body: "promote_fenced(inv-db-us)", Entities: []string{"inv-db-us"}, ProjectionID: "p-rw-cok"},
+		{ID: "c_after_cp", Kind: HGToolCall, Step: 6, Body: "verify_fenced(inv-db-us)", Entities: []string{"inv-db-us"}},
+	} {
+		if err := s.PutArtifact(ctx, scope, sess, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Invalid BranchState on Hyperedge must be rejected.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:          "h_bad_state",
+		Step:        1,
+		BranchState: "bogus",
+		Vis:         []string{"u0"},
+		Out:         []string{"c1"},
+	}); err == nil {
+		t.Fatal("AppendHyperedge accepted invalid BranchState")
+	}
+
+	// Step 1: shared pre-fork active ancestor h1.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:      "h1",
+		Step:    1,
+		Vis:     []string{"u0"},
+		Out:     []string{"c1"},
+		FnEdges: []FnEdge{{CallID: "c1", ReturnID: "r1"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Step 2: rewound inactive branch h2_rewound sharing prefix [u0, r1].
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:          "h2_rewound",
+		Step:        2,
+		BranchState: "inactive",
+		Vis:         []string{"u0", "r1"},
+		Out:         []string{"c_bad"},
+		FnEdges:     []FnEdge{{CallID: "c_bad", ReturnID: "r_bad"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Step 3: diagnostic batch co-emitting c_diag (inv-db-us) and parallel sibling c_sib_slack (ops-room).
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h3_diag",
+		Step: 3,
+		Vis:  []string{"m_diag_prompt"},
+		Out:  []string{"c_diag", "c_sib_slack"},
+		FnEdges: []FnEdge{
+			{CallID: "c_diag", ReturnID: "r_diag"},
+			{CallID: "c_sib_slack", ReturnID: "r_sib_slack"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Step 5: active replacement branch h5_ok sharing prefix [u0, r1] with h2_rewound,
+	// with both r_diag and parallel sibling r_sib_slack in Vis.
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h5_ok",
+		Step: 5,
+		Vis:  []string{"u0", "r1", "r_diag", "r_sib_slack"},
+		Out:  []string{"c_ok"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Step 4/6: checkpoint cp4 whose FrontierRefs includes rewound r_bad alongside healthy r_diag and r1,
+	// followed by active h6_verify seeing only cp4.
+	cpHash := sha256.Sum256(bCp)
+	covHash := sha256.Sum256([]byte("h1,h3_diag"))
+	if err := s.AppendCheckpoint(ctx, scope, sess, Checkpoint{
+		ID:                  "cp_meta_4",
+		Revision:            1,
+		SummaryArtifactID:   "cp4",
+		SummarySHA256:       cpHash[:],
+		CoveredSubgraphHash: covHash[:],
+		LastMessageRef:      "r_diag",
+		FrontierRefs:        []string{"u0", "r1", "r_bad", "r_diag"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendHyperedge(ctx, scope, sess, Hyperedge{
+		ID:   "h6_verify",
+		Step: 6,
+		Vis:  []string{"cp4"},
+		Out:  []string{"c_after_cp"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Active Backtrace from c_after_cp skips inactive h2_rewound / r_bad while traversing cp4 -> active ancestors.
+	bt, err := s.Backtrace(ctx, scope, sess, "c_after_cp", 4096)
+	if err != nil {
+		t.Fatalf("Backtrace(c_after_cp) failed: %v", err)
+	}
+	for _, a := range bt.Selected {
+		if a.ID == "r_bad" || a.ID == "c_bad" {
+			t.Fatalf("inactive rewound branch artifact leaked into active Backtrace: %+v", bt.Selected)
+		}
+	}
+
+	// BacktraceFromEntry on a diary entry whose revision manifest cites both p-rw-cok and p-rw-cbad
+	// must skip inactive target c_bad and only trace active c_ok!
+	if _, err := s.Commit(ctx, scope, "rw-diary", []Entry{{EID: "e1", Body: "promoted primary"}}, nil, []string{"p-rw-cok", "p-rw-cbad"}); err != nil {
+		t.Fatal(err)
+	}
+	fromEntry, err := s.BacktraceFromEntry(ctx, scope, at("rw-diary", "e1"), 4096, DefaultGateLimits())
+	if err != nil {
+		t.Fatalf("BacktraceFromEntry failed: %v", err)
+	}
+	if len(fromEntry) != 1 || fromEntry[0].OutputArtifactID != "c_ok" {
+		t.Fatalf("BacktraceFromEntry must skip inactive c_bad and return only c_ok, got %+v", fromEntry)
+	}
+
+	// Active Backtrace must STILL fail closed when an active Visible_T anchor (seed or checkpoint) drifts!
+	tamperCp := append([]byte(nil), bCp...)
+	tamperCp[0] ^= 1
+	if err := s.PutSource(ctx, scope, "src-rw-cp", tamperCp); err != nil {
+		t.Fatal(err)
+	}
+	var we *WithheldError
+	if _, err := s.Backtrace(ctx, scope, sess, "c_after_cp", 4096); !errors.As(err, &we) {
+		t.Fatalf("Backtrace must reject drifted checkpoint anchor with *WithheldError, got %v", err)
+	}
+	if err := s.PutSource(ctx, scope, "src-rw-cp", bCp); err != nil {
+		t.Fatal(err)
+	}
+	tamperOut := append([]byte(nil), bCOk...)
+	tamperOut[0] ^= 1
+	if err := s.PutSource(ctx, scope, "src-rw-cok", tamperOut); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Backtrace(ctx, scope, sess, "c_ok", 4096); !errors.As(err, &we) {
+		t.Fatalf("Backtrace must reject drifted seed output anchor with *WithheldError, got %v", err)
+	}
+	if err := s.PutSource(ctx, scope, "src-rw-cok", bCOk); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. ExtractRewoundBranchContrasts finds (h2_rewound, h5_ok) (and (h2_rewound, h6_verify) across cp4),
+	// excludes pre-fork ancestor h1, and strictly excludes parallel sibling r_sib_slack from ActiveOnlyVisIDs!
+	contrasts, err := s.ExtractRewoundBranchContrasts(ctx, scope, sess)
+	if err != nil {
+		t.Fatalf("ExtractRewoundBranchContrasts failed: %v", err)
+	}
+	var foundH5 *RewoundBranchContrast
+	for i := range contrasts {
+		c := &contrasts[i]
+		if c.ActiveEdgeID == "h1" {
+			t.Fatalf("pre-fork ancestor h1 must not be paired as a rewound contrast: %+v", c)
+		}
+		if c.InactiveEdgeID == "h2_rewound" && c.ActiveEdgeID == "h5_ok" {
+			foundH5 = c
+		}
+	}
+	if foundH5 == nil {
+		t.Fatalf("expected contrast pair (h2_rewound, h5_ok), got %+v", contrasts)
+	}
+	if !reflect.DeepEqual(foundH5.SharedVisIDs, []string{"u0", "r1"}) {
+		t.Fatalf("SharedVisIDs = %v, want [u0 r1]", foundH5.SharedVisIDs)
+	}
+	if !reflect.DeepEqual(foundH5.ActiveOnlyVisIDs, []string{"r_diag"}) {
+		t.Fatalf("ActiveOnlyVisIDs = %v, want [r_diag] (parallel sibling r_sib_slack must be excluded)", foundH5.ActiveOnlyVisIDs)
+	}
+	if !reflect.DeepEqual(foundH5.InactiveOutIDs, []string{"c_bad"}) || !reflect.DeepEqual(foundH5.ActiveOutIDs, []string{"c_ok"}) {
+		t.Fatalf("unexpected outs: inactive=%v active=%v", foundH5.InactiveOutIDs, foundH5.ActiveOutIDs)
+	}
+
+	// 3. Visible_T gating on ExtractRewoundBranchContrasts: drifting inactive output's source or
+	// withdrawing active diagnostic's source withholds/skips any affected contrast pair!
+	tamperBad := append([]byte(nil), bCBad...)
+	tamperBad[0] ^= 1
+	if err := s.PutSource(ctx, scope, "src-rw-cbad", tamperBad); err != nil {
+		t.Fatal(err)
+	}
+	contrastsAfterDrift, err := s.ExtractRewoundBranchContrasts(ctx, scope, sess)
+	if err != nil {
+		t.Fatalf("ExtractRewoundBranchContrasts after drift failed: %v", err)
+	}
+	if len(contrastsAfterDrift) != 0 {
+		t.Fatalf("expected 0 pairs when inactive M0-anchored output drifted, got %+v", contrastsAfterDrift)
+	}
+	if err := s.PutSource(ctx, scope, "src-rw-cbad", bCBad); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.WithdrawSource(ctx, scope, "src-rw-rdiag"); err != nil {
+		t.Fatal(err)
+	}
+	contrastsAfterWithdraw, err := s.ExtractRewoundBranchContrasts(ctx, scope, sess)
+	if err != nil {
+		t.Fatalf("ExtractRewoundBranchContrasts after withdraw failed: %v", err)
+	}
+	for _, c := range contrastsAfterWithdraw {
+		if c.ActiveEdgeID == "h5_ok" || c.ActiveEdgeID == "h6_verify" {
+			t.Fatalf("pair using withdrawn r_diag leaked: %+v", c)
+		}
+	}
+	_ = bRDiag
+}
+
+func TestHierarchicalSubagentDelegation(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	const (
+		parentSess = "sess-parent"
+		childSess  = "sess-child"
+		grandSess  = "sess-grand"
+	)
+
+	bParentOut := putAnchoredProjection(t, s, "src-del-pout", "p-del-pout", "cutover(shard-7)")
+	_ = bParentOut
+	bChildMid := putAnchoredProjection(t, s, "src-del-cmid", "p-del-cmid", "child verified quorum=3 on shard-7")
+	bGrandRaw := putAnchoredProjection(t, s, "src-del-graw", "p-del-graw", "grandchild measured replica_lag=0ms on shard-7")
+
+	// Parent session: u_p0 -> (c_sub1 -> r_sub1, plus parallel sibling c_psib -> r_psib) -> c_pfinal.
+	// Note r_sub1 omits entity "shard-7" in its summary!
+	for _, a := range []HGArtifact{
+		{ID: "u_p0", Kind: HGMessage, Step: 0, Body: "orchestrate database cutover", Entities: []string{"cluster-main"}},
+		{ID: "c_sub1", Kind: HGToolCall, Step: 1, Body: "invoke_subagent(db-verifier)", Entities: []string{"cluster-main"}},
+		{ID: "r_sub1", Kind: HGToolReturn, Step: 1, Body: "subagent: verification passed", Entities: []string{"cluster-main"}},
+		{ID: "c_psib", Kind: HGToolCall, Step: 1, Body: "log_audit(cluster-main)", Entities: []string{"cluster-main"}},
+		{ID: "r_psib", Kind: HGToolReturn, Step: 1, Body: "audit logged", Entities: []string{"cluster-main"}},
+		{ID: "c_unpaired", Kind: HGToolCall, Step: 2, Body: "noop()", Entities: []string{"cluster-main"}},
+		{ID: "r_unpaired", Kind: HGToolReturn, Step: 2, Body: "noop ok", Entities: []string{"cluster-main"}},
+		{ID: "c_pfinal", Kind: HGToolCall, Step: 3, Body: "cutover(shard-7)", Entities: []string{"shard-7"}, ProjectionID: "p-del-pout"},
+	} {
+		if err := s.PutArtifact(ctx, scope, parentSess, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AppendHyperedge(ctx, scope, parentSess, Hyperedge{
+		ID:   "hp1",
+		Step: 1,
+		Vis:  []string{"u_p0"},
+		Out:  []string{"c_sub1", "c_psib"},
+		FnEdges: []FnEdge{
+			{CallID: "c_sub1", ReturnID: "r_sub1"},
+			{CallID: "c_psib", ReturnID: "r_psib"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendHyperedge(ctx, scope, parentSess, Hyperedge{
+		ID:   "hp3",
+		Step: 3,
+		Vis:  []string{"u_p0", "c_sub1", "r_sub1"},
+		Out:  []string{"c_pfinal"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Child session: u_c0 -> c_cmid -> r_cmid (shard-7) + c_sub2 -> r_sub2 -> terminal m_cdone.
+	for _, a := range []HGArtifact{
+		{ID: "u_c0", Kind: HGMessage, Step: 0, Body: "verify shard readiness", Entities: []string{"shard-7"}},
+		{ID: "c_cmid", Kind: HGToolCall, Step: 1, Body: "check_quorum(shard-7)", Entities: []string{"shard-7"}},
+		{ID: "r_cmid", Kind: HGToolReturn, Step: 1, Body: "child verified quorum=3 on shard-7", Entities: []string{"shard-7"}, ProjectionID: "p-del-cmid"},
+		{ID: "c_sub2", Kind: HGToolCall, Step: 2, Body: "invoke_subagent(lag-probe)", Entities: []string{"cluster-main"}},
+		{ID: "r_sub2", Kind: HGToolReturn, Step: 2, Body: "lag probe ok", Entities: []string{"cluster-main"}},
+		{ID: "m_cdone", Kind: HGMessage, Step: 3, Body: "all shard checks green", Entities: []string{"cluster-main"}},
+	} {
+		if err := s.PutArtifact(ctx, scope, childSess, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AppendHyperedge(ctx, scope, childSess, Hyperedge{
+		ID:      "hc1",
+		Step:    1,
+		Vis:     []string{"u_c0"},
+		Out:     []string{"c_cmid"},
+		FnEdges: []FnEdge{{CallID: "c_cmid", ReturnID: "r_cmid"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendHyperedge(ctx, scope, childSess, Hyperedge{
+		ID:      "hc2",
+		Step:    2,
+		Vis:     []string{"u_c0", "r_cmid"},
+		Out:     []string{"c_sub2"},
+		FnEdges: []FnEdge{{CallID: "c_sub2", ReturnID: "r_sub2"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendHyperedge(ctx, scope, childSess, Hyperedge{
+		ID:   "hc3",
+		Step: 3,
+		Vis:  []string{"u_c0", "r_cmid", "r_sub2"},
+		Out:  []string{"m_cdone"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Grandchild session: u_g0 -> c_graw -> r_graw (shard-7, p-del-graw) -> terminal m_gdone.
+	for _, a := range []HGArtifact{
+		{ID: "u_g0", Kind: HGMessage, Step: 0, Body: "measure lag on shard-7", Entities: []string{"shard-7"}},
+		{ID: "c_graw", Kind: HGToolCall, Step: 1, Body: "probe_lag(shard-7)", Entities: []string{"shard-7"}},
+		{ID: "r_graw", Kind: HGToolReturn, Step: 1, Body: "grandchild measured replica_lag=0ms on shard-7", Entities: []string{"shard-7"}, ProjectionID: "p-del-graw"},
+		{ID: "m_gdone", Kind: HGMessage, Step: 2, Body: "lag is zero", Entities: []string{"shard-7"}},
+	} {
+		if err := s.PutArtifact(ctx, scope, grandSess, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AppendHyperedge(ctx, scope, grandSess, Hyperedge{
+		ID:      "hg1",
+		Step:    1,
+		Vis:     []string{"u_g0"},
+		Out:     []string{"c_graw"},
+		FnEdges: []FnEdge{{CallID: "c_graw", ReturnID: "r_graw"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendHyperedge(ctx, scope, grandSess, Hyperedge{
+		ID:   "hg2",
+		Step: 2,
+		Vis:  []string{"u_g0", "r_graw"},
+		Out:  []string{"m_gdone"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. AppendDelegation validation checks:
+	for name, bad := range map[string]Delegation{
+		"self delegation": {
+			ParentSessionID: parentSess, ParentCallID: "c_sub1", ParentReturnID: "r_sub1",
+			ChildSessionID: parentSess, ChildTerminalID: "c_pfinal",
+		},
+		"call not tool_call": {
+			ParentSessionID: parentSess, ParentCallID: "u_p0", ParentReturnID: "r_sub1",
+			ChildSessionID: childSess, ChildTerminalID: "m_cdone",
+		},
+		"return not tool_return": {
+			ParentSessionID: parentSess, ParentCallID: "c_sub1", ParentReturnID: "u_p0",
+			ChildSessionID: childSess, ChildTerminalID: "m_cdone",
+		},
+		"unpaired fn_edge": {
+			ParentSessionID: parentSess, ParentCallID: "c_unpaired", ParentReturnID: "r_unpaired",
+			ChildSessionID: childSess, ChildTerminalID: "m_cdone",
+		},
+		"wrong fn_edge pairing": {
+			ParentSessionID: parentSess, ParentCallID: "c_sub1", ParentReturnID: "r_psib",
+			ChildSessionID: childSess, ChildTerminalID: "m_cdone",
+		},
+	} {
+		if err := s.AppendDelegation(ctx, scope, bad); err == nil {
+			t.Fatalf("AppendDelegation accepted invalid delegation (%s): %+v", name, bad)
+		}
+	}
+
+	if err := s.AppendDelegation(ctx, scope, Delegation{
+		ParentSessionID: parentSess,
+		ParentCallID:    "c_sub1",
+		ParentReturnID:  "r_sub1",
+		ChildSessionID:  childSess,
+		ChildTerminalID: "m_cdone",
+	}); err != nil {
+		t.Fatalf("AppendDelegation(parent->child) failed: %v", err)
+	}
+	if err := s.AppendDelegation(ctx, scope, Delegation{
+		ParentSessionID: childSess,
+		ParentCallID:    "c_sub2",
+		ParentReturnID:  "r_sub2",
+		ChildSessionID:  grandSess,
+		ChildTerminalID: "m_gdone",
+	}); err != nil {
+		t.Fatalf("AppendDelegation(child->grand) failed: %v", err)
+	}
+
+	// Verify pm_hg_delegations is immutable (append-only trigger).
+	if _, err := s.db.Exec(ctx, `DELETE FROM pm_hg_delegations WHERE scope = $1`, scope); err == nil {
+		t.Fatal("pm_hg_delegations allowed DELETE")
+	}
+
+	// 2. Parent Vis(m) isolation: single-session Backtrace on parentSess must NEVER leak child or grandchild artifacts.
+	parentOnlyBT, err := s.Backtrace(ctx, scope, parentSess, "c_pfinal", 4096)
+	if err != nil {
+		t.Fatalf("single-session parent Backtrace failed: %v", err)
+	}
+	for _, a := range parentOnlyBT.Selected {
+		if a.ID == "r_cmid" || a.ID == "u_c0" || a.ID == "r_graw" || a.ID == "u_g0" {
+			t.Fatalf("intermediate child artifact leaked into parent Backtrace: %+v", parentOnlyBT.Selected)
+		}
+	}
+
+	// 3. Depth 0 stays in parent; Depth 1 reaches child only; Depth 2 reaches grandchild and ranks shard-7 returns first!
+	resD0, err := s.BacktraceHierarchical(ctx, scope, parentSess, "c_pfinal", []string{"shard-7"}, 4096, 0)
+	if err != nil {
+		t.Fatalf("BacktraceHierarchical(depth=0): %v", err)
+	}
+	if len(resD0.Children) != 0 {
+		t.Fatalf("depth=0 expected 0 children, got %+v", resD0.Children)
+	}
+
+	resD1, err := s.BacktraceHierarchical(ctx, scope, parentSess, "c_pfinal", []string{"shard-7"}, 4096, 1)
+	if err != nil {
+		t.Fatalf("BacktraceHierarchical(depth=1): %v", err)
+	}
+	if len(resD1.Children) != 1 || resD1.Children[0].ChildSessionID != childSess {
+		t.Fatalf("depth=1 expected only childSess, got %+v", resD1.Children)
+	}
+	for _, a := range resD1.ParentSelected {
+		if a.ID == "r_cmid" || a.ID == "r_graw" {
+			t.Fatalf("child artifact leaked into ParentSelected: %+v", resD1.ParentSelected)
+		}
+	}
+
+	resD2, err := s.BacktraceHierarchical(ctx, scope, parentSess, "c_pfinal", []string{"shard-7"}, 4096, 2)
+	if err != nil {
+		t.Fatalf("BacktraceHierarchical(depth=2): %v", err)
+	}
+	if len(resD2.Children) != 2 {
+		t.Fatalf("depth=2 expected 2 child traces, got %+v", resD2.Children)
+	}
+	// Top-2 ranked items across the hierarchy must be the two entity-matched tool_returns (r_cmid and r_graw).
+	if len(resD2.Selected) < 2 {
+		t.Fatalf("depth=2 selected too few items: %+v", resD2.Selected)
+	}
+	topTwo := map[string]string{
+		resD2.Selected[0].Artifact.ID: resD2.Selected[0].SessionID,
+		resD2.Selected[1].Artifact.ID: resD2.Selected[1].SessionID,
+	}
+	if topTwo["r_cmid"] != childSess || topTwo["r_graw"] != grandSess {
+		t.Fatalf("expected r_cmid (child) and r_graw (grand) ranked first, got %+v", resD2.Selected[:2])
+	}
+
+	// 4. Child Visible_T fail-closed: drifting grandchild or withdrawing child source MUST fail closed with *WithheldError
+	// rather than silently returning stale parent conclusions (r_sub1)!
+	tamperGrand := append([]byte(nil), bGrandRaw...)
+	tamperGrand[0] ^= 1
+	if err := s.PutSource(ctx, scope, "src-del-graw", tamperGrand); err != nil {
+		t.Fatal(err)
+	}
+	var we *WithheldError
+	if _, err := s.BacktraceHierarchical(ctx, scope, parentSess, "c_pfinal", []string{"shard-7"}, 4096, 2); !errors.As(err, &we) {
+		t.Fatalf("drifted grandchild M0 source must fail closed with *WithheldError, got %v", err)
+	}
+	if err := s.PutSource(ctx, scope, "src-del-graw", bGrandRaw); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.WithdrawSource(ctx, scope, "src-del-cmid"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.BacktraceHierarchical(ctx, scope, parentSess, "c_pfinal", []string{"shard-7"}, 4096, 2); !errors.As(err, &we) || we.Withheld[0].Reason != ReasonWithdrawn {
+		t.Fatalf("withdrawn child M0 source must fail closed with *WithheldError(withdrawn), got %v", err)
+	}
+	if err := s.PutSource(ctx, scope, "src-del-cmid", bChildMid); err != nil {
+		t.Fatal(err)
+	}
+
+	// 5. Delegation cycle detection (sess-cyc-a -> sess-cyc-b -> sess-cyc-a) fails closed with ErrDelegationCycle.
+	for _, sID := range []string{"sess-cyc-a", "sess-cyc-b"} {
+		for _, a := range []HGArtifact{
+			{ID: "u0", Kind: HGMessage, Step: 0, Body: "start"},
+			{ID: "c1", Kind: HGToolCall, Step: 1, Body: "delegate()"},
+			{ID: "r1", Kind: HGToolReturn, Step: 1, Body: "delegated"},
+			{ID: "m2", Kind: HGMessage, Step: 2, Body: "done"},
+		} {
+			if err := s.PutArtifact(ctx, scope, sID, a); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.AppendHyperedge(ctx, scope, sID, Hyperedge{
+			ID: "h1", Step: 1, Vis: []string{"u0"}, Out: []string{"c1"},
+			FnEdges: []FnEdge{{CallID: "c1", ReturnID: "r1"}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.AppendHyperedge(ctx, scope, sID, Hyperedge{
+			ID: "h2", Step: 2, Vis: []string{"u0", "r1"}, Out: []string{"m2"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.AppendDelegation(ctx, scope, Delegation{
+		ParentSessionID: "sess-cyc-a", ParentCallID: "c1", ParentReturnID: "r1",
+		ChildSessionID: "sess-cyc-b", ChildTerminalID: "m2",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendDelegation(ctx, scope, Delegation{
+		ParentSessionID: "sess-cyc-b", ParentCallID: "c1", ParentReturnID: "r1",
+		ChildSessionID: "sess-cyc-a", ChildTerminalID: "m2",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, depth := range []int{1, 4} {
+		if _, err := s.BacktraceHierarchical(ctx, scope, "sess-cyc-a", "m2", nil, 4096, depth); !errors.Is(err, ErrDelegationCycle) {
+			t.Fatalf("delegation cycle at depth=%d err = %v, want ErrDelegationCycle", depth, err)
+		}
+	}
+}

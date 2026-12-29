@@ -2100,6 +2100,350 @@ class TestSmashCLDisc(unittest.TestCase):
             disc_icl.store.close()
             disc_def.store.close()
 
+    def test_default_passthrough_matches_icl_fifo_and_500_reserve_then_switches_to_discriminative(self):
+        interface_mod, usage_mod, icl_mod, disc_sys_mod = _load_upstream_modules()
+        from pydantic import BaseModel
+
+        class StepAct(BaseModel):
+            tool: str
+            arg: str
+
+        # Note: max_tokens=1400 < default discriminative reserve 2000, proving default passthrough
+        # uses ICL's 500-token reserve and message-level FIFO rather than 2000 reserve or atomic episode eviction!
+        icl_sys = icl_mod.ICLSystem(
+            model="openai/catsco/deepseek-flash",
+            max_tokens=1400,
+            provider_mode="litellm_chat",
+        )
+        # If upstream registry/cli is available, also verify CLI default parameter resolution does not force atomic on passthrough!
+        upstream_root = EXP_DIR.parents[1] / "runs" / "cl-bench-disc" / "upstream"
+        if (upstream_root / "src").is_dir():
+            import importlib
+
+            reg_mod = importlib.import_module("src.registry")
+            cli_mod = importlib.import_module("src.cli")
+            resolved_cli_params = cli_mod.resolve_parameters(
+                reg_mod.get_class_params(disc_sys_mod.SmashCLDiscSystem),
+                {},
+                {"model": "openai/catsco/deepseek-flash", "reflect": "false"},
+                "system",
+            )
+            resolved_cli_params["max_tokens"] = 1400
+            smash_sys = disc_sys_mod.SmashCLDiscSystem(**resolved_cli_params)
+        else:
+            smash_sys = disc_sys_mod.SmashCLDiscSystem(
+                model="openai/catsco/deepseek-flash",
+                max_tokens=1400,
+                reflect=False,
+            )
+
+        try:
+            self.assertEqual(smash_sys.reserve_tokens, 2000)
+            icl_digests: list[str] = []
+            smash_digests: list[str] = []
+
+            # Unsupervised multi-turn stream with large tabular observations (~250 tokens per feedback)
+            unsupervised_eps = [
+                (
+                    "u-0",
+                    0,
+                    [
+                        ("Analyze dataset 0 " + ("hdr0 " * 30), StepAct(tool="sql", arg="q0_a"), "table_a: " + ("row0a " * 220), False),
+                        ("Continue dataset 0", StepAct(tool="sql", arg="q0_b"), "table_b: " + ("row0b " * 220), False),
+                        ("Submit dataset 0", StepAct(tool="submit", arg="done0"), "Report recorded for dataset 0.", True),
+                    ],
+                ),
+                (
+                    "u-1",
+                    1,
+                    [
+                        ("Analyze dataset 1 " + ("hdr1 " * 30), StepAct(tool="sql", arg="q1_a"), "table_a: " + ("row1a " * 220), False),
+                        ("Continue dataset 1", StepAct(tool="sql", arg="q1_b"), "table_b: " + ("row1b " * 220), False),
+                        ("Submit dataset 1", StepAct(tool="submit", arg="done1"), "Report recorded for dataset 1.", True),
+                    ],
+                ),
+            ]
+
+            for inst_id, inst_idx, steps in unsupervised_eps:
+                for step_i, (p_txt, act_obj, fb_txt, done_flag) in enumerate(steps):
+                    q = interface_mod.Query(
+                        prompt=p_txt,
+                        response_schema=StepAct,
+                        instance_id=inst_id,
+                        instance_index=inst_idx,
+                    )
+                    obs = interface_mod.Observation(
+                        content=fb_txt,
+                        instance_complete=done_flag,
+                        metadata={"instance_complete": done_flag},
+                    )
+                    def make_hook(sink: list[str], act: StepAct, m_name: str):
+                        def _hook(*, model, messages, response_schema, **_kw):
+                            raw = json.dumps(messages, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                            sink.append(hashlib.sha256(raw).hexdigest())
+                            real_toks = sum(6 + len(str(m.get("content", ""))) // 4 for m in messages)
+                            return act, usage_mod.UsageEvent(call_type="chat", model=m_name, input_tokens=real_toks, output_tokens=12)
+
+                        return _hook
+
+                    with mock.patch.object(
+                        icl_mod,
+                        "completion_with_structured_output",
+                        side_effect=make_hook(icl_digests, act_obj, icl_sys.model),
+                    ):
+                        icl_sys.respond(q)
+                    icl_sys.observe(obs, next_query=None)
+
+                    with mock.patch.object(
+                        disc_sys_mod,
+                        "completion_with_structured_output",
+                        side_effect=make_hook(smash_digests, act_obj, smash_sys.model),
+                    ):
+                        smash_sys.respond(q)
+                    smash_sys.observe(obs, next_query=None)
+
+            self.assertEqual(smash_sys._current_route, "raw_m0_passthrough")
+            self.assertEqual(len(icl_digests), 6)
+            self.assertEqual(smash_digests, icl_digests)
+            self.assertTrue(icl_sys.has_truncated_flag)
+            self.assertTrue(smash_sys.has_truncated_flag)
+
+            # Now widen max_tokens to 8192 and deliver evaluative supervision -> must switch cleanly to bounded_discriminative
+            # with 2000-token reserve and atomic interaction-group truncation!
+            smash_sys.max_tokens = 8192
+            fake_ev = usage_mod.UsageEvent(call_type="chat", model=smash_sys.model, input_tokens=200, output_tokens=10)
+            captured_disc_msgs: list[list[dict]] = []
+
+            def capture_disc(*, model, messages, response_schema, **_kw):
+                captured_disc_msgs.append([dict(m) for m in messages])
+                return StepAct(tool="submit", arg="ok"), fake_ev
+
+            with mock.patch.object(disc_sys_mod, "completion_with_structured_output", side_effect=capture_disc):
+                q_sup = interface_mod.Query(prompt="Evaluated instance 2", response_schema=StepAct, instance_id="u-2", instance_index=2)
+                smash_sys.respond(q_sup)
+                smash_sys.observe(
+                    interface_mod.Observation(content="Correct! Composite score: 0.90", instance_complete=True, metadata={"success": True, "reward": 0.9}),
+                    next_query=None,
+                )
+                self.assertEqual(smash_sys._supervised_episodes, 1)
+                self.assertEqual(smash_sys._current_route, "bounded_discriminative")
+                self.assertEqual(smash_sys.messages, [])
+
+                q_next = interface_mod.Query(prompt="Evaluated instance 3", response_schema=StepAct, instance_id="u-3", instance_index=3)
+                smash_sys.respond(q_next)
+
+            self.assertEqual(captured_disc_msgs[-1][0]["role"], "system")
+            self.assertIn("[DISCRIMINATIVE FRONTIER D]", captured_disc_msgs[-1][0]["content"])
+            self.assertIn("[VERBATIM M0 EVIDENCE", captured_disc_msgs[-1][1]["content"])
+        finally:
+            smash_sys.store.close()
+
+    def test_select_m0_evidence_never_evicts_post_changepoint_succeeded_for_failed_or_pre_changepoint_fts(self):
+        with tempfile.TemporaryDirectory() as td:
+            store = disc.EpisodeStoreDisc(Path(td) / "m0_rank.db")
+            try:
+                # Fallback check: when ONLY a failed episode exists, it is still selected as fallback evidence.
+                ep1 = store.open_episode("ep-1", 0)
+                store.append_turn(ep1, 0, "query", "Find rare_keyword_zeta metric")
+                store.append_turn(ep1, 0, "action", "SELECT col_a FROM tbl_v1")
+                store.append_turn(ep1, 0, "feedback", "Schema v1: tbl_v1(col_a) " + ("pad1 " * 600))
+                store.record_exec_edge(ep1, 0, "Schema v1", False)
+                store.append_turn(ep1, 1, "feedback", "Incorrect.", {"instance_complete": True, "success": False})
+                store.record_exec_edge(ep1, 1, "Incorrect.", True)
+                store.close_episode(ep1, {"success": False, "reward": 0.0})
+
+                blk_fb, meta_fb = store.select_m0_evidence("Find rare_keyword_zeta", max_chars=32000, changepoint_ep=0)
+                self.assertEqual(meta_fb["selected_episodes"], [ep1])
+                self.assertIn("Schema v1", blk_fb)
+
+                # Add 6 pre-changepoint succeeded episodes (ep2..ep7) plus a pre-changepoint failed episode (ep8) rich in rare_keyword_zeta
+                for idx in range(2, 8):
+                    ep = store.open_episode(f"ep-{idx}", idx - 1)
+                    store.append_turn(ep, 0, "query", f"Routine question {idx}")
+                    store.append_turn(ep, 0, "action", f"SELECT val FROM tbl_v1 WHERE id={idx}")
+                    store.append_turn(ep, 0, "feedback", f"Result {idx}: " + ("ok_row " * 700))
+                    store.record_exec_edge(ep, 0, "Result", False)
+                    store.append_turn(ep, 1, "feedback", "Correct!", {"instance_complete": True, "success": True})
+                    store.record_exec_edge(ep, 1, "Correct!", True)
+                    store.close_episode(ep, {"success": True, "reward": 1.0})
+
+                ep8_fail = store.open_episode("ep-8", 7)
+                store.append_turn(ep8_fail, 0, "query", "Compute rare_keyword_zeta ratio")
+                for t in range(6):
+                    store.append_turn(ep8_fail, t, "action", f"SELECT rare_keyword_zeta FROM bad_tbl_{t}")
+                    store.append_turn(ep8_fail, t, "feedback", "rare_keyword_zeta probe " + ("fail_pad " * 400))
+                    store.record_exec_edge(ep8_fail, t, "probe", False)
+                store.append_turn(ep8_fail, 6, "feedback", "Incorrect.", {"instance_complete": True, "success": False})
+                store.record_exec_edge(ep8_fail, 6, "Incorrect.", True)
+                store.close_episode(ep8_fail, {"success": False, "reward": 0.0})
+
+                # Changepoint at ep9! ep9 is post-changepoint SUCCEEDED (establishing v2 schema, ~14 kB),
+                # while ep10 is post-changepoint FAILED (~19 kB, stuffed with rare_keyword_zeta).
+                ep9_post_ok = store.open_episode("ep-9", 8)
+                store.append_turn(ep9_post_ok, 0, "query", "Post-drift baseline")
+                for t in range(5):
+                    store.append_turn(ep9_post_ok, t, "action", f"SELECT v2_col_{t} FROM catalog_v2")
+                    store.append_turn(ep9_post_ok, t, "feedback", f"v2_schema_ok_{t} " + ("clean_v2 " * 360))
+                    store.record_exec_edge(ep9_post_ok, t, "clean_v2", False)
+                store.append_turn(ep9_post_ok, 5, "feedback", "Correct!", {"instance_complete": True, "success": True})
+                store.record_exec_edge(ep9_post_ok, 5, "Correct!", True)
+                store.close_episode(ep9_post_ok, {"success": True, "reward": 0.8})
+
+                ep10_post_fail = store.open_episode("ep-10", 9)
+                store.append_turn(ep10_post_fail, 0, "query", "Post-drift rare_keyword_zeta failure")
+                for t in range(7):
+                    store.append_turn(ep10_post_fail, t, "action", f"SELECT rare_keyword_zeta FROM stale_{t}")
+                    store.append_turn(ep10_post_fail, t, "feedback", "rare_keyword_zeta stale " + ("err_v2 " * 380))
+                    store.record_exec_edge(ep10_post_fail, t, "stale", False)
+                store.append_turn(ep10_post_fail, 7, "feedback", "Incorrect.", {"instance_complete": True, "success": False})
+                store.record_exec_edge(ep10_post_fail, 7, "Incorrect.", True)
+                store.close_episode(ep10_post_fail, {"success": False, "reward": 0.0})
+
+                # Query mentions rare_keyword_zeta at episode 11 after changepoint_ep=9 within 32 kB budget:
+                # ep9_post_ok (post-changepoint SUCCEEDED!) MUST be retained and MUST NOT be evicted by ep10_post_fail + ep8_fail!
+                blk_post, meta_post = store.select_m0_evidence(
+                    "Compute rare_keyword_zeta aggregate",
+                    max_chars=32000,
+                    changepoint_ep=ep9_post_ok,
+                )
+                self.assertIn(ep9_post_ok, meta_post["selected_episodes"])
+                self.assertIn("v2_schema_ok_0", blk_post)
+                self.assertNotIn(ep8_fail, meta_post["selected_episodes"])
+
+                # Post-changepoint cold-start check: if a FURTHER changepoint occurs at ep11 and ep11 FAILS
+                # (so zero post-ep11 succeeded episodes exist yet), ep11's authentic post-drift observations
+                # MUST be anchored ahead of 32+ kB of pre-ep11 succeeded episodes!
+                ep11_cold_fail = store.open_episode("ep-11", 10)
+                store.append_turn(ep11_cold_fail, 0, "query", "Inspect v3 post-drift environment")
+                for t in range(4):
+                    store.append_turn(ep11_cold_fail, t, "action", f"SELECT meta_{t} FROM env_v3")
+                    store.append_turn(ep11_cold_fail, t, "feedback", f"v3_live_metadata_observed_{t} " + ("v3_obs " * 320))
+                    store.record_exec_edge(ep11_cold_fail, t, "v3_obs", False)
+                store.append_turn(ep11_cold_fail, 4, "feedback", "Incorrect.", {"instance_complete": True, "success": False})
+                store.record_exec_edge(ep11_cold_fail, 4, "Incorrect.", True)
+                store.close_episode(ep11_cold_fail, {"success": False, "reward": 0.0})
+
+                blk_cold, meta_cold = store.select_m0_evidence(
+                    "Routine question on v3",
+                    max_chars=24000,
+                    changepoint_ep=ep11_cold_fail,
+                )
+                self.assertIn(ep11_cold_fail, meta_cold["selected_episodes"])
+                self.assertIn("v3_live_metadata_observed_0", blk_cold)
+            finally:
+                store.close()
+
+    def test_v6_opt_eval_builder_preserves_frozen_reports_and_computes_v5_deltas(self):
+        import run_v6_opt_eval as v6_eval
+
+        fake_per_item = {
+            "splits": {
+                "cohort_studies": {
+                    "reference_total": 3.24404,
+                    "g54_stateless_baseline_total": -0.097713,
+                    "items": [
+                        {
+                            "id": "i0",
+                            "instance_index": 0,
+                            "grades": {
+                                "stateless": {"reward": 0.01, "smash_baseline": 0.005},
+                                "icl": {"reward": 0.03},
+                                "smash_cl": {"reward": 0.01},
+                            },
+                        },
+                        {
+                            "id": "i1",
+                            "instance_index": 1,
+                            "grades": {
+                                "stateless": {"reward": 0.01, "smash_baseline": 0.015},
+                                "icl": {"reward": 0.04},
+                                "smash_cl": {"reward": 0.02},
+                            },
+                        },
+                    ],
+                }
+            }
+        }
+        hg_stub = {
+            "nodes": 0,
+            "draft_active": 0,
+            "superseded": 0,
+            "demoted_low_yield": 0,
+            "falsified": 0,
+            "edges": 0,
+            "corrects": 0,
+            "requires": 0,
+            "supplements": 0,
+            "episodes_reflected": 0,
+        }
+        fake_v5_outcomes = {
+            "cohort_studies": {
+                "by_id": {"i0": -0.01, "i1": 0.02},
+                "by_idx": {0: -0.01, 1: 0.02},
+                "hypergraph_stats": hg_stub,
+                "step0_mean_chars": 1000.0,
+                "step0_d_mean_chars": 0.0,
+                "step0_m0_mean_chars": 1000.0,
+                "steps_zero_submissions": 0,
+            }
+        }
+        fake_v6_outcomes = {
+            "cohort_studies": {
+                "by_id": {"i0": 0.04, "i1": 0.05},
+                "by_idx": {0: 0.04, 1: 0.05},
+                "hypergraph_stats": hg_stub,
+                "step0_mean_chars": 1200.0,
+                "step0_d_mean_chars": 0.0,
+                "step0_m0_mean_chars": 1200.0,
+                "steps_zero_submissions": 0,
+            }
+        }
+        fake_v5_summary = {
+            "macro_3env_summary": {
+                "smash_cl_disc_normalized_reward_mean": 0.032232,
+                "smash_cl_disc_normalized_gain_mean": -0.0031,
+            },
+            "per_task": {
+                "cohort_studies": {
+                    "smash_cl_disc": {
+                        "mean_per_instance_reward": 0.005,
+                        "total_reward": 0.01,
+                        "normalized_reward": 0.032232,
+                        "normalized_gain": -0.0031,
+                        "positive_reward_instances": 1,
+                        "positive_reward_rate_pct": 50.0,
+                    }
+                }
+            },
+        }
+        rep = v6_eval.build_v6_opt_report(
+            per_item=fake_per_item,
+            v6_by_task=fake_v6_outcomes,
+            frozen_v5_summary=fake_v5_summary,
+            tasks=["cohort_studies"],
+            ledger_summary={"total_cost_usd": 0.25, "calls": 16, "errors": 0},
+            v5_by_task=fake_v5_outcomes,
+        )
+        self.assertEqual(rep["schema_version"], "smash.cl_discriminative_v6_opt_3env.v1")
+        self.assertGreater(rep["macro_3env_summary"]["delta_normalized_reward_vs_v5_frozen"], 0.0)
+        self.assertEqual(rep["per_task"]["cohort_studies"]["paired_vs_v5_frozen"]["wins"], 2)
+        self.assertEqual(rep["pooled_normalized_r_max_paired"]["smash_cl_disc_vs_v5_frozen"]["wins"], 2)
+
+        v6_path = EXP_DIR / "reports" / "cl_discriminative_v6_opt_summary.json"
+        if v6_path.exists():
+            raw_v6 = v6_path.read_text(encoding="utf-8")
+            self.assertNotIn("/Users/", raw_v6)
+            self.assertNotIn("Bearer ", raw_v6)
+            d_v6 = json.loads(raw_v6)
+            self.assertEqual(d_v6["schema_version"], "smash.cl_discriminative_v6_opt_3env.v1")
+            self.assertEqual(d_v6["n_instances_total"], 72)
+            self.assertTrue(d_v6["preserves_confirmatory_cl_bench_reports"])
+            for pair_stats in d_v6["pooled_normalized_r_max_paired"].values():
+                self.assertEqual(
+                    pair_stats["wins"] + pair_stats["losses"] + pair_stats["ties"],
+                    d_v6["n_instances_total"],
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
