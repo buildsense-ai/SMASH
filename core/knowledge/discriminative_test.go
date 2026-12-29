@@ -92,12 +92,12 @@ func TestBuildContrastiveLearningDraftEnforcesOriginalDesignRedLines(t *testing.
 
 	// 1. Valid contrastive draft: status is forced/validated as draft, anchored only to offered evidence.
 	res, err := BuildContrastiveLearningDraft(ContrastiveDraftSpec{
-		DayKey:         dk,
-		EntryID:        "ake-000000000000000000000101",
-		Title:          "Restore requires healthy WAL archiving alongside low lag",
-		Summary:        "Restore succeeded when lag was 12ms and WAL archiving active; failed when WAL archiving was frozen.",
-		Conditions:     []string{"replication_lag_ms <= 50", "wal_archiving == active"},
-		Omissions:      []string{"DO_NOT_COPY when WAL archiving is frozen"},
+		DayKey:          dk,
+		EntryID:         "ake-000000000000000000000101",
+		Title:           "Restore requires healthy WAL archiving alongside low lag",
+		Summary:         "Restore succeeded when lag was 12ms and WAL archiving active; failed when WAL archiving was frozen.",
+		Conditions:      []string{"replication_lag_ms <= 50", "wal_archiving == active"},
+		Omissions:       []string{"DO_NOT_COPY when WAL archiving is frozen"},
 		PositiveAnchors: []Anchor{rLagOK},
 		NegativeAnchors: []Anchor{rWalFrozen},
 		LearningAnchor:  &learningNode,
@@ -691,10 +691,26 @@ func TestValidateReadOnlyClosureSQLBlocksMutationsAndRawTables(t *testing.T) {
 		"SELECT turn_idx, batch_num, user_text FROM v_visible_m0 WHERE lower(user_text) LIKE '%fee%' ORDER BY turn_idx LIMIT 30",
 		"WITH latest AS (SELECT batch_num, MAX(turn_idx) AS max_ti FROM v_visible_m0 GROUP BY batch_num) SELECT m.turn_idx, d.title FROM latest JOIN v_visible_m0 m ON m.turn_idx = latest.max_ti LEFT JOIN v_active_d d ON d.batch_num = m.batch_num",
 		"SELECT slot_key, COUNT(*), AVG(metric_val) FROM v_d_observations GROUP BY slot_key",
+		// Scalar replace(...) function calls and trailing semicolon
+		"SELECT replace(body, 'old', 'new') FROM v_active_d WHERE replace(eid, '-', '_') = 'e_1'",
+		"SELECT REPLACE(user_text, ';', ',') FROM v_visible_m0;",
+		// Double-quoted column / alias identifiers matching SQL keywords (and escaped "" quotes)
+		`SELECT count(*) AS "update", slot_key AS "begin", "replace" FROM v_d_observations GROUP BY slot_key, "replace"`,
+		`SELECT "insert", "delete", "into", "from", slot_key AS "col""update" FROM v_d_observations WHERE "update" > 0 ORDER BY "begin" DESC`,
+		// Explicit JOIN variants with AS/bare aliases, ON (...), USING (...)
+		"SELECT a.id, b.user_text FROM v_active_d AS a INNER JOIN v_visible_m0 AS b ON (a.batch_num = b.batch_num) LEFT OUTER JOIN v_visible_e e USING (batch_num) CROSS JOIN v_d_observations c WHERE a.id IS NOT NULL",
+		// Derived subqueries, CTE column lists, IN/EXISTS subqueries, window OVER (PARTITION BY a, b)
+		"SELECT sub.id FROM (SELECT id, title FROM v_active_d WHERE status = 'active') AS sub",
+		"WITH c(batch_num, cnt) AS (SELECT batch_num, count(*) FROM v_visible_m0 GROUP BY batch_num) SELECT c.batch_num, d.title FROM c JOIN v_active_d d ON d.batch_num = c.batch_num",
+		"SELECT * FROM v_active_d WHERE batch_num IN (SELECT batch_num FROM v_visible_e WHERE score > 0.5) AND EXISTS (SELECT 1 FROM v_visible_m0 m WHERE m.batch_num = v_active_d.batch_num)",
+		"SELECT id, ROW_NUMBER() OVER (PARTITION BY batch_num, status ORDER BY id) AS rn FROM v_active_d WHERE status IN ('active', 'draft')",
+		// Set operations across allowed views
+		"SELECT id, title FROM v_active_d UNION ALL SELECT id, title FROM v_visible_e",
+		"SELECT batch_num FROM v_visible_m0 UNION SELECT batch_num FROM v_active_d INTERSECT SELECT batch_num FROM v_visible_e EXCEPT SELECT batch_num FROM v_d_observations",
 	}
 	for _, q := range validQueries {
 		if err := ValidateReadOnlyClosureSQL(q, allowed); err != nil {
-			t.Fatalf("ValidateReadOnlyClosureSQL rejected valid query %q: %v", q, err)
+			t.Errorf("ValidateReadOnlyClosureSQL rejected valid query %q: %v", q, err)
 		}
 	}
 
@@ -706,11 +722,131 @@ func TestValidateReadOnlyClosureSQLBlocksMutationsAndRawTables(t *testing.T) {
 		"SELECT * FROM sqlite_master",
 		"SELECT * FROM m0 WHERE user LIKE '%secret%'",
 		"SELECT * FROM v_visible_m0 -- inline comment forbidden",
+		"SELECT * FROM v_visible_m0 /* block comment forbidden */",
+		// ANSI comma-joins in FROM (unauthorized or authorized)
+		"SELECT * FROM v_active_d, pm_entries",
+		"SELECT a.id FROM v_active_d AS a, pm_sources s",
+		"SELECT * FROM (SELECT * FROM v_active_d) sub, pm_entries",
+		"SELECT * FROM v_active_d, v_visible_m0",
+		"SELECT * FROM v_active_d JOIN v_visible_e ON v_active_d.id = v_visible_e.id, pm_entries",
+		// Unauthorized tables inside CTEs, subqueries, EXISTS, IN, scalar subqueries, UNION
+		"WITH c AS (SELECT * FROM v_active_d), bad AS (SELECT * FROM pm_entries) SELECT * FROM c",
+		"WITH bad AS (DELETE FROM pm_entries RETURNING *) SELECT * FROM v_active_d",
+		"SELECT * FROM v_active_d WHERE id IN (SELECT doc_id FROM pm_entries)",
+		"SELECT * FROM v_active_d WHERE EXISTS (SELECT 1 FROM pm_entries WHERE pm_entries.id = v_active_d.id)",
+		"SELECT (SELECT count(*) FROM pm_sources) FROM v_active_d",
+		"SELECT * FROM (SELECT * FROM pm_entries) AS sub",
+		"SELECT * FROM v_active_d UNION ALL SELECT * FROM pm_entries",
+		// CTE / subquery referencing zero authorized views
+		"WITH c AS (SELECT 1 AS x) SELECT * FROM c",
+		"SELECT * FROM (SELECT 1 AS x) AS sub",
+		// Schema-qualified relations, quoted relations, and table-valued functions in FROM/JOIN
+		"SELECT * FROM public.v_active_d",
+		"SELECT * FROM main.v_active_d",
+		"SELECT * FROM pg_catalog.pg_tables",
+		"SELECT * FROM v_active_d JOIN public.v_visible_m0 ON 1=1",
+		"SELECT * FROM pg_read_file('/etc/passwd')",
+		"SELECT * FROM generate_series(1,10)",
+		"SELECT * FROM v_active_d JOIN generate_series(1,10) g ON 1=1",
+		`SELECT * FROM "pm_entries"`,
+		`SELECT * FROM "v_active_d"`,
+		// PostgreSQL dollar-quoted strings, backticks, bracket identifiers, backslash escapes
+		"SELECT $$hello$$ FROM v_active_d",
+		"SELECT $tag$SELECT * FROM pm_entries$tag$ FROM v_active_d",
+		"SELECT * FROM `pm_entries`",
+		"SELECT `id` FROM v_active_d",
+		"SELECT * FROM [pm_entries]",
+		"SELECT [id] FROM v_active_d",
+		`SELECT E'hello\n' FROM v_active_d`,
+		`SELECT e'hello\n' FROM v_active_d`,
+		// Locking, SELECT INTO, REPLACE INTO, administrative / DDL / DML statements
+		"SELECT * INTO new_tbl FROM v_active_d",
+		"SELECT * INTO TEMP new_tbl FROM v_active_d",
+		"SELECT * FROM v_active_d FOR UPDATE",
+		"SELECT * FROM v_active_d FOR SHARE",
+		"SELECT * FROM v_active_d FOR NO KEY UPDATE",
+		"SELECT * FROM v_active_d FOR KEY SHARE",
+		"REPLACE INTO v_active_d VALUES (1)",
+		"INSERT OR REPLACE INTO v_active_d VALUES (1)",
+		"EXPLAIN SELECT * FROM v_active_d",
+		"COPY v_active_d TO '/tmp/leak'",
 	}
 	for _, q := range invalidQueries {
-		if err := ValidateReadOnlyClosureSQL(q, allowed); err == nil {
-			t.Fatalf("ValidateReadOnlyClosureSQL accepted unsafe/unfiltered query %q", q)
+		err := ValidateReadOnlyClosureSQL(q, allowed)
+		if err == nil {
+			t.Errorf("ValidateReadOnlyClosureSQL accepted unsafe/unfiltered query %q", q)
+		} else if !errors.Is(err, ErrInvalid) {
+			t.Errorf("ValidateReadOnlyClosureSQL(%q) returned non-ErrInvalid error: %v", q, err)
 		}
+	}
+}
+
+func TestValidateReadOnlyClosureSQLAdversarialEdgeCases(t *testing.T) {
+	allowed := []string{"v_visible_m0", "v_visible_e", "v_active_d", "v_d_observations"}
+
+	validEdgeQueries := []string{
+		// Dollar sign, semicolons, comment markers, and UTF-8 inside single-quoted string literals
+		"SELECT COUNT(*) AS n_sessions, SUM(metric_val) AS total_val FROM v_d_observations WHERE metric_raw LIKE '$%' AND snippet != 'a; -- /* b */ 费用'",
+		// Recursive CTE grounded in an authorized view
+		"WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 5) SELECT m.turn_idx FROM v_visible_m0 m JOIN seq ON m.turn_idx = seq.n",
+		// Scalar LEFT/RIGHT string functions, IS NOT DISTINCT FROM, EXTRACT/SUBSTRING with inner FROM/FOR, PG :: cast
+		"SELECT left(title, 5), right(title, 3), substring(text FROM 1 FOR 10), nid::text FROM v_active_d WHERE title IS NOT DISTINCT FROM 'rule'",
+		// Parenthesized UNION operands with trailing ORDER BY / LIMIT
+		"(SELECT nid, title FROM v_active_d LIMIT 5) UNION ALL (SELECT nid, title FROM v_visible_e LIMIT 5) ORDER BY nid LIMIT 5",
+	}
+	for _, q := range validEdgeQueries {
+		if err := ValidateReadOnlyClosureSQL(q, allowed); err != nil {
+			t.Errorf("ValidateReadOnlyClosureSQL rejected valid edge query %q: %v", q, err)
+		}
+	}
+	// Default allowedViews fallback when nil is passed
+	if err := ValidateReadOnlyClosureSQL("SELECT nid FROM v_active_d", nil); err != nil {
+		t.Errorf("ValidateReadOnlyClosureSQL with nil allowedViews rejected default view: %v", err)
+	}
+
+	adversarialQueries := []string{
+		";",
+		"   ;   ",
+		// Former CTE alias spoofing bug: `SELECT pm_entries AS x` inside a WITH query must NEVER whitelist `pm_entries`
+		"WITH c AS (SELECT 1 FROM v_active_d) SELECT pm_entries AS x FROM pm_entries",
+		// CTE attempting to shadow an authorized view without touching any real view
+		"WITH v_active_d AS (SELECT 1 AS nid) SELECT * FROM v_active_d",
+		// CTE defined inside a derived subquery must not leak into outer JOIN scope
+		"SELECT * FROM (WITH leaked_cte AS (SELECT * FROM v_active_d) SELECT * FROM leaked_cte) sub JOIN leaked_cte ON 1=1",
+		// Forward CTE reference and non-recursive self-reference
+		"WITH a AS (SELECT * FROM b), b AS (SELECT * FROM v_active_d) SELECT * FROM a",
+		"WITH a AS (SELECT * FROM a) SELECT * FROM v_active_d",
+		// Nested parenthesized UNION hiding an unauthorized table in scalar or FROM subquery
+		"SELECT ((SELECT 1 FROM v_active_d) UNION (SELECT 1 FROM pm_entries)) FROM v_active_d",
+		"SELECT * FROM ((SELECT nid FROM v_active_d) UNION ALL (SELECT id FROM pm_entries)) AS sub",
+		// CTE MATERIALIZED / LATERAL / extra trailing tokens
+		"WITH c AS MATERIALIZED (SELECT * FROM v_active_d) SELECT * FROM c",
+		"SELECT * FROM v_active_d CROSS JOIN LATERAL (SELECT * FROM pm_entries) s",
+		"SELECT * FROM v_active_d LATERAL (SELECT * FROM v_visible_m0) s",
+		// Unicode escape & hex/bit prefixed literals, control/NUL bytes, unmatched parentheses
+		`SELECT U&'\0070m_entries' FROM v_active_d`,
+		`SELECT * FROM U&"\0076_active_d"`,
+		"SELECT X'4142' FROM v_active_d",
+		"SELECT 'nul\x00byte' FROM v_active_d",
+		"SELECT * FROM v_active_d WHERE (1 = 1",
+		"SELECT * FROM v_active_d WHERE 1 = 1)",
+	}
+	// Deeply nested parens exceeding maxClosureSQLParenDepth (64)
+	deepParens := "SELECT " + strings.Repeat("(", 70) + "1" + strings.Repeat(")", 70) + " FROM v_active_d"
+	adversarialQueries = append(adversarialQueries, deepParens)
+
+	for _, q := range adversarialQueries {
+		err := ValidateReadOnlyClosureSQL(q, allowed)
+		if err == nil {
+			t.Errorf("ValidateReadOnlyClosureSQL accepted adversarial query %q", q)
+		} else if !errors.Is(err, ErrInvalid) {
+			t.Errorf("ValidateReadOnlyClosureSQL(%q) returned non-ErrInvalid error: %v", q, err)
+		}
+	}
+
+	// Whitespace-only allowedViews slice must fail closed rather than falling back to defaults
+	if err := ValidateReadOnlyClosureSQL("SELECT nid FROM v_active_d", []string{"   "}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("expected ErrInvalid when allowedViews contains only whitespace, got %v", err)
 	}
 }
 

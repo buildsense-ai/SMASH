@@ -1017,9 +1017,9 @@ type ContextRouteInput struct {
 
 // ContextRouteDecision reports the chosen context strategy and trigger reason.
 type ContextRouteDecision struct {
-	Route                  ContextRouteKind `json:"route"`
-	EffectiveTokenLimit    int              `json:"effective_token_limit"`
-	Reason                 string           `json:"reason"`
+	Route               ContextRouteKind `json:"route"`
+	EffectiveTokenLimit int              `json:"effective_token_limit"`
+	Reason              string           `json:"reason"`
 }
 
 // SelectContextRoute implements SMASH Section 6 dual-regime context routing:
@@ -1057,36 +1057,145 @@ var defaultAllowedClosureViews = []string{
 	"v_d_observations",
 }
 
+const maxClosureSQLParenDepth = 64
+
 var forbiddenSQLKeywords = map[string]bool{
-	"insert":      true,
-	"update":      true,
-	"delete":      true,
-	"drop":        true,
-	"alter":       true,
-	"create":      true,
-	"replace":     true,
-	"attach":      true,
-	"detach":      true,
-	"pragma":      true,
-	"vacuum":      true,
-	"reindex":     true,
-	"begin":       true,
-	"commit":      true,
-	"rollback":    true,
-	"savepoint":   true,
-	"release":     true,
-	"transaction": true,
-	"load_extension": true,
+	"insert":              true,
+	"update":              true,
+	"delete":              true,
+	"drop":                true,
+	"alter":               true,
+	"create":              true,
+	"attach":              true,
+	"detach":              true,
+	"pragma":              true,
+	"vacuum":              true,
+	"reindex":             true,
+	"begin":               true,
+	"commit":              true,
+	"rollback":            true,
+	"savepoint":           true,
+	"release":             true,
+	"transaction":         true,
+	"load_extension":      true,
+	"grant":               true,
+	"revoke":              true,
+	"truncate":            true,
+	"copy":                true,
+	"call":                true,
+	"do":                  true,
+	"execute":             true,
+	"prepare":             true,
+	"deallocate":          true,
+	"set":                 true,
+	"reset":               true,
+	"show":                true,
+	"explain":             true,
+	"analyze":             true,
+	"lock":                true,
+	"into":                true,
+	"merge":               true,
+	"returning":           true,
+	"values":              true,
+	"uescape":             true,
+	"pg_read_file":        true,
+	"pg_read_binary_file": true,
+	"pg_ls_dir":           true,
+	"pg_stat_file":        true,
+	"lo_import":           true,
+	"lo_export":           true,
+	"readfile":            true,
+	"writefile":           true,
+}
+
+var selectClauseBoundaries = map[string]bool{
+	"from":      true,
+	"where":     true,
+	"group":     true,
+	"having":    true,
+	"window":    true,
+	"order":     true,
+	"limit":     true,
+	"offset":    true,
+	"fetch":     true,
+	"for":       true,
+	"union":     true,
+	"intersect": true,
+	"except":    true,
+	"select":    true,
+	"with":      true,
+	"join":      true,
+	"inner":     true,
+	"cross":     true,
+	"natural":   true,
+	"outer":     true,
+	"on":        true,
+	"using":     true,
+	"lateral":   true,
+}
+
+var sqlReservedTableAlias = map[string]bool{
+	"from":      true,
+	"where":     true,
+	"group":     true,
+	"having":    true,
+	"window":    true,
+	"order":     true,
+	"limit":     true,
+	"offset":    true,
+	"fetch":     true,
+	"for":       true,
+	"union":     true,
+	"intersect": true,
+	"except":    true,
+	"select":    true,
+	"with":      true,
+	"join":      true,
+	"inner":     true,
+	"left":      true,
+	"right":     true,
+	"full":      true,
+	"cross":     true,
+	"natural":   true,
+	"outer":     true,
+	"on":        true,
+	"using":     true,
+	"lateral":   true,
+	"as":        true,
+	"into":      true,
+}
+
+type sqlTokenKind uint8
+
+const (
+	sqlTokIdent sqlTokenKind = iota
+	sqlTokQuotedIdent
+	sqlTokString
+	sqlTokNumber
+	sqlTokLParen
+	sqlTokRParen
+	sqlTokComma
+	sqlTokDot
+	sqlTokOp
+)
+
+type sqlToken struct {
+	kind sqlTokenKind
+	val  string
 }
 
 // ValidateReadOnlyClosureSQL enforces that an agent-authored SQL query is a
 // single comment-free read-only SELECT / WITH query referencing strictly
 // closure-filtered views (Visible_T \ W^up_T), failing closed on mutations,
-// PRAGMAs, system catalogs, or raw unfiltered base tables.
+// PRAGMAs, system catalogs, comma-joins, schema-qualified tables, table-valued
+// functions, or raw unfiltered base tables.
 func ValidateReadOnlyClosureSQL(sqlQuery string, allowedViews []string) error {
-	trimmed := strings.TrimSpace(sqlQuery)
-	if trimmed == "" {
-		return Invalidf("closure SQL query must not be empty")
+	tokens, err := scanClosureSQL(sqlQuery)
+	if err != nil {
+		return err
+	}
+	if len(tokens) == 0 {
+		return Invalidf("closure SQL contains no tokens")
 	}
 	if len(allowedViews) == 0 {
 		allowedViews = defaultAllowedClosureViews
@@ -1099,149 +1208,836 @@ func ValidateReadOnlyClosureSQL(sqlQuery string, allowedViews []string) error {
 		}
 	}
 
-	// Strip string literals while rejecting comments and mid-query semicolons.
-	var scrubbed strings.Builder
-	scrubbed.Grow(len(trimmed))
-	inSingle := false
-	inDouble := false
-	for i := 0; i < len(trimmed); i++ {
-		ch := trimmed[i]
-		if inSingle {
-			if ch == '\'' {
-				if i+1 < len(trimmed) && trimmed[i+1] == '\'' {
-					i++
-					continue
-				}
-				inSingle = false
-			}
-			continue
-		}
-		if inDouble {
-			if ch == '"' {
-				inDouble = false
-				scrubbed.WriteByte(' ')
-				continue
-			}
-			scrubbed.WriteByte(ch)
-			continue
-		}
-		if ch == '\'' {
-			inSingle = true
-			scrubbed.WriteString(" '' ")
-			continue
-		}
-		if ch == '"' {
-			inDouble = true
-			scrubbed.WriteByte(' ')
-			continue
-		}
-		if ch == '-' && i+1 < len(trimmed) && trimmed[i+1] == '-' {
-			return Invalidf("SQL comments (--) are disallowed in closure SQL")
-		}
-		if ch == '/' && i+1 < len(trimmed) && trimmed[i+1] == '*' {
-			return Invalidf("SQL block comments (/*) are disallowed in closure SQL")
-		}
-		if ch == ';' {
-			if strings.TrimSpace(trimmed[i+1:]) != "" {
-				return Invalidf("multiple SQL statements are disallowed in closure SQL")
-			}
-			continue
-		}
-		scrubbed.WriteByte(ch)
-	}
-	if inSingle || inDouble {
-		return Invalidf("unterminated quote in closure SQL")
-	}
-
-	tokens := tokenizeSQLIdentifiers(scrubbed.String())
-	if len(tokens) == 0 {
-		return Invalidf("closure SQL contains no tokens")
-	}
 	first := tokens[0]
-	if first != "select" && first != "with" {
-		return Invalidf("closure SQL must start with SELECT or WITH, got %q", first)
+	if first.kind != sqlTokLParen && (first.kind != sqlTokIdent || (first.val != "select" && first.val != "with")) {
+		return Invalidf("closure SQL must start with SELECT or WITH, got %q", first.val)
 	}
-	for _, tok := range tokens {
-		if forbiddenSQLKeywords[tok] {
-			return Invalidf("forbidden keyword %q in read-only closure SQL", tok)
+
+	for i, tok := range tokens {
+		if tok.kind != sqlTokIdent {
+			continue
+		}
+		if forbiddenSQLKeywords[tok.val] {
+			return Invalidf("forbidden keyword %q in read-only closure SQL", tok.val)
+		}
+		if tok.val == "replace" {
+			if i == 0 || i+1 >= len(tokens) || tokens[i+1].kind != sqlTokLParen {
+				return Invalidf("forbidden keyword %q in read-only closure SQL", tok.val)
+			}
+		}
+		if tok.val == "for" && i+1 < len(tokens) && tokens[i+1].kind == sqlTokIdent {
+			switch tokens[i+1].val {
+			case "update", "share", "no", "key":
+				return Invalidf("FOR locking clause is disallowed in read-only closure SQL")
+			}
 		}
 	}
 
-	// Collect CTE aliases declared in WITH <cte> AS (...) so FROM/JOIN recognizes them.
-	cteNames := make(map[string]bool)
-	if first == "with" {
-		for i := 1; i+1 < len(tokens); i++ {
-			if tokens[i+1] == "as" && isSQLIdent(tokens[i]) && tokens[i] != "recursive" {
-				cteNames[tokens[i]] = true
-			}
-		}
+	parser := &closureSQLParser{
+		tokens:     tokens,
+		allowedSet: allowedSet,
 	}
-
-	referencedView := false
-	for i := 0; i+1 < len(tokens); i++ {
-		if tokens[i] == "from" || tokens[i] == "join" {
-			nxt := tokens[i+1]
-			if nxt == "(" {
-				continue
-			}
-			if !isSQLIdent(nxt) {
-				return Invalidf("unexpected token %q after %s", nxt, strings.ToUpper(tokens[i]))
-			}
-			if cteNames[nxt] {
-				continue
-			}
-			if !allowedSet[nxt] {
-				return Invalidf("table %q is not an authorized closure-filtered view", nxt)
-			}
-			referencedView = true
-		}
+	if err := parser.parseQuery(nil); err != nil {
+		return err
 	}
-	if !referencedView {
+	if parser.pos != len(parser.tokens) {
+		return Invalidf("unexpected trailing token %q in closure SQL", parser.tokens[parser.pos].val)
+	}
+	if !parser.referencedView {
 		return Invalidf("closure SQL must query at least one authorized closure-filtered view")
 	}
 	return nil
 }
 
-func isSQLIdent(tok string) bool {
-	if tok == "" {
-		return false
-	}
-	for i := 0; i < len(tok); i++ {
-		c := tok[i]
-		isAlpha := (c >= 'a' && c <= 'z') || c == '_'
-		isDigit := c >= '0' && c <= '9'
-		if i == 0 && !isAlpha {
-			return false
-		}
-		if !isAlpha && !isDigit {
-			return false
-		}
-	}
-	return true
+func isSQLIdentStart(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'
 }
 
-func tokenizeSQLIdentifiers(s string) []string {
-	var out []string
-	var cur strings.Builder
-	flush := func() {
-		if cur.Len() > 0 {
-			out = append(out, strings.ToLower(cur.String()))
-			cur.Reset()
-		}
+func isSQLIdentContinue(c byte) bool {
+	return isSQLIdentStart(c) || (c >= '0' && c <= '9')
+}
+
+func scanClosureSQL(raw string) ([]sqlToken, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, Invalidf("closure SQL query must not be empty")
 	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' {
-			cur.WriteByte(c)
+	var tokens []sqlToken
+	n := len(trimmed)
+	for i := 0; i < n; {
+		ch := trimmed[i]
+		if (ch < 0x20 && ch != '\t' && ch != '\n' && ch != '\r') || ch == 0x7f {
+			return nil, Invalidf("control characters are disallowed in closure SQL")
+		}
+		if ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' {
+			i++
 			continue
 		}
-		flush()
-		if c == '(' || c == ')' || c == ',' {
-			out = append(out, string(c))
+		if ch == '-' && i+1 < n && trimmed[i+1] == '-' {
+			return nil, Invalidf("SQL comments (--) are disallowed in closure SQL")
+		}
+		if ch == '/' && i+1 < n && trimmed[i+1] == '*' {
+			return nil, Invalidf("SQL block comments (/*) are disallowed in closure SQL")
+		}
+		if ch == '*' && i+1 < n && trimmed[i+1] == '/' {
+			return nil, Invalidf("SQL block comments (*/) are disallowed in closure SQL")
+		}
+		if ch == ';' {
+			if strings.TrimSpace(trimmed[i+1:]) != "" {
+				return nil, Invalidf("multiple SQL statements are disallowed in closure SQL")
+			}
+			break
+		}
+		switch ch {
+		case '$':
+			return nil, Invalidf("dollar-quoted strings and dollar tokens are disallowed in closure SQL")
+		case '`':
+			return nil, Invalidf("backtick identifiers are disallowed in closure SQL")
+		case '[', ']':
+			return nil, Invalidf("bracket identifiers are disallowed in closure SQL")
+		case '\\':
+			return nil, Invalidf("backslash escapes are disallowed in closure SQL")
+		}
+
+		if ch == '\'' {
+			i++
+			closed := false
+			for i < n {
+				if trimmed[i] == 0 {
+					return nil, Invalidf("control characters are disallowed in closure SQL")
+				}
+				if trimmed[i] == '\'' {
+					if i+1 < n && trimmed[i+1] == '\'' {
+						i += 2
+						continue
+					}
+					i++
+					closed = true
+					break
+				}
+				i++
+			}
+			if !closed {
+				return nil, Invalidf("unterminated quote in closure SQL")
+			}
+			tokens = append(tokens, sqlToken{kind: sqlTokString, val: "''"})
+			continue
+		}
+
+		if ch == '"' {
+			i++
+			var buf strings.Builder
+			closed := false
+			for i < n {
+				if trimmed[i] == 0 {
+					return nil, Invalidf("control characters are disallowed in closure SQL")
+				}
+				if trimmed[i] == '"' {
+					if i+1 < n && trimmed[i+1] == '"' {
+						buf.WriteByte('"')
+						i += 2
+						continue
+					}
+					i++
+					closed = true
+					break
+				}
+				buf.WriteByte(trimmed[i])
+				i++
+			}
+			if !closed {
+				return nil, Invalidf("unterminated quote in closure SQL")
+			}
+			if buf.Len() == 0 {
+				return nil, Invalidf("empty double-quoted identifier in closure SQL")
+			}
+			tokens = append(tokens, sqlToken{kind: sqlTokQuotedIdent, val: buf.String()})
+			continue
+		}
+
+		if (ch >= '0' && ch <= '9') || (ch == '.' && i+1 < n && trimmed[i+1] >= '0' && trimmed[i+1] <= '9') {
+			start := i
+			for i < n && trimmed[i] >= '0' && trimmed[i] <= '9' {
+				i++
+			}
+			if i < n && trimmed[i] == '.' {
+				i++
+				for i < n && trimmed[i] >= '0' && trimmed[i] <= '9' {
+					i++
+				}
+			}
+			if i < n && (trimmed[i] == 'e' || trimmed[i] == 'E') {
+				i++
+				if i < n && (trimmed[i] == '+' || trimmed[i] == '-') {
+					i++
+				}
+				if i >= n || trimmed[i] < '0' || trimmed[i] > '9' {
+					return nil, Invalidf("malformed numeric literal in closure SQL")
+				}
+				for i < n && trimmed[i] >= '0' && trimmed[i] <= '9' {
+					i++
+				}
+			}
+			if i < n && (isSQLIdentStart(trimmed[i]) || trimmed[i] == '$') {
+				return nil, Invalidf("malformed numeric literal in closure SQL")
+			}
+			tokens = append(tokens, sqlToken{kind: sqlTokNumber, val: trimmed[start:i]})
+			continue
+		}
+
+		if isSQLIdentStart(ch) {
+			start := i
+			for i < n && isSQLIdentContinue(trimmed[i]) {
+				i++
+			}
+			word := strings.ToLower(trimmed[start:i])
+			if len(word) == 1 && i < n && (trimmed[i] == '\'' || trimmed[i] == '"') {
+				return nil, Invalidf("escaped or prefixed literal %s%c is disallowed in closure SQL", trimmed[start:i], trimmed[i])
+			}
+			if word == "u" && i+1 < n && trimmed[i] == '&' && (trimmed[i+1] == '\'' || trimmed[i+1] == '"') {
+				return nil, Invalidf("unicode escape literal U& is disallowed in closure SQL")
+			}
+			tokens = append(tokens, sqlToken{kind: sqlTokIdent, val: word})
+			continue
+		}
+
+		switch ch {
+		case '(':
+			tokens = append(tokens, sqlToken{kind: sqlTokLParen, val: "("})
+			i++
+		case ')':
+			tokens = append(tokens, sqlToken{kind: sqlTokRParen, val: ")"})
+			i++
+		case ',':
+			tokens = append(tokens, sqlToken{kind: sqlTokComma, val: ","})
+			i++
+		case '.':
+			tokens = append(tokens, sqlToken{kind: sqlTokDot, val: "."})
+			i++
+		case ':':
+			if i+1 < n && trimmed[i+1] == ':' {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "::"})
+				i += 2
+			} else {
+				return nil, Invalidf("named host parameter ':' is disallowed in closure SQL")
+			}
+		case '!':
+			if i+1 < n && trimmed[i+1] == '=' {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "!="})
+				i += 2
+			} else if i+1 < n && trimmed[i+1] == '~' {
+				if i+2 < n && trimmed[i+2] == '*' {
+					tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "!~*"})
+					i += 3
+				} else {
+					tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "!~"})
+					i += 2
+				}
+			} else {
+				return nil, Invalidf("unsupported operator '!' in closure SQL")
+			}
+		case '<':
+			if i+1 < n && (trimmed[i+1] == '=' || trimmed[i+1] == '>') {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: trimmed[i : i+2]})
+				i += 2
+			} else if i+1 < n && trimmed[i+1] == '<' {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "<<"})
+				i += 2
+			} else {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "<"})
+				i++
+			}
+		case '>':
+			if i+1 < n && (trimmed[i+1] == '=' || trimmed[i+1] == '>') {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: trimmed[i : i+2]})
+				i += 2
+			} else {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: ">"})
+				i++
+			}
+		case '|':
+			if i+1 < n && trimmed[i+1] == '|' {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "||"})
+				i += 2
+			} else {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "|"})
+				i++
+			}
+		case '-':
+			if i+1 < n && trimmed[i+1] == '>' {
+				if i+2 < n && trimmed[i+2] == '>' {
+					tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "->>"})
+					i += 3
+				} else {
+					tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "->"})
+					i += 2
+				}
+			} else {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "-"})
+				i++
+			}
+		case '~':
+			if i+1 < n && trimmed[i+1] == '*' {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "~*"})
+				i += 2
+			} else {
+				tokens = append(tokens, sqlToken{kind: sqlTokOp, val: "~"})
+				i++
+			}
+		case '+', '*', '/', '%', '=', '&', '^', '?':
+			tokens = append(tokens, sqlToken{kind: sqlTokOp, val: string(ch)})
+			i++
+		default:
+			return nil, Invalidf("unsupported character %q in closure SQL", ch)
 		}
 	}
-	flush()
+	return tokens, nil
+}
+
+type closureSQLParser struct {
+	tokens         []sqlToken
+	pos            int
+	depth          int
+	allowedSet     map[string]bool
+	referencedView bool
+}
+
+func (p *closureSQLParser) peekKind(k sqlTokenKind) bool {
+	return p.pos < len(p.tokens) && p.tokens[p.pos].kind == k
+}
+
+func (p *closureSQLParser) matchKind(k sqlTokenKind) bool {
+	if p.peekKind(k) {
+		p.pos++
+		return true
+	}
+	return false
+}
+
+func (p *closureSQLParser) peekIdent(val string) bool {
+	return p.pos < len(p.tokens) && p.tokens[p.pos].kind == sqlTokIdent && p.tokens[p.pos].val == val
+}
+
+func (p *closureSQLParser) peekIdentAt(offset int, val string) bool {
+	idx := p.pos + offset
+	return idx >= 0 && idx < len(p.tokens) && p.tokens[idx].kind == sqlTokIdent && p.tokens[idx].val == val
+}
+
+func (p *closureSQLParser) matchIdent(val string) bool {
+	if p.peekIdent(val) {
+		p.pos++
+		return true
+	}
+	return false
+}
+
+func (p *closureSQLParser) describeCurrent() string {
+	if p.pos >= len(p.tokens) {
+		return "EOF"
+	}
+	return strconv.Quote(p.tokens[p.pos].val)
+}
+
+func copyCTEScope(src map[string]bool) map[string]bool {
+	out := make(map[string]bool, len(src))
+	for k, v := range src {
+		if v {
+			out[k] = true
+		}
+	}
 	return out
+}
+
+func (p *closureSQLParser) enterParens() error {
+	p.depth++
+	if p.depth > maxClosureSQLParenDepth {
+		return Invalidf("parenthesis nesting exceeds maximum depth %d in closure SQL", maxClosureSQLParenDepth)
+	}
+	return nil
+}
+
+func (p *closureSQLParser) leaveParens() error {
+	if !p.matchKind(sqlTokRParen) {
+		return Invalidf("expected ')' in closure SQL, got %s", p.describeCurrent())
+	}
+	p.depth--
+	return nil
+}
+
+func (p *closureSQLParser) parseQuery(scopeCTEs map[string]bool) error {
+	localCTEs := copyCTEScope(scopeCTEs)
+	if p.matchIdent("with") {
+		isRecursive := p.matchIdent("recursive")
+		for {
+			if !p.peekKind(sqlTokIdent) {
+				return Invalidf("expected CTE identifier after WITH, got %s", p.describeCurrent())
+			}
+			cteName := p.tokens[p.pos].val
+			if sqlReservedTableAlias[cteName] {
+				return Invalidf("invalid CTE identifier %q in closure SQL", cteName)
+			}
+			if p.allowedSet[cteName] || localCTEs[cteName] {
+				return Invalidf("CTE %q must not shadow an authorized view or duplicate CTE", cteName)
+			}
+			p.pos++
+
+			if p.matchKind(sqlTokLParen) {
+				if err := p.enterParens(); err != nil {
+					return err
+				}
+				if err := p.parseIdentListUntilRParen(); err != nil {
+					return err
+				}
+			}
+
+			if !p.matchIdent("as") {
+				return Invalidf("expected AS in CTE %q declaration, got %s", cteName, p.describeCurrent())
+			}
+			if !p.matchKind(sqlTokLParen) {
+				return Invalidf("expected '(' after AS in CTE %q declaration, got %s", cteName, p.describeCurrent())
+			}
+			if err := p.enterParens(); err != nil {
+				return err
+			}
+			bodyScope := copyCTEScope(localCTEs)
+			if isRecursive {
+				bodyScope[cteName] = true
+			}
+			if err := p.parseQuery(bodyScope); err != nil {
+				return err
+			}
+			if err := p.leaveParens(); err != nil {
+				return err
+			}
+			localCTEs[cteName] = true
+
+			if !p.matchKind(sqlTokComma) {
+				break
+			}
+		}
+	}
+	return p.parseSelectChain(localCTEs)
+}
+
+func (p *closureSQLParser) parseSelectChain(scopeCTEs map[string]bool) error {
+	if err := p.parseSelectOperand(scopeCTEs); err != nil {
+		return err
+	}
+	for p.peekIdent("union") || p.peekIdent("intersect") || p.peekIdent("except") {
+		p.pos++
+		if p.matchIdent("all") || p.matchIdent("distinct") {
+			// optional set quantifier
+		}
+		if err := p.parseSelectOperand(scopeCTEs); err != nil {
+			return err
+		}
+	}
+	return p.parseTrailingOrderLimit(scopeCTEs)
+}
+
+func (p *closureSQLParser) parseSelectOperand(scopeCTEs map[string]bool) error {
+	if p.matchKind(sqlTokLParen) {
+		if err := p.enterParens(); err != nil {
+			return err
+		}
+		if err := p.parseQuery(scopeCTEs); err != nil {
+			return err
+		}
+		return p.leaveParens()
+	}
+	return p.parseSelectCore(scopeCTEs)
+}
+
+func (p *closureSQLParser) parseSelectCore(scopeCTEs map[string]bool) error {
+	if !p.matchIdent("select") {
+		return Invalidf("closure SQL must start with SELECT or WITH, got %s", p.describeCurrent())
+	}
+	if p.matchIdent("distinct") {
+		if p.matchIdent("on") {
+			if !p.matchKind(sqlTokLParen) {
+				return Invalidf("expected '(' after DISTINCT ON, got %s", p.describeCurrent())
+			}
+			if err := p.enterParens(); err != nil {
+				return err
+			}
+			n, err := p.parseExprParens(scopeCTEs)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return Invalidf("DISTINCT ON expression list must not be empty")
+			}
+			if err := p.leaveParens(); err != nil {
+				return err
+			}
+		}
+	} else {
+		p.matchIdent("all")
+	}
+
+	projCount, err := p.parseClauseExpr(scopeCTEs, true)
+	if err != nil {
+		return err
+	}
+	if projCount == 0 {
+		return Invalidf("SELECT projection list must not be empty")
+	}
+
+	if p.matchIdent("from") {
+		if err := p.parseFromClause(scopeCTEs); err != nil {
+			return err
+		}
+	}
+
+	if p.matchIdent("where") {
+		n, err := p.parseClauseExpr(scopeCTEs, false)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return Invalidf("WHERE predicate must not be empty")
+		}
+	}
+
+	if p.matchIdent("group") {
+		if !p.matchIdent("by") {
+			return Invalidf("expected BY after GROUP, got %s", p.describeCurrent())
+		}
+		n, err := p.parseClauseExpr(scopeCTEs, true)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return Invalidf("GROUP BY list must not be empty")
+		}
+	}
+
+	if p.matchIdent("having") {
+		n, err := p.parseClauseExpr(scopeCTEs, false)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return Invalidf("HAVING predicate must not be empty")
+		}
+	}
+
+	if p.matchIdent("window") {
+		n, err := p.parseClauseExpr(scopeCTEs, true)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return Invalidf("WINDOW clause must not be empty")
+		}
+	}
+
+	return p.parseTrailingOrderLimit(scopeCTEs)
+}
+
+func (p *closureSQLParser) parseTrailingOrderLimit(scopeCTEs map[string]bool) error {
+	if p.peekIdent("for") {
+		return Invalidf("FOR locking clause is disallowed in read-only closure SQL")
+	}
+	if p.matchIdent("order") {
+		if !p.matchIdent("by") {
+			return Invalidf("expected BY after ORDER, got %s", p.describeCurrent())
+		}
+		n, err := p.parseClauseExpr(scopeCTEs, true)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return Invalidf("ORDER BY list must not be empty")
+		}
+	}
+	for p.peekIdent("limit") || p.peekIdent("offset") || p.peekIdent("fetch") {
+		kw := p.tokens[p.pos].val
+		p.pos++
+		n, err := p.parseClauseExpr(scopeCTEs, kw == "limit")
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return Invalidf("%s clause must not be empty", strings.ToUpper(kw))
+		}
+	}
+	if p.peekIdent("for") {
+		return Invalidf("FOR locking clause is disallowed in read-only closure SQL")
+	}
+	return nil
+}
+
+func (p *closureSQLParser) isJoinStart() bool {
+	if p.pos >= len(p.tokens) || p.tokens[p.pos].kind != sqlTokIdent {
+		return false
+	}
+	switch p.tokens[p.pos].val {
+	case "join", "inner", "cross", "natural":
+		return true
+	case "left", "right", "full":
+		return p.peekIdentAt(1, "join") || p.peekIdentAt(1, "outer")
+	default:
+		return false
+	}
+}
+
+func (p *closureSQLParser) consumeJoinKeywords() error {
+	if p.matchIdent("natural") {
+		if p.matchIdent("inner") {
+			// NATURAL INNER JOIN
+		} else if p.matchIdent("left") || p.matchIdent("right") || p.matchIdent("full") {
+			p.matchIdent("outer")
+		}
+		if !p.matchIdent("join") {
+			return Invalidf("expected JOIN after NATURAL, got %s", p.describeCurrent())
+		}
+		return nil
+	}
+	if p.matchIdent("inner") || p.matchIdent("cross") {
+		if !p.matchIdent("join") {
+			return Invalidf("expected JOIN, got %s", p.describeCurrent())
+		}
+		return nil
+	}
+	if p.matchIdent("left") || p.matchIdent("right") || p.matchIdent("full") {
+		p.matchIdent("outer")
+		if !p.matchIdent("join") {
+			return Invalidf("expected JOIN, got %s", p.describeCurrent())
+		}
+		return nil
+	}
+	if !p.matchIdent("join") {
+		return Invalidf("expected JOIN, got %s", p.describeCurrent())
+	}
+	return nil
+}
+
+func (p *closureSQLParser) parseFromClause(scopeCTEs map[string]bool) error {
+	if err := p.parseTableFactor(scopeCTEs, "FROM"); err != nil {
+		return err
+	}
+	for {
+		if p.peekKind(sqlTokComma) {
+			return Invalidf("comma-joins in FROM clause are disallowed in closure SQL; use explicit JOIN")
+		}
+		if !p.isJoinStart() {
+			break
+		}
+		if err := p.consumeJoinKeywords(); err != nil {
+			return err
+		}
+		if err := p.parseTableFactor(scopeCTEs, "JOIN"); err != nil {
+			return err
+		}
+		if p.matchIdent("on") {
+			n, err := p.parseClauseExpr(scopeCTEs, false)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				return Invalidf("JOIN ON predicate must not be empty")
+			}
+		} else if p.matchIdent("using") {
+			if !p.matchKind(sqlTokLParen) {
+				return Invalidf("expected '(' after USING, got %s", p.describeCurrent())
+			}
+			if err := p.enterParens(); err != nil {
+				return err
+			}
+			if err := p.parseIdentListUntilRParen(); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (p *closureSQLParser) parseTableFactor(scopeCTEs map[string]bool, afterKw string) error {
+	if p.matchKind(sqlTokLParen) {
+		if err := p.enterParens(); err != nil {
+			return err
+		}
+		if err := p.parseQuery(scopeCTEs); err != nil {
+			return err
+		}
+		if err := p.leaveParens(); err != nil {
+			return err
+		}
+		return p.parseOptionalTableAlias()
+	}
+
+	if !p.peekKind(sqlTokIdent) {
+		return Invalidf("unexpected token %s after %s", p.describeCurrent(), afterKw)
+	}
+	relName := p.tokens[p.pos].val
+	p.pos++
+
+	if p.peekKind(sqlTokDot) {
+		return Invalidf("schema-qualified relation %q is disallowed in closure SQL", relName)
+	}
+	if p.peekKind(sqlTokLParen) {
+		return Invalidf("table-valued function %q is disallowed in closure SQL", relName)
+	}
+
+	if scopeCTEs[relName] {
+		return p.parseOptionalTableAlias()
+	}
+	if !p.allowedSet[relName] {
+		return Invalidf("table %q is not an authorized closure-filtered view", relName)
+	}
+	p.referencedView = true
+	return p.parseOptionalTableAlias()
+}
+
+func (p *closureSQLParser) parseOptionalTableAlias() error {
+	hasAlias := false
+	if p.matchIdent("as") {
+		if p.peekKind(sqlTokQuotedIdent) {
+			p.pos++
+			hasAlias = true
+		} else if p.peekKind(sqlTokIdent) && !sqlReservedTableAlias[p.tokens[p.pos].val] {
+			p.pos++
+			hasAlias = true
+		} else {
+			return Invalidf("expected table alias after AS, got %s", p.describeCurrent())
+		}
+	} else if p.peekKind(sqlTokQuotedIdent) {
+		p.pos++
+		hasAlias = true
+	} else if p.peekKind(sqlTokIdent) && !sqlReservedTableAlias[p.tokens[p.pos].val] {
+		p.pos++
+		hasAlias = true
+	}
+
+	if hasAlias && p.matchKind(sqlTokLParen) {
+		if err := p.enterParens(); err != nil {
+			return err
+		}
+		if err := p.parseIdentListUntilRParen(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *closureSQLParser) parseIdentListUntilRParen() error {
+	for {
+		if !p.peekKind(sqlTokIdent) && !p.peekKind(sqlTokQuotedIdent) {
+			return Invalidf("expected column identifier in list, got %s", p.describeCurrent())
+		}
+		p.pos++
+		if p.matchKind(sqlTokComma) {
+			continue
+		}
+		return p.leaveParens()
+	}
+}
+
+func (p *closureSQLParser) parseClauseExpr(scopeCTEs map[string]bool, allowComma bool) (int, error) {
+	count := 0
+	for p.pos < len(p.tokens) {
+		tok := p.tokens[p.pos]
+		if tok.kind == sqlTokRParen {
+			break
+		}
+		if tok.kind == sqlTokComma {
+			if !allowComma {
+				break
+			}
+			p.pos++
+			count++
+			continue
+		}
+		if tok.kind == sqlTokIdent {
+			if tok.val == "is" {
+				if p.peekIdentAt(1, "distinct") && p.peekIdentAt(2, "from") {
+					p.pos += 3
+					count += 3
+					continue
+				}
+				if p.peekIdentAt(1, "not") && p.peekIdentAt(2, "distinct") && p.peekIdentAt(3, "from") {
+					p.pos += 4
+					count += 4
+					continue
+				}
+			}
+			if p.isJoinStart() || selectClauseBoundaries[tok.val] {
+				break
+			}
+		}
+		if tok.kind == sqlTokLParen {
+			p.pos++
+			if err := p.enterParens(); err != nil {
+				return 0, err
+			}
+			if p.peekIdent("select") || p.peekIdent("with") {
+				if err := p.parseQuery(scopeCTEs); err != nil {
+					return 0, err
+				}
+			} else {
+				if _, err := p.parseExprParens(scopeCTEs); err != nil {
+					return 0, err
+				}
+			}
+			if err := p.leaveParens(); err != nil {
+				return 0, err
+			}
+			count++
+			continue
+		}
+		p.pos++
+		count++
+	}
+	return count, nil
+}
+
+func (p *closureSQLParser) parseExprParens(scopeCTEs map[string]bool) (int, error) {
+	count := 0
+	for p.pos < len(p.tokens) {
+		tok := p.tokens[p.pos]
+		if tok.kind == sqlTokRParen {
+			break
+		}
+		if tok.kind == sqlTokLParen {
+			p.pos++
+			if err := p.enterParens(); err != nil {
+				return 0, err
+			}
+			if p.peekIdent("select") || p.peekIdent("with") {
+				if err := p.parseQuery(scopeCTEs); err != nil {
+					return 0, err
+				}
+			} else {
+				if _, err := p.parseExprParens(scopeCTEs); err != nil {
+					return 0, err
+				}
+			}
+			if err := p.leaveParens(); err != nil {
+				return 0, err
+			}
+			count++
+			continue
+		}
+		if tok.kind == sqlTokIdent {
+			switch tok.val {
+			case "union", "intersect", "except":
+				p.pos++
+				if p.matchIdent("all") || p.matchIdent("distinct") {
+				}
+				if err := p.parseSelectChain(scopeCTEs); err != nil {
+					return 0, err
+				}
+				count++
+				continue
+			case "select", "with", "join":
+				return 0, Invalidf("unexpected %s inside parenthesized expression in closure SQL", strings.ToUpper(tok.val))
+			}
+		}
+		p.pos++
+		count++
+	}
+	return count, nil
 }
 
 // AnchoredObservation stores one structured key-value / numerical observation
