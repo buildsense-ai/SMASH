@@ -312,4 +312,283 @@ theorem sampleCompactedSession_wellFormed : WellFormedHypergraph sampleCompacted
     simp [sampleCompactedSession] at hc
     rcases hc with rfl | rfl <;> decide
 
+/-!
+  Subsection A: Intra-Session Rewound Branch Isolation & `$0` Contrastive Visibility Diffs
+  ========================================================================================
+  Models intra-session branch rewinds / abandoned tool trajectories within an append-only
+  `SessionHypergraph` without mutating historical records, plus `$0` contrastive visibility
+  diffs between an active retry hyperedge and an inactive rewound hyperedge.
+-/
+
+/-- Branch activity status of a model invocation step in an append-only session log. -/
+inductive BranchState where
+  | active
+  | inactive
+  deriving DecidableEq, Repr
+
+/-- Branch-status annotation over hyperedge `stepId`s. -/
+abbrev BranchAnnotation := Nat → BranchState
+
+/-- Branch-filtered visible artifact IDs of step `stepId`:
+    returns `h.vis` when `branchOf stepId == BranchState.active`, else `[]`. -/
+def activeStepVisibleIds (g : SessionHypergraph) (branchOf : Nat → BranchState)
+    (stepId : Nat) : List ArtifactId :=
+  match findHyperedge? g stepId with
+  | none   => []
+  | some h => if branchOf stepId == BranchState.active then h.vis else []
+
+/-- True iff `oid` is emitted in `Out(h)` by a hyperedge `h` on an `active` branch. -/
+def isActiveProducer (g : SessionHypergraph) (branchOf : Nat → BranchState)
+    (oid : ArtifactId) : Bool :=
+  g.hyperedges.any (fun h => h.outs.contains oid && (branchOf h.stepId == BranchState.active))
+
+/-- Branch-aware structured backtrace candidate filter:
+    restricts `backtraceCandidates` to active query steps and excludes candidate artifacts
+    whose producing hyperedge (directly via `Out(h)` or via its paired originating tool call
+    in `F_E`) is `inactive`. -/
+def activeBacktraceCandidates (g : SessionHypergraph) (branchOf : Nat → BranchState)
+    (stepId : Nat) (queryEntities : List String) : List ArtifactId :=
+  if branchOf stepId == BranchState.active then
+    (backtraceCandidates g stepId queryEntities).filter fun vid =>
+      if g.hyperedges.any (fun h => h.outs.contains vid) then
+        isActiveProducer g branchOf vid
+      else
+        g.funcEdges.any (fun e => e.result == vid && isActiveProducer g branchOf e.call)
+  else
+    []
+
+/-- `$0` contrastive visibility diff `Vis(h_pos) \ Vis(h_neg)` isolating post-divergence
+    positive preconditions visible to `h_pos` that were absent from `h_neg`. -/
+def contrastPositiveVisDiff (posVis negVis : List ArtifactId) : List ArtifactId :=
+  posVis.filter (fun v => !negVis.contains v)
+
+/-- Inactive steps expose an empty active visibility set. -/
+theorem activeStepVisibleIds_eq_nil_of_inactive (g : SessionHypergraph)
+    (branchOf : Nat → BranchState) {stepId : Nat}
+    (h_inact : branchOf stepId = BranchState.inactive) :
+    activeStepVisibleIds g branchOf stepId = [] := by
+  unfold activeStepVisibleIds
+  cases findHyperedge? g stepId with
+  | none => rfl
+  | some h => simp [h_inact]
+
+/-- Active steps expose the exact underlying `stepVisibleIds`. -/
+theorem activeStepVisibleIds_eq_of_active (g : SessionHypergraph)
+    (branchOf : Nat → BranchState) {stepId : Nat}
+    (h_act : branchOf stepId = BranchState.active) :
+    activeStepVisibleIds g branchOf stepId = stepVisibleIds g stepId := by
+  unfold activeStepVisibleIds stepVisibleIds
+  cases findHyperedge? g stepId with
+  | none => rfl
+  | some h => simp [h_act]
+
+/-- Theorem 4a: Unique output ownership (`outs_unique_producer`) guarantees that no output `o`
+    emitted by an `inactive` rewound hyperedge `h_dead` can ever be claimed by an `active`
+    producing hyperedge. -/
+theorem active_backtrace_excludes_inactive_outputs {g : SessionHypergraph}
+    (wf : WellFormedHypergraph g) {branchOf : Nat → BranchState}
+    {h_dead : Hyperedge} (hh_dead : h_dead ∈ g.hyperedges)
+    (h_inact : branchOf h_dead.stepId = BranchState.inactive)
+    {o : ArtifactId} (ho : o ∈ h_dead.outs) :
+    isActiveProducer g branchOf o = false := by
+  unfold isActiveProducer
+  rw [Bool.eq_false_iff]
+  intro hAny
+  rw [List.any_eq_true] at hAny
+  rcases hAny with ⟨h, hh, hCond⟩
+  rw [Bool.and_eq_true] at hCond
+  rcases hCond with ⟨hMemBool, hActBool⟩
+  simp at hMemBool
+  have hEq : h = h_dead := wf.outs_unique_producer h hh h_dead hh_dead o hMemBool ho
+  subst hEq
+  rw [h_inact] at hActBool
+  cases hActBool
+
+/-- Corollary 4a': Any direct output `o ∈ h_dead.outs` of an inactive hyperedge is excluded
+    from `activeBacktraceCandidates` at every step. -/
+theorem active_backtrace_candidates_excludes_inactive_outputs {g : SessionHypergraph}
+    (wf : WellFormedHypergraph g) {branchOf : Nat → BranchState}
+    {h_dead : Hyperedge} (hh_dead : h_dead ∈ g.hyperedges)
+    (h_inact : branchOf h_dead.stepId = BranchState.inactive)
+    {o : ArtifactId} (ho : o ∈ h_dead.outs)
+    (stepId : Nat) (queryEntities : List String) :
+    o ∉ activeBacktraceCandidates g branchOf stepId queryEntities := by
+  unfold activeBacktraceCandidates
+  split
+  · simp only [List.mem_filter]
+    intro ⟨_, hKeep⟩
+    have hHasOut : g.hyperedges.any (fun h => h.outs.contains o) = true := by
+      rw [List.any_eq_true]
+      exact ⟨h_dead, hh_dead, by simp [ho]⟩
+    simp only [hHasOut, ↓reduceIte] at hKeep
+    have hFalse := active_backtrace_excludes_inactive_outputs wf hh_dead h_inact ho
+    rw [hFalse] at hKeep
+    cases hKeep
+  · simp
+
+/-- Corollary 4a'': Any paired tool result `e.result` (`e ∈ g.funcEdges`) whose originating
+    call `e.call ∈ h_dead.outs` belongs to an inactive hyperedge (and where `e.result` is not
+    itself a hyperedge output) is also excluded from `activeBacktraceCandidates`. -/
+theorem active_backtrace_candidates_excludes_inactive_results {g : SessionHypergraph}
+    (wf : WellFormedHypergraph g) {branchOf : Nat → BranchState}
+    {h_dead : Hyperedge} (hh_dead : h_dead ∈ g.hyperedges)
+    (h_inact : branchOf h_dead.stepId = BranchState.inactive)
+    {e : FunctionEdge} (he : e ∈ g.funcEdges) (hCall : e.call ∈ h_dead.outs)
+    (hNotDirectOut : ∀ h ∈ g.hyperedges, e.result ∉ h.outs)
+    (stepId : Nat) (queryEntities : List String) :
+    e.result ∉ activeBacktraceCandidates g branchOf stepId queryEntities := by
+  unfold activeBacktraceCandidates
+  split
+  · simp only [List.mem_filter]
+    intro ⟨_, hKeep⟩
+    have hNoOut : g.hyperedges.any (fun h => h.outs.contains e.result) = false := by
+      rw [Bool.eq_false_iff]
+      intro hAny
+      rw [List.any_eq_true] at hAny
+      rcases hAny with ⟨h, hh, hMem⟩
+      simp at hMem
+      exact hNotDirectOut h hh hMem
+    rw [hNoOut] at hKeep
+    simp only [Bool.false_eq_true, ↓reduceIte, List.any_eq_true, Bool.and_eq_true] at hKeep
+    rcases hKeep with ⟨e', he', hResEq, hCallAct⟩
+    simp at hResEq
+    have hEdgeEq : e' = e := wf.func_unique_endpoints e' he' e he (Or.inr hResEq)
+    subst hEdgeEq
+    have hFalse := active_backtrace_excludes_inactive_outputs wf hh_dead h_inact hCall
+    rw [hFalse] at hCallAct
+    cases hCallAct
+  · simp
+
+/-- Exact membership characterization of `contrastPositiveVisDiff`: isolates post-divergence
+    positive visible inputs `v ∈ posVis` that were not visible in `negVis`. -/
+theorem mem_contrastPositiveVisDiff_iff {posVis negVis : List ArtifactId} {v : ArtifactId} :
+    v ∈ contrastPositiveVisDiff posVis negVis ↔ v ∈ posVis ∧ v ∉ negVis := by
+  simp [contrastPositiveVisDiff]
+
+/-- Theorem 4b: Same-prefix rewound branch contrastive diff `Vis(h_pos) \ Vis(h_neg)` excludes
+    both parallel sibling outputs `o ∈ Out(h_pos)` and shared prefix clutter `p ∈ Vis(h_pos) ∩ Vis(h_neg)`. -/
+theorem rewound_branch_contrast_excludes_siblings {g : SessionHypergraph}
+    (wf : WellFormedHypergraph g)
+    {h_pos h_neg : Hyperedge} (hh_pos : h_pos ∈ g.hyperedges) (_hh_neg : h_neg ∈ g.hyperedges)
+    {o : ArtifactId} (ho : o ∈ h_pos.outs)
+    {p : ArtifactId} (_hp_pos : p ∈ h_pos.vis) (hp_neg : p ∈ h_neg.vis) :
+    o ∉ contrastPositiveVisDiff h_pos.vis h_neg.vis ∧
+    p ∉ contrastPositiveVisDiff h_pos.vis h_neg.vis := by
+  refine ⟨?_, ?_⟩
+  · rw [mem_contrastPositiveVisDiff_iff]
+    intro ⟨hVis, _⟩
+    exact parallel_sibling_not_visible wf hh_pos ho hVis
+  · rw [mem_contrastPositiveVisDiff_iff]
+    intro ⟨_, hNotNeg⟩
+    exact hNotNeg hp_neg
+
+/-!
+  Subsection B: Hierarchical Subagent Delegation Hypergraphs (`c ->> E_child`)
+  ============================================================================
+  Extends `SessionHypergraph` with cross-session subagent delegation edges connecting a
+  parent tool call `parentCall` to a child subagent's terminal output `childTerminal` and
+  returning to `parentResult`, proving global causal acyclicity alongside strict parent
+  `Vis(m)` isolation and cross-delegation provenance reachability.
+-/
+
+/-- Directed subagent delegation boundary connecting `parentCall -> childTerminal -> parentResult`. -/
+structure DelegationEdge where
+  parentCall    : ArtifactId
+  childTerminal : ArtifactId
+  parentResult  : ArtifactId
+  deriving DecidableEq, Repr
+
+/-- Multi-session hierarchical hypergraph wrapping `base : SessionHypergraph` with per-artifact
+    session ownership `sessionOf` and subagent delegation boundaries `delegations`. -/
+structure HierarchicalHypergraph where
+  base        : SessionHypergraph
+  sessionOf   : ArtifactId → Nat
+  delegations : List DelegationEdge
+  deriving Nonempty
+
+/-- Well-formedness invariants for hierarchical subagent delegation hypergraphs. -/
+structure WellFormedHierarchicalHypergraph (hg : HierarchicalHypergraph) : Prop where
+  /-- Underlying flat artifact/hyperedge/function/checkpoint invariants hold on `hg.base`. -/
+  base_wf : WellFormedHypergraph hg.base
+  /-- Child subagent terminal artifact is emitted strictly after the spawning parent tool call. -/
+  deleg_call_to_child : ∀ d ∈ hg.delegations, hg.base.pos d.parentCall < hg.base.pos d.childTerminal
+  /-- Parent delegation tool result is recorded strictly after the child terminal output. -/
+  deleg_child_to_result : ∀ d ∈ hg.delegations, hg.base.pos d.childTerminal < hg.base.pos d.parentResult
+  /-- Session-scoped direct visibility: every model call's `Vis(m)` contains only artifacts
+      belonging to the same session scope as `Out(m)`. -/
+  vis_session_scoped :
+    ∀ h ∈ hg.base.hyperedges, ∀ o ∈ h.outs, ∀ v ∈ h.vis, hg.sessionOf v = hg.sessionOf o
+
+/-- One-step causal/provenance step in a hierarchical hypergraph:
+    lifts `StepEdge hg.base` with subagent spawn (`delegCall`) and return (`delegReturn`). -/
+inductive HierStepEdge (hg : HierarchicalHypergraph) : ArtifactId → ArtifactId → Prop where
+  | base {u v : ArtifactId} : StepEdge hg.base u v → HierStepEdge hg u v
+  | delegCall (d : DelegationEdge) (hd : d ∈ hg.delegations) :
+      HierStepEdge hg d.parentCall d.childTerminal
+  | delegReturn (d : DelegationEdge) (hd : d ∈ hg.delegations) :
+      HierStepEdge hg d.childTerminal d.parentResult
+
+/-- Non-empty transitive causal/provenance reachability (`+`) across hierarchical delegations. -/
+inductive HierStrictReach (hg : HierarchicalHypergraph) : ArtifactId → ArtifactId → Prop where
+  | single {u v : ArtifactId} : HierStepEdge hg u v → HierStrictReach hg u v
+  | tail {u w v : ArtifactId} :
+      HierStrictReach hg u w → HierStepEdge hg w v → HierStrictReach hg u v
+
+/-- Reflexive-transitive provenance reachability (`*`) across hierarchical delegations. -/
+inductive HierAncestorReach (hg : HierarchicalHypergraph) : ArtifactId → ArtifactId → Prop where
+  | refl (u : ArtifactId) : HierAncestorReach hg u u
+  | step {u v : ArtifactId} : HierStrictReach hg u v → HierAncestorReach hg u v
+
+/-- Theorem 5a: Every hierarchical step (intra-session or cross-delegation) strictly increases `pos`. -/
+theorem hier_step_pos_strict {hg : HierarchicalHypergraph}
+    (wf : WellFormedHierarchicalHypergraph hg) {u v : ArtifactId}
+    (hs : HierStepEdge hg u v) : hg.base.pos u < hg.base.pos v := by
+  cases hs with
+  | base hBase => exact step_edge_lt_pos wf.base_wf hBase
+  | delegCall d hd => exact wf.deleg_call_to_child d hd
+  | delegReturn d hd => exact wf.deleg_child_to_result d hd
+
+/-- Theorem 5b: Transitive hierarchical reachability strictly increases `pos`. -/
+theorem hier_strict_reach_pos_lt {hg : HierarchicalHypergraph}
+    (wf : WellFormedHierarchicalHypergraph hg) {u v : ArtifactId}
+    (hr : HierStrictReach hg u v) : hg.base.pos u < hg.base.pos v := by
+  induction hr with
+  | single hs => exact hier_step_pos_strict wf hs
+  | tail _ hs ih =>
+    have h2 := hier_step_pos_strict wf hs
+    omega
+
+/-- Theorem 5c: Hierarchical subagent delegation preserves global causal acyclicity (DAG invariant). -/
+theorem hier_strict_reach_irreflexive {hg : HierarchicalHypergraph}
+    (wf : WellFormedHierarchicalHypergraph hg) :
+    ∀ u : ArtifactId, ¬ HierStrictReach hg u u := by
+  intro u hr
+  have hlt := hier_strict_reach_pos_lt wf hr
+  omega
+
+/-- Theorem 5d: Subagent delegation isolates intermediate child-session turns from parent `Vis(m)`
+    while preserving end-to-end provenance reachability: any child-session evidence `w`
+    (`hg.sessionOf w ≠ hg.sessionOf o`) reaching `d.childTerminal` never pollutes `h.vis`,
+    yet strictly reaches parent output `o ∈ h.outs` whenever `d.parentResult ∈ h.vis`. -/
+theorem delegation_isolates_child_vis_yet_reaches_parent {hg : HierarchicalHypergraph}
+    (wf : WellFormedHierarchicalHypergraph hg) :
+    ∀ h ∈ hg.base.hyperedges, ∀ o ∈ h.outs, ∀ d ∈ hg.delegations, ∀ w : ArtifactId,
+      hg.sessionOf w ≠ hg.sessionOf o →
+      HierAncestorReach hg w d.childTerminal →
+      d.parentResult ∈ h.vis →
+      (w ∉ h.vis ∧ HierStrictReach hg w o) := by
+  intro h hh o ho d hd w hSessNe hAnc hdVis
+  refine ⟨?_, ?_⟩
+  · intro hwVis
+    exact hSessNe (wf.vis_session_scoped h hh o ho w hwVis)
+  · have hRet : HierStepEdge hg d.childTerminal d.parentResult :=
+      HierStepEdge.delegReturn d hd
+    have hParent : HierStepEdge hg d.parentResult o :=
+      HierStepEdge.base (StepEdge.hyper h hh d.parentResult hdVis o ho)
+    cases hAnc with
+    | refl =>
+      exact HierStrictReach.tail (HierStrictReach.single hRet) hParent
+    | step hStrict =>
+      exact HierStrictReach.tail (HierStrictReach.tail hStrict hRet) hParent
+
 end SmashFormal.Hypergraph
