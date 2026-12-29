@@ -521,3 +521,219 @@ func TestSearchProjectionsFTS(t *testing.T) {
 		t.Errorf("malformed cursor: %v", err)
 	}
 }
+
+func TestProjectionFilterOptsPreLimitAndCursorDomain(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+
+	// Invalid BranchState must be rejected at write time.
+	rawCheck := []byte("quorum check payload")
+	if err := s.PutSource(ctx, scope, "src-invalid-bs", rawCheck); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutProjection(ctx, scope, Projection{
+		ID:          "p-invalid-bs",
+		Source:      "src-invalid-bs",
+		End:         len(rawCheck),
+		Body:        string(rawCheck),
+		BranchState: "rewound_typo",
+	}); err == nil {
+		t.Fatal("PutProjection accepted invalid BranchState")
+	}
+
+	const selfSession = "live-self-session"
+	if err := s.PutSource(ctx, scope, selfSession, []byte("deployment quorum self session live buffer")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Insert 40 gated projections at the head of the append timeline:
+	// - 14 control-plane meta projections (is_meta=true)
+	// - 13 rewound branch projections (branch_state='inactive')
+	// - 13 self-session projections (source_id='live-self-session')
+	for i := 0; i < 40; i++ {
+		pid := fmt.Sprintf("p-head-%02d", i)
+		body := fmt.Sprintf("deployment quorum trace event %02d", i)
+		switch {
+		case i < 14:
+			sid := fmt.Sprintf("src-meta-%02d", i)
+			raw := []byte(body)
+			if err := s.PutSource(ctx, scope, sid, raw); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.PutProjection(ctx, scope, Projection{
+				ID:     pid,
+				Source: sid,
+				End:    len(raw),
+				Body:   body,
+				IsMeta: true,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		case i < 27:
+			sid := fmt.Sprintf("src-inact-%02d", i)
+			raw := []byte(body)
+			if err := s.PutSource(ctx, scope, sid, raw); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.PutProjection(ctx, scope, Projection{
+				ID:          pid,
+				Source:      sid,
+				End:         len(raw),
+				Body:        body,
+				BranchState: "inactive",
+			}); err != nil {
+				t.Fatal(err)
+			}
+		default:
+			if err := s.PutProjection(ctx, scope, Projection{
+				ID:     pid,
+				Source: selfSession,
+				End:    len("deployment quorum self session live buffer"),
+				Body:   body,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	// Append 5 active evidence projections at the tail of the timeline.
+	var wantIDs []string
+	for i := 0; i < 5; i++ {
+		sid := fmt.Sprintf("src-tail-%02d", i)
+		pid := fmt.Sprintf("p-tail-%02d", i)
+		body := fmt.Sprintf("deployment quorum committed evidence %02d", i)
+		raw := []byte(body)
+		if err := s.PutSource(ctx, scope, sid, raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.PutProjection(ctx, scope, Projection{
+			ID:     pid,
+			Source: sid,
+			End:    len(raw),
+			Body:   body,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		wantIDs = append(wantIDs, pid)
+	}
+
+	strictOpts := ProjectionFilterOpts{ExcludeSourceID: selfSession}
+
+	// 1. SearchProjectionsFTSWithOpts (FilterBeforeLimit, page size 3):
+	// First page must be full (3 hits), zero short pages, zero meta/inactive/self-session leaks.
+	p1, err := s.SearchProjectionsFTSWithOpts(ctx, scope, `"deployment quorum"`, 3, "", FilterBeforeLimit, strictOpts)
+	if err != nil {
+		t.Fatalf("SearchProjectionsFTSWithOpts page 1: %v", err)
+	}
+	if len(p1.Hits) != 3 || p1.Next == "" {
+		t.Fatalf("SearchProjectionsFTSWithOpts page 1 expected 3 hits and non-empty Next, got %+v", p1)
+	}
+	p2, err := s.SearchProjectionsFTSWithOpts(ctx, scope, `"deployment quorum"`, 3, p1.Next, FilterBeforeLimit, strictOpts)
+	if err != nil {
+		t.Fatalf("SearchProjectionsFTSWithOpts page 2: %v", err)
+	}
+	if len(p2.Hits) != 2 || p2.Next != "" {
+		t.Fatalf("SearchProjectionsFTSWithOpts page 2 expected 2 hits and empty Next, got %+v", p2)
+	}
+
+	var gotFTS []string
+	for _, h := range append(append([]ProjectionHit(nil), p1.Hits...), p2.Hits...) {
+		if h.IsMeta || h.BranchState != "active" || h.SourceID == selfSession {
+			t.Fatalf("gated projection leaked into active FTS results: %+v", h)
+		}
+		gotFTS = append(gotFTS, h.ProjectionID)
+	}
+	if strings.Join(gotFTS, ",") != strings.Join(wantIDs, ",") {
+		t.Fatalf("FTS tail IDs = %v, want %v", gotFTS, wantIDs)
+	}
+
+	// Ablation: FilterAfterLimit suffers a false empty page because the first 40 matches are gated.
+	pAfter, err := s.SearchProjectionsFTSWithOpts(ctx, scope, `"deployment quorum"`, 3, "", FilterAfterLimit, strictOpts)
+	if err != nil {
+		t.Fatalf("SearchProjectionsFTSWithOpts(FilterAfterLimit): %v", err)
+	}
+	if len(pAfter.Hits) != 0 {
+		t.Fatalf("FilterAfterLimit expected 0 hits behind 40 gated rows, got %+v", pAfter)
+	}
+
+	// 2. ScanProjectionsTimelineWithOpts (page size 3):
+	tp1, err := s.ScanProjectionsTimelineWithOpts(ctx, scope, 0, 0, 3, "", strictOpts)
+	if err != nil {
+		t.Fatalf("ScanProjectionsTimelineWithOpts page 1: %v", err)
+	}
+	if len(tp1.Hits) != 3 || tp1.Next == "" {
+		t.Fatalf("ScanProjectionsTimelineWithOpts page 1 expected 3 hits and non-empty Next, got %+v", tp1)
+	}
+	tp2, err := s.ScanProjectionsTimelineWithOpts(ctx, scope, 0, 0, 3, tp1.Next, strictOpts)
+	if err != nil {
+		t.Fatalf("ScanProjectionsTimelineWithOpts page 2: %v", err)
+	}
+	if len(tp2.Hits) != 2 || tp2.Next != "" {
+		t.Fatalf("ScanProjectionsTimelineWithOpts page 2 expected 2 hits and empty Next, got %+v", tp2)
+	}
+	var gotTimeline []string
+	for _, h := range append(append([]ProjectionHit(nil), tp1.Hits...), tp2.Hits...) {
+		if h.IsMeta || h.BranchState != "active" || h.SourceID == selfSession {
+			t.Fatalf("gated projection leaked into timeline results: %+v", h)
+		}
+		gotTimeline = append(gotTimeline, h.ProjectionID)
+	}
+	if strings.Join(gotTimeline, ",") != strings.Join(wantIDs, ",") {
+		t.Fatalf("timeline tail IDs = %v, want %v", gotTimeline, wantIDs)
+	}
+
+	// 3. Opt-in flags surface meta and inactive rows accurately, and HMAC cursor replay across
+	// ANY option change is strictly rejected with ErrCursor.
+	pInact, err := s.SearchProjectionsFTSWithOpts(ctx, scope, `"deployment quorum"`, 3, "", FilterBeforeLimit, ProjectionFilterOpts{
+		IncludeInactive: true,
+		ExcludeSourceID: selfSession,
+	})
+	if err != nil || len(pInact.Hits) != 3 || pInact.Next == "" {
+		t.Fatalf("IncludeInactive page 1 = %+v, err=%v", pInact, err)
+	}
+	if pInact.Hits[0].BranchState != "inactive" {
+		t.Fatalf("expected inactive head hit when IncludeInactive=true, got %+v", pInact.Hits[0])
+	}
+
+	// Cross-option cursor replay checks (SearchProjectionsFTSWithOpts):
+	for name, badOpts := range map[string]ProjectionFilterOpts{
+		"IncludeInactive=true -> false": {IncludeInactive: false, ExcludeSourceID: selfSession},
+		"IncludeMeta flipped":           {IncludeMeta: true, IncludeInactive: true, ExcludeSourceID: selfSession},
+		"ExcludeSourceID cleared":       {IncludeInactive: true, ExcludeSourceID: ""},
+		"ExcludeSourceID changed":       {IncludeInactive: true, ExcludeSourceID: "another-session"},
+	} {
+		if _, err := s.SearchProjectionsFTSWithOpts(ctx, scope, `"deployment quorum"`, 3, pInact.Next, FilterBeforeLimit, badOpts); !errors.Is(err, ErrCursor) {
+			t.Errorf("FTS cursor replay (%s) err = %v, want ErrCursor", name, err)
+		}
+	}
+	if _, err := s.SearchProjectionsFTSWithOpts(ctx, scope, `"deployment quorum"`, 3, pInact.Next, FilterAfterLimit, ProjectionFilterOpts{
+		IncludeInactive: true,
+		ExcludeSourceID: selfSession,
+	}); !errors.Is(err, ErrCursor) {
+		t.Errorf("FTS cursor replay across SearchFilter err = %v, want ErrCursor", err)
+	}
+
+	// Cross-option & cross-primitive cursor replay checks (ScanProjectionsTimelineWithOpts):
+	tInact, err := s.ScanProjectionsTimelineWithOpts(ctx, scope, 0, 0, 3, "", ProjectionFilterOpts{
+		IncludeInactive: true,
+		ExcludeSourceID: selfSession,
+	})
+	if err != nil || tInact.Next == "" {
+		t.Fatalf("timeline IncludeInactive page 1 = %+v, err=%v", tInact, err)
+	}
+	if _, err := s.ScanProjectionsTimelineWithOpts(ctx, scope, 0, 0, 3, tInact.Next, strictOpts); !errors.Is(err, ErrCursor) {
+		t.Errorf("timeline cursor replay IncludeInactive=true -> false: %v", err)
+	}
+	if _, err := s.ScanProjectionsTimelineWithOpts(ctx, scope, 1, 0, 3, tInact.Next, ProjectionFilterOpts{
+		IncludeInactive: true,
+		ExcludeSourceID: selfSession,
+	}); !errors.Is(err, ErrCursor) {
+		t.Errorf("timeline cursor replay across fromSeq: %v", err)
+	}
+	if _, err := s.SearchProjectionsFTSWithOpts(ctx, scope, `"deployment quorum"`, 3, tInact.Next, FilterBeforeLimit, ProjectionFilterOpts{
+		IncludeInactive: true,
+		ExcludeSourceID: selfSession,
+	}); !errors.Is(err, ErrCursor) {
+		t.Errorf("timeline cursor replayed into FTS: %v", err)
+	}
+}

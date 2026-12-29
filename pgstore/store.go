@@ -113,14 +113,32 @@ type Link struct {
 	Dst  Anchor
 }
 
+// Branch states for M-layer projections and E-layer hyperedges.
+const (
+	BranchActive   = "active"
+	BranchInactive = "inactive"
+)
+
+func normalizeBranchState(s string) (string, error) {
+	if s == "" {
+		return BranchActive, nil
+	}
+	if s == BranchActive || s == BranchInactive {
+		return s, nil
+	}
+	return "", fmt.Errorf("pgstore: invalid branch_state %q", s)
+}
+
 // Projection is an M-layer record: a byte window of a source, pinned by digest at write time.
 type Projection struct {
-	ID     string
-	Source string
-	Parent string // optional parent projection
-	Start  int
-	End    int
-	Body   string
+	ID          string
+	Source      string
+	Parent      string // optional parent projection
+	Start       int
+	End         int
+	Body        string
+	IsMeta      bool
+	BranchState string // "active" (default when empty) or "inactive"
 }
 
 // PutSource stores (or replaces) an execution-log source.
@@ -157,6 +175,10 @@ func (s *Store) PutProjection(ctx context.Context, scope string, p Projection) e
 	if err := checkScope(scope); err != nil {
 		return err
 	}
+	branchState, err := normalizeBranchState(p.BranchState)
+	if err != nil {
+		return fmt.Errorf("projection %s: %w", p.ID, err)
+	}
 	var body []byte
 	if err := s.db.QueryRow(ctx, `SELECT body FROM pm_sources WHERE scope = $1 AND source_id = $2`, scope, p.Source).Scan(&body); err != nil {
 		return fmt.Errorf("projection %s: source %s: %w", p.ID, p.Source, err)
@@ -169,8 +191,8 @@ func (s *Store) PutProjection(ctx context.Context, scope string, p Projection) e
 	if p.Parent != "" {
 		parent = p.Parent
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO pm_projections (scope, projection_id, source_id, parent_projection_id, byte_start, byte_end, digest, body)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, scope, p.ID, p.Source, parent, p.Start, p.End, d[:], p.Body)
+	_, err = s.db.Exec(ctx, `INSERT INTO pm_projections (scope, projection_id, source_id, parent_projection_id, byte_start, byte_end, digest, body, is_meta, branch_state)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, scope, p.ID, p.Source, parent, p.Start, p.End, d[:], p.Body, p.IsMeta, branchState)
 	return err
 }
 

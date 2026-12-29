@@ -2,6 +2,7 @@ package pgstore
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -153,14 +154,44 @@ type ProjectionHit struct {
 	SourceID     string `json:"source_id"`
 	Seq          int64  `json:"seq"`
 	Body         string `json:"body"`
+	IsMeta       bool   `json:"is_meta"`
+	BranchState  string `json:"branch_state"`
+}
+
+// ProjectionFilterOpts configures M_0 pre-LIMIT gating across control-plane metadata (is_meta),
+// rewound execution branches (branch_state), and live self-session exclusion (ExcludeSourceID).
+type ProjectionFilterOpts struct {
+	IncludeMeta     bool
+	IncludeInactive bool
+	ExcludeSourceID string
+}
+
+type projDomainSpec struct {
+	Op              string       `json:"op"`
+	Query           string       `json:"q,omitempty"`
+	FromSeq         int64        `json:"from,omitempty"`
+	ToSeq           int64        `json:"to,omitempty"`
+	Filter          SearchFilter `json:"f"`
+	IncludeMeta     bool         `json:"m"`
+	IncludeInactive bool         `json:"i"`
+	ExcludeSourceID string       `json:"x,omitempty"`
+}
+
+func encodeProjDomain(spec projDomainSpec) string {
+	b, err := json.Marshal(spec)
+	if err != nil {
+		panic(err)
+	}
+	return spec.Op + "\x00" + string(b)
 }
 
 // ScanProjectionsTimeline returns projections of scope with seq in [fromSeq, toSeq] (0 means
 // unbounded on either side) in strict monotonic append order, at one snapshot. seq is the
 // bigserial assigned at insertion, so the order is the exact append-order timeline coordinate of
-// the scope. pm_projection_reason IS NULL is applied before ORDER BY seq ASC LIMIT: a projection
-// whose source drifted, was withdrawn or went missing — anywhere on its parent chain — never
-// appears, and no drifted or withdrawn projection leaks into the timeline.
+// the scope. pm_projection_reason IS NULL, NOT is_meta, and branch_state = 'active' are applied
+// before ORDER BY seq ASC LIMIT: a projection whose source drifted, was withdrawn or went missing
+// — anywhere on its parent chain — never appears, and no drifted or withdrawn projection leaks
+// into the timeline.
 func (s *Store) ScanProjectionsTimeline(ctx context.Context, scope string, fromSeq, toSeq int64, limit int) ([]ProjectionHit, error) {
 	if err := checkScope(scope); err != nil {
 		return nil, err
@@ -176,9 +207,11 @@ func (s *Store) ScanProjectionsTimeline(ctx context.Context, scope string, fromS
 	}
 	var out []ProjectionHit
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body FROM pm_projections p
+		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state FROM pm_projections p
 			WHERE p.scope = $1
 			  AND ($2 = 0 OR p.seq >= $2) AND ($3 = 0 OR p.seq <= $3)
+			  AND NOT p.is_meta
+			  AND p.branch_state = 'active'
 			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
 			ORDER BY p.seq ASC LIMIT $4`, scope, fromSeq, toSeq, limit)
 		if err != nil {
@@ -187,7 +220,7 @@ func (s *Store) ScanProjectionsTimeline(ctx context.Context, scope string, fromS
 		defer rows.Close()
 		for rows.Next() {
 			var h ProjectionHit
-			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body); err != nil {
+			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body, &h.IsMeta, &h.BranchState); err != nil {
 				return err
 			}
 			out = append(out, h)
@@ -196,6 +229,78 @@ func (s *Store) ScanProjectionsTimeline(ctx context.Context, scope string, fromS
 	})
 	if err != nil {
 		return nil, err
+	}
+	return out, nil
+}
+
+// ScanProjectionsTimelineWithOpts returns a keyset-paginated page of M-layer projections in
+// [fromSeq, toSeq] (0 means unbounded) at one snapshot, enforcing Visible_T, is_meta, branch_state,
+// and ExcludeSourceID strictly before ORDER BY seq ASC LIMIT, with opts bound into the HMAC cursor.
+func (s *Store) ScanProjectionsTimelineWithOpts(ctx context.Context, scope string, fromSeq, toSeq int64, limit int, after string, opts ProjectionFilterOpts) (ProjectionPage, error) {
+	if err := checkScope(scope); err != nil {
+		return ProjectionPage{}, err
+	}
+	if limit < 1 || limit > 10000 {
+		return ProjectionPage{}, fmt.Errorf("pgstore: timeline limit %d out of range 1..10000", limit)
+	}
+	if fromSeq < 0 || toSeq < 0 {
+		return ProjectionPage{}, errors.New("pgstore: negative sequence bound")
+	}
+	if fromSeq != 0 && toSeq != 0 && fromSeq > toSeq {
+		return ProjectionPage{}, fmt.Errorf("pgstore: empty sequence range [%d, %d]", fromSeq, toSeq)
+	}
+	domain := encodeProjDomain(projDomainSpec{
+		Op:              "proj_timeline",
+		FromSeq:         fromSeq,
+		ToSeq:           toSeq,
+		IncludeMeta:     opts.IncludeMeta,
+		IncludeInactive: opts.IncludeInactive,
+		ExcludeSourceID: opts.ExcludeSourceID,
+	})
+	var pos projCursor
+	if after != "" {
+		if err := s.openToken(scope, domain, after, &pos); err != nil {
+			return ProjectionPage{}, err
+		}
+	}
+	var out ProjectionPage
+	var last projCursor
+	n := 0
+	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+			FROM pm_projections p
+			WHERE p.scope = $1
+			  AND ($2 = 0 OR p.seq >= $2) AND ($3 = 0 OR p.seq <= $3)
+			  AND p.seq > $4
+			  AND ($5::bool OR NOT p.is_meta)
+			  AND ($6::bool OR p.branch_state = 'active')
+			  AND ($7 = '' OR p.source_id <> $7)
+			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
+			ORDER BY p.seq ASC
+			LIMIT $8`,
+			scope, fromSeq, toSeq, pos.Seq, opts.IncludeMeta, opts.IncludeInactive, opts.ExcludeSourceID, limit+1)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var h ProjectionHit
+			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body, &h.IsMeta, &h.BranchState); err != nil {
+				return err
+			}
+			n++
+			if len(out.Hits) < limit {
+				out.Hits = append(out.Hits, h)
+				last = projCursor{Seq: h.Seq}
+			}
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return ProjectionPage{}, err
+	}
+	if n > limit && len(out.Hits) > 0 {
+		out.Next = s.sealToken(scope, domain, last)
 	}
 	return out, nil
 }
@@ -210,43 +315,85 @@ type ProjectionPage struct {
 	Next string          `json:"next,omitempty"`
 }
 
-// SearchProjectionsFTS returns the next page of M-layer projections whose body matches query as a
-// PostgreSQL websearch query (exact "phrase", OR, and -negation), ordered by seq ASC, at one
-// snapshot. Visible_T (pm_projection_reason IS NULL) is applied strictly before LIMIT (Invariant 2b)
-// using the pm_projections_body_tsv GIN index and domain-separated HMAC keyset cursors.
+// SearchProjectionsFTS returns the next page of active, non-meta M-layer projections whose body
+// matches query as a PostgreSQL websearch query (exact "phrase", OR, and -negation), ordered by
+// seq ASC, at one snapshot. Visible_T (pm_projection_reason IS NULL) is applied strictly before
+// LIMIT (Invariant 2b) using the pm_projections_body_tsv GIN index and domain-separated HMAC
+// keyset cursors.
 func (s *Store) SearchProjectionsFTS(ctx context.Context, scope, query string, limit int, after string) (ProjectionPage, error) {
+	return s.SearchProjectionsFTSWithOpts(ctx, scope, query, limit, after, FilterBeforeLimit, ProjectionFilterOpts{})
+}
+
+// SearchProjectionsFTSWithOpts returns the next page of M-layer projections matching query at one
+// snapshot, enforcing Visible_T, is_meta, branch_state, and ExcludeSourceID according to f and opts,
+// and binding both f and opts into the HMAC keyset cursor domain.
+func (s *Store) SearchProjectionsFTSWithOpts(ctx context.Context, scope, query string, limit int, after string, f SearchFilter, opts ProjectionFilterOpts) (ProjectionPage, error) {
 	if err := checkScope(scope); err != nil {
+		return ProjectionPage{}, err
+	}
+	if err := checkSearchFilter(f); err != nil {
 		return ProjectionPage{}, err
 	}
 	if limit < 1 || limit > 1000 {
 		return ProjectionPage{}, fmt.Errorf("pgstore: search limit %d out of range 1..1000", limit)
 	}
-	domain := "proj_fts\x00" + query
+	domain := encodeProjDomain(projDomainSpec{
+		Op:              "proj_fts",
+		Query:           query,
+		Filter:          f,
+		IncludeMeta:     opts.IncludeMeta,
+		IncludeInactive: opts.IncludeInactive,
+		ExcludeSourceID: opts.ExcludeSourceID,
+	})
 	var pos projCursor
 	if after != "" {
 		if err := s.openToken(scope, domain, after, &pos); err != nil {
 			return ProjectionPage{}, err
 		}
 	}
-	var out ProjectionPage
-	var last projCursor
-	n := 0
-	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body
+	var sql string
+	switch f {
+	case FilterBeforeLimit:
+		sql = `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
 			FROM pm_projections p
 			WHERE p.scope = $1
 			  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
 			  AND p.seq > $3
+			  AND ($4::bool OR NOT p.is_meta)
+			  AND ($5::bool OR p.branch_state = 'active')
+			  AND ($6 = '' OR p.source_id <> $6)
 			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
 			ORDER BY p.seq ASC
-			LIMIT $4`, scope, query, pos.Seq, limit+1)
+			LIMIT $7`
+	case FilterAfterLimit:
+		sql = `SELECT projection_id, source_id, seq, body, is_meta, branch_state
+			FROM (
+				SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+				FROM pm_projections p
+				WHERE p.scope = $1
+				  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+				  AND p.seq > $3
+				ORDER BY p.seq ASC
+				LIMIT $7
+			) p
+			WHERE ($4::bool OR NOT p.is_meta)
+			  AND ($5::bool OR p.branch_state = 'active')
+			  AND ($6 = '' OR p.source_id <> $6)
+			  AND pm_projection_reason($1, p.projection_id) IS NULL
+			ORDER BY p.seq ASC`
+	}
+	var out ProjectionPage
+	var last projCursor
+	n := 0
+	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, sql, scope, query, pos.Seq, opts.IncludeMeta, opts.IncludeInactive, opts.ExcludeSourceID, limit+1)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var h ProjectionHit
-			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body); err != nil {
+			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body, &h.IsMeta, &h.BranchState); err != nil {
 				return err
 			}
 			n++
