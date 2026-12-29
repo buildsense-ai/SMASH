@@ -1010,6 +1010,55 @@ class DiscriminativeHypergraph:
                 out.append(a)
         return out
 
+    def corroborated_support_count(
+        self,
+        node: DiscHyperNode,
+        *,
+        now_episode: int = 0,
+        min_ep: int = 1,
+    ) -> int:
+        """Return independent verified corroboration count across all clauses (never inflating composite union size)."""
+        if node.unverified:
+            return 0
+        valid_anc = self.valid_supporting_anchors(node, now_episode=now_episode, min_ep=min_ep)
+        if not valid_anc:
+            return 0
+        if not node.is_composite:
+            return len(valid_anc)
+        if not node.constituent_support_groups:
+            return 1
+        upper = int(now_episode)
+        floor_ep = max(1, int(min_ep))
+        clause_counts: list[int] = []
+        for grp in node.constituent_support_groups:
+            seen_g: set[int] = set()
+            for raw_a in grp:
+                a = int(raw_a)
+                if a < floor_ep:
+                    continue
+                if upper > 0 and a > upper:
+                    continue
+                if a in self.failed_episodes:
+                    continue
+                seen_g.add(a)
+            clause_counts.append(len(seen_g))
+        return min(clause_counts) if clause_counts else 0
+
+    def is_stale_pre_changepoint_negative(self, node: DiscHyperNode, now_episode: int) -> bool:
+        """Return True iff a changepoint occurred and FALSIFIED `node` has zero evidence in `[cp_ep, now_episode]`."""
+        cp_ep = int(self.last_changepoint_ep or 0)
+        if cp_ep <= 0:
+            return False
+        if node.unverified:
+            return True
+        upper = int(now_episode)
+        ev_eps = list(node.anchors) if node.anchors else ([int(node.source_ep)] if int(node.source_ep or 0) > 0 else [])
+        for raw_a in ev_eps:
+            a = int(raw_a)
+            if a >= cp_ep and (upper <= 0 or a <= upper):
+                return False
+        return True
+
     def is_pre_changepoint_unverified(self, node: DiscHyperNode, now_episode: int) -> bool:
         """Return True iff unverified or a changepoint occurred and `node` (or any constituent) lacks support in `[cp_ep, now_episode]`."""
         cp_ep = int(self.last_changepoint_ep or 0)
@@ -1158,12 +1207,15 @@ class DiscriminativeHypergraph:
                     existing.unverified = False
                 elif existing.status != "DRAFT" and not is_unverified:
                     existing.unverified = False
-                if quote_verified:
+                # Keep (source_ep, source_turn_ids, quote, quote_verified) bound as one atomic witness tuple!
+                if quote_verified and (
+                    not existing.quote_verified
+                    or (existing.status == "FALSIFIED" and int(source_ep) > int(existing.source_ep or 0))
+                ):
+                    existing.source_ep = int(source_ep)
+                    existing.source_turn_ids = list(source_turn_ids or [])[:8]
+                    existing.quote = quote
                     existing.quote_verified = True
-                if source_turn_ids:
-                    for t_id in source_turn_ids:
-                        if t_id not in existing.source_turn_ids and len(existing.source_turn_ids) < 8:
-                            existing.source_turn_ids.append(t_id)
                 if compiled_at_ep > 0:
                     existing.compiled_at_ep = max(existing.compiled_at_ep, int(compiled_at_ep))
                 if contrast_positive_ep is not None and existing.contrast_positive_ep is None:
@@ -1598,6 +1650,10 @@ class DiscriminativeHypergraph:
 
             min_const_ep = min((max(g, default=0) for g in const_groups), default=0)
             merged_prop = " ; ".join(props)[:300]
+            same_single_ep = len({int(self.nodes[x].source_ep or 0) for x in folded_ids}) == 1
+            comp_quote = base_node.quote if (same_single_ep and int(base_node.source_ep or 0) == int(evidence_source_ep)) else ""
+            comp_qv = bool(base_node.quote_verified) if comp_quote else False
+            comp_turns = list(base_node.source_turn_ids) if comp_quote else []
             norm_reg = (base_node.regime or "global").strip()[:140] or "global"
             norm_slot = re.sub(r"[^a-z0-9_]+", "_", (base_node.slot_key or "general").lower()).strip("_") or "general"
             dkey = self._dedup_key(norm_slot, "DRAFT", merged_prop, norm_reg)
@@ -1617,13 +1673,14 @@ class DiscriminativeHypergraph:
                         regime=base_node.regime,
                         conditions=conds,
                         omissions=omits,
-                        quote=base_node.quote,
+                        quote=comp_quote,
+                        quote_verified_override=comp_qv,
                         source_ep=evidence_source_ep,
                         exact_anchors=union_anchors,
                         verified_support_eps=union_anchors,
                         unverified=False,
                         compiled_at_ep=int(now_episode),
-                        source_turn_ids=turn_ids,
+                        source_turn_ids=comp_turns,
                         ctx_keys=ctx_keys,
                         is_composite=True,
                         constituent_support_groups=const_groups,
@@ -1652,9 +1709,23 @@ class DiscriminativeHypergraph:
                             combined_verified.append(a)
                     if len(combined_verified) > MAX_ANCHORS_PER_NODE:
                         continue
+                    if not existing.is_composite:
+                        existing_sup = self.valid_supporting_anchors(existing, now_episode=eff_now)
+                        existing.is_composite = True
+                        existing.constituent_support_groups = [existing_sup, *const_groups]
+                    else:
+                        existing.constituent_support_groups.extend(const_groups)
+                    existing.min_constituent_support_ep = min(
+                        (max(g, default=0) for g in existing.constituent_support_groups),
+                        default=0,
+                    )
                     existing.anchors = combined_anchors
                     existing.verified_support_eps = combined_verified
-                    existing.source_ep = max(int(existing.source_ep or 0), int(evidence_source_ep or 0))
+                    if int(evidence_source_ep or 0) > int(existing.source_ep or 0):
+                        existing.source_ep = int(evidence_source_ep)
+                        existing.quote = ""
+                        existing.quote_verified = False
+                        existing.source_turn_ids = []
                     existing.compiled_at_ep = max(int(existing.compiled_at_ep or 0), int(now_episode))
                     for c in conds:
                         if c not in existing.conditions and len(existing.conditions) < 3:
@@ -1662,12 +1733,6 @@ class DiscriminativeHypergraph:
                     for o in omits:
                         if o not in existing.omissions and len(existing.omissions) < 3:
                             existing.omissions.append(o)
-                    if existing.is_composite:
-                        existing.constituent_support_groups.extend(const_groups)
-                        existing.min_constituent_support_ep = min(
-                            (max(g, default=0) for g in existing.constituent_support_groups),
-                            default=0,
-                        )
                     merged_id = existing_id
             else:
                 merged_id = self.add_node(
@@ -1679,13 +1744,14 @@ class DiscriminativeHypergraph:
                     regime=base_node.regime,
                     conditions=conds,
                     omissions=omits,
-                    quote=base_node.quote,
+                    quote=comp_quote,
+                    quote_verified_override=comp_qv,
                     source_ep=evidence_source_ep,
                     exact_anchors=union_anchors,
                     verified_support_eps=union_anchors,
                     unverified=False,
                     compiled_at_ep=int(now_episode),
-                    source_turn_ids=turn_ids,
+                    source_turn_ids=comp_turns,
                     ctx_keys=ctx_keys,
                     is_composite=True,
                     constituent_support_groups=const_groups,
@@ -1935,8 +2001,7 @@ def apply_discriminative_consolidation(
         target_ep_id: int,
         requested_turns: list[int],
         raw_quote: str,
-        proposition_text: str = "",
-    ) -> tuple[list[int], bool, str]:
+    ) -> tuple[list[int], bool, str, dict[int, str]]:
         ep_trace = trace if int(target_ep_id) == int(episode_id) else store.read_episode_trace(int(target_ep_id))
         fb_by_turn: dict[int, str] = {}
         for r in ep_trace:
@@ -1946,30 +2011,22 @@ def apply_discriminative_consolidation(
                 fb_by_turn[t_i] = f"{fb_by_turn[t_i]}\n{txt}" if t_i in fb_by_turn else txt
         fb_all = "\n".join(fb_by_turn[t] for t in sorted(fb_by_turn))
         clean_q = str(raw_quote or "").strip()[:220]
+        if not clean_q:
+            return [], False, fb_all, fb_by_turn
 
         resolved: list[int] = []
         if requested_turns:
             for t in requested_turns:
                 if t in fb_by_turn and t not in resolved:
                     resolved.append(t)
-        elif clean_q:
+        else:
             for t, fb_txt in sorted(fb_by_turn.items()):
                 if _contains_verbatim_span(fb_txt, clean_q) and t not in resolved:
                     resolved.append(t)
 
         joined_res = "\n".join(fb_by_turn[t] for t in resolved) if resolved else ""
-        if clean_q:
-            q_ok = bool(resolved and _contains_verbatim_span(joined_res, clean_q))
-        else:
-            q_ok = False
-
-        prop_overlap = bool(
-            resolved
-            and proposition_text
-            and len(base.entity_keys(joined_res) & base.entity_keys(proposition_text)) >= 2
-        )
-        witness_ok = len(resolved) > 0 and (not clean_q or q_ok or prop_overlap)
-        return (resolved if witness_ok else []), q_ok, fb_all
+        q_ok = bool(resolved and _contains_verbatim_span(joined_res, clean_q))
+        return (resolved if q_ok else []), q_ok, fb_all, fb_by_turn
 
     ref_map: dict[str, str] = {}
     explicit_node_corrects: list[tuple[str, Any]] = []
@@ -1999,6 +2056,8 @@ def apply_discriminative_consolidation(
         node_unverified = True
         node_source_ep = int(episode_id)
         fb_text_for_keys = ""
+        prop_override = str(raw.get("proposition", ""))
+        dnc_override = str(raw.get("do_not_copy", ""))
 
         if is_falsified:
             fal_ep = (
@@ -2006,14 +2065,53 @@ def apply_discriminative_consolidation(
                 if (neg_contrast_ep is not None and 0 < neg_contrast_ep <= int(episode_id))
                 else int(episode_id)
             )
-            res_t, q_ok, fb_txt = _verify_episode_feedback(fal_ep, requested_turns, clean_quote)
+            res_t, q_ok, fb_txt, _ = _verify_episode_feedback(fal_ep, requested_turns, clean_quote)
             fb_text_for_keys = fb_txt
             node_source_ep = fal_ep
-            if res_t:
+            if res_t and q_ok:
                 resolved_turns = res_t
-                node_quote_verified = q_ok
+                node_quote_verified = True
                 support_anchors = [fal_ep] if 0 < fal_ep <= int(episode_id) else []
                 node_unverified = False
+            elif (
+                fal_ep != int(episode_id)
+                and int(episode_id) > 0
+                and clean_quote
+                and len(requested_turns) == 1
+            ):
+                # Recovered current-episode tool error fallback: ONLY when a single explicitly cited
+                # non-terminal feedback turn uniquely matches clean_quote AND is a trusted error event;
+                # expose ONLY the observed error event with zero guessed remedies.
+                cur_res_t, cur_q_ok, cur_fb_txt, cur_fb_map = _verify_episode_feedback(
+                    int(episode_id),
+                    requested_turns,
+                    clean_quote,
+                )
+                cited_t = requested_turns[0]
+                max_fb_t = max(cur_fb_map.keys()) if cur_fb_map else -1
+                matching_turns = [
+                    t_k for t_k, t_fb in sorted(cur_fb_map.items()) if _contains_verbatim_span(t_fb, clean_quote)
+                ]
+                cited_fb = cur_fb_map.get(cited_t, "")
+                if (
+                    cur_q_ok
+                    and cur_res_t == [cited_t]
+                    and matching_turns == [cited_t]
+                    and cited_t < max_fb_t
+                    and base._is_generic_error(cited_fb)
+                ):
+                    resolved_turns = [cited_t]
+                    node_quote_verified = True
+                    node_source_ep = int(episode_id)
+                    support_anchors = [int(episode_id)]
+                    node_unverified = False
+                    fb_text_for_keys = cur_fb_txt
+                    event_summary = f"Observed tool error at ep{int(episode_id)} turn {cited_t}: {_single_line(cited_fb)[:180]}"
+                    prop_override = event_summary
+                    dnc_override = event_summary
+                else:
+                    support_anchors = []
+                    node_unverified = True
             else:
                 support_anchors = []
                 node_unverified = True
@@ -2023,14 +2121,13 @@ def apply_discriminative_consolidation(
             elif neg_contrast_ep is not None:
                 node_contrast_failed_ep = neg_contrast_ep
 
-            # Check current episode feedback strictly on succeeded episodes so failed-episode guesses never enter active_ids.
-            prop_txt = str(raw.get("proposition", ""))
+            # Check current episode feedback strictly on succeeded episodes with non-empty verified quote.
             if ep_outcome == "succeeded" and int(episode_id) > 0:
-                res_t, q_ok, fb_txt = _verify_episode_feedback(int(episode_id), requested_turns, clean_quote, prop_txt)
+                res_t, q_ok, fb_txt, _ = _verify_episode_feedback(int(episode_id), requested_turns, clean_quote)
                 fb_text_for_keys = fb_txt
-                if res_t:
+                if res_t and q_ok:
                     resolved_turns = res_t
-                    node_quote_verified = q_ok
+                    node_quote_verified = True
                     verified_eps = [int(episode_id)]
                     support_anchors = [int(episode_id)]
                     node_source_ep = int(episode_id)
@@ -2046,7 +2143,7 @@ def apply_discriminative_consolidation(
                 and clean_quote
                 and store.classify_episode_outcome(pos_contrast_ep) == "succeeded"
             ):
-                pos_res_t, pos_q_ok, pos_fb_txt = _verify_episode_feedback(
+                pos_res_t, pos_q_ok, pos_fb_txt, _ = _verify_episode_feedback(
                     pos_contrast_ep,
                     requested_turns,
                     clean_quote,
@@ -2066,11 +2163,11 @@ def apply_discriminative_consolidation(
             kind=kind,
             role=role,
             status=raw_status,
-            proposition=str(raw.get("proposition", "")),
+            proposition=prop_override,
             regime=str(raw.get("regime", "global")),
             conditions=list(raw.get("conditions") or []),
             omissions=list(raw.get("omissions") or []),
-            do_not_copy=str(raw.get("do_not_copy", "")),
+            do_not_copy=dnc_override,
             quote=clean_quote,
             source_ep=node_source_ep,
             exact_anchors=support_anchors,
@@ -2181,8 +2278,8 @@ def _format_qualified_draft_line(
         status_tag = "DRAFT_PRE_CHANGEPOINT(RE-VERIFY)"
     else:
         min_ep = cp_ep if cp_ep > 0 else 1
-        post_anc = graph.valid_supporting_anchors(n, now_episode=now_episode, min_ep=min_ep)
-        status_tag = f"DRAFT+CORROBORATED(x{len(post_anc)})" if len(post_anc) >= 2 else n.status
+        corrob_cnt = graph.corroborated_support_count(n, now_episode=now_episode, min_ep=min_ep)
+        status_tag = f"DRAFT+CORROBORATED(x{corrob_cnt})" if corrob_cnt >= 2 else n.status
     cond_str = "; ".join(_single_line(c) for c in n.conditions[:2] if _single_line(c))
     omit_str = "; ".join(_single_line(o) for o in n.omissions[:2] if _single_line(o))
     prop_str = _single_line(n.proposition)
@@ -2192,6 +2289,51 @@ def _format_qualified_draft_line(
         f"[COND: {cond_str} | OMIT/VERIFY: {omit_str}]"
     )
     return rendered, pre_cp
+
+
+def _sanitize_prohibitive_prefix(raw_text: str) -> str:
+    cleaned = re.sub(r"^(?:do\s+not|don't|never)\s+", "", _single_line(raw_text), flags=re.I).strip()
+    return cleaned or _single_line(raw_text)
+
+
+def _format_falsified_evidence_line(
+    graph: DiscriminativeHypergraph,
+    node: DiscHyperNode,
+    qualified_corrs: list[str],
+    now_episode: int,
+    *,
+    include_ep_tag: bool = True,
+) -> tuple[str, bool]:
+    """Shared negative-evidence renderer across inline Step-0 and mid-episode watchdog."""
+    raw_orig = _single_line(node.do_not_copy or node.proposition)
+    is_stale = graph.is_stale_pre_changepoint_negative(node, now_episode)
+    ep_tag = f" ep{node.source_ep}" if include_ep_tag else ""
+    if is_stale:
+        if qualified_corrs:
+            repl = _single_line(graph.nodes[qualified_corrs[0]].proposition)
+            line = (
+                f"- [HISTORICAL_PRE_CHANGEPOINT_FAILURE {node.node_id}{ep_tag} -> SUPERSEDED BY {','.join(qualified_corrs)}] "
+                f"Prior-epoch event: {raw_orig}"
+                + (f" | CURRENT: {repl}" if repl else "")
+            )
+        else:
+            line = (
+                f"- [HISTORICAL_PRE_CHANGEPOINT_FAILURE {node.node_id}{ep_tag}] "
+                f"Prior-epoch event (unverified in current epoch): {raw_orig}"
+            )
+        return line, True
+
+    avoid_clean = _sanitize_prohibitive_prefix(raw_orig)
+    if qualified_corrs:
+        repl = _single_line(graph.nodes[qualified_corrs[0]].proposition)
+        line = (
+            f"- [FALSIFIED {node.node_id}{ep_tag} -> CORRECTED BY {','.join(qualified_corrs)}] "
+            f"DO NOT REPEAT: {avoid_clean}"
+            + (f" | INSTEAD: {repl}" if repl else "")
+        )
+    else:
+        line = f"- [FALSIFIED {node.node_id}{ep_tag}] DO NOT REPEAT: {avoid_clean}"
+    return line, False
 
 
 def _is_replacement_bundle_admitted_and_verified(
@@ -2237,9 +2379,9 @@ def render_discriminative_hypergraph_block(
     def _is_pre_changepoint_unverified(n: DiscHyperNode) -> bool:
         return graph.is_pre_changepoint_unverified(n, now_episode)
 
-    def _valid_post_anchors(n: DiscHyperNode) -> list[int]:
+    def _corrob_count(n: DiscHyperNode) -> int:
         min_ep = cp_ep if cp_ep > 0 else 1
-        return graph.valid_supporting_anchors(n, now_episode=now_episode, min_ep=min_ep)
+        return graph.corroborated_support_count(n, now_episode=now_episode, min_ep=min_ep)
 
     def score_active(rec: dict[str, Any]) -> float:
         n: DiscHyperNode = rec["node"]
@@ -2249,8 +2391,7 @@ def render_discriminative_hypergraph_block(
         )
         scope_bonus = 2.0 if rec["scope_match"] > 0 else (-1.0 if rec["scope_mismatch"] else 0.0)
         pre_cp = _is_pre_changepoint_unverified(n)
-        post_anchors = _valid_post_anchors(n)
-        corrob = 0.0 if pre_cp else (0.35 * min(4, max(0, len(post_anchors) - 1)))
+        corrob = 0.0 if pre_cp else (0.35 * min(4, max(0, _corrob_count(n) - 1)))
         cp_penalty = -0.45 if pre_cp else 0.0
         recency = 0.35 / (1.0 + max(0, now_episode - n.source_ep) * 0.15)
         role_bonus = 0.3 if n.role == "learning" or n.kind in ("invariant", "strategy", "learning") else 0.0
@@ -2262,7 +2403,7 @@ def render_discriminative_hypergraph_block(
     falsified_sorted = sorted(
         closure["falsified_records"],
         key=lambda r: (
-            (0.6 if (cp_ep > 0 and r["node"].source_ep >= cp_ep) else 0.0)
+            (-0.8 if graph.is_stale_pre_changepoint_negative(r["node"], now_episode) else 0.6)
             + base._lexical_relevance(f"{r['node'].slot_key} {r['node'].proposition}", query_prompt)
             + 0.45 / (1.0 + max(0, now_episode - r["node"].source_ep) * 0.2)
         ),
@@ -2294,9 +2435,15 @@ def render_discriminative_hypergraph_block(
         if d_items:
             out_lines.append(draft_hdr)
             out_lines.extend(ln for (_, ln) in d_items)
+        has_active_falsified = any(not f_stale for (_, _, f_stale) in f_items)
+        fal_section_hdr = (
+            fal_hdr
+            if has_active_falsified
+            else "HISTORICAL PRE-CHANGEPOINT OBSERVATIONS (Unverified After Drift):"
+        )
         if f_items:
-            out_lines.append(fal_hdr)
-            out_lines.extend(ln for (_, ln) in f_items)
+            out_lines.append(fal_section_hdr)
+            out_lines.extend(ln for (_, ln, _) in f_items)
         out_lines.append(summary_ln)
         out_lines.append(footer)
         return "\n".join(out_lines)
@@ -2331,7 +2478,7 @@ def render_discriminative_hypergraph_block(
         for bid, _, _ in bundle_rendered:
             admitted_active.add(bid)
 
-    fal_items: list[tuple[str, str]] = []
+    fal_items: list[tuple[str, str, bool]] = []
     used_fal_bytes = 0
     for rec in falsified_sorted:
         n: DiscHyperNode = rec["node"]
@@ -2347,22 +2494,17 @@ def render_discriminative_hypergraph_block(
                 now_episode,
             )
         ]
-        raw_avoid = _single_line(n.do_not_copy or n.proposition)
-        # Prevent double-negation polarity inversion ("DO NOT REPEAT: Do not ...") when reflector wrote a prohibitive rule.
-        avoid_clean = re.sub(r"^(?:do\s+not|don't|never)\s+", "", raw_avoid, flags=re.I).strip() or raw_avoid
-        if qualified_corrs:
-            repl = _single_line(graph.nodes[qualified_corrs[0]].proposition)
-            line = (
-                f"- [FALSIFIED {n.node_id} ep{n.source_ep} -> CORRECTED BY {','.join(qualified_corrs)}] "
-                f"DO NOT REPEAT: {avoid_clean}"
-                + (f" | INSTEAD: {repl}" if repl else "")
-            )
-        else:
-            line = f"- [FALSIFIED {n.node_id} ep{n.source_ep}] DO NOT REPEAT: {avoid_clean}"
+        line, is_stale_neg = _format_falsified_evidence_line(
+            graph,
+            n,
+            qualified_corrs,
+            now_episode,
+            include_ep_tag=True,
+        )
         line_bytes = _utf8_len(line) + 1
         if draft_items and (used_fal_bytes + line_bytes > fal_byte_cap):
             continue
-        cand_fals = fal_items + [(n.node_id, line)]
+        cand_fals = fal_items + [(n.node_id, line, is_stale_neg)]
         if _utf8_len(_assemble_exact_block(draft_items, cand_fals, pre_cp_count)) > byte_limit:
             continue
         fal_items = cand_fals
@@ -2378,7 +2520,7 @@ def render_discriminative_hypergraph_block(
 
     # Verify exact serialized span presence for every admitted item
     delivered_ids: list[str] = []
-    for nid, exact_line in [*draft_items, *fal_items]:
+    for nid, exact_line in [*draft_items, *((fnid, fln) for (fnid, fln, _) in fal_items)]:
         idx = block.find(exact_line)
         if idx >= 0:
             delivered_ids.append(nid)
@@ -2522,9 +2664,10 @@ def lookup_watchdog_hint_disc(
 
         for rec in closure["falsified_records"]:
             n = rec["node"]
+            if graph.is_stale_pre_changepoint_negative(n, eff_now):
+                continue
             rel = base._lexical_relevance(f"{n.slot_key} {n.proposition} {n.do_not_copy}", probe)
             if rel >= 0.15:
-                avoid = _single_line(n.do_not_copy or n.proposition)
                 # Check if a single active corrector's complete bundle is non-demoted & post-changepoint verified
                 best_corr_bundle: list[str] = []
                 best_corr_id = ""
@@ -2548,15 +2691,16 @@ def lookup_watchdog_hint_disc(
                             for bid in [*c_reqs, cid]
                         ]
                         break
+                fal_msg, _ = _format_falsified_evidence_line(
+                    graph,
+                    n,
+                    [best_corr_id] if best_corr_id else [],
+                    eff_now,
+                    include_ep_tag=False,
+                )
                 if best_corr_id:
-                    repl = _single_line(graph.nodes[best_corr_id].proposition)
-                    fal_msg = (
-                        f"- [FALSIFIED {n.node_id} -> CORRECTED BY {best_corr_id}] "
-                        f"DO NOT REPEAT: {avoid} | INSTEAD: {repl}"
-                    )
                     scored_bundles.append((rel + 0.2, [*best_corr_bundle, fal_msg], {n.node_id, best_corr_id}))
                 else:
-                    fal_msg = f"- [FALSIFIED {n.node_id}] DO NOT REPEAT: {avoid}"
                     scored_bundles.append((rel + 0.2, [fal_msg], {n.node_id}))
 
         scored_bundles.sort(key=lambda x: -x[0])

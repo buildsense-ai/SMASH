@@ -246,6 +246,56 @@ class TestDiscriminativeInlineBenchmark(unittest.TestCase):
         finally:
             rt.close()
 
+    def test_uniform_paged_m0_exact_conjunction_preserves_single_char_negation_overlong_and_rejects_boolean_or(self) -> None:
+        mod = importlib.import_module("experiments.beam-unified.run_discriminative_inline_benchmark")
+        long_clause_18 = " ".join(f"tok{i:02d}" for i in range(1, 19))
+        long_clause_16 = " ".join(f"tok{i:02d}" for i in range(1, 17))
+        conv = {
+            "conversation_id": "paged_exact_t1",
+            "chat": [
+                [
+                    {"id": 1, "role": "user", "content": "Ordered shoe size 9 and status approved.", "time_anchor": "April 1, 2024"},
+                    {"id": 2, "role": "assistant", "content": "Noted size 9.", "time_anchor": "April 1, 2024"},
+                    {"id": 3, "role": "user", "content": "Ordered shoe size 12 and status not approved.", "time_anchor": "April 1, 2024"},
+                    {"id": 4, "role": "assistant", "content": "Noted size 12.", "time_anchor": "April 1, 2024"},
+                    {"id": 5, "role": "user", "content": f"Prefix only {long_clause_16}", "time_anchor": "April 1, 2024"},
+                    {"id": 6, "role": "assistant", "content": "Ack 16.", "time_anchor": "April 1, 2024"},
+                    {"id": 7, "role": "user", "content": f"Complete {long_clause_18}", "time_anchor": "April 1, 2024"},
+                    {"id": 8, "role": "assistant", "content": "Ack 18.", "time_anchor": "April 1, 2024"},
+                ]
+            ],
+        }
+        diary = {"conv_id": "paged_exact_t1", "nodes": [], "edges": []}
+        rt = mod.UniformPagedM0DiscriminativeRuntime(conv, diary)
+        try:
+            st: dict = {}
+            # 1) Single-character digit '9' must NOT be dropped in exact_conjunction!
+            obs_9, _ = rt.tool({"action": "search_m0", "query": "size 9", "mode": "exact_conjunction"}, st)
+            self.assertIn("exact_matches=1 ", obs_9)
+            self.assertIn("size 9", obs_9)
+            self.assertNotIn("size 12", obs_9)
+
+            # 2) Negation stopword 'not' must NOT be dropped in exact_conjunction!
+            obs_not, _ = rt.tool({"action": "search_m0", "query": "not approved", "mode": "exact_conjunction"}, st)
+            self.assertIn("exact_matches=1 ", obs_not)
+            self.assertIn("size 12", obs_not)
+
+            # 3) Overlong (>16 terms) conjunction must NOT truncate terms 17..18 in exact_conjunction!
+            obs_18, _ = rt.tool({"action": "search_m0", "query": long_clause_18, "mode": "exact_conjunction"}, st)
+            self.assertIn("exact_matches=1 ", obs_18)
+            self.assertIn("tok18", obs_18)
+
+            # 4) Unimplemented Boolean OR syntax must be rejected explicitly in exact_conjunction!
+            obs_or, _ = rt.tool({"action": "search_m0", "query": "size 12 OR size 9", "mode": "exact_conjunction"}, st)
+            self.assertIn("search_m0 error:", obs_or)
+
+            # 5) Ranked mode remains intact and finds ranked candidates
+            obs_rk, _ = rt.tool({"action": "search_m0", "query": "size 12 OR size 9", "mode": "ranked"}, st)
+            self.assertIn("mode=ranked", obs_rk)
+            self.assertIn("exact_matches=2 ", obs_rk)
+        finally:
+            rt.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -792,8 +792,7 @@ class UniformPagedM0DiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
 
     def _run_paged_search_tool(self, obj: dict, eng: PMS.PagedM0SearchEngine) -> tuple[str, list[int]]:
         raw_q = str(obj.get("query") or "").strip()
-        terms = self._extract_content_terms(raw_q)
-        if not terms:
+        if not raw_q:
             return "search_m0: empty query; provide content keywords.", []
         raw_scope = str(obj.get("scope") or obj.get("role") or "user").strip().lower()
         role = raw_scope if raw_scope in ("user", "assistant", "all") else "user"
@@ -802,6 +801,22 @@ class UniformPagedM0DiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
         raw_order = str(obj.get("order") or "relevance").strip().lower()
         order = raw_order if raw_order in ("relevance", "chronological") else "relevance"
         analyzer = "unicode_exact" if str(obj.get("analyzer") or "").strip().lower() == "unicode_exact" else "porter_en"
+
+        if mode == "exact_conjunction":
+            if re.search(r"(?:^|\s)OR(?:\s|$)", raw_q):
+                return (
+                    "search_m0 error: unsupported_boolean_or_in_exact_conjunction "
+                    "(exact_conjunction requires all terms; run separate queries or mode='ranked').",
+                    [],
+                )
+            try:
+                terms = list(PMS.canonicalize_query(raw_q, analyzer=analyzer))  # type: ignore[arg-type]
+            except ValueError:
+                return "search_m0: empty query; provide content keywords.", []
+        else:
+            terms = self._extract_content_terms(raw_q)
+            if not terms:
+                return "search_m0: empty query; provide content keywords.", []
 
         b_range: tuple[int, int] | None = None
         if obj.get("batch") is not None and not isinstance(obj.get("batch"), bool):
@@ -859,8 +874,11 @@ class UniformPagedM0DiscriminativeRuntime(RDA.ConfigurableDGraphRuntime):
 
     def tool(self, obj: dict, st: dict) -> tuple[str, list[int]]:
         eng: PMS.PagedM0SearchEngine | None = st.get("paged_engine")
+        if eng is None:
+            eng = PMS.PagedM0SearchEngine(self.auth_snapshot)
+            st["paged_engine"] = eng
         act = obj.get("action")
-        if act == "search_m0" and eng is not None:
+        if act == "search_m0":
             return self._run_paged_search_tool(obj, eng)
         obs, shown = super().tool(obj, st)
         if act == "read_turns" and eng is not None and shown:
@@ -1881,15 +1899,15 @@ def run_benchmark(*, live: bool = False) -> dict:
         "issue_ref": "buildsense-ai/SMASH#43",
         "recommended_production_arm": OPTIMAL_PRODUCTION_ARM,
         "step0_ablation_diagnosis": (
-            "Arm 7 (7_p0_p1_uniform_paged_m0_search_16k: AuthorizedM0Snapshot with Well-Founded Stratified Fixed-Point D "
-            "closure + uniform role-scoped cursor-paged search_m0 + ReadExcerpt/ReadVerbatim neutral SearchReceipt, zero "
-            "query-type regexes, zero YOU_ASST_RE, and 100% live ABS exposure) achieves 81.12% official macro (84.67% "
-            "per-item) — #1 among all 6 uniform zero-regex policies, beating Arm 3 (80.77% official), Arm 1 M0-FTS5 "
-            "(80.33%), Arm 5 (79.78%), and Arm 2 96 KiB inline (79.13%), lifting MSR +6.94 pp (50.00% -> 56.94%) and EO "
-            "official +4.85 pp (31.32% -> 36.17%) at the lowest LLM-D prompt token footprint (4.64M, -43.4% vs 96 KiB "
-            "inline). Arm 3 (84.72% per-item / 80.77% official, 100.0% ABS) remains the historical archival baseline "
-            "pointer, while Arm 6 (86.05% / 82.68%) remains a controlled diagnostic ablation showing the ceiling of "
-            "query-scoped conjunctive CoverageReceipt."
+            "Historical 60-probe evaluation frozen at fc168294: Arm 7 (7_p0_p1_uniform_paged_m0_search_16k: "
+            "AuthorizedM0Snapshot with Well-Founded Stratified Fixed-Point D closure + uniform role-scoped cursor-paged "
+            "search_m0 + ReadExcerpt/ReadVerbatim neutral SearchReceipt, 16,000 B pin budget, zero query-type retrieval "
+            "routing, and zero YOU_ASST_RE) reaches 81.12% pooled official macro (84.67% per-item) vs Arm 3 80.77% "
+            "(+0.34 pp unrounded; paired conversation-cluster 95% interval [-2.69, +2.65] pp, 6W/7L/47T official), with "
+            "the lowest prompt token volume among LLM-diary arms (4,637,992 tokens, -43.4% vs 96 KiB inline 8,199,888; "
+            "M0-only uses 2,683,513) and 15,900.9 B pooled mean Step-0 user payload (18.4-23.3 kB at 1M including spine "
+            "and question frame). Arm 3 (84.72% / 80.77%, 100.0% ABS, 84.56% official at 1M) remains the archival "
+            "baseline pointer, while Arm 6 (86.05% / 82.68%) remains a controlled query-scoped diagnostic ablation."
         ),
         "sampling_protocol": {
             "seed": SEED,

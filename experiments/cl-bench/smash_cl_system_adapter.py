@@ -446,7 +446,7 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         max_tokens: int | None = None,
         system_prompt: str = "",
         name: str = "smash_cl_disc",
-        reserve_tokens: int = 2000,
+        reserve_tokens: int | None = None,
         d_char_budget: int = 5000,
         m0_char_budget: int = 32000,
         reflect: bool = True,
@@ -471,7 +471,7 @@ class SmashCLDiscSystem(ContinualLearningSystem):
         else:
             self.model = model if "/" in model else f"openai/{model}"
         self.max_tokens = resolve_context_token_limit(self.model, max_tokens)
-        self.reserve_tokens = reserve_tokens
+        self.reserve_tokens = (500 if self.icl_control else 2000) if reserve_tokens is None else int(reserve_tokens)
         self.user_system_prompt = system_prompt
         self.truncation_policy = "icl_fifo" if self.icl_control else truncation_policy
         self.d_char_budget = int(os.environ.get("SMASH_CL_D_MAX_CHARS", d_char_budget))

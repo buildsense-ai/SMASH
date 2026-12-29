@@ -323,14 +323,15 @@ def compute_paired_3env_report(
                 "sales_prediction_normalized_reward": 0.8285,
                 "ledger_total_usd": 7.7918,
             },
-            "v5_p0_strict_provenance_and_wfs_closure_current": {
+            "v5_p0_strict_provenance_and_wfs_closure_frozen_fc168294": {
                 "retained_in_code": True,
+                "frozen_eval_commit": "fc16829476254565cf1906d769cfb76c7a4f54cf",
                 "macro_normalized_reward_mean": round(statistics.mean(macro_nrew["smash_cl_disc"]), 6),
                 "macro_normalized_gain_mean": round(statistics.mean(macro_ngain["smash_cl_disc"]), 6),
                 "highlights": [
-                    "cohort_studies reaches all-time high +0.0142 total reward (+0.0335 normalized reward, first positive SMASH-CL score, +5.13 pp over v3 and +8.33 pp over v1) via interaction-group-atomic truncation ([query, action, FEEDBACK]) and zero watchdog hint leakage.",
-                    "sales_prediction maintains 10.9853 total reward (+0.8415 normalized reward, 11W/1L/0T vs ICL, +43.21 pp over ICL, +1.44 pp over legacy SMASH-CL) while compacting active D nodes from 31 to 23 (-25.8%) and Step-0 context to 29.6 kB.",
-                    "database_exploration achieves 65.0% (26/40) positive-reward solve rate (beating both ICL 47.5% and legacy SMASH-CL 62.5%, and reaching 85.7% [12/14] solve rate on post-changepoint episodes 27..40 vs ICL 50.0%) under strict feedback-only witness verification (failed episodes excluded from verified_support_eps, preventing artificial x2 corroboration tags and quarantining 34 unverified cold-start/failed-episode drafts).",
+                    "cohort_studies reaches +0.0142 raw total reward (+0.0335 normalized reward against official GPT-5.4 stateless reference -0.0977 with denominator 3.3418, up from -0.0178 in v3 and -0.0498 in v1; normalized gain vs paired DeepSeek-Flash stateless +0.4380 is -0.1274) via interaction-group-atomic truncation ([query, action, FEEDBACK]) and zero unsupervised Reflector calls.",
+                    "sales_prediction reaches 10.9853 total reward (+0.8415 normalized reward, 11W/1L/0T vs ICL, +43.21 pp over ICL, +1.44 pp over legacy SMASH-CL) while compacting active D nodes from 31 to 23 (-25.8%) and Step-0 context to 29.6 kB.",
+                    "database_exploration reaches 26/40 (65.0%) positive-reward outcomes (15.6000 total / +0.2921 normalized reward vs ICL 19/40 / 15.4666 / +0.2882 and legacy SMASH-CL 25/40 / 17.7333 / +0.3540; full post-changepoint ep21..40 positive rate is 14/20 [70.0%] vs ICL 8/20 [40.0%], with 12/14 [85.7%] on ep27..40). Subsequent offline contract fixes after fc168294 suppress stale pre-changepoint imperatives across inline/watchdog, bind witness quotes atomically, and prevent composite union-size corroboration inflation without altering frozen historical scores.",
                 ],
             },
         },

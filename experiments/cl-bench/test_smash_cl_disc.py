@@ -1652,12 +1652,11 @@ class TestSmashCLDisc(unittest.TestCase):
             sys_ref.store.close()
 
     def test_low_positive_score_with_redundant_probes_and_feedback_entity_support_admitted(self):
-        # Regression test for over-withholding:
+        # Regression test:
         # 1) A solved episode with Composite score: 0.20 (or "CORRECT!" after >=45% redundant exploratory retries)
         #    MUST be classified as "succeeded", NOT "failed" or "neutral" via 0.35/0.70 magic cutoffs.
-        # 2) When turn_indices=[0] points to a substantive feedback row sharing >=2 domain entity keys with
-        #    proposition, an action-line quote does not discard the verified feedback turn anchor (while
-        #    quote_verified stays honestly False).
+        # 2) Overlap-only action-line quotes or empty quotes MUST stay withheld (unverified=True), whereas a
+        #    genuine verbatim feedback quote on that low-positive-score episode IS admitted!
         s = disc.EpisodeStoreDisc(":memory:")
         try:
             ep1 = s.open_episode("inst-low-pos", 1)
@@ -1678,25 +1677,45 @@ class TestSmashCLDisc(unittest.TestCase):
                 {
                     "nodes": [
                         {
-                            "slot_key": "price_scale",
+                            "slot_key": "action_quote_only",
                             "kind": "learning",
                             "status": "DRAFT",
                             "proposition": "Table items_g2 stores prc in integer cents alongside decimal prc_usd",
                             "turn_indices": [0],
                             "quote": "SELECT prc, prc_usd FROM items_g2 LIMIT 3",
-                        }
+                        },
+                        {
+                            "slot_key": "empty_quote_only",
+                            "kind": "learning",
+                            "status": "DRAFT",
+                            "proposition": "Table items_g2 stores prc and prc_usd columns",
+                            "turn_indices": [0],
+                            "quote": "",
+                        },
+                        {
+                            "slot_key": "price_scale",
+                            "kind": "learning",
+                            "status": "DRAFT",
+                            "proposition": "Table items_g2 stores prc in integer cents alongside decimal prc_usd",
+                            "turn_indices": [0],
+                            "quote": "items_g2 | prc=2199 | prc_usd=21.99",
+                        },
                     ],
                     "edges": [],
                 },
                 episode_id=ep1,
                 store=s,
             )
-            n = g.nodes["D1"]
+            self.assertTrue(g.nodes["D1"].unverified)
+            self.assertFalse(g.nodes["D1"].quote_verified)
+            self.assertTrue(g.nodes["D2"].unverified)
+            self.assertFalse(g.nodes["D2"].quote_verified)
+            n = g.nodes["D3"]
             self.assertFalse(n.unverified)
-            self.assertFalse(n.quote_verified)
+            self.assertTrue(n.quote_verified)
             self.assertEqual(n.source_turn_ids, [0])
             self.assertEqual(n.anchors, [ep1])
-            self.assertEqual(g.compute_closure()["active_ids"], ["D1"])
+            self.assertEqual(g.compute_closure()["active_ids"], ["D3"])
 
             # 3) Failed episode drafts never leak into active_ids (preventing failure cascades), AND
             #    prohibitive FALSIFIED `do_not_copy` strings ("Do not ...") never suffer double-negation
@@ -1732,19 +1751,354 @@ class TestSmashCLDisc(unittest.TestCase):
                             "quote": "reviews_by_item | item_id=B001 | rating_avg=3.0",
                         },
                     ],
-                    "edges": [{"kind": "corrects", "sources": ["@2"], "target": "D1"}],
+                    "edges": [{"kind": "corrects", "sources": ["@2"], "target": "D3"}],
                 },
                 episode_id=ep2,
                 store=s,
             )
             cl2 = g.compute_closure()
-            self.assertEqual(cl2["active_ids"], ["D1"])
-            self.assertIn("D3", cl2["withheld_ids"])
+            self.assertEqual(cl2["active_ids"], ["D3"])
+            self.assertIn("D5", cl2["withheld_ids"])
             rendered_b, _ = disc.render_discriminative_hypergraph_block(g, cl2, "reviews_by_item", 3, 5000)
             self.assertIn("DO NOT REPEAT: join reviews_by_item as raw review rows", rendered_b)
             self.assertNotIn("DO NOT REPEAT: Do not", rendered_b)
         finally:
             s.close()
+
+    def test_shared_negative_renderer_suppresses_stale_pre_changepoint_imperatives_and_sanitizes_watchdog(self):
+        s = disc.EpisodeStoreDisc(":memory:")
+        try:
+            ep20 = s.open_episode("inst-20", 20)
+            s.append_turn(ep20, 0, "query", "Compute average rating")
+            s.append_turn(ep20, 0, "action", "SELECT avg_rtg FROM items_g1")
+            s.append_turn(ep20, 0, "feedback", "ERROR: misused precomputed avg_rtg column on items_g1")
+            s.append_turn(ep20, 1, "feedback", "Question 20: INCORRECT.")
+            s.close_episode(ep20, {"instance_complete": True})
+
+            g = disc.DiscriminativeHypergraph()
+            disc.apply_discriminative_consolidation(
+                g,
+                {
+                    "nodes": [
+                        {
+                            "slot_key": "avg_rtg_pitfall",
+                            "kind": "pitfall",
+                            "status": "FALSIFIED",
+                            "proposition": "Using precomputed avg_rtg column on items_g1",
+                            "do_not_copy": "Do NOT use precomputed avg_rtg column on items_g1",
+                            "turn_indices": [0],
+                            "quote": "ERROR: misused precomputed avg_rtg column on items_g1",
+                        }
+                    ],
+                    "edges": [],
+                },
+                episode_id=ep20,
+                store=s,
+            )
+            cl_pre = g.compute_closure()
+            inline_pre, _ = disc.render_discriminative_hypergraph_block(g, cl_pre, "avg_rtg items_g1", ep20, 5000)
+            self.assertIn("DO NOT REPEAT: use precomputed avg_rtg column on items_g1", inline_pre)
+            self.assertNotIn("DO NOT REPEAT: Do NOT", inline_pre)
+
+            wd_pre = disc.lookup_watchdog_hint_disc(
+                store=s,
+                graph=g,
+                feedback_content="ERROR: column avg_rtg mismatch on items_g1",
+                last_action="SELECT avg_rtg FROM items_g1",
+                exclude_episode=None,
+                now_episode=ep20,
+            )
+            self.assertIn("DO NOT REPEAT: use precomputed avg_rtg column on items_g1", wd_pre)
+            self.assertNotIn("DO NOT REPEAT: Do NOT", wd_pre)
+
+            # Changepoint right after ep20: stale pre-changepoint negative D1 must NOT emit imperative DO NOT REPEAT!
+            cp_at = ep20 + 1
+            g.note_changepoint(cp_at, reason="schema_drift")
+            cl_post = g.compute_closure()
+            inline_post, _ = disc.render_discriminative_hypergraph_block(g, cl_post, "avg_rtg items_g1", cp_at, 5000)
+            self.assertNotIn("DO NOT REPEAT:", inline_post)
+            self.assertIn("HISTORICAL_PRE_CHANGEPOINT_FAILURE", inline_post)
+            self.assertEqual(inline_post.count("Do NOT use precomputed avg_rtg column on items_g1"), 1)
+
+            wd_post = disc.lookup_watchdog_hint_disc(
+                store=s,
+                graph=g,
+                feedback_content="ERROR: column avg_rtg mismatch on items_g1",
+                last_action="SELECT avg_rtg FROM items_g1",
+                exclude_episode=None,
+                now_episode=cp_at,
+            )
+            self.assertNotIn("DO NOT REPEAT:", wd_post)
+
+            # New current-epoch failure at ep23 >= cp_at repeating the exact same FALSIFIED pitfall restores active imperative!
+            ep23 = s.open_episode("inst-23", 23)
+            s.append_turn(ep23, 0, "feedback", "ERROR: misused precomputed avg_rtg column on items_g1")
+            s.append_turn(ep23, 1, "feedback", "Question 23: INCORRECT.")
+            s.close_episode(ep23, {"instance_complete": True})
+            disc.apply_discriminative_consolidation(
+                g,
+                {
+                    "nodes": [
+                        {
+                            "slot_key": "avg_rtg_pitfall",
+                            "kind": "pitfall",
+                            "status": "FALSIFIED",
+                            "proposition": "Using precomputed avg_rtg column on items_g1",
+                            "do_not_copy": "Do NOT use precomputed avg_rtg column on items_g1",
+                            "turn_indices": [0],
+                            "quote": "ERROR: misused precomputed avg_rtg column on items_g1",
+                        }
+                    ],
+                    "edges": [],
+                },
+                episode_id=ep23,
+                store=s,
+            )
+            cl_re = g.compute_closure()
+            inline_re, _ = disc.render_discriminative_hypergraph_block(g, cl_re, "avg_rtg items_g1", ep23 + 1, 5000)
+            self.assertIn("DO NOT REPEAT: use precomputed avg_rtg column on items_g1", inline_re)
+            wd_re = disc.lookup_watchdog_hint_disc(
+                store=s,
+                graph=g,
+                feedback_content="ERROR: column avg_rtg mismatch on items_g1",
+                last_action="SELECT avg_rtg FROM items_g1",
+                exclude_episode=None,
+                now_episode=ep23 + 1,
+            )
+            self.assertIn("DO NOT REPEAT: use precomputed avg_rtg column on items_g1", wd_re)
+            self.assertNotIn("DO NOT REPEAT: Do NOT", wd_re)
+        finally:
+            s.close()
+
+    def test_single_source_witness_recovered_error_d107_vs_d74_d124_d138_and_composite_corroboration(self):
+        s = disc.EpisodeStoreDisc(":memory:")
+        try:
+            # Failed ep1 with true feedback quote + false policy guess -> must stay withheld!
+            ep1 = s.open_episode("inst-1", 1)
+            s.append_turn(ep1, 0, "feedback", "g2 | 802 | 1223409881 | 1679663078")
+            s.append_turn(ep1, 1, "feedback", "Question 1: INCORRECT.")
+            s.close_episode(ep1, {"instance_complete": True})
+
+            # Succeeded ep2 with recovered mid-episode tool error (D107), SQL alias (D74), ambiguous string (D138), and terminal banner (D124)
+            ep2 = s.open_episode("inst-2", 2)
+            s.append_turn(ep2, 0, "action", "SELECT AVG(prc_usd) AS avg_usd_only FROM items_g2")
+            s.append_turn(ep2, 0, "feedback", "avg_usd_only | 42.50")
+            s.append_turn(ep2, 1, "action", "SELECT rtg_ct FROM items_g2")
+            s.append_turn(ep2, 1, "feedback", "ERROR: no such column: rtg_ct")
+            s.append_turn(ep2, 2, "action", "SELECT main_cat FROM items_g2 LIMIT 2")
+            s.append_turn(ep2, 2, "feedback", "All Electronics\nAll Electronics")
+            s.append_turn(ep2, 3, "feedback", "Question 2: CORRECT!\nExploratory queries used: 3")
+            s.close_episode(ep2, {"instance_complete": True})
+
+            g = disc.DiscriminativeHypergraph()
+            # True quote + false policy on failed ep1 -> withheld
+            disc.apply_discriminative_consolidation(
+                g,
+                {
+                    "nodes": [
+                        {
+                            "slot_key": "ts_guess",
+                            "kind": "invariant",
+                            "status": "DRAFT",
+                            "proposition": "All tables store timestamps in microseconds",
+                            "turn_indices": [0],
+                            "quote": "g2 | 802 | 1223409881 | 1679663078",
+                        }
+                    ],
+                    "edges": [],
+                },
+                episode_id=ep1,
+                store=s,
+            )
+            self.assertTrue(g.nodes["D1"].unverified)
+
+            # On succeeded ep2 paired against failed ep1 (where ep1 lacks ep2's quotes):
+            # Only D107 (uniquely cited non-terminal tool error turn 1) may bind to ep2 as an event-only observation
+            # with NO guessed remedy; D74 (alias), D124 (terminal banner), and D138 (ambiguous/uncited non-error) stay withheld!
+            disc.apply_discriminative_consolidation(
+                g,
+                {
+                    "nodes": [
+                        {
+                            "slot_key": "d107_err",
+                            "kind": "pitfall",
+                            "status": "FALSIFIED",
+                            "proposition": "Querying rtg_ct on items_g2; join hallucinated_reviews_v9 instead",
+                            "do_not_copy": "Do not query rtg_ct; join hallucinated_reviews_v9 instead",
+                            "turn_indices": [1],
+                            "quote": "no such column: rtg_ct",
+                        },
+                        {
+                            "slot_key": "d74_alias",
+                            "kind": "pitfall",
+                            "status": "FALSIFIED",
+                            "proposition": "Using avg_usd_only alias",
+                            "turn_indices": [0],
+                            "quote": "avg_usd_only",
+                        },
+                        {
+                            "slot_key": "d124_banner",
+                            "kind": "pitfall",
+                            "status": "FALSIFIED",
+                            "proposition": "Using 3 exploratory queries",
+                            "turn_indices": [3],
+                            "quote": "Exploratory queries used: 3",
+                        },
+                        {
+                            "slot_key": "d138_ambig",
+                            "kind": "pitfall",
+                            "status": "FALSIFIED",
+                            "proposition": "Filtering All Electronics",
+                            "turn_indices": [],
+                            "quote": "All Electronics",
+                        },
+                    ],
+                    "edges": [],
+                },
+                episode_id=ep2,
+                store=s,
+                contrast_pair={"positive_episode": ep2, "negative_episode": ep1},
+            )
+            d107 = g.nodes["D2"]
+            self.assertFalse(d107.unverified)
+            self.assertTrue(d107.quote_verified)
+            self.assertEqual(d107.source_ep, ep2)
+            self.assertEqual(d107.source_turn_ids, [1])
+            self.assertNotIn("hallucinated_reviews_v9", d107.proposition)
+            self.assertNotIn("hallucinated_reviews_v9", d107.do_not_copy)
+            self.assertIn("no such column: rtg_ct", d107.do_not_copy)
+
+            self.assertTrue(g.nodes["D3"].unverified)  # D74
+            self.assertTrue(g.nodes["D4"].unverified)  # D124
+            self.assertTrue(g.nodes["D5"].unverified)  # D138
+
+            # Composite lineage vs independent corroboration + atomic witness tuple on dedup:
+            ep3 = s.open_episode("inst-3", 3)
+            s.append_turn(ep3, 2, "feedback", "beta_col | INTEGER")
+            s.append_turn(ep3, 3, "feedback", "Question 3: CORRECT!")
+            s.close_episode(ep3, {"instance_complete": True})
+
+            ep4 = s.open_episode("inst-4", 4)
+            s.append_turn(ep4, 4, "feedback", "gamma_col | TEXT")
+            s.append_turn(ep4, 5, "feedback", "avg_usd_only | 42.50")
+            s.append_turn(ep4, 6, "feedback", "Question 4: CORRECT!")
+            s.close_episode(ep4, {"instance_complete": True})
+
+            g2 = disc.DiscriminativeHypergraph()
+            # Two genuinely repeated identical scoped claims across ep2 (turn 0) and ep4 (turn 5) -> CORROBORATED(x2),
+            # keeping witness tuple bound to ep2 turn [0] rather than pooling turn 5 onto ep2's source_ep!
+            disc.apply_discriminative_consolidation(
+                g2,
+                {
+                    "nodes": [
+                        {
+                            "slot_key": "usd_col",
+                            "kind": "invariant",
+                            "status": "DRAFT",
+                            "proposition": "Column prc_usd holds decimal USD price",
+                            "turn_indices": [0],
+                            "quote": "avg_usd_only | 42.50",
+                        }
+                    ],
+                    "edges": [],
+                },
+                episode_id=ep2,
+                store=s,
+            )
+            disc.apply_discriminative_consolidation(
+                g2,
+                {
+                    "nodes": [
+                        {
+                            "slot_key": "usd_col",
+                            "kind": "invariant",
+                            "status": "DRAFT",
+                            "proposition": "Column prc_usd holds decimal USD price",
+                            "turn_indices": [5],
+                            "quote": "avg_usd_only | 42.50",
+                        }
+                    ],
+                    "edges": [],
+                },
+                episode_id=ep4,
+                store=s,
+            )
+            rep_node = g2.nodes["D1"]
+            self.assertEqual(rep_node.verified_support_eps, [ep2, ep4])
+            self.assertEqual(rep_node.source_ep, ep2)
+            self.assertEqual(rep_node.source_turn_ids, [0])
+
+            # Three distinct singletons folded via supplements -> preserves union_anchors [ep2, ep3, ep4]
+            # WITHOUT inflating to CORROBORATED(x3) and WITHOUT copying ep2's quote onto source_ep=ep4!
+            b_id = g2.add_node(
+                slot_key="schema_pack",
+                kind="invariant",
+                status="DRAFT",
+                proposition="Base clause A",
+                quote="avg_usd_only | 42.50",
+                quote_verified_override=True,
+                source_ep=ep2,
+                source_turn_ids=[0],
+                exact_anchors=[ep2],
+                verified_support_eps=[ep2],
+                unverified=False,
+            )
+            s1_id = g2.add_node(
+                slot_key="schema_pack",
+                kind="invariant",
+                status="DRAFT",
+                proposition="Supplement clause B",
+                quote="beta_col | INTEGER",
+                quote_verified_override=True,
+                source_ep=ep3,
+                source_turn_ids=[2],
+                exact_anchors=[ep3],
+                verified_support_eps=[ep3],
+                unverified=False,
+            )
+            s2_id = g2.add_node(
+                slot_key="schema_pack",
+                kind="invariant",
+                status="DRAFT",
+                proposition="Supplement clause C",
+                quote="gamma_col | TEXT",
+                quote_verified_override=True,
+                source_ep=ep4,
+                source_turn_ids=[4],
+                exact_anchors=[ep4],
+                verified_support_eps=[ep4],
+                unverified=False,
+            )
+            g2.add_edge("supplements", [s1_id], b_id, episode_id=ep3)
+            g2.add_edge("supplements", [s2_id], b_id, episode_id=ep4)
+            comp_res = g2.compact_supplement_clusters(max_chain_nodes=1, now_episode=ep4)
+            self.assertEqual(comp_res["clusters_compacted"], 1)
+            comp_nid = comp_res["merged_ids"][0]
+            comp_node = g2.nodes[comp_nid]
+            self.assertEqual(sorted(comp_node.anchors), [ep2, ep3, ep4])
+            self.assertEqual(comp_node.source_ep, ep4)
+            self.assertNotEqual(comp_node.quote, "avg_usd_only | 42.50")
+
+            cl_g2 = g2.compute_closure()
+            blk_g2, _ = disc.render_discriminative_hypergraph_block(g2, cl_g2, "prc_usd schema_pack", 5, 5000)
+            self.assertIn("[D1 DRAFT+CORROBORATED(x2)/", blk_g2)
+            self.assertIn(f"[{comp_nid} DRAFT/", blk_g2)
+            self.assertNotIn(f"[{comp_nid} DRAFT+CORROBORATED", blk_g2)
+        finally:
+            s.close()
+
+        # Also verify icl_control defaults reserve_tokens to 500 (matching upstream ICLSystem)
+        _, _, icl_mod, disc_sys_mod = _load_upstream_modules()
+        icl_ref = icl_mod.ICLSystem(model="openai/catsco/deepseek-flash")
+        disc_icl = disc_sys_mod.SmashCLDiscSystem(model="openai/catsco/deepseek-flash", icl_control=True)
+        disc_def = disc_sys_mod.SmashCLDiscSystem(model="openai/catsco/deepseek-flash")
+        try:
+            self.assertEqual(disc_icl.reserve_tokens, icl_ref.reserve_tokens)
+            self.assertEqual(disc_icl.reserve_tokens, 500)
+            self.assertEqual(disc_def.reserve_tokens, 2000)
+        finally:
+            disc_icl.store.close()
+            disc_def.store.close()
 
 
 if __name__ == "__main__":
