@@ -1145,7 +1145,24 @@ func LiftOrganicTreeJSONL(sourceID string, raw []byte) (*LiftedTrajectory, error
 			}
 		}
 
-		if evType == "session" || evType == "leaf" || role == "system" {
+		isControlEventType := func(t string) bool {
+			switch t {
+			case "session", "leaf", "custom", "model_change", "thinking_level_change", "session_info", "context_edit", "usage":
+				return true
+			default:
+				return false
+			}
+		}
+		isHiddenCustomMessage := false
+		if evType == "custom_message" {
+			if rawDisp, ok := obj["display"]; ok && bytes.Equal(bytes.TrimSpace(rawDisp), []byte("false")) {
+				isHiddenCustomMessage = true
+			}
+			if ct, _ := decodeOptionalString(obj, "customType", "custom_type"); ct == "inline-skill" {
+				isHiddenCustomMessage = true
+			}
+		}
+		if isControlEventType(evType) || isHiddenCustomMessage || role == "system" {
 			isMeta = true
 		}
 
@@ -1412,6 +1429,11 @@ func LiftOrganicTreeJSONL(sourceID string, raw []byte) (*LiftedTrajectory, error
 					if artByID[aid].EventID == ev.firstKeptID {
 						cutIdx = idx
 						break
+					}
+				}
+				if cutIdx < 0 {
+					if fkWin, ok := postWindow[ev.firstKeptID]; ok && len(fkWin) <= len(baseWin) && slices.Equal(baseWin[:len(fkWin)], fkWin) {
+						cutIdx = len(fkWin)
 					}
 				}
 				if cutIdx >= 0 {
@@ -1811,6 +1833,53 @@ func (t *LiftedTrajectory) Backtrace(raw []byte, outputID string, queryEntities 
 		result = append(result, artByID[id])
 	}
 	return result, nil
+}
+
+// BacktraceEvictedToolReturns recovers active causal tool_return prerequisites
+// that were evicted from the target step's direct visible window Vis(m) (for
+// example, behind one or more organic context-compaction checkpoints). Items
+// already present in Vis(m) and non-tool_return prose artifacts are excluded so
+// bounded recall budgets are dedicated strictly to evicted execution evidence.
+func (t *LiftedTrajectory) BacktraceEvictedToolReturns(raw []byte, outputID string, queryEntities []string) ([]LiftedArtifact, error) {
+	all, err := t.Backtrace(raw, outputID, queryEntities)
+	if err != nil {
+		return nil, err
+	}
+
+	directVis := make(map[string]bool)
+	for _, he := range t.Hyperedges {
+		if he.BranchState != BranchActive {
+			continue
+		}
+		matched := he.HyperedgeID == outputID || he.CallEventID == outputID
+		if !matched {
+			for _, oid := range he.Out {
+				if oid == outputID {
+					matched = true
+					break
+				}
+			}
+		}
+		if matched {
+			for _, vid := range he.Vis {
+				directVis[vid] = true
+			}
+			break
+		}
+	}
+	if len(directVis) == 0 {
+		for _, vid := range t.preWindowByArtifact[outputID] {
+			directVis[vid] = true
+		}
+	}
+
+	out := make([]LiftedArtifact, 0, len(all))
+	for _, a := range all {
+		if a.Kind == ArtifactToolReturn && !directVis[a.ArtifactID] {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 // causalPredecessors computes the 1-hop sibling-isolated backward causal links:

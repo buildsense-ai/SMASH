@@ -63,72 +63,145 @@ func (s *Store) execClosureSQLUnchecked(ctx context.Context, scope, sqlQuery str
 	}
 	defer tx.Rollback(ctx)
 
-	// Evaluate active D-layer head closures and M_0 closure-aware admissions at THIS exact
-	// REPEATABLE READ READ ONLY snapshot (sharing the entry-closure health memo across both views).
-	memo := map[Anchor]bool{}
-	budgets := DefaultBudgets()
-	lim := GateLimits{
-		MaxCandidates: 1 << 30,
-		MaxEntries:    1 << 30,
-		Closure:       budgets,
-	}
+	// Evaluate active D-layer head closures and (only when referenced) M_0 closure-aware admissions
+	// at THIS exact REPEATABLE READ READ ONLY snapshot.
+	lowerSQL := strings.ToLower(sqlQuery)
+	needsActiveD := strings.Contains(lowerSQL, "v_active_d")
+	needsVisibleM0 := strings.Contains(lowerSQL, "v_visible_m0")
 
 	type activeDKey struct {
 		DocID    string `json:"doc_id"`
 		Revision int    `json:"revision"`
 		EID      string `json:"eid"`
 	}
-	headEntries, err := headAnchors(ctx, tx, scope, "")
-	if err != nil {
-		return nil, err
-	}
-	admittedEntries := make([]activeDKey, 0, len(headEntries))
-	for _, a := range headEntries {
-		healthy, seen := memo[a]
-		if !seen {
-			healthy, err = entryClosureHealthy(ctx, tx, scope, a, budgets)
-			if err != nil {
-				return nil, err
-			}
-			memo[a] = healthy
-		}
-		if healthy {
-			admittedEntries = append(admittedEntries, activeDKey{
-				DocID:    a.Doc,
-				Revision: a.Revision,
-				EID:      a.EID,
-			})
-		}
-	}
 
-	pRows, err := tx.Query(ctx, `SELECT projection_id FROM pm_projections
-		WHERE scope = $1 AND NOT is_meta AND branch_state = 'active'
-		ORDER BY seq ASC`, scope)
-	if err != nil {
-		return nil, err
-	}
-	var candProjs []string
-	for pRows.Next() {
-		var pid string
-		if err := pRows.Scan(&pid); err != nil {
-			pRows.Close()
-			return nil, err
-		}
-		candProjs = append(candProjs, pid)
-	}
-	pRows.Close()
-	if err := pRows.Err(); err != nil {
-		return nil, err
-	}
+	admittedEntries := []activeDKey{}
+	faultedEntries := []activeDKey{}
 
-	admittedProjs := make([]string, 0, len(candProjs))
-	for _, pid := range candProjs {
-		ok, err := projectionAdmitted(ctx, tx, scope, pid, GateEntryAware, lim, memo)
+	if needsActiveD || needsVisibleM0 {
+		budgets := DefaultBudgets()
+		headEntries, err := headAnchors(ctx, tx, scope, "")
 		if err != nil {
 			return nil, err
 		}
-		if ok {
+		admittedEntries = make([]activeDKey, 0, len(headEntries))
+
+		// Batch-check chunks of head entries via ReadEntryClosure union fast-path first
+		// (Lean theorem union_fast_path_sound): a healthy batch proves all entries in 1 pass,
+		// falling back to per-entry entryClosureHealthy only on chunks containing a fault.
+		const batchSize = 16
+		memo := make(map[Anchor]bool, len(headEntries))
+		for start := 0; start < len(headEntries); start += batchSize {
+			end := start + batchSize
+			if end > len(headEntries) {
+				end = len(headEntries)
+			}
+			chunk := headEntries[start:end]
+			batchHealthy := false
+			if st, sErr := stage(ctx, tx, scope, chunk, budgets); sErr == nil {
+				anchors := make([]Anchor, 0, len(st.nodes))
+				for a := range st.nodes {
+					anchors = append(anchors, a)
+				}
+				if bad, pErr := proveEntries(ctx, tx, scope, anchors); pErr == nil && len(bad) == 0 {
+					if _, cErr := st.closure(chunk, budgets); cErr == nil {
+						batchHealthy = true
+					}
+				}
+			}
+			if batchHealthy {
+				for _, a := range chunk {
+					memo[a] = true
+					admittedEntries = append(admittedEntries, activeDKey{
+						DocID: a.Doc, Revision: a.Revision, EID: a.EID,
+					})
+				}
+				continue
+			}
+			for _, a := range chunk {
+				healthy, seen := memo[a]
+				if !seen {
+					healthy, err = entryClosureHealthy(ctx, tx, scope, a, budgets)
+					if err != nil {
+						return nil, err
+					}
+					memo[a] = healthy
+				}
+				k := activeDKey{DocID: a.Doc, Revision: a.Revision, EID: a.EID}
+				if healthy {
+					admittedEntries = append(admittedEntries, k)
+				} else {
+					faultedEntries = append(faultedEntries, k)
+				}
+			}
+		}
+	}
+
+	admittedProjs := []string{}
+	if needsVisibleM0 {
+		faultedJSON, err := json.Marshal(faultedEntries)
+		if err != nil {
+			return nil, err
+		}
+		// Single set-based SQL evaluation mathematically equivalent to per-row projectionAdmitted(..., GateEntryAware):
+		// excludes is_meta, inactive branches, failed pm_projection_reason (Visible_T), and any projection whose
+		// <16-hop ancestor chain shares a projection_id or source_id with a faulted head entry's manifest (W^up_T).
+		pRows, err := tx.Query(ctx, `
+			WITH RECURSIVE bad_entries AS (
+				SELECT doc_id, revision, eid
+				FROM jsonb_to_recordset($2::jsonb) AS f(doc_id text, revision int, eid text)
+			),
+			bad_manifest_projs AS (
+				SELECT DISTINCT mp.projection_id, mp.source_id
+				FROM bad_entries b
+				LEFT JOIN pm_entry_manifest em
+				  ON em.scope = $1 AND em.doc_id = b.doc_id AND em.revision = b.revision AND em.eid = b.eid
+				LEFT JOIN pm_manifest dm
+				  ON em.projection_id IS NULL
+				 AND NOT EXISTS (
+				     SELECT 1 FROM pm_entry_manifest x
+				     WHERE x.scope = $1 AND x.doc_id = b.doc_id AND x.revision = b.revision
+				 )
+				 AND dm.scope = $1 AND dm.doc_id = b.doc_id AND dm.revision = b.revision
+				JOIN pm_projections mp
+				  ON mp.scope = $1 AND mp.projection_id = COALESCE(em.projection_id, dm.projection_id)
+			),
+			tainted_chain(projection_id, depth) AS (
+				SELECT p.projection_id, 0
+				FROM pm_projections p
+				WHERE p.scope = $1
+				  AND (
+				      EXISTS (SELECT 1 FROM bad_manifest_projs bm WHERE bm.projection_id = p.projection_id)
+				      OR EXISTS (SELECT 1 FROM bad_manifest_projs bm WHERE bm.source_id = p.source_id)
+				  )
+				UNION
+				SELECT child.projection_id, tc.depth + 1
+				FROM pm_projections child
+				JOIN tainted_chain tc ON child.scope = $1 AND child.parent_projection_id = tc.projection_id
+				WHERE tc.depth < 16
+			)
+			SELECT p.projection_id
+			FROM pm_projections p
+			WHERE p.scope = $1
+			  AND NOT p.is_meta
+			  AND p.branch_state = 'active'
+			  AND NOT EXISTS (SELECT 1 FROM tainted_chain tc WHERE tc.projection_id = p.projection_id)
+			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
+			ORDER BY p.seq ASC`, scope, string(faultedJSON))
+		if err != nil {
+			return nil, err
+		}
+		for pRows.Next() {
+			var pid string
+			if err := pRows.Scan(&pid); err != nil {
+				pRows.Close()
+				return nil, err
+			}
 			admittedProjs = append(admittedProjs, pid)
+		}
+		pRows.Close()
+		if err := pRows.Err(); err != nil {
+			return nil, err
 		}
 	}
 
@@ -228,6 +301,12 @@ func prepareClosureReaderAndTempViews(ctx context.Context, conn *pgxpool.Conn) e
 			}
 		}
 		roleInitMu.Unlock()
+	}
+
+	var viewsReady bool
+	if err := conn.QueryRow(ctx,
+		`SELECT to_regclass('pg_temp.v_active_d') IS NOT NULL AND to_regclass('pg_temp.v_visible_m0') IS NOT NULL`).Scan(&viewsReady); err == nil && viewsReady {
+		return nil
 	}
 
 	viewActiveD := fmt.Sprintf(`CREATE OR REPLACE TEMP VIEW pg_temp.v_active_d AS

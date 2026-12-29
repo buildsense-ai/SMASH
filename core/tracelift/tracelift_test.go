@@ -780,3 +780,86 @@ func TestAssistantFrontierFnEdgeBridgeAndMetaForkIntermediate(t *testing.T) {
 		t.Fatalf("expected 1 contrast at tr1 across intermediate meta node, got %+v", contrasts)
 	}
 }
+
+func TestWildControlPlaneEvents_PassThroughTreeAndTailWithoutPollutingVis(t *testing.T) {
+	// Mirrors real wild coding-agent JSONL structure:
+	// - Mid-chain control-plane tree nodes (model_change, thinking_level_change, custom, context_edit, display:false custom_message)
+	//   sit inside the active id -> parentId chain and must forward Vis without becoming fake user messages.
+	// - A trailing detached session_info / custom event at EOF must NOT hijack ActiveLeafID away from the active conversation leaf.
+	raw := []byte(strings.Join([]string{
+		`{"type":"session","version":3,"id":"sess_wild_1","cwd":"/repo"}`,
+		`{"type":"model_change","id":"mc1","parentId":null,"modelId":"claude"}`,
+		`{"type":"thinking_level_change","id":"tl1","parentId":"mc1","thinkingLevel":"high"}`,
+		`{"type":"custom_message","id":"boot1","parentId":"tl1","customType":"adeck-bootstrap","display":false,"content":"<EXTREMELY_IMPORTANT>bootstrap</EXTREMELY_IMPORTANT>"}`,
+		`{"type":"message","id":"u1","parentId":"boot1","message":{"role":"user","content":[{"type":"text","text":"Check config.go"}]}}`,
+		`{"type":"custom","id":"cust1","parentId":"u1","customType":"telemetry","data":{"ms":12}}`,
+		`{"type":"message","id":"a1","parentId":"cust1","message":{"role":"assistant","content":[{"type":"toolCall","id":"tc1","name":"read_file","arguments":{"path":"config.go"}}]}}`,
+		`{"type":"message","id":"tr1","parentId":"a1","message":{"role":"toolResult","toolCallId":"tc1","toolName":"read_file","content":[{"type":"text","text":"MAX_RETRY=7"}]}}`,
+		`{"type":"context_edit","id":"ce1","parentId":"tr1","targetId":"tr1","replacement":null}`,
+		// Rewound branch from tr1 followed by active branch through ce1 -> comp1 -> u2 -> a2
+		`{"type":"message","id":"u_rew","parentId":"tr1","message":{"role":"user","content":[{"type":"text","text":"abandoned branch"}]}}`,
+		`{"type":"message","id":"a_rew","parentId":"u_rew","message":{"role":"assistant","content":[{"type":"text","text":"wrong retry=3"}]}}`,
+		`{"type":"compaction","id":"comp1","parentId":"ce1","summary":"Read config.go","firstKeptEntryId":"ce1","tokensBefore":18000}`,
+		`{"type":"message","id":"u2","parentId":"comp1","message":{"role":"user","content":[{"type":"text","text":"What is MAX_RETRY?"}]}}`,
+		`{"type":"message","id":"a2","parentId":"u2","message":{"role":"assistant","content":[{"type":"text","text":"MAX_RETRY is 7"}]}}`,
+		// Trailing detached control-plane records at EOF (parentId: null or chained to abandoned/root)
+		`{"type":"session_info","id":"si_eof","parentId":null,"title":"Config check"}`,
+		`{"type":"usage","id":"us_eof","parentId":"a_rew","tokens":999}`,
+	}, "\n") + "\n")
+
+	traj, err := tracelift.LiftOrganicTreeJSONL("wild_sess_1", raw)
+	if err != nil {
+		t.Fatalf("LiftOrganicTreeJSONL failed: %v", err)
+	}
+	if err := tracelift.VerifyProjections(raw, traj.Projections); err != nil {
+		t.Fatalf("VerifyProjections failed: %v", err)
+	}
+	if traj.ActiveLeafID != "a2" {
+		t.Fatalf("ActiveLeafID hijacked by control-plane record: got %q, want %q", traj.ActiveLeafID, "a2")
+	}
+	for _, p := range traj.Projections {
+		if strings.Contains(p.Body, `"type":"custom"`) ||
+			strings.Contains(p.Body, `"type":"model_change"`) ||
+			strings.Contains(p.Body, `"type":"thinking_level_change"`) ||
+			strings.Contains(p.Body, `"type":"context_edit"`) ||
+			strings.Contains(p.Body, `"type":"session_info"`) ||
+			strings.Contains(p.Body, `"type":"usage"`) ||
+			strings.Contains(p.Body, `"display":false`) {
+			if !p.IsMeta {
+				t.Fatalf("control-plane projection %s was not flagged IsMeta: %s", p.ProjectionID, p.Body)
+			}
+		}
+	}
+	var a2ArtID string
+	for _, a := range traj.Artifacts {
+		if !a.IsMeta && (a.EventID == "cust1" || a.EventID == "mc1" || a.EventID == "tl1" || a.EventID == "ce1" || a.EventID == "boot1" || a.EventID == "si_eof" || a.EventID == "us_eof") {
+			t.Fatalf("control-plane event %s leaked as non-meta artifact: %+v", a.EventID, a)
+		}
+		if a.EventID == "a2" {
+			a2ArtID = a.ArtifactID
+		}
+	}
+	bt, err := traj.Backtrace(raw, a2ArtID, []string{"MAX_RETRY"})
+	if err != nil {
+		t.Fatalf("Backtrace(a2) failed: %v", err)
+	}
+	var foundTR1 bool
+	for _, a := range bt {
+		if a.EventID == "tr1" {
+			foundTR1 = true
+		}
+	}
+	if !foundTR1 {
+		t.Fatalf("Backtrace(a2) across mid-chain control nodes + compaction failed to recover tr1; got %+v", bt)
+	}
+
+	// BacktraceEvictedToolReturns must return ONLY evicted pre-compaction tool_return prerequisites
+	// (excluding items already present in Vis(a2) and excluding verbose assistant/user messages).
+	evicted, err := traj.BacktraceEvictedToolReturns(raw, a2ArtID, []string{"MAX_RETRY"})
+	if err != nil {
+		t.Fatalf("BacktraceEvictedToolReturns(a2) failed: %v", err)
+	}
+	if len(evicted) != 1 || evicted[0].EventID != "tr1" || evicted[0].Kind != tracelift.ArtifactToolReturn {
+		t.Fatalf("expected BacktraceEvictedToolReturns to isolate [tr1], got %+v", evicted)
+	}
+}

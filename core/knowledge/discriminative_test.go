@@ -850,6 +850,39 @@ func TestValidateReadOnlyClosureSQLAdversarialEdgeCases(t *testing.T) {
 	}
 }
 
+func BenchmarkValidateReadOnlyClosureSQL(b *testing.B) {
+	allowed := []string{"v_visible_m0", "v_visible_e", "v_active_d", "v_d_observations"}
+	validComplex := `WITH active_slots(slot_key, cnt) AS (
+		SELECT slot_key, count(*) AS "update"
+		FROM v_d_observations
+		WHERE regime = 'post_drift'
+		GROUP BY slot_key
+	)
+	SELECT s.slot_key, s."update", replace(d.body, 'old', 'new') AS cleaned
+	FROM active_slots AS s
+	INNER JOIN v_active_d AS d ON d.eid = s.slot_key
+	ORDER BY s."update" DESC
+	LIMIT 25`
+	adversarialBypass := `SELECT * FROM v_active_d AS a, pm_entries AS e WHERE a.eid = e.eid`
+
+	b.Run("ValidComplexCTEJoin", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			if err := ValidateReadOnlyClosureSQL(validComplex, allowed); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("RejectCommaJoinBypass", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			if err := ValidateReadOnlyClosureSQL(adversarialBypass, allowed); err == nil {
+				b.Fatal("expected error")
+			}
+		}
+	})
+}
+
 func TestFilterVisibleObservationsFailsClosedOnWithheldAnchors(t *testing.T) {
 	a1 := testResultAnchor("sess_obs", "main", 0, 64, "turn-obs-1")
 	a2 := testResultAnchor("sess_obs", "main", 64, 64, "turn-obs-2")
