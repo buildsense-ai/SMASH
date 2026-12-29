@@ -1,0 +1,913 @@
+{
+  "schema_version": "smash.delta_spine_opt_benchmark.v1",
+  "experiment": "beam-60probe-delta-spine-3200b-paged-m0-closure-sql-ds",
+  "generated_utc": "2026-12-29T15:20:03Z",
+  "issue_ref": "buildsense-ai/SMASH#46",
+  "evaluated_arm": "8_delta_spine_3200b_paged_m0_closure_sql",
+  "sampling_protocol": {
+    "seed": 20261209,
+    "n_total": 60,
+    "per_scale": 20,
+    "per_category_total": 6,
+    "reader_model": "catsco/deepseek-flash",
+    "reader_temperature": 0,
+    "official_judge_model": "catsco/deepseek-flash",
+    "judge_temperature": 0,
+    "l1_inline_budget_bytes": 0,
+    "delta_pin_budget_bytes": 3200,
+    "max_supplements_per_cluster": 2,
+    "zero_you_asst_re": true,
+    "zero_query_type_routing_regex": true,
+    "go_parity_closure_sql_validator": true
+  },
+  "efficiency_gains_vs_arm7_16k": {
+    "arm7_step0_bytes_mean": 15900.9,
+    "delta_spine_step0_bytes_mean": 5698.8,
+    "step0_bytes_reduction_pct": 64.16,
+    "arm7_prompt_tokens": 4637992,
+    "delta_spine_prompt_tokens": 2818725,
+    "arm1_m0_only_prompt_tokens": 2683513,
+    "prompt_tokens_saved_vs_arm7": 1819267,
+    "prompt_token_savings_vs_arm7_pct": 39.23,
+    "prompt_token_ratio_vs_arm1_m0_only": 1.05,
+    "arm7_to_arm1_token_overhead_closed_pct": 93.08
+  },
+  "pooled_60": {
+    "arms": {
+      "1_no_d_m0_fts5": {
+        "n": 60,
+        "per_item": 84.8,
+        "official": 80.33,
+        "cats_per_item": {
+          "ABS": 91.67,
+          "CR": 93.75,
+          "EO": 73.12,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 66.67,
+          "PF": 94.44,
+          "SUM": 50.56,
+          "TR": 94.44
+        },
+        "cats_official": {
+          "ABS": 91.67,
+          "CR": 93.75,
+          "EO": 28.46,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 66.67,
+          "PF": 94.44,
+          "SUM": 50.56,
+          "TR": 94.44
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 3031.3,
+          "prefix_bytes_mean": 6524.6,
+          "l1_bytes_mean": 0.0,
+          "pin_bytes_mean": 0.0,
+          "steps_mean": 4.83,
+          "tool_calls_mean": 3.83,
+          "kv_cache_pct": 67.4,
+          "kv_cache_pct_warm_probes": 65.9,
+          "kv_cache_pct_20probe_normalized": 66.1,
+          "prompt_tokens": 2683513,
+          "cached_tokens": 1808704,
+          "completion_tokens": 145788,
+          "forced_finals": 0
+        }
+      },
+      "3_discriminative_16k_inline_llm_d_search": {
+        "n": 60,
+        "per_item": 84.72,
+        "official": 80.77,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 91.67,
+          "EO": 70.83,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 50.0,
+          "PF": 94.44,
+          "SUM": 68.06,
+          "TR": 88.89
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 91.67,
+          "EO": 31.32,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 50.0,
+          "PF": 94.44,
+          "SUM": 68.06,
+          "TR": 88.89
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 16731.8,
+          "prefix_bytes_mean": 19765.1,
+          "l1_bytes_mean": 35801.9,
+          "pin_bytes_mean": 9645.5,
+          "steps_mean": 5.08,
+          "tool_calls_mean": 4.08,
+          "kv_cache_pct": 78.87,
+          "kv_cache_pct_warm_probes": 80.34,
+          "kv_cache_pct_20probe_normalized": 80.13,
+          "prompt_tokens": 4748510,
+          "cached_tokens": 3744960,
+          "completion_tokens": 166264,
+          "forced_finals": 0
+        }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 60,
+        "per_item": 84.67,
+        "official": 81.12,
+        "cats_per_item": {
+          "ABS": 91.67,
+          "CR": 91.67,
+          "EO": 71.67,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 56.94,
+          "PF": 94.44,
+          "SUM": 68.06,
+          "TR": 88.89
+        },
+        "cats_official": {
+          "ABS": 91.67,
+          "CR": 91.67,
+          "EO": 36.17,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 56.94,
+          "PF": 94.44,
+          "SUM": 68.06,
+          "TR": 88.89
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 15900.9,
+          "prefix_bytes_mean": 19375.7,
+          "l1_bytes_mean": 33438.1,
+          "pin_bytes_mean": 9050.3,
+          "steps_mean": 5.22,
+          "tool_calls_mean": 4.22,
+          "kv_cache_pct": 78.43,
+          "kv_cache_pct_warm_probes": 78.88,
+          "kv_cache_pct_20probe_normalized": 78.82,
+          "prompt_tokens": 4637992,
+          "cached_tokens": 3637696,
+          "completion_tokens": 167177,
+          "forced_finals": 0
+        }
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql": {
+        "n": 60,
+        "per_item": 84.94,
+        "official": 81.41,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 97.92,
+          "EO": 72.92,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 55.56,
+          "PF": 94.44,
+          "SUM": 60.56,
+          "TR": 84.72
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 97.92,
+          "EO": 37.55,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 83.33,
+          "MSR": 55.56,
+          "PF": 94.44,
+          "SUM": 60.56,
+          "TR": 84.72
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 5698.8,
+          "prefix_bytes_mean": 10996.3,
+          "l1_bytes_mean": 33438.1,
+          "pin_bytes_mean": 2525.4,
+          "steps_mean": 4.93,
+          "tool_calls_mean": 3.93,
+          "kv_cache_pct": 77.07,
+          "kv_cache_pct_warm_probes": 78.07,
+          "kv_cache_pct_20probe_normalized": 77.93,
+          "prompt_tokens": 2818725,
+          "cached_tokens": 2172352,
+          "completion_tokens": 157429,
+          "forced_finals": 0
+        }
+      }
+    },
+    "paired_comparisons": {
+      "delta_spine_vs_arm7_paged16k_official": {
+        "diff_pp": 0.29,
+        "cluster_ci95_pp": [
+          -1.93,
+          2.96
+        ],
+        "probe_ci95_pp": [
+          -1.79,
+          2.59
+        ],
+        "wins": 9,
+        "losses": 6,
+        "ties": 45,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "delta_spine_vs_arm7_paged16k_per_item": {
+        "diff_pp": 0.28,
+        "cluster_ci95_pp": [
+          -2.32,
+          3.34
+        ],
+        "probe_ci95_pp": [
+          -2.07,
+          2.74
+        ],
+        "wins": 9,
+        "losses": 7,
+        "ties": 44,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "delta_spine_vs_arm1_no_d_official": {
+        "diff_pp": 1.08,
+        "cluster_ci95_pp": [
+          -1.58,
+          4.16
+        ],
+        "probe_ci95_pp": [
+          -1.57,
+          4.0
+        ],
+        "wins": 8,
+        "losses": 6,
+        "ties": 46,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "delta_spine_vs_arm1_no_d_per_item": {
+        "diff_pp": 0.15,
+        "cluster_ci95_pp": [
+          -2.6,
+          3.42
+        ],
+        "probe_ci95_pp": [
+          -2.44,
+          2.75
+        ],
+        "wins": 8,
+        "losses": 7,
+        "ties": 45,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "delta_spine_vs_arm3_disc16k_official": {
+        "diff_pp": 0.64,
+        "cluster_ci95_pp": [
+          -2.69,
+          3.94
+        ],
+        "probe_ci95_pp": [
+          -2.19,
+          3.68
+        ],
+        "wins": 9,
+        "losses": 5,
+        "ties": 46,
+        "n_probes": 60,
+        "n_clusters": 22
+      },
+      "delta_spine_vs_arm3_disc16k_per_item": {
+        "diff_pp": 0.22,
+        "cluster_ci95_pp": [
+          -2.95,
+          3.22
+        ],
+        "probe_ci95_pp": [
+          -2.57,
+          3.26
+        ],
+        "wins": 6,
+        "losses": 5,
+        "ties": 49,
+        "n_probes": 60,
+        "n_clusters": 22
+      }
+    }
+  },
+  "by_scale": {
+    "100k": {
+      "1_no_d_m0_fts5": {
+        "n": 20,
+        "per_item": 84.75,
+        "official": 79.27,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 81.25,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 62.5,
+          "PF": 100.0,
+          "SUM": 60.0,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 26.46,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 62.5,
+          "PF": 100.0,
+          "SUM": 60.0,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 2836.9,
+          "prefix_bytes_mean": 6226.9,
+          "l1_bytes_mean": 0.0,
+          "pin_bytes_mean": 0.0,
+          "steps_mean": 4.7,
+          "tool_calls_mean": 3.7,
+          "kv_cache_pct": 71.22,
+          "kv_cache_pct_warm_probes": 70.87,
+          "kv_cache_pct_20probe_normalized": 70.91,
+          "prompt_tokens": 799462,
+          "cached_tokens": 569344,
+          "completion_tokens": 47476,
+          "forced_finals": 0
+        }
+      },
+      "3_discriminative_16k_inline_llm_d_search": {
+        "n": 20,
+        "per_item": 80.0,
+        "official": 77.2,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 81.25,
+          "EO": 68.75,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 25.0,
+          "PF": 100.0,
+          "SUM": 75.0,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 81.25,
+          "EO": 40.75,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 25.0,
+          "PF": 100.0,
+          "SUM": 75.0,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 12316.0,
+          "prefix_bytes_mean": 15427.6,
+          "l1_bytes_mean": 13876.4,
+          "pin_bytes_mean": 6028.9,
+          "steps_mean": 4.85,
+          "tool_calls_mean": 3.85,
+          "kv_cache_pct": 77.77,
+          "kv_cache_pct_warm_probes": 78.66,
+          "kv_cache_pct_20probe_normalized": 78.55,
+          "prompt_tokens": 1244205,
+          "cached_tokens": 967616,
+          "completion_tokens": 47753,
+          "forced_finals": 0
+        }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 20,
+        "per_item": 83.96,
+        "official": 80.52,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 81.25,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 70.83,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 46.82,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 70.83,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 11844.5,
+          "prefix_bytes_mean": 15397.0,
+          "l1_bytes_mean": 12600.6,
+          "pin_bytes_mean": 5792.2,
+          "steps_mean": 5.25,
+          "tool_calls_mean": 4.25,
+          "kv_cache_pct": 77.57,
+          "kv_cache_pct_warm_probes": 76.84,
+          "kv_cache_pct_20probe_normalized": 76.93,
+          "prompt_tokens": 1355985,
+          "cached_tokens": 1051904,
+          "completion_tokens": 58708,
+          "forced_finals": 0
+        }
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql": {
+        "n": 20,
+        "per_item": 82.12,
+        "official": 80.43,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 100.0,
+          "EO": 68.75,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 65.0,
+          "TR": 87.5
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 100.0,
+          "EO": 51.82,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 50.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 65.0,
+          "TR": 87.5
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 5047.9,
+          "prefix_bytes_mean": 10250.5,
+          "l1_bytes_mean": 12600.6,
+          "pin_bytes_mean": 2226.4,
+          "steps_mean": 4.8,
+          "tool_calls_mean": 3.8,
+          "kv_cache_pct": 76.17,
+          "kv_cache_pct_warm_probes": 75.69,
+          "kv_cache_pct_20probe_normalized": 75.75,
+          "prompt_tokens": 839249,
+          "cached_tokens": 639296,
+          "completion_tokens": 51051,
+          "forced_finals": 0
+        }
+      }
+    },
+    "500k": {
+      "1_no_d_m0_fts5": {
+        "n": 20,
+        "per_item": 81.88,
+        "official": 80.46,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 50.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 41.67,
+          "TR": 83.33
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 35.89,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 41.67,
+          "TR": 83.33
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 3110.2,
+          "prefix_bytes_mean": 6662.6,
+          "l1_bytes_mean": 0.0,
+          "pin_bytes_mean": 0.0,
+          "steps_mean": 4.15,
+          "tool_calls_mean": 3.15,
+          "kv_cache_pct": 65.89,
+          "kv_cache_pct_warm_probes": 67.57,
+          "kv_cache_pct_20probe_normalized": 66.99,
+          "prompt_tokens": 673374,
+          "cached_tokens": 443712,
+          "completion_tokens": 42381,
+          "forced_finals": 0
+        }
+      },
+      "3_discriminative_16k_inline_llm_d_search": {
+        "n": 20,
+        "per_item": 83.21,
+        "official": 80.55,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 55.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 66.67,
+          "TR": 66.67
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 28.39,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 66.67,
+          "TR": 66.67
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 16883.8,
+          "prefix_bytes_mean": 19907.0,
+          "l1_bytes_mean": 30402.7,
+          "pin_bytes_mean": 9420.9,
+          "steps_mean": 4.65,
+          "tool_calls_mean": 3.65,
+          "kv_cache_pct": 79.23,
+          "kv_cache_pct_warm_probes": 80.78,
+          "kv_cache_pct_20probe_normalized": 80.19,
+          "prompt_tokens": 1437285,
+          "cached_tokens": 1138752,
+          "completion_tokens": 54130,
+          "forced_finals": 0
+        }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 20,
+        "per_item": 82.92,
+        "official": 81.96,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 50.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 75.0,
+          "TR": 66.67
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 87.5,
+          "EO": 40.48,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 75.0,
+          "TR": 66.67
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 15604.0,
+          "prefix_bytes_mean": 18968.3,
+          "l1_bytes_mean": 27925.0,
+          "pin_bytes_mean": 8280.3,
+          "steps_mean": 4.7,
+          "tool_calls_mean": 3.7,
+          "kv_cache_pct": 78.17,
+          "kv_cache_pct_warm_probes": 79.75,
+          "kv_cache_pct_20probe_normalized": 79.07,
+          "prompt_tokens": 1285879,
+          "cached_tokens": 1005120,
+          "completion_tokens": 45220,
+          "forced_finals": 0
+        }
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql": {
+        "n": 20,
+        "per_item": 83.21,
+        "official": 81.05,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 55.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 66.67,
+          "TR": 66.67
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 93.75,
+          "EO": 33.39,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 50.0,
+          "PF": 100.0,
+          "SUM": 66.67,
+          "TR": 66.67
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 6048.8,
+          "prefix_bytes_mean": 11274.5,
+          "l1_bytes_mean": 27925.0,
+          "pin_bytes_mean": 2593.8,
+          "steps_mean": 4.65,
+          "tool_calls_mean": 3.65,
+          "kv_cache_pct": 76.99,
+          "kv_cache_pct_warm_probes": 78.03,
+          "kv_cache_pct_20probe_normalized": 77.76,
+          "prompt_tokens": 857661,
+          "cached_tokens": 660288,
+          "completion_tokens": 51337,
+          "forced_finals": 0
+        }
+      }
+    },
+    "1m": {
+      "1_no_d_m0_fts5": {
+        "n": 20,
+        "per_item": 87.77,
+        "official": 81.26,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 93.75,
+          "EO": 88.12,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 87.5,
+          "PF": 83.33,
+          "SUM": 50.0,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 93.75,
+          "EO": 23.02,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 87.5,
+          "PF": 83.33,
+          "SUM": 50.0,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 3146.8,
+          "prefix_bytes_mean": 6684.4,
+          "l1_bytes_mean": 0.0,
+          "pin_bytes_mean": 0.0,
+          "steps_mean": 5.65,
+          "tool_calls_mean": 4.65,
+          "kv_cache_pct": 65.72,
+          "kv_cache_pct_warm_probes": 60.99,
+          "kv_cache_pct_20probe_normalized": 61.51,
+          "prompt_tokens": 1210677,
+          "cached_tokens": 795648,
+          "completion_tokens": 55931,
+          "forced_finals": 0
+        }
+      },
+      "3_discriminative_16k_inline_llm_d_search": {
+        "n": 20,
+        "per_item": 90.96,
+        "official": 84.56,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 100.0,
+          "EO": 88.75,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 75.0,
+          "PF": 83.33,
+          "SUM": 62.5,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 100.0,
+          "EO": 24.81,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 75.0,
+          "PF": 83.33,
+          "SUM": 62.5,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 20995.7,
+          "prefix_bytes_mean": 23960.5,
+          "l1_bytes_mean": 63126.6,
+          "pin_bytes_mean": 13486.8,
+          "steps_mean": 5.75,
+          "tool_calls_mean": 4.75,
+          "kv_cache_pct": 79.27,
+          "kv_cache_pct_warm_probes": 81.02,
+          "kv_cache_pct_20probe_normalized": 80.84,
+          "prompt_tokens": 2067020,
+          "cached_tokens": 1638592,
+          "completion_tokens": 64381,
+          "forced_finals": 0
+        }
+      },
+      "7_p0_p1_uniform_paged_m0_search_16k": {
+        "n": 20,
+        "per_item": 87.13,
+        "official": 80.87,
+        "cats_per_item": {
+          "ABS": 75.0,
+          "CR": 100.0,
+          "EO": 83.75,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 70.83,
+          "PF": 83.33,
+          "SUM": 58.33,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 75.0,
+          "CR": 100.0,
+          "EO": 21.21,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 70.83,
+          "PF": 83.33,
+          "SUM": 58.33,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 20254.2,
+          "prefix_bytes_mean": 23761.6,
+          "l1_bytes_mean": 59788.7,
+          "pin_bytes_mean": 13078.4,
+          "steps_mean": 5.7,
+          "tool_calls_mean": 4.7,
+          "kv_cache_pct": 79.19,
+          "kv_cache_pct_warm_probes": 79.44,
+          "kv_cache_pct_20probe_normalized": 79.41,
+          "prompt_tokens": 1996128,
+          "cached_tokens": 1580672,
+          "completion_tokens": 63249,
+          "forced_finals": 0
+        }
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql": {
+        "n": 20,
+        "per_item": 89.5,
+        "official": 82.74,
+        "cats_per_item": {
+          "ABS": 100.0,
+          "CR": 100.0,
+          "EO": 95.0,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 66.67,
+          "PF": 83.33,
+          "SUM": 50.0,
+          "TR": 100.0
+        },
+        "cats_official": {
+          "ABS": 100.0,
+          "CR": 100.0,
+          "EO": 27.43,
+          "IE": 100.0,
+          "IF": 100.0,
+          "KU": 100.0,
+          "MSR": 66.67,
+          "PF": 83.33,
+          "SUM": 50.0,
+          "TR": 100.0
+        },
+        "telemetry": {
+          "l1_inline_rate_pct": 0.0,
+          "step0_bytes_mean": 5999.6,
+          "prefix_bytes_mean": 11463.8,
+          "l1_bytes_mean": 59788.7,
+          "pin_bytes_mean": 2756.1,
+          "steps_mean": 5.35,
+          "tool_calls_mean": 4.35,
+          "kv_cache_pct": 77.8,
+          "kv_cache_pct_warm_probes": 79.93,
+          "kv_cache_pct_20probe_normalized": 79.68,
+          "prompt_tokens": 1121815,
+          "cached_tokens": 872768,
+          "completion_tokens": 55041,
+          "forced_finals": 0
+        }
+      }
+    }
+  },
+  "ledger_settled_usd": 0.8985,
+  "ledger_summary": {
+    "ledger_path": "runs/beam-unified/ledger_delta_spine_opt.jsonl",
+    "settled_usd": 0.8985,
+    "committed_usd": 0.8985,
+    "hard_cap_usd": 1.5,
+    "remaining_usd": 0.6015,
+    "within_cap": true,
+    "states": {
+      "settled": 2127
+    },
+    "by_model": {
+      "catsco/deepseek-flash": {
+        "calls": 2127,
+        "usd": 0.8985
+      }
+    },
+    "by_phase_model": {
+      "8_delta_spine_3200b_paged_m0_closure_sql_100k_ds_judge|catsco/deepseek-flash": {
+        "calls": 205,
+        "usd": 0.0613
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql_100k_ds|catsco/deepseek-flash": {
+        "calls": 321,
+        "usd": 0.2173
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql_1m_ds_judge|catsco/deepseek-flash": {
+        "calls": 693,
+        "usd": 0.1125
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql_1m_ds|catsco/deepseek-flash": {
+        "calls": 352,
+        "usd": 0.26
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql_500k_ds_judge|catsco/deepseek-flash": {
+        "calls": 270,
+        "usd": 0.0486
+      },
+      "8_delta_spine_3200b_paged_m0_closure_sql_500k_ds|catsco/deepseek-flash": {
+        "calls": 286,
+        "usd": 0.1988
+      }
+    }
+  },
+  "call_stats": {
+    "paid_api_call": 686,
+    "local_cache_hit": 324
+  }
+}
