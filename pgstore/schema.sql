@@ -14,12 +14,46 @@
 --                       immutable; a document's head pointer only moves forward.
 
 CREATE TABLE pm_sources (
-    scope      text    NOT NULL,
-    source_id  text    NOT NULL,
-    body       bytea   NOT NULL,
-    withdrawn  boolean NOT NULL DEFAULT false,
-    PRIMARY KEY (scope, source_id)
+    scope        text    NOT NULL,
+    source_id    text    NOT NULL,
+    body         bytea,
+    withdrawn    boolean NOT NULL DEFAULT false,
+    storage_mode text    NOT NULL DEFAULT 'inline' CHECK (storage_mode IN ('inline', 'chunked')),
+    body_bytes   int     CHECK (body_bytes IS NULL OR body_bytes >= 0),
+    body_sha256  bytea   CHECK (body_sha256 IS NULL OR length(body_sha256) = 32),
+    PRIMARY KEY (scope, source_id),
+    CONSTRAINT pm_sources_storage_check CHECK (
+        (storage_mode = 'inline' AND body IS NOT NULL)
+        OR (storage_mode = 'chunked' AND body IS NULL AND body_bytes IS NOT NULL AND body_bytes >= 0 AND body_sha256 IS NOT NULL)
+    )
 );
+
+-- Content-addressed immutable M0 source chunks (default 64 KiB fixed blocks), strictly isolated per scope.
+CREATE TABLE pm_source_chunks (
+    scope        text  NOT NULL,
+    chunk_sha256 bytea NOT NULL CHECK (length(chunk_sha256) = 32),
+    byte_length  int   NOT NULL CHECK (byte_length > 0),
+    data         bytea NOT NULL,
+    PRIMARY KEY (scope, chunk_sha256),
+    CHECK (octet_length(data) = byte_length)
+);
+
+-- Ordered per-source manifest referencing chunks in pm_source_chunks.
+CREATE TABLE pm_source_chunk_refs (
+    scope        text  NOT NULL,
+    source_id    text  NOT NULL,
+    chunk_idx    int   NOT NULL CHECK (chunk_idx >= 0),
+    chunk_sha256 bytea NOT NULL CHECK (length(chunk_sha256) = 32),
+    byte_start   int   NOT NULL CHECK (byte_start >= 0),
+    byte_end     int   NOT NULL,
+    PRIMARY KEY (scope, source_id, chunk_idx),
+    CHECK (byte_end > byte_start),
+    FOREIGN KEY (scope, source_id) REFERENCES pm_sources (scope, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (scope, chunk_sha256) REFERENCES pm_source_chunks (scope, chunk_sha256)
+);
+
+CREATE INDEX pm_source_chunk_refs_range ON pm_source_chunk_refs (scope, source_id, byte_start, byte_end);
+CREATE INDEX pm_source_chunk_refs_chunk ON pm_source_chunk_refs (scope, chunk_sha256);
 
 CREATE TABLE pm_projections (
     scope                text      NOT NULL,
@@ -131,6 +165,155 @@ BEGIN
 END $$;
 CREATE TRIGGER pm_documents_forward BEFORE UPDATE OR DELETE ON pm_documents FOR EACH ROW EXECUTE FUNCTION pm_head_forward();
 
+-- Source byte length across both inline and chunked storage modes; returns NULL when missing/invalid.
+CREATE FUNCTION pm_source_length(p_scope text, p_source_id text) RETURNS int LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    s pm_sources%ROWTYPE;
+BEGIN
+    SELECT * INTO s FROM pm_sources WHERE scope = p_scope AND source_id = p_source_id;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    IF s.storage_mode = 'inline' THEN
+        IF s.body IS NULL THEN RETURN NULL; END IF;
+        RETURN octet_length(s.body);
+    ELSIF s.storage_mode = 'chunked' THEN
+        IF s.body IS NOT NULL OR s.body_bytes IS NULL OR s.body_bytes < 0 OR s.body_sha256 IS NULL THEN
+            RETURN NULL;
+        END IF;
+        RETURN s.body_bytes;
+    END IF;
+    RETURN NULL;
+END $$;
+
+-- Verified byte-window extraction [p_start, p_end) (0-indexed, half-open) across inline and chunked sources.
+-- For chunked sources, reads only overlapping chunks and verifies contiguity, byte length, and per-chunk SHA-256.
+-- Returns NULL on any missing/corrupt chunk or out-of-bounds range (fail-closed).
+CREATE FUNCTION pm_source_slice(p_scope text, p_source_id text, p_start int, p_end int) RETURNS bytea LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    s           pm_sources%ROWTYPE;
+    rec         record;
+    cursor_pos  int := p_start;
+    prev_idx    int := -1;
+    slice_start int;
+    slice_end   int;
+    parts       bytea[] := ARRAY[]::bytea[];
+    out_bytes   bytea;
+BEGIN
+    IF p_start IS NULL OR p_end IS NULL OR p_start < 0 OR p_end < p_start THEN
+        RETURN NULL;
+    END IF;
+    SELECT * INTO s FROM pm_sources WHERE scope = p_scope AND source_id = p_source_id;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+
+    IF s.storage_mode = 'inline' THEN
+        IF s.body IS NULL OR p_end > octet_length(s.body) THEN
+            RETURN NULL;
+        END IF;
+        IF p_start = p_end THEN
+            RETURN ''::bytea;
+        END IF;
+        RETURN substring(s.body FROM p_start + 1 FOR p_end - p_start);
+    ELSIF s.storage_mode = 'chunked' THEN
+        IF s.body IS NOT NULL OR s.body_bytes IS NULL OR s.body_bytes < 0 OR s.body_sha256 IS NULL OR p_end > s.body_bytes THEN
+            RETURN NULL;
+        END IF;
+        IF p_start = p_end THEN
+            RETURN ''::bytea;
+        END IF;
+        FOR rec IN
+            SELECT r.chunk_idx, r.chunk_sha256, r.byte_start, r.byte_end, c.byte_length, c.data
+            FROM pm_source_chunk_refs r
+            LEFT JOIN pm_source_chunks c ON c.scope = r.scope AND c.chunk_sha256 = r.chunk_sha256
+            WHERE r.scope = p_scope
+              AND r.source_id = p_source_id
+              AND r.byte_end > p_start
+              AND r.byte_start < p_end
+            ORDER BY r.chunk_idx ASC
+        LOOP
+            IF rec.data IS NULL THEN RETURN NULL; END IF;
+            IF prev_idx >= 0 AND rec.chunk_idx <> prev_idx + 1 THEN RETURN NULL; END IF;
+            IF rec.byte_start > cursor_pos OR rec.byte_end <= cursor_pos THEN RETURN NULL; END IF;
+            IF rec.byte_length <> (rec.byte_end - rec.byte_start) OR octet_length(rec.data) <> rec.byte_length THEN
+                RETURN NULL;
+            END IF;
+            IF sha256(rec.data) <> rec.chunk_sha256 THEN
+                RETURN NULL;
+            END IF;
+            slice_start := GREATEST(p_start, rec.byte_start);
+            slice_end := LEAST(p_end, rec.byte_end);
+            parts := array_append(parts, substring(rec.data FROM (slice_start - rec.byte_start) + 1 FOR slice_end - slice_start));
+            cursor_pos := slice_end;
+            prev_idx := rec.chunk_idx;
+        END LOOP;
+        IF cursor_pos <> p_end THEN
+            RETURN NULL;
+        END IF;
+        SELECT string_agg(part, ''::bytea ORDER BY ord) INTO out_bytes
+        FROM unnest(parts) WITH ORDINALITY AS u(part, ord);
+        RETURN COALESCE(out_bytes, ''::bytea);
+    END IF;
+    RETURN NULL;
+END $$;
+
+-- Full verified source reconstruction across inline and chunked storage modes; returns NULL on corruption/missing.
+CREATE FUNCTION pm_source_body(p_scope text, p_source_id text) RETURNS bytea LANGUAGE plpgsql STABLE AS $$
+DECLARE
+    s           pm_sources%ROWTYPE;
+    rec         record;
+    cursor_pos  int := 0;
+    expected_ix int := 0;
+    parts       bytea[] := ARRAY[]::bytea[];
+    out_bytes   bytea;
+BEGIN
+    SELECT * INTO s FROM pm_sources WHERE scope = p_scope AND source_id = p_source_id;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+
+    IF s.storage_mode = 'inline' THEN
+        RETURN s.body;
+    ELSIF s.storage_mode = 'chunked' THEN
+        IF s.body IS NOT NULL OR s.body_bytes IS NULL OR s.body_bytes < 0 OR s.body_sha256 IS NULL THEN
+            RETURN NULL;
+        END IF;
+        IF s.body_bytes = 0 THEN
+            IF EXISTS (SELECT 1 FROM pm_source_chunk_refs WHERE scope = p_scope AND source_id = p_source_id) THEN
+                RETURN NULL;
+            END IF;
+            IF sha256(''::bytea) <> s.body_sha256 THEN
+                RETURN NULL;
+            END IF;
+            RETURN ''::bytea;
+        END IF;
+        FOR rec IN
+            SELECT r.chunk_idx, r.chunk_sha256, r.byte_start, r.byte_end, c.byte_length, c.data
+            FROM pm_source_chunk_refs r
+            LEFT JOIN pm_source_chunks c ON c.scope = r.scope AND c.chunk_sha256 = r.chunk_sha256
+            WHERE r.scope = p_scope AND r.source_id = p_source_id
+            ORDER BY r.chunk_idx ASC
+        LOOP
+            IF rec.data IS NULL THEN RETURN NULL; END IF;
+            IF rec.chunk_idx <> expected_ix OR rec.byte_start <> cursor_pos THEN RETURN NULL; END IF;
+            IF rec.byte_length <> (rec.byte_end - rec.byte_start) OR octet_length(rec.data) <> rec.byte_length THEN
+                RETURN NULL;
+            END IF;
+            IF sha256(rec.data) <> rec.chunk_sha256 THEN
+                RETURN NULL;
+            END IF;
+            parts := array_append(parts, rec.data);
+            cursor_pos := rec.byte_end;
+            expected_ix := expected_ix + 1;
+        END LOOP;
+        IF cursor_pos <> s.body_bytes THEN
+            RETURN NULL;
+        END IF;
+        SELECT string_agg(part, ''::bytea ORDER BY ord) INTO out_bytes
+        FROM unnest(parts) WITH ORDINALITY AS u(part, ord);
+        IF out_bytes IS NULL OR octet_length(out_bytes) <> s.body_bytes OR sha256(out_bytes) <> s.body_sha256 THEN
+            RETURN NULL;
+        END IF;
+        RETURN out_bytes;
+    END IF;
+    RETURN NULL;
+END $$;
+
 -- Visible_T for one projection: NULL when it re-proves against its origin, else the first failing
 -- reason. Walks the parent chain to depth 16 and fails closed beyond it.
 CREATE FUNCTION pm_projection_reason(p_scope text, p_id text) RETURNS text LANGUAGE plpgsql STABLE AS $$
@@ -139,6 +322,7 @@ DECLARE
     depth int  := 0;
     p     pm_projections%ROWTYPE;
     s     pm_sources%ROWTYPE;
+    win   bytea;
 BEGIN
     LOOP
         SELECT * INTO p FROM pm_projections WHERE scope = p_scope AND projection_id = cur;
@@ -146,8 +330,21 @@ BEGIN
         SELECT * INTO s FROM pm_sources WHERE scope = p_scope AND source_id = p.source_id;
         IF NOT FOUND THEN RETURN 'missing'; END IF;
         IF s.withdrawn THEN RETURN 'withdrawn'; END IF;
-        IF p.byte_end > length(s.body)
-           OR sha256(substring(s.body FROM p.byte_start + 1 FOR p.byte_end - p.byte_start)) <> p.digest THEN
+        IF s.storage_mode = 'inline' THEN
+            IF s.body IS NULL
+               OR p.byte_end > octet_length(s.body)
+               OR sha256(substring(s.body FROM p.byte_start + 1 FOR p.byte_end - p.byte_start)) <> p.digest THEN
+                RETURN 'drift';
+            END IF;
+        ELSIF s.storage_mode = 'chunked' THEN
+            IF s.body IS NOT NULL OR s.body_bytes IS NULL OR s.body_sha256 IS NULL OR p.byte_end > s.body_bytes THEN
+                RETURN 'drift';
+            END IF;
+            win := pm_source_slice(p_scope, p.source_id, p.byte_start, p.byte_end);
+            IF win IS NULL OR octet_length(win) <> (p.byte_end - p.byte_start) OR sha256(win) <> p.digest THEN
+                RETURN 'drift';
+            END IF;
+        ELSE
             RETURN 'drift';
         END IF;
         IF p.parent_projection_id IS NULL THEN RETURN NULL; END IF;

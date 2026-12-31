@@ -147,6 +147,9 @@ func TestExecReadOnlyClosureSQLGatingAndLeastPrivilegeRole(t *testing.T) {
 		"quoted raw pm_entries":     `SELECT * FROM "pm_entries"`,
 		"raw pm_projections":        `SELECT * FROM pm_projections`,
 		"raw pm_sources":            `SELECT * FROM pm_sources`,
+		"raw pm_source_chunks":      `SELECT * FROM pm_source_chunks`,
+		"raw pm_source_chunk_refs":  `SELECT * FROM pm_source_chunk_refs`,
+		"raw pm_source_body":        `SELECT pm_source_body('t', 's1') FROM v_active_d`,
 		"raw pm function call":      `SELECT pm_projection_reason('t', 'pp-H1') FROM v_active_d`,
 		"pg_catalog access":         `SELECT * FROM pg_catalog.pg_tables`,
 		"pg_tables direct":          `SELECT * FROM pg_tables`,
@@ -175,7 +178,7 @@ func TestExecReadOnlyClosureSQLGatingAndLeastPrivilegeRole(t *testing.T) {
 	// (b) Whitebox PostgreSQL engine test: even if a caller bypasses the Go pre-validator and runs
 	// raw SQL directly inside the SET LOCAL ROLE smash_closure_reader snapshot, PostgreSQL itself
 	// rejects base-table access with "permission denied for table pm_entries"!
-	for _, tbl := range []string{"pm_entries", "pm_projections", "pm_sources"} {
+	for _, tbl := range []string{"pm_entries", "pm_projections", "pm_sources", "pm_source_chunks", "pm_source_chunk_refs"} {
 		_, err := s.execClosureSQLUnchecked(ctx, scope, "SELECT * FROM "+tbl)
 		if err == nil {
 			t.Fatalf("whitebox engine bypass on %s succeeded; expected PostgreSQL permission denied", tbl)
