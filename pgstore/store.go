@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -34,8 +35,21 @@ var schemaSQL string
 // Store wraps a pgx pool. All methods take the memory scope explicitly; deriving it from an
 // authenticated caller is the embedding service's job.
 type Store struct {
-	db        *pgxpool.Pool
-	cursorKey []byte
+	db                 *pgxpool.Pool
+	cursorKey          []byte
+	compactVisDisabled atomic.Bool
+}
+
+// SetCompactVisDisabled disables compact pm_hg_vis_specs / pm_hg_vis_deltas writes on AppendHyperedge,
+// falling back to explicit pm_hg_vis rows (for legacy rollback mode or equivalence testing).
+// Read paths always support both compact and legacy pm_hg_vis rows regardless of this setting.
+func (s *Store) SetCompactVisDisabled(disabled bool) {
+	s.compactVisDisabled.Store(disabled)
+}
+
+// CompactVisDisabled reports whether compact visibility writes are disabled on this Store.
+func (s *Store) CompactVisDisabled() bool {
+	return s.compactVisDisabled.Load()
 }
 
 // New returns a Store on an existing pool with a random search-cursor key; cursors then stay valid

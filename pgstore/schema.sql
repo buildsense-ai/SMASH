@@ -223,6 +223,33 @@ CREATE TABLE pm_hg_vis (
     FOREIGN KEY (scope, session_id, artifact_id) REFERENCES pm_hg_artifacts
 );
 
+-- Compact shared-prefix + delta visibility storage for hyperedges.
+-- When an edge_id has a row in pm_hg_vis_specs, its effective Vis(m) is:
+--   ((Vis(base_edge_id) U (Out(base_edge_id) if include_base_out)) \ Del(m)) U Add(m)
+-- Otherwise its effective Vis(m) is stored explicitly in pm_hg_vis.
+CREATE TABLE pm_hg_vis_specs (
+    scope            text    NOT NULL,
+    session_id       text    NOT NULL,
+    edge_id          text    NOT NULL,
+    base_edge_id     text    NOT NULL,
+    include_base_out boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (scope, session_id, edge_id),
+    CHECK (base_edge_id <> edge_id),
+    FOREIGN KEY (scope, session_id, edge_id) REFERENCES pm_hg_hyperedges (scope, session_id, edge_id),
+    FOREIGN KEY (scope, session_id, base_edge_id) REFERENCES pm_hg_hyperedges (scope, session_id, edge_id)
+);
+
+CREATE TABLE pm_hg_vis_deltas (
+    scope       text NOT NULL,
+    session_id  text NOT NULL,
+    edge_id     text NOT NULL,
+    artifact_id text NOT NULL,
+    op          text NOT NULL CHECK (op IN ('add', 'del')),
+    PRIMARY KEY (scope, session_id, edge_id, artifact_id),
+    FOREIGN KEY (scope, session_id, edge_id) REFERENCES pm_hg_vis_specs (scope, session_id, edge_id),
+    FOREIGN KEY (scope, session_id, artifact_id) REFERENCES pm_hg_artifacts (scope, session_id, artifact_id)
+);
+
 CREATE TABLE pm_hg_out (
     scope       text NOT NULL,
     session_id  text NOT NULL,
@@ -281,7 +308,91 @@ CREATE INDEX pm_hg_delegations_return ON pm_hg_delegations (scope, parent_sessio
 CREATE TRIGGER pm_hg_artifacts_immutable   BEFORE UPDATE OR DELETE ON pm_hg_artifacts   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_hyperedges_immutable  BEFORE UPDATE OR DELETE ON pm_hg_hyperedges  FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_vis_immutable         BEFORE UPDATE OR DELETE ON pm_hg_vis         FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_vis_specs_immutable   BEFORE UPDATE OR DELETE ON pm_hg_vis_specs   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_hg_vis_deltas_immutable  BEFORE UPDATE OR DELETE ON pm_hg_vis_deltas  FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_out_immutable         BEFORE UPDATE OR DELETE ON pm_hg_out         FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_fn_edges_immutable    BEFORE UPDATE OR DELETE ON pm_hg_fn_edges    FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_checkpoints_immutable BEFORE UPDATE OR DELETE ON pm_hg_checkpoints FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_delegations_immutable BEFORE UPDATE OR DELETE ON pm_hg_delegations FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+
+-- Enforce strict causal ordering (base.step_idx < edge.step_idx) on pm_hg_vis_specs,
+-- guaranteeing acyclicity and vis_before_emit by induction at the database level.
+CREATE FUNCTION pm_hg_vis_spec_check() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    edge_step int;
+    base_step int;
+BEGIN
+    SELECT step_idx INTO edge_step FROM pm_hg_hyperedges
+    WHERE scope = NEW.scope AND session_id = NEW.session_id AND edge_id = NEW.edge_id;
+    SELECT step_idx INTO base_step FROM pm_hg_hyperedges
+    WHERE scope = NEW.scope AND session_id = NEW.session_id AND edge_id = NEW.base_edge_id;
+    IF base_step IS NULL OR edge_step IS NULL OR base_step >= edge_step THEN
+        RAISE EXCEPTION 'pledgemem: vis spec base_edge_id % (step %) must precede edge_id % (step %)',
+            NEW.base_edge_id, base_step, NEW.edge_id, edge_step
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER pm_hg_vis_specs_causal BEFORE INSERT ON pm_hg_vis_specs
+    FOR EACH ROW EXECUTE FUNCTION pm_hg_vis_spec_check();
+
+-- Parameterized expansion of effective Vis(m) for one hyperedge across both compact
+-- (pm_hg_vis_specs + pm_hg_vis_deltas + pm_hg_out) and legacy/explicit (pm_hg_vis) rows.
+CREATE FUNCTION pm_hg_edge_vis(p_scope text, p_session text, p_edge text)
+RETURNS TABLE (artifact_id text) LANGUAGE sql STABLE AS $$
+    WITH RECURSIVE chain AS (
+        SELECT p_edge AS cur_edge_id,
+               s.base_edge_id,
+               COALESCE(s.include_base_out, false) AS include_base_out,
+               (s.edge_id IS NOT NULL) AS has_spec,
+               0 AS depth
+        FROM (SELECT 1) _seed
+        LEFT JOIN pm_hg_vis_specs s
+          ON s.scope = p_scope AND s.session_id = p_session AND s.edge_id = p_edge
+        UNION ALL
+        SELECT c.base_edge_id AS cur_edge_id,
+               s.base_edge_id,
+               COALESCE(s.include_base_out, false) AS include_base_out,
+               (s.edge_id IS NOT NULL) AS has_spec,
+               c.depth + 1
+        FROM chain c
+        LEFT JOIN pm_hg_vis_specs s
+          ON s.scope = p_scope AND s.session_id = p_session AND s.edge_id = c.base_edge_id
+        WHERE c.base_edge_id IS NOT NULL
+    ),
+    events AS (
+        SELECT v.artifact_id, 'add'::text AS op, c.depth, 0 AS prio
+        FROM chain c
+        JOIN pm_hg_vis v
+          ON v.scope = p_scope AND v.session_id = p_session AND v.edge_id = c.cur_edge_id
+        WHERE NOT c.has_spec
+        UNION ALL
+        SELECT d.artifact_id, d.op, c.depth,
+               CASE WHEN d.op = 'add' THEN 0 ELSE 1 END AS prio
+        FROM chain c
+        JOIN pm_hg_vis_deltas d
+          ON d.scope = p_scope AND d.session_id = p_session AND d.edge_id = c.cur_edge_id
+        WHERE c.has_spec
+        UNION ALL
+        SELECT o.artifact_id, 'add'::text AS op, c.depth, 2 AS prio
+        FROM chain c
+        JOIN pm_hg_out o
+          ON o.scope = p_scope AND o.session_id = p_session AND o.edge_id = c.base_edge_id
+        WHERE c.has_spec AND c.include_base_out AND c.base_edge_id IS NOT NULL
+    ),
+    latest AS (
+        SELECT DISTINCT ON (artifact_id) artifact_id, op
+        FROM events
+        ORDER BY artifact_id, depth ASC, prio ASC
+    )
+    SELECT artifact_id
+    FROM latest
+    WHERE op = 'add'
+    ORDER BY artifact_id;
+$$;
+
+CREATE VIEW pm_hg_vis_effective AS
+SELECT h.scope, h.session_id, h.edge_id, v.artifact_id
+FROM pm_hg_hyperedges h
+CROSS JOIN LATERAL pm_hg_edge_vis(h.scope, h.session_id, h.edge_id) v;
