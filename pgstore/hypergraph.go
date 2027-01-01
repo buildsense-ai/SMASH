@@ -151,10 +151,7 @@ func (s *Store) PutArtifact(ctx context.Context, scope, session string, a HGArti
 	if a.ProjectionID != "" {
 		projID = a.ProjectionID
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO pm_hg_artifacts (scope, session_id, artifact_id, kind, step_idx, body, entities, projection_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		scope, session, a.ID, string(a.Kind), a.Step, a.Body, ents, projID)
-	return err
+	return s.putArtifactContentAware(ctx, scope, session, a, ents, projID)
 }
 
 type hgMeta struct {
@@ -542,9 +539,16 @@ func (s *Store) AppendCheckpoint(ctx context.Context, scope, session string, cp 
 	}
 	defer tx.Rollback(ctx)
 
+	artTbl := "pm_hg_artifacts"
+	if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
+		return err
+	} else if hasReuse {
+		artTbl = "pm_hg_artifacts_effective"
+	}
+
 	var sumKind, sumBody string
 	var sumStep int
-	if err := tx.QueryRow(ctx, `SELECT kind, step_idx, body FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
+	if err := tx.QueryRow(ctx, `SELECT kind, step_idx, body FROM `+artTbl+` WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
 		scope, session, cp.SummaryArtifactID).Scan(&sumKind, &sumStep, &sumBody); err != nil {
 		return fmt.Errorf("pgstore: checkpoint summary artifact %s: %w", cp.SummaryArtifactID, err)
 	}
@@ -819,13 +823,20 @@ func backtraceTx(ctx context.Context, tx pgx.Tx, scope, session, outputArtifactI
 	}
 
 	visitedArtifacts := map[string]HGArtifact{}
+	artTbl := "pm_hg_artifacts"
+	if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
+		return BacktraceResult{}, err
+	} else if hasReuse {
+		artTbl = "pm_hg_artifacts_effective"
+	}
+
 	loadArtifact := func(aid string) (HGArtifact, error) {
 		if a, ok := visitedArtifacts[aid]; ok {
 			return a, nil
 		}
 		var a HGArtifact
 		var kind string
-		if err := tx.QueryRow(ctx, `SELECT artifact_id, kind, step_idx, body, entities, COALESCE(projection_id, '') FROM pm_hg_artifacts
+		if err := tx.QueryRow(ctx, `SELECT artifact_id, kind, step_idx, body, entities, COALESCE(projection_id, '') FROM `+artTbl+`
 			WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`, scope, session, aid).
 			Scan(&a.ID, &kind, &a.Step, &a.Body, &a.Entities, &a.ProjectionID); err != nil {
 			return HGArtifact{}, err
@@ -1167,9 +1178,15 @@ func (s *Store) ExtractRewoundBranchContrasts(ctx context.Context, scope, sessio
 
 	var out []RewoundBranchContrast
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		artTbl := "pm_hg_artifacts"
+		if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
+			return err
+		} else if hasReuse {
+			artTbl = "pm_hg_artifacts_effective"
+		}
 		arts := map[string]HGArtifact{}
 		aRows, err := tx.Query(ctx, `SELECT artifact_id, kind, step_idx, body, entities, COALESCE(projection_id, '')
-			FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2`, scope, session)
+			FROM `+artTbl+` WHERE scope = $1 AND session_id = $2`, scope, session)
 		if err != nil {
 			return err
 		}
@@ -1754,13 +1771,19 @@ func (s *Store) BacktraceHierarchical(ctx context.Context, scope, session, outpu
 				children[childIdx].ProducingEdgeID = edgeID
 			}
 
+			artTbl := "pm_hg_artifacts"
+			if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
+				return err
+			} else if hasReuse {
+				artTbl = "pm_hg_artifacts_effective"
+			}
 			visitedArts := map[string]HGArtifact{}
 			loadArt := func(aid string, requireVisible bool) (HGArtifact, error) {
 				a, cached := visitedArts[aid]
 				if !cached {
 					var kind string
 					if err := tx.QueryRow(ctx, `SELECT artifact_id, kind, step_idx, body, entities, COALESCE(projection_id, '')
-						FROM pm_hg_artifacts WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
+						FROM `+artTbl+` WHERE scope = $1 AND session_id = $2 AND artifact_id = $3`,
 						scope, curSess, aid).Scan(&a.ID, &kind, &a.Step, &a.Body, &a.Entities, &a.ProjectionID); err != nil {
 						return HGArtifact{}, err
 					}

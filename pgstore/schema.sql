@@ -55,6 +55,17 @@ CREATE TABLE pm_source_chunk_refs (
 CREATE INDEX pm_source_chunk_refs_range ON pm_source_chunk_refs (scope, source_id, byte_start, byte_end);
 CREATE INDEX pm_source_chunk_refs_chunk ON pm_source_chunk_refs (scope, chunk_sha256);
 
+CREATE TABLE pm_projection_bodies (
+    scope       text     NOT NULL,
+    body_sha256 bytea    NOT NULL CHECK (length(body_sha256) = 32),
+    body        text     NOT NULL,
+    body_tsv    tsvector GENERATED ALWAYS AS (to_tsvector('simple', body)) STORED,
+    PRIMARY KEY (scope, body_sha256),
+    CHECK (sha256(convert_to(body, 'UTF8')) = body_sha256)
+);
+
+CREATE INDEX pm_projection_bodies_tsv ON pm_projection_bodies USING GIN (body_tsv);
+
 CREATE TABLE pm_projections (
     scope                text      NOT NULL,
     projection_id        text      NOT NULL,
@@ -63,17 +74,24 @@ CREATE TABLE pm_projections (
     byte_start           int       NOT NULL CHECK (byte_start >= 0),
     byte_end             int       NOT NULL,
     digest               bytea     NOT NULL CHECK (length(digest) = 32),
-    body                 text      NOT NULL,
+    body                 text,
+    body_sha256          bytea     CHECK (body_sha256 IS NULL OR length(body_sha256) = 32),
     is_meta              boolean   NOT NULL DEFAULT false,
     branch_state         text      NOT NULL DEFAULT 'active' CHECK (branch_state IN ('active', 'inactive')),
     seq                  bigserial NOT NULL UNIQUE,
     body_tsv             tsvector  GENERATED ALWAYS AS (to_tsvector('simple', body)) STORED,
     PRIMARY KEY (scope, projection_id),
-    CHECK (byte_end > byte_start)
+    CHECK (byte_end > byte_start),
+    FOREIGN KEY (scope, body_sha256) REFERENCES pm_projection_bodies (scope, body_sha256),
+    CONSTRAINT pm_projections_body_storage_check CHECK (
+        (body IS NOT NULL AND body_sha256 IS NULL)
+        OR (body IS NULL AND body_sha256 IS NOT NULL)
+    )
 );
 
 CREATE INDEX pm_projections_scope_seq ON pm_projections (scope, seq);
-CREATE INDEX pm_projections_body_tsv ON pm_projections USING GIN (body_tsv);
+CREATE INDEX pm_projections_body_tsv ON pm_projections USING GIN (body_tsv) WHERE body_tsv IS NOT NULL;
+CREATE INDEX pm_projections_scope_body_sha256 ON pm_projections (scope, body_sha256, seq) WHERE body_sha256 IS NOT NULL;
 
 CREATE TABLE pm_documents (
     scope         text NOT NULL,
@@ -147,6 +165,7 @@ BEGIN
 END $$;
 
 CREATE TRIGGER pm_projections_immutable BEFORE UPDATE OR DELETE ON pm_projections FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_projection_bodies_no_update BEFORE UPDATE ON pm_projection_bodies FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_revisions_immutable   BEFORE UPDATE OR DELETE ON pm_revisions   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_manifest_immutable    BEFORE UPDATE OR DELETE ON pm_manifest    FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_entries_immutable     BEFORE UPDATE OR DELETE ON pm_entries     FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
@@ -386,6 +405,15 @@ BEGIN
     RETURN pm_revision_reason(p_scope, p_doc, p_rev);
 END $$;
 
+-- Content-addressed per-scope execution artifact bodies (shared across identical bodies).
+CREATE TABLE pm_artifact_bodies (
+    scope       text  NOT NULL,
+    body_sha256 bytea NOT NULL CHECK (length(body_sha256) = 32),
+    body        text  NOT NULL,
+    PRIMARY KEY (scope, body_sha256),
+    CHECK (sha256(convert_to(body, 'UTF8')) = body_sha256)
+);
+
 -- Session Execution Hypergraph E = (V_E, H_E, F_E) with compaction checkpoints (Section 2.1, Def. 1).
 CREATE TABLE pm_hg_artifacts (
     scope         text   NOT NULL,
@@ -393,11 +421,17 @@ CREATE TABLE pm_hg_artifacts (
     artifact_id   text   NOT NULL,
     kind          text   NOT NULL CHECK (kind IN ('message', 'tool_call', 'tool_return', 'checkpoint', 'tool_schema')),
     step_idx      int    NOT NULL CHECK (step_idx >= 0),
-    body          text   NOT NULL,
+    body          text,
+    body_sha256   bytea  CHECK (body_sha256 IS NULL OR length(body_sha256) = 32),
     entities      text[] NOT NULL DEFAULT '{}',
     projection_id text,
     PRIMARY KEY (scope, session_id, artifact_id),
-    FOREIGN KEY (scope, projection_id) REFERENCES pm_projections
+    FOREIGN KEY (scope, projection_id) REFERENCES pm_projections,
+    FOREIGN KEY (scope, body_sha256) REFERENCES pm_artifact_bodies (scope, body_sha256),
+    CONSTRAINT pm_hg_artifacts_body_storage_check CHECK (
+        (body IS NOT NULL AND body_sha256 IS NULL)
+        OR (body IS NULL AND body_sha256 IS NOT NULL)
+    )
 );
 CREATE INDEX pm_hg_artifacts_projection ON pm_hg_artifacts (scope, projection_id) WHERE projection_id IS NOT NULL;
 
@@ -503,6 +537,7 @@ CREATE TABLE pm_hg_delegations (
 CREATE INDEX pm_hg_delegations_return ON pm_hg_delegations (scope, parent_session_id, parent_return_id);
 
 CREATE TRIGGER pm_hg_artifacts_immutable   BEFORE UPDATE OR DELETE ON pm_hg_artifacts   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
+CREATE TRIGGER pm_artifact_bodies_no_update BEFORE UPDATE ON pm_artifact_bodies FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_hyperedges_immutable  BEFORE UPDATE OR DELETE ON pm_hg_hyperedges  FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_vis_immutable         BEFORE UPDATE OR DELETE ON pm_hg_vis         FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
 CREATE TRIGGER pm_hg_vis_specs_immutable   BEFORE UPDATE OR DELETE ON pm_hg_vis_specs   FOR EACH ROW EXECUTE FUNCTION pm_reject_mutation();
@@ -593,3 +628,35 @@ CREATE VIEW pm_hg_vis_effective AS
 SELECT h.scope, h.session_id, h.edge_id, v.artifact_id
 FROM pm_hg_hyperedges h
 CROSS JOIN LATERAL pm_hg_edge_vis(h.scope, h.session_id, h.edge_id) v;
+
+CREATE VIEW pm_projections_effective AS
+SELECT p.scope,
+       p.projection_id,
+       p.source_id,
+       p.parent_projection_id,
+       p.byte_start,
+       p.byte_end,
+       p.digest,
+       COALESCE(p.body, pb.body) AS body,
+       p.is_meta,
+       p.branch_state,
+       p.seq,
+       COALESCE(p.body_tsv, pb.body_tsv) AS body_tsv,
+       p.body_sha256
+FROM pm_projections p
+LEFT JOIN pm_projection_bodies pb
+  ON pb.scope = p.scope AND pb.body_sha256 = p.body_sha256;
+
+CREATE VIEW pm_hg_artifacts_effective AS
+SELECT a.scope,
+       a.session_id,
+       a.artifact_id,
+       a.kind,
+       a.step_idx,
+       COALESCE(a.body, ab.body) AS body,
+       a.entities,
+       a.projection_id,
+       a.body_sha256
+FROM pm_hg_artifacts a
+LEFT JOIN pm_artifact_bodies ab
+  ON ab.scope = a.scope AND ab.body_sha256 = a.body_sha256;

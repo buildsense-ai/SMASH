@@ -207,7 +207,13 @@ func (s *Store) ScanProjectionsTimeline(ctx context.Context, scope string, fromS
 	}
 	var out []ProjectionHit
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state FROM pm_projections p
+		projTbl := "pm_projections"
+		if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
+			return err
+		} else if hasReuse {
+			projTbl = "pm_projections_effective"
+		}
+		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state FROM `+projTbl+` p
 			WHERE p.scope = $1
 			  AND ($2 = 0 OR p.seq >= $2) AND ($3 = 0 OR p.seq <= $3)
 			  AND NOT p.is_meta
@@ -267,8 +273,14 @@ func (s *Store) ScanProjectionsTimelineWithOpts(ctx context.Context, scope strin
 	var last projCursor
 	n := 0
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		projTbl := "pm_projections"
+		if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
+			return err
+		} else if hasReuse {
+			projTbl = "pm_projections_effective"
+		}
 		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
-			FROM pm_projections p
+			FROM `+projTbl+` p
 			WHERE p.scope = $1
 			  AND ($2 = 0 OR p.seq >= $2) AND ($3 = 0 OR p.seq <= $3)
 			  AND p.seq > $4
@@ -351,41 +363,107 @@ func (s *Store) SearchProjectionsFTSWithOpts(ctx context.Context, scope, query s
 			return ProjectionPage{}, err
 		}
 	}
-	var sql string
-	switch f {
-	case FilterBeforeLimit:
-		sql = `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
-			FROM pm_projections p
-			WHERE p.scope = $1
-			  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
-			  AND p.seq > $3
-			  AND ($4::bool OR NOT p.is_meta)
-			  AND ($5::bool OR p.branch_state = 'active')
-			  AND ($6 = '' OR p.source_id <> $6)
-			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
-			ORDER BY p.seq ASC
-			LIMIT $7`
-	case FilterAfterLimit:
-		sql = `SELECT projection_id, source_id, seq, body, is_meta, branch_state
-			FROM (
-				SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
-				FROM pm_projections p
-				WHERE p.scope = $1
-				  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
-				  AND p.seq > $3
-				ORDER BY p.seq ASC
-				LIMIT $7
-			) p
-			WHERE ($4::bool OR NOT p.is_meta)
-			  AND ($5::bool OR p.branch_state = 'active')
-			  AND ($6 = '' OR p.source_id <> $6)
-			  AND pm_projection_reason($1, p.projection_id) IS NULL
-			ORDER BY p.seq ASC`
-	}
 	var out ProjectionPage
 	var last projCursor
 	n := 0
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx)
+		if err != nil {
+			return err
+		}
+		var sql string
+		if hasReuse {
+			// Disjoint UNION ALL preserves direct GIN index usage on both shared
+			// pm_projection_bodies_tsv (once per unique body) and legacy inline pm_projections_body_tsv.
+			switch f {
+			case FilterBeforeLimit:
+				sql = `WITH matched AS (
+					SELECT p.projection_id, p.source_id, p.seq, pb.body, p.is_meta, p.branch_state
+					FROM pm_projection_bodies pb
+					JOIN pm_projections p ON p.scope = pb.scope AND p.body_sha256 = pb.body_sha256
+					WHERE pb.scope = $1
+					  AND pb.body_tsv @@ websearch_to_tsquery('simple', $2)
+					  AND p.seq > $3
+					  AND ($4::bool OR NOT p.is_meta)
+					  AND ($5::bool OR p.branch_state = 'active')
+					  AND ($6 = '' OR p.source_id <> $6)
+					UNION ALL
+					SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+					FROM pm_projections p
+					WHERE p.scope = $1
+					  AND p.body_sha256 IS NULL
+					  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+					  AND p.seq > $3
+					  AND ($4::bool OR NOT p.is_meta)
+					  AND ($5::bool OR p.branch_state = 'active')
+					  AND ($6 = '' OR p.source_id <> $6)
+				)
+				SELECT m.projection_id, m.source_id, m.seq, m.body, m.is_meta, m.branch_state
+				FROM matched m
+				WHERE pm_projection_reason($1, m.projection_id) IS NULL
+				ORDER BY m.seq ASC
+				LIMIT $7`
+			case FilterAfterLimit:
+				sql = `WITH matched AS (
+					SELECT p.projection_id, p.source_id, p.seq, pb.body, p.is_meta, p.branch_state
+					FROM pm_projection_bodies pb
+					JOIN pm_projections p ON p.scope = pb.scope AND p.body_sha256 = pb.body_sha256
+					WHERE pb.scope = $1
+					  AND pb.body_tsv @@ websearch_to_tsquery('simple', $2)
+					  AND p.seq > $3
+					UNION ALL
+					SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+					FROM pm_projections p
+					WHERE p.scope = $1
+					  AND p.body_sha256 IS NULL
+					  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+					  AND p.seq > $3
+				)
+				SELECT projection_id, source_id, seq, body, is_meta, branch_state
+				FROM (
+					SELECT projection_id, source_id, seq, body, is_meta, branch_state
+					FROM matched
+					ORDER BY seq ASC
+					LIMIT $7
+				) p
+				WHERE ($4::bool OR NOT p.is_meta)
+				  AND ($5::bool OR p.branch_state = 'active')
+				  AND ($6 = '' OR p.source_id <> $6)
+				  AND pm_projection_reason($1, p.projection_id) IS NULL
+				ORDER BY p.seq ASC`
+			}
+		} else {
+			switch f {
+			case FilterBeforeLimit:
+				sql = `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+					FROM pm_projections p
+					WHERE p.scope = $1
+					  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+					  AND p.seq > $3
+					  AND ($4::bool OR NOT p.is_meta)
+					  AND ($5::bool OR p.branch_state = 'active')
+					  AND ($6 = '' OR p.source_id <> $6)
+					  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
+					ORDER BY p.seq ASC
+					LIMIT $7`
+			case FilterAfterLimit:
+				sql = `SELECT projection_id, source_id, seq, body, is_meta, branch_state
+					FROM (
+						SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+						FROM pm_projections p
+						WHERE p.scope = $1
+						  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+						  AND p.seq > $3
+						ORDER BY p.seq ASC
+						LIMIT $7
+					) p
+					WHERE ($4::bool OR NOT p.is_meta)
+					  AND ($5::bool OR p.branch_state = 'active')
+					  AND ($6 = '' OR p.source_id <> $6)
+					  AND pm_projection_reason($1, p.projection_id) IS NULL
+					ORDER BY p.seq ASC`
+			}
+		}
 		rows, err := tx.Query(ctx, sql, scope, query, pos.Seq, opts.IncludeMeta, opts.IncludeInactive, opts.ExcludeSourceID, limit+1)
 		if err != nil {
 			return err

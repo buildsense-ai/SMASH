@@ -39,7 +39,20 @@ type Store struct {
 	cursorKey              []byte
 	compactVisDisabled     atomic.Bool
 	chunkedSourcesDisabled atomic.Bool
+	contentReuseDisabled   atomic.Bool
 	sourceChunkSize        atomic.Int64
+}
+
+// SetContentReuseDisabled disables per-scope shared projection/artifact body writes on
+// PutProjection and PutArtifact, falling back to inline body columns (for rollback mode or A/B tests).
+// Read paths always support both shared and legacy inline rows regardless of this setting.
+func (s *Store) SetContentReuseDisabled(disabled bool) {
+	s.contentReuseDisabled.Store(disabled)
+}
+
+// ContentReuseDisabled reports whether shared content-reuse writes are disabled on this Store.
+func (s *Store) ContentReuseDisabled() bool {
+	return s.contentReuseDisabled.Load()
 }
 
 // SetCompactVisDisabled disables compact pm_hg_vis_specs / pm_hg_vis_deltas writes on AppendHyperedge,
@@ -239,9 +252,7 @@ func (s *Store) PutProjection(ctx context.Context, scope string, p Projection) e
 	if p.Parent != "" {
 		parent = p.Parent
 	}
-	_, err = s.db.Exec(ctx, `INSERT INTO pm_projections (scope, projection_id, source_id, parent_projection_id, byte_start, byte_end, digest, body, is_meta, branch_state)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, scope, p.ID, p.Source, parent, p.Start, p.End, d[:], p.Body, p.IsMeta, branchState)
-	return err
+	return s.putProjectionContentAware(ctx, scope, p, parent, d[:], branchState)
 }
 
 // Commit appends the next revision of doc and moves its head to it. manifest lists the

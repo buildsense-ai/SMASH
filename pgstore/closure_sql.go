@@ -320,15 +320,33 @@ func prepareClosureReaderAndTempViews(ctx context.Context, conn *pgxpool.Conn) e
 		WHERE d.scope = COALESCE(current_setting('smash.closure_scope', true), '')
 		  AND e.status = 'active'`, qSchema, qSchema)
 
-	viewVisibleM0 := fmt.Sprintf(`CREATE OR REPLACE TEMP VIEW pg_temp.v_visible_m0 AS
-		SELECT p.scope, p.projection_id, p.source_id, p.parent_projection_id, p.byte_start, p.byte_end, p.digest, p.body, p.is_meta, p.branch_state, p.seq, p.body_tsv
-		FROM %s.pm_projections p
-		JOIN jsonb_array_elements_text(COALESCE(NULLIF(current_setting('smash.visible_m0_json', true), ''), '[]')::jsonb)
-		  AS ok(projection_id)
-		  ON ok.projection_id = p.projection_id
-		WHERE p.scope = COALESCE(current_setting('smash.closure_scope', true), '')
-		  AND NOT p.is_meta
-		  AND p.branch_state = 'active'`, qSchema)
+	hasContentReuse, _ := hasContentReuseSchemaQuerier(ctx, conn)
+	var viewVisibleM0 string
+	if hasContentReuse {
+		viewVisibleM0 = fmt.Sprintf(`CREATE OR REPLACE TEMP VIEW pg_temp.v_visible_m0 AS
+			SELECT p.scope, p.projection_id, p.source_id, p.parent_projection_id, p.byte_start, p.byte_end, p.digest,
+			       COALESCE(p.body, pb.body) AS body, p.is_meta, p.branch_state, p.seq,
+			       COALESCE(p.body_tsv, pb.body_tsv) AS body_tsv
+			FROM %s.pm_projections p
+			LEFT JOIN %s.pm_projection_bodies pb
+			  ON pb.scope = p.scope AND pb.body_sha256 = p.body_sha256
+			JOIN jsonb_array_elements_text(COALESCE(NULLIF(current_setting('smash.visible_m0_json', true), ''), '[]')::jsonb)
+			  AS ok(projection_id)
+			  ON ok.projection_id = p.projection_id
+			WHERE p.scope = COALESCE(current_setting('smash.closure_scope', true), '')
+			  AND NOT p.is_meta
+			  AND p.branch_state = 'active'`, qSchema, qSchema)
+	} else {
+		viewVisibleM0 = fmt.Sprintf(`CREATE OR REPLACE TEMP VIEW pg_temp.v_visible_m0 AS
+			SELECT p.scope, p.projection_id, p.source_id, p.parent_projection_id, p.byte_start, p.byte_end, p.digest, p.body, p.is_meta, p.branch_state, p.seq, p.body_tsv
+			FROM %s.pm_projections p
+			JOIN jsonb_array_elements_text(COALESCE(NULLIF(current_setting('smash.visible_m0_json', true), ''), '[]')::jsonb)
+			  AS ok(projection_id)
+			  ON ok.projection_id = p.projection_id
+			WHERE p.scope = COALESCE(current_setting('smash.closure_scope', true), '')
+			  AND NOT p.is_meta
+			  AND p.branch_state = 'active'`, qSchema)
+	}
 
 	if _, err := conn.Exec(ctx, viewActiveD); err != nil {
 		return err
