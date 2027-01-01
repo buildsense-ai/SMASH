@@ -43,44 +43,178 @@ func (s *Store) SearchFTS(ctx context.Context, scope, query string, limit int, a
 			return Page{}, err
 		}
 	}
-	visible := `pm_revision_reason(e.scope, e.doc_id, e.revision) IS NULL`
-	sql := `SELECT e.doc_id, e.revision, e.eid, e.body FROM pm_documents d
-		JOIN pm_entries e ON e.scope = d.scope AND e.doc_id = d.doc_id AND e.revision = d.head_revision
-		WHERE d.scope = $1 AND e.status = 'active' AND e.body_tsv @@ websearch_to_tsquery('simple', $2)
-		  AND (e.doc_id, e.eid) > ($3, $4)`
-	switch f {
-	case FilterBeforeLimit:
-		sql += ` AND ` + visible + ` ORDER BY e.doc_id, e.eid LIMIT $5`
-	case FilterAfterLimit:
-		sql += ` ORDER BY e.doc_id, e.eid LIMIT $5`
-		sql = `SELECT doc_id, revision, eid, body FROM (` + sql + `) e WHERE pm_revision_reason($1, doc_id, revision) IS NULL ORDER BY doc_id, eid`
-	}
 	var out Page
 	var last cursor
-	n := 0
+	hasMore := false
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, sql, scope, query, pos.Doc, pos.EID, limit+1)
+		// Force custom plan per FTS query so PostgreSQL inspects actual lexeme selectivity
+		// instead of switching pgx's prepared statement to a generic full-scan plan after 5 runs.
+		if _, err := tx.Exec(ctx, `SET LOCAL plan_cache_mode = force_custom_plan`); err != nil {
+			return err
+		}
+		type entryCand struct {
+			doc string
+			rev int
+			eid string
+		}
+		var admitted []entryCand
+		switch f {
+		case FilterBeforeLimit:
+			curDoc, curEID := pos.Doc, pos.EID
+			batchSize := limit * 3
+			if batchSize < 64 {
+				batchSize = 64
+			}
+			if batchSize > 512 {
+				batchSize = 512
+			}
+			for len(admitted) <= limit {
+				rows, err := tx.Query(ctx, `
+					SELECT e.doc_id, e.revision, e.eid
+					FROM pm_documents d
+					JOIN pm_entries e ON e.scope = d.scope AND e.doc_id = d.doc_id AND e.revision = d.head_revision
+					WHERE d.scope = $1 AND e.status = 'active'
+					  AND e.body_tsv @@ websearch_to_tsquery('simple', $2)
+					  AND (e.doc_id, e.eid) > ($3, $4)
+					ORDER BY e.doc_id, e.eid
+					LIMIT $5`, scope, query, curDoc, curEID, batchSize)
+				if err != nil {
+					return err
+				}
+				var batch []entryCand
+				var revs []revKey
+				for rows.Next() {
+					var c entryCand
+					if err := rows.Scan(&c.doc, &c.rev, &c.eid); err != nil {
+						rows.Close()
+						return err
+					}
+					batch = append(batch, c)
+					revs = append(revs, revKey{Doc: c.doc, Rev: c.rev})
+				}
+				rows.Close()
+				if err := rows.Err(); err != nil {
+					return err
+				}
+				if len(batch) == 0 {
+					break
+				}
+				revOK, err := verifyRevisionBatchTx(ctx, tx, scope, revs)
+				if err != nil {
+					return err
+				}
+				for _, c := range batch {
+					if revOK[revKey{Doc: c.doc, Rev: c.rev}] {
+						admitted = append(admitted, c)
+						if len(admitted) > limit {
+							break
+						}
+					}
+				}
+				if len(admitted) > limit || len(batch) < batchSize {
+					break
+				}
+				lastC := batch[len(batch)-1]
+				curDoc, curEID = lastC.doc, lastC.eid
+			}
+		case FilterAfterLimit:
+			rows, err := tx.Query(ctx, `
+				SELECT e.doc_id, e.revision, e.eid
+				FROM pm_documents d
+				JOIN pm_entries e ON e.scope = d.scope AND e.doc_id = d.doc_id AND e.revision = d.head_revision
+				WHERE d.scope = $1 AND e.status = 'active'
+				  AND e.body_tsv @@ websearch_to_tsquery('simple', $2)
+				  AND (e.doc_id, e.eid) > ($3, $4)
+				ORDER BY e.doc_id, e.eid
+				LIMIT $5`, scope, query, pos.Doc, pos.EID, limit+1)
+			if err != nil {
+				return err
+			}
+			var batch []entryCand
+			var revs []revKey
+			for rows.Next() {
+				var c entryCand
+				if err := rows.Scan(&c.doc, &c.rev, &c.eid); err != nil {
+					rows.Close()
+					return err
+				}
+				batch = append(batch, c)
+				revs = append(revs, revKey{Doc: c.doc, Rev: c.rev})
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			revOK, err := verifyRevisionBatchTx(ctx, tx, scope, revs)
+			if err != nil {
+				return err
+			}
+			for _, c := range batch {
+				if revOK[revKey{Doc: c.doc, Rev: c.rev}] {
+					admitted = append(admitted, c)
+				}
+			}
+		}
+
+		if len(admitted) > limit {
+			hasMore = true
+			admitted = admitted[:limit]
+		}
+		if len(admitted) == 0 {
+			return nil
+		}
+
+		// Fetch entry bodies ONLY for the final admitted page hits.
+		fDocs := make([]string, len(admitted))
+		fRevs := make([]int, len(admitted))
+		fEIDs := make([]string, len(admitted))
+		for i, c := range admitted {
+			fDocs[i] = c.doc
+			fRevs[i] = c.rev
+			fEIDs[i] = c.eid
+		}
+		type ek struct {
+			doc string
+			rev int
+			eid string
+		}
+		bodies := make(map[ek]string, len(admitted))
+		brows, err := tx.Query(ctx, `
+			SELECT e.doc_id, e.revision, e.eid, e.body
+			FROM unnest($2::text[], $3::int[], $4::text[]) AS u(doc_id, revision, eid)
+			JOIN pm_entries e ON e.scope = $1 AND e.doc_id = u.doc_id AND e.revision = u.revision AND e.eid = u.eid`,
+			scope, fDocs, fRevs, fEIDs)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var h Hit
-			if err := rows.Scan(&h.Anchor.Doc, &h.Anchor.Revision, &h.Anchor.EID, &h.Body); err != nil {
+		for brows.Next() {
+			var k ek
+			var body string
+			if err := brows.Scan(&k.doc, &k.rev, &k.eid, &body); err != nil {
+				brows.Close()
 				return err
 			}
-			n++
-			if len(out.Hits) < limit {
-				out.Hits = append(out.Hits, h)
-				last = cursor{h.Anchor.Doc, h.Anchor.EID}
-			}
+			bodies[k] = body
 		}
-		return rows.Err()
+		brows.Close()
+		if err := brows.Err(); err != nil {
+			return err
+		}
+		out.Hits = make([]Hit, 0, len(admitted))
+		for _, c := range admitted {
+			h := Hit{
+				Anchor: Anchor{Doc: c.doc, Revision: c.rev, EID: c.eid},
+				Body:   bodies[ek{doc: c.doc, rev: c.rev, eid: c.eid}],
+			}
+			out.Hits = append(out.Hits, h)
+			last = cursor{c.doc, c.eid}
+		}
+		return nil
 	})
 	if err != nil {
 		return Page{}, err
 	}
-	if n > limit && len(out.Hits) > 0 {
+	if hasMore && len(out.Hits) > 0 {
 		out.Next = s.sealCursor(scope, domain, last)
 	}
 	return out, nil
@@ -271,7 +405,7 @@ func (s *Store) ScanProjectionsTimelineWithOpts(ctx context.Context, scope strin
 	}
 	var out ProjectionPage
 	var last projCursor
-	n := 0
+	hasMore := false
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
 		projTbl := "pm_projections"
 		if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
@@ -279,39 +413,116 @@ func (s *Store) ScanProjectionsTimelineWithOpts(ctx context.Context, scope strin
 		} else if hasReuse {
 			projTbl = "pm_projections_effective"
 		}
-		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
-			FROM `+projTbl+` p
-			WHERE p.scope = $1
-			  AND ($2 = 0 OR p.seq >= $2) AND ($3 = 0 OR p.seq <= $3)
-			  AND p.seq > $4
-			  AND ($5::bool OR NOT p.is_meta)
-			  AND ($6::bool OR p.branch_state = 'active')
-			  AND ($7 = '' OR p.source_id <> $7)
-			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
-			ORDER BY p.seq ASC
-			LIMIT $8`,
-			scope, fromSeq, toSeq, pos.Seq, opts.IncludeMeta, opts.IncludeInactive, opts.ExcludeSourceID, limit+1)
+		type timelineCand struct {
+			hit  ProjectionHit
+			v    projVerifyCandidate
+		}
+		batchSize := limit * 3
+		if batchSize < 64 {
+			batchSize = 64
+		}
+		if batchSize > 1000 {
+			batchSize = 1000
+		}
+		curSeq := pos.Seq
+		var admitted []ProjectionHit
+		for len(admitted) <= limit {
+			rows, err := tx.Query(ctx, `
+				SELECT p.projection_id, p.source_id, p.seq, p.is_meta, p.branch_state,
+				       p.byte_start, p.byte_end, p.digest, COALESCE(p.parent_projection_id, '')
+				FROM pm_projections p
+				JOIN pm_sources s ON s.scope = p.scope AND s.source_id = p.source_id
+				WHERE p.scope = $1
+				  AND ($2 = 0 OR p.seq >= $2) AND ($3 = 0 OR p.seq <= $3)
+				  AND p.seq > $4
+				  AND ($5::bool OR NOT p.is_meta)
+				  AND ($6::bool OR p.branch_state = 'active')
+				  AND ($7 = '' OR p.source_id <> $7)
+				  AND NOT s.withdrawn
+				ORDER BY p.seq ASC
+				LIMIT $8`,
+				scope, fromSeq, toSeq, curSeq, opts.IncludeMeta, opts.IncludeInactive, opts.ExcludeSourceID, batchSize)
+			if err != nil {
+				return err
+			}
+			var batch []timelineCand
+			var vcands []projVerifyCandidate
+			for rows.Next() {
+				var c timelineCand
+				if err := rows.Scan(&c.hit.ProjectionID, &c.hit.SourceID, &c.hit.Seq, &c.hit.IsMeta, &c.hit.BranchState,
+					&c.v.Start, &c.v.End, &c.v.Digest, &c.v.ParentID); err != nil {
+					rows.Close()
+					return err
+				}
+				c.v.ID = c.hit.ProjectionID
+				c.v.SourceID = c.hit.SourceID
+				batch = append(batch, c)
+				vcands = append(vcands, c.v)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			if len(batch) == 0 {
+				break
+			}
+			validMap, err := verifyProjectionBatchTx(ctx, tx, scope, vcands)
+			if err != nil {
+				return err
+			}
+			for _, c := range batch {
+				if validMap[c.hit.ProjectionID] {
+					admitted = append(admitted, c.hit)
+					if len(admitted) > limit {
+						break
+					}
+				}
+			}
+			if len(admitted) > limit || len(batch) < batchSize {
+				break
+			}
+			curSeq = batch[len(batch)-1].hit.Seq
+		}
+		if len(admitted) > limit {
+			hasMore = true
+			admitted = admitted[:limit]
+		}
+		if len(admitted) == 0 {
+			return nil
+		}
+		pids := make([]string, len(admitted))
+		for i, h := range admitted {
+			pids[i] = h.ProjectionID
+		}
+		bodies := make(map[string]string, len(admitted))
+		brows, err := tx.Query(ctx, `SELECT projection_id, body FROM `+projTbl+` WHERE scope = $1 AND projection_id = ANY($2)`, scope, pids)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var h ProjectionHit
-			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body, &h.IsMeta, &h.BranchState); err != nil {
+		for brows.Next() {
+			var pid, body string
+			if err := brows.Scan(&pid, &body); err != nil {
+				brows.Close()
 				return err
 			}
-			n++
-			if len(out.Hits) < limit {
-				out.Hits = append(out.Hits, h)
-				last = projCursor{Seq: h.Seq}
-			}
+			bodies[pid] = body
 		}
-		return rows.Err()
+		brows.Close()
+		if err := brows.Err(); err != nil {
+			return err
+		}
+		out.Hits = make([]ProjectionHit, 0, len(admitted))
+		for _, h := range admitted {
+			h.Body = bodies[h.ProjectionID]
+			out.Hits = append(out.Hits, h)
+			last = projCursor{Seq: h.Seq}
+		}
+		return nil
 	})
 	if err != nil {
 		return ProjectionPage{}, err
 	}
-	if n > limit && len(out.Hits) > 0 {
+	if hasMore && len(out.Hits) > 0 {
 		out.Next = s.sealToken(scope, domain, last)
 	}
 	return out, nil
@@ -365,31 +576,50 @@ func (s *Store) SearchProjectionsFTSWithOpts(ctx context.Context, scope, query s
 	}
 	var out ProjectionPage
 	var last projCursor
-	n := 0
+	hasMore := false
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
+		// Force custom query plan inside this FTS transaction so PostgreSQL inspects the
+		// actual tsquery lexeme frequencies rather than falling into a generic Seq Scan after 5 calls.
+		if _, err := tx.Exec(ctx, `SET LOCAL plan_cache_mode = force_custom_plan`); err != nil {
+			return err
+		}
 		hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx)
 		if err != nil {
 			return err
 		}
-		var sql string
+		projTbl := "pm_projections"
 		if hasReuse {
-			// Disjoint UNION ALL preserves direct GIN index usage on both shared
-			// pm_projection_bodies_tsv (once per unique body) and legacy inline pm_projections_body_tsv.
-			switch f {
-			case FilterBeforeLimit:
-				sql = `WITH matched AS (
-					SELECT p.projection_id, p.source_id, p.seq, pb.body, p.is_meta, p.branch_state
+			projTbl = "pm_projections_effective"
+		}
+
+		type ftsCand struct {
+			hit ProjectionHit
+			v   projVerifyCandidate
+		}
+
+		var admitted []ProjectionHit
+		switch f {
+		case FilterBeforeLimit:
+			var candSQL string
+			if hasReuse {
+				candSQL = `WITH matched AS (
+					SELECT p.projection_id, p.source_id, p.seq, p.is_meta, p.branch_state,
+					       p.byte_start, p.byte_end, p.digest, COALESCE(p.parent_projection_id, '') AS parent_id
 					FROM pm_projection_bodies pb
 					JOIN pm_projections p ON p.scope = pb.scope AND p.body_sha256 = pb.body_sha256
+					JOIN pm_sources s ON s.scope = p.scope AND s.source_id = p.source_id
 					WHERE pb.scope = $1
 					  AND pb.body_tsv @@ websearch_to_tsquery('simple', $2)
 					  AND p.seq > $3
 					  AND ($4::bool OR NOT p.is_meta)
 					  AND ($5::bool OR p.branch_state = 'active')
 					  AND ($6 = '' OR p.source_id <> $6)
+					  AND NOT s.withdrawn
 					UNION ALL
-					SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+					SELECT p.projection_id, p.source_id, p.seq, p.is_meta, p.branch_state,
+					       p.byte_start, p.byte_end, p.digest, COALESCE(p.parent_projection_id, '') AS parent_id
 					FROM pm_projections p
+					JOIN pm_sources s ON s.scope = p.scope AND s.source_id = p.source_id
 					WHERE p.scope = $1
 					  AND p.body_sha256 IS NULL
 					  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
@@ -397,95 +627,197 @@ func (s *Store) SearchProjectionsFTSWithOpts(ctx context.Context, scope, query s
 					  AND ($4::bool OR NOT p.is_meta)
 					  AND ($5::bool OR p.branch_state = 'active')
 					  AND ($6 = '' OR p.source_id <> $6)
+					  AND NOT s.withdrawn
 				)
-				SELECT m.projection_id, m.source_id, m.seq, m.body, m.is_meta, m.branch_state
-				FROM matched m
-				WHERE pm_projection_reason($1, m.projection_id) IS NULL
-				ORDER BY m.seq ASC
+				SELECT projection_id, source_id, seq, is_meta, branch_state, byte_start, byte_end, digest, parent_id
+				FROM matched
+				ORDER BY seq ASC
 				LIMIT $7`
-			case FilterAfterLimit:
-				sql = `WITH matched AS (
-					SELECT p.projection_id, p.source_id, p.seq, pb.body, p.is_meta, p.branch_state
-					FROM pm_projection_bodies pb
-					JOIN pm_projections p ON p.scope = pb.scope AND p.body_sha256 = pb.body_sha256
-					WHERE pb.scope = $1
-					  AND pb.body_tsv @@ websearch_to_tsquery('simple', $2)
-					  AND p.seq > $3
-					UNION ALL
-					SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
-					FROM pm_projections p
-					WHERE p.scope = $1
-					  AND p.body_sha256 IS NULL
-					  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
-					  AND p.seq > $3
-				)
-				SELECT projection_id, source_id, seq, body, is_meta, branch_state
-				FROM (
-					SELECT projection_id, source_id, seq, body, is_meta, branch_state
-					FROM matched
-					ORDER BY seq ASC
-					LIMIT $7
-				) p
-				WHERE ($4::bool OR NOT p.is_meta)
+			} else {
+				candSQL = `SELECT p.projection_id, p.source_id, p.seq, p.is_meta, p.branch_state,
+				       p.byte_start, p.byte_end, p.digest, COALESCE(p.parent_projection_id, '') AS parent_id
+				FROM pm_projections p
+				JOIN pm_sources s ON s.scope = p.scope AND s.source_id = p.source_id
+				WHERE p.scope = $1
+				  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+				  AND p.seq > $3
+				  AND ($4::bool OR NOT p.is_meta)
 				  AND ($5::bool OR p.branch_state = 'active')
 				  AND ($6 = '' OR p.source_id <> $6)
-				  AND pm_projection_reason($1, p.projection_id) IS NULL
-				ORDER BY p.seq ASC`
+				  AND NOT s.withdrawn
+				ORDER BY p.seq ASC
+				LIMIT $7`
 			}
-		} else {
-			switch f {
-			case FilterBeforeLimit:
-				sql = `SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
+
+			batchSize := limit * 3
+			if batchSize < 64 {
+				batchSize = 64
+			}
+			if batchSize > 512 {
+				batchSize = 512
+			}
+			curSeq := pos.Seq
+			for len(admitted) <= limit {
+				rows, err := tx.Query(ctx, candSQL, scope, query, curSeq, opts.IncludeMeta, opts.IncludeInactive, opts.ExcludeSourceID, batchSize)
+				if err != nil {
+					return err
+				}
+				var batch []ftsCand
+				var vcands []projVerifyCandidate
+				for rows.Next() {
+					var c ftsCand
+					if err := rows.Scan(&c.hit.ProjectionID, &c.hit.SourceID, &c.hit.Seq, &c.hit.IsMeta, &c.hit.BranchState,
+						&c.v.Start, &c.v.End, &c.v.Digest, &c.v.ParentID); err != nil {
+						rows.Close()
+						return err
+					}
+					c.v.ID = c.hit.ProjectionID
+					c.v.SourceID = c.hit.SourceID
+					batch = append(batch, c)
+					vcands = append(vcands, c.v)
+				}
+				rows.Close()
+				if err := rows.Err(); err != nil {
+					return err
+				}
+				if len(batch) == 0 {
+					break
+				}
+				validMap, err := verifyProjectionBatchTx(ctx, tx, scope, vcands)
+				if err != nil {
+					return err
+				}
+				for _, c := range batch {
+					if validMap[c.hit.ProjectionID] {
+						admitted = append(admitted, c.hit)
+						if len(admitted) > limit {
+							break
+						}
+					}
+				}
+				if len(admitted) > limit || len(batch) < batchSize {
+					break
+				}
+				curSeq = batch[len(batch)-1].hit.Seq
+			}
+
+		case FilterAfterLimit:
+			var candSQL string
+			if hasReuse {
+				candSQL = `WITH matched AS (
+					SELECT p.projection_id, p.source_id, p.seq, p.is_meta, p.branch_state,
+					       p.byte_start, p.byte_end, p.digest, COALESCE(p.parent_projection_id, '') AS parent_id
+					FROM pm_projection_bodies pb
+					JOIN pm_projections p ON p.scope = pb.scope AND p.body_sha256 = pb.body_sha256
+					WHERE pb.scope = $1
+					  AND pb.body_tsv @@ websearch_to_tsquery('simple', $2)
+					  AND p.seq > $3
+					UNION ALL
+					SELECT p.projection_id, p.source_id, p.seq, p.is_meta, p.branch_state,
+					       p.byte_start, p.byte_end, p.digest, COALESCE(p.parent_projection_id, '') AS parent_id
 					FROM pm_projections p
 					WHERE p.scope = $1
+					  AND p.body_sha256 IS NULL
 					  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
 					  AND p.seq > $3
-					  AND ($4::bool OR NOT p.is_meta)
-					  AND ($5::bool OR p.branch_state = 'active')
-					  AND ($6 = '' OR p.source_id <> $6)
-					  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
-					ORDER BY p.seq ASC
-					LIMIT $7`
-			case FilterAfterLimit:
-				sql = `SELECT projection_id, source_id, seq, body, is_meta, branch_state
-					FROM (
-						SELECT p.projection_id, p.source_id, p.seq, p.body, p.is_meta, p.branch_state
-						FROM pm_projections p
-						WHERE p.scope = $1
-						  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
-						  AND p.seq > $3
-						ORDER BY p.seq ASC
-						LIMIT $7
-					) p
-					WHERE ($4::bool OR NOT p.is_meta)
-					  AND ($5::bool OR p.branch_state = 'active')
-					  AND ($6 = '' OR p.source_id <> $6)
-					  AND pm_projection_reason($1, p.projection_id) IS NULL
-					ORDER BY p.seq ASC`
+				)
+				SELECT projection_id, source_id, seq, is_meta, branch_state, byte_start, byte_end, digest, parent_id
+				FROM matched
+				ORDER BY seq ASC
+				LIMIT $4`
+			} else {
+				candSQL = `SELECT p.projection_id, p.source_id, p.seq, p.is_meta, p.branch_state,
+				       p.byte_start, p.byte_end, p.digest, COALESCE(p.parent_projection_id, '') AS parent_id
+				FROM pm_projections p
+				WHERE p.scope = $1
+				  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+				  AND p.seq > $3
+				ORDER BY p.seq ASC
+				LIMIT $4`
+			}
+			rows, err := tx.Query(ctx, candSQL, scope, query, pos.Seq, limit+1)
+			if err != nil {
+				return err
+			}
+			var batch []ftsCand
+			var vcands []projVerifyCandidate
+			for rows.Next() {
+				var c ftsCand
+				if err := rows.Scan(&c.hit.ProjectionID, &c.hit.SourceID, &c.hit.Seq, &c.hit.IsMeta, &c.hit.BranchState,
+					&c.v.Start, &c.v.End, &c.v.Digest, &c.v.ParentID); err != nil {
+					rows.Close()
+					return err
+				}
+				c.v.ID = c.hit.ProjectionID
+				c.v.SourceID = c.hit.SourceID
+				if !opts.IncludeMeta && c.hit.IsMeta {
+					continue
+				}
+				if !opts.IncludeInactive && c.hit.BranchState != BranchActive {
+					continue
+				}
+				if opts.ExcludeSourceID != "" && c.hit.SourceID == opts.ExcludeSourceID {
+					continue
+				}
+				batch = append(batch, c)
+				vcands = append(vcands, c.v)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			validMap, err := verifyProjectionBatchTx(ctx, tx, scope, vcands)
+			if err != nil {
+				return err
+			}
+			for _, c := range batch {
+				if validMap[c.hit.ProjectionID] {
+					admitted = append(admitted, c.hit)
+				}
 			}
 		}
-		rows, err := tx.Query(ctx, sql, scope, query, pos.Seq, opts.IncludeMeta, opts.IncludeInactive, opts.ExcludeSourceID, limit+1)
+
+		if len(admitted) > limit {
+			hasMore = true
+			admitted = admitted[:limit]
+		}
+		if len(admitted) == 0 {
+			return nil
+		}
+
+		pids := make([]string, len(admitted))
+		for i, h := range admitted {
+			pids[i] = h.ProjectionID
+		}
+		bodies := make(map[string]string, len(admitted))
+		brows, err := tx.Query(ctx, `SELECT projection_id, body FROM `+projTbl+` WHERE scope = $1 AND projection_id = ANY($2)`, scope, pids)
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var h ProjectionHit
-			if err := rows.Scan(&h.ProjectionID, &h.SourceID, &h.Seq, &h.Body, &h.IsMeta, &h.BranchState); err != nil {
+		for brows.Next() {
+			var pid, body string
+			if err := brows.Scan(&pid, &body); err != nil {
+				brows.Close()
 				return err
 			}
-			n++
-			if len(out.Hits) < limit {
-				out.Hits = append(out.Hits, h)
-				last = projCursor{Seq: h.Seq}
-			}
+			bodies[pid] = body
 		}
-		return rows.Err()
+		brows.Close()
+		if err := brows.Err(); err != nil {
+			return err
+		}
+		out.Hits = make([]ProjectionHit, 0, len(admitted))
+		for _, h := range admitted {
+			h.Body = bodies[h.ProjectionID]
+			out.Hits = append(out.Hits, h)
+			last = projCursor{Seq: h.Seq}
+		}
+		return nil
 	})
 	if err != nil {
 		return ProjectionPage{}, err
 	}
-	if n > limit && len(out.Hits) > 0 {
+	if hasMore && len(out.Hits) > 0 {
 		out.Next = s.sealToken(scope, domain, last)
 	}
 	return out, nil
