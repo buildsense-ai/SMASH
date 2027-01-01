@@ -369,6 +369,12 @@ func Withheld(s Store) map[string]bool {
 	valid := validity(s)
 	w := map[string]bool{}
 	for _, r := range s.Records {
+		if len(nb[r.ID]) == 0 {
+			if !valid[r.ID] {
+				w[r.ID] = true
+			}
+			continue
+		}
 		c := closure(nb, r.ID)
 		bad := false
 		for y := range c {
