@@ -104,7 +104,7 @@ func normalizeContentTarget(t string) (string, error) {
 // HasContentReuseSchema reports whether per-scope shared projection/artifact content
 // tables, columns, and effective views are installed in the active schema.
 func (s *Store) HasContentReuseSchema(ctx context.Context) (bool, error) {
-	return hasContentReuseSchemaQuerier(ctx, s.db)
+	return hasContentReuseSchemaQuerier(ctx, s.exec())
 }
 
 func hasContentReuseSchemaQuerier(ctx context.Context, q interface {
@@ -306,6 +306,19 @@ func (s *Store) putProjectionContentAware(ctx context.Context, scope string, p P
 		useShared = has
 	}
 	if !useShared {
+		if s.tx != nil {
+			sp, err := s.tx.Begin(ctx)
+			if err != nil {
+				return err
+			}
+			defer sp.Rollback(ctx)
+			if _, err := sp.Exec(ctx, `INSERT INTO pm_projections (scope, projection_id, source_id, parent_projection_id, byte_start, byte_end, digest, body, is_meta, branch_state)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+				scope, p.ID, p.Source, parent, p.Start, p.End, sourceDigest, p.Body, p.IsMeta, branchState); err != nil {
+				return err
+			}
+			return sp.Commit(ctx)
+		}
 		_, err := s.db.Exec(ctx, `INSERT INTO pm_projections (scope, projection_id, source_id, parent_projection_id, byte_start, byte_end, digest, body, is_meta, branch_state)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 			scope, p.ID, p.Source, parent, p.Start, p.End, sourceDigest, p.Body, p.IsMeta, branchState)
@@ -314,7 +327,7 @@ func (s *Store) putProjectionContentAware(ctx context.Context, scope string, p P
 
 	// Body hash is computed strictly over p.Body UTF-8 bytes, NEVER over sourceDigest!
 	bodySum := sha256.Sum256([]byte(p.Body))
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.exec().Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -346,14 +359,14 @@ func (s *Store) putArtifactContentAware(ctx context.Context, scope, session stri
 		useShared = has
 	}
 	if !useShared {
-		_, err := s.db.Exec(ctx, `INSERT INTO pm_hg_artifacts (scope, session_id, artifact_id, kind, step_idx, body, entities, projection_id)
+		_, err := s.exec().Exec(ctx, `INSERT INTO pm_hg_artifacts (scope, session_id, artifact_id, kind, step_idx, body, entities, projection_id)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			scope, session, a.ID, string(a.Kind), a.Step, a.Body, ents, projID)
 		return err
 	}
 
 	bodySum := sha256.Sum256([]byte(a.Body))
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.exec().Begin(ctx)
 	if err != nil {
 		return err
 	}

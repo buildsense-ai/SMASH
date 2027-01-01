@@ -109,7 +109,7 @@ func splitSourceChunks(body []byte, chunkSize int) []sourceChunkPart {
 // pm_source_chunk_refs, and pm_sources.storage_mode installed.
 func (s *Store) HasSourceChunkSchema(ctx context.Context) (bool, error) {
 	var ok bool
-	err := s.db.QueryRow(ctx, `
+	err := s.exec().QueryRow(ctx, `
 		SELECT to_regclass('pm_source_chunks') IS NOT NULL
 		   AND to_regclass('pm_source_chunk_refs') IS NOT NULL
 		   AND EXISTS (
@@ -391,7 +391,7 @@ func (s *Store) putSourceChunkAware(ctx context.Context, scope, id string, body 
 		return err
 	}
 	if !hasChunkSchema {
-		_, err := s.db.Exec(ctx, `INSERT INTO pm_sources (scope, source_id, body) VALUES ($1, $2, $3)
+		_, err := s.exec().Exec(ctx, `INSERT INTO pm_sources (scope, source_id, body) VALUES ($1, $2, $3)
 			ON CONFLICT (scope, source_id) DO UPDATE SET body = EXCLUDED.body, withdrawn = false`, scope, id, body)
 		return err
 	}
@@ -400,7 +400,7 @@ func (s *Store) putSourceChunkAware(ctx context.Context, scope, id string, body 
 	chunkSize := s.SourceChunkSize()
 	useChunked := !s.ChunkedSourcesDisabled() && len(body) >= chunkSize
 
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.exec().Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -532,7 +532,7 @@ func (s *Store) GetSourceBody(ctx context.Context, scope, id string) ([]byte, bo
 	if !hasChunkSchema {
 		var body []byte
 		var wd bool
-		if err := s.db.QueryRow(ctx, `SELECT body, withdrawn FROM pm_sources WHERE scope = $1 AND source_id = $2`, scope, id).Scan(&body, &wd); err != nil {
+		if err := s.exec().QueryRow(ctx, `SELECT body, withdrawn FROM pm_sources WHERE scope = $1 AND source_id = $2`, scope, id).Scan(&body, &wd); err != nil {
 			return nil, false, err
 		}
 		return body, wd, nil
@@ -543,7 +543,7 @@ func (s *Store) GetSourceBody(ctx context.Context, scope, id string) ([]byte, bo
 	var bodyBytes *int
 	var bodySHA []byte
 	var wd bool
-	if err := s.db.QueryRow(ctx, `
+	if err := s.exec().QueryRow(ctx, `
 		SELECT storage_mode, body, body_bytes, body_sha256, withdrawn
 		FROM pm_sources
 		WHERE scope = $1 AND source_id = $2`, scope, id).Scan(&mode, &body, &bodyBytes, &bodySHA, &wd); err != nil {
@@ -559,7 +559,7 @@ func (s *Store) GetSourceBody(ctx context.Context, scope, id string) ([]byte, bo
 		if body != nil || bodyBytes == nil || *bodyBytes < 0 || len(bodySHA) != 32 {
 			return nil, wd, fmt.Errorf("%w: chunked source %s metadata invalid", ErrSourceCorrupt, id)
 		}
-		reconstructed, err := reconstructChunkedSource(ctx, s.db, scope, id, *bodyBytes, bodySHA)
+		reconstructed, err := reconstructChunkedSource(ctx, s.exec(), scope, id, *bodyBytes, bodySHA)
 		if err != nil {
 			return nil, wd, err
 		}
@@ -644,7 +644,7 @@ func (s *Store) GetSourceSlice(ctx context.Context, scope, id string, start, end
 	if !hasChunkSchema {
 		var bodyLen int
 		var slice []byte
-		if err := s.db.QueryRow(ctx, `
+		if err := s.exec().QueryRow(ctx, `
 			SELECT octet_length(body), substring(body FROM $3::int + 1 FOR $4::int - $3::int)
 			FROM pm_sources WHERE scope = $1 AND source_id = $2`,
 			scope, id, start, end).Scan(&bodyLen, &slice); err != nil {
@@ -661,7 +661,7 @@ func (s *Store) GetSourceSlice(ctx context.Context, scope, id string, start, end
 	var inlineLen *int
 	var bodySHA []byte
 	var inlineSlice []byte
-	if err := s.db.QueryRow(ctx, `
+	if err := s.exec().QueryRow(ctx, `
 		SELECT storage_mode,
 		       body_bytes,
 		       CASE WHEN storage_mode = 'inline' AND body IS NOT NULL THEN octet_length(body) END,
@@ -700,7 +700,7 @@ func (s *Store) GetSourceSlice(ctx context.Context, scope, id string, start, end
 		if start == end {
 			return []byte{}, nil
 		}
-		rows, err := s.db.Query(ctx, `
+		rows, err := s.exec().Query(ctx, `
 			SELECT r.chunk_idx, r.chunk_sha256, r.byte_start, r.byte_end, c.byte_length, c.data
 			FROM pm_source_chunk_refs r
 			LEFT JOIN pm_source_chunks c ON c.scope = r.scope AND c.chunk_sha256 = r.chunk_sha256

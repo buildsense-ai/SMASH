@@ -318,7 +318,7 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 		allIDs = append(allIDs, id)
 	}
 
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.exec().Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -533,7 +533,7 @@ func (s *Store) AppendCheckpoint(ctx context.Context, scope, session string, cp 
 	if len(cp.SummarySHA256) != 32 || len(cp.CoveredSubgraphHash) != 32 {
 		return errors.New("pgstore: checkpoint hashes must be 32-byte SHA-256 digests")
 	}
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.exec().Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -1634,7 +1634,7 @@ func (s *Store) AppendDelegation(ctx context.Context, scope string, d Delegation
 		return fmt.Errorf("pgstore: delegation parent_session_id %q must differ from child_session_id", d.ParentSessionID)
 	}
 
-	tx, err := s.db.Begin(ctx)
+	tx, err := s.exec().Begin(ctx)
 	if err != nil {
 		return err
 	}

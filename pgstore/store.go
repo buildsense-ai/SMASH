@@ -26,21 +26,57 @@ import (
 	"sync/atomic"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 //go:embed schema.sql
 var schemaSQL string
 
+type pgExecer interface {
+	Exec(ctx context.Context, sql string, arguments ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
 // Store wraps a pgx pool. All methods take the memory scope explicitly; deriving it from an
 // authenticated caller is the embedding service's job.
 type Store struct {
 	db                     *pgxpool.Pool
+	tx                     pgx.Tx
 	cursorKey              []byte
 	compactVisDisabled     atomic.Bool
 	chunkedSourcesDisabled atomic.Bool
 	contentReuseDisabled   atomic.Bool
 	sourceChunkSize        atomic.Int64
+}
+
+func (s *Store) exec() pgExecer {
+	if s.tx != nil {
+		return s.tx
+	}
+	return s.db
+}
+
+// WithTx returns a shallow Store view bound to an existing PostgreSQL transaction so
+// multi-step M0+E writes (PutSource, PutProjection, PutArtifact, AppendHyperedge,
+// AppendCheckpoint, AppendDelegation) commit or roll back atomically inside the caller's tx.
+// Nested Begin calls automatically use PostgreSQL SAVEPOINTs.
+func (s *Store) WithTx(tx pgx.Tx) *Store {
+	if tx == nil {
+		return s
+	}
+	cp := &Store{
+		db:        s.db,
+		tx:        tx,
+		cursorKey: s.cursorKey,
+	}
+	cp.compactVisDisabled.Store(s.compactVisDisabled.Load())
+	cp.chunkedSourcesDisabled.Store(s.chunkedSourcesDisabled.Load())
+	cp.contentReuseDisabled.Store(s.contentReuseDisabled.Load())
+	cp.sourceChunkSize.Store(s.sourceChunkSize.Load())
+	return cp
 }
 
 // SetContentReuseDisabled disables per-scope shared projection/artifact body writes on
