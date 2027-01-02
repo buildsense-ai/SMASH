@@ -20,7 +20,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 ## Storage Guarantees & Code Map
 
 > [!NOTE]
-> **Schema-to-manuscript notation:** In `schema.sql`, raw append-only sources and SHA-256 byte-window projections (`pm_source` / `pm_projection`, labeled `E → M` in SQL comments) instantiate the manuscript's **raw session log & source anchors $\mathcal{M}_0$** (§2.2 Def. 1); `pm_hg_*` tables instantiate the **intra-session execution hypergraph $\mathcal{E}$** (§2.2 Def. 2); and `pm_document` / `pm_entry` / `pm_link` instantiate the **cross-session dependency graph $\mathcal{D}$** and disclosure gate $W^{\uparrow}_T$ (§2.2 Def. 3, §3.3).
+> **Schema-to-manuscript notation:** In `schema.sql`, raw append-only sources and SHA-256 byte-window projections (`pm_source` / `pm_projection`, labeled `E → M` in SQL comments) instantiate the manuscript's **raw session log & source anchors $\mathcal{M}_0$** (§2.2 Def. 1); `pm_hg_*` tables instantiate the **intra-session execution hypergraph $\mathcal{E}$** (§2.2 Def. 2); and `pm_document` / `pm_entry` / `pm_link` instantiate the **cross-session dependency graph $\mathcal{D}$** and disclosure gate $W^{\uparrow}_T$ (§2.2 Def. 3, §3.3). Exact source-line anchors cited in [`THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md) correspond to the frozen [`arxiv-2612.38062v1`](https://github.com/buildsense-ai/SMASH/releases/tag/arxiv-2612.38062v1) release tag.
 
 | SMASH Manuscript Contract | PostgreSQL / Go Implementation |
 |---|---|
@@ -34,6 +34,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | **Monotonic timeline & range scans** (§3.2, App. A) | `primitives.go` `ScanEntriesRange` & `ScanProjectionsTimeline`: strict monotonic `seq bigserial` scans excluding drifted or withdrawn rows before `ORDER BY seq ASC LIMIT`. |
 | **Closure-aware SQL aggregation** (§3.3, App. A) | `primitives.go` `CountClosureAware` & `GroupCountByDocClosureAware`: count only $\mathrm{Visible}_T$ active head entries outside $W^{\uparrow}_T$ inside one snapshot (`CountRowLevel` is the sibling-leaking ablation). |
 | **Lean-verified structural optimizations** (§4.4, App. A Table 8) | `optimizations.go`: `ReadPolarizedClosure` (eliminates shared-modifier bridge contagion), `CommitEntries` / `ReadEntryClosure` (eliminates same-day co-tenancy drops), and `ReadClosureFrontier` ($O(1)$ `< 1 kB` active frontier across 365-day supersession chains). |
+| **Physical storage, query-plan & `WithTx` optimizations** (representation-isomorphic) | `hypergraph_vis*.go` (`pm_hg_vis_specs` / `pm_hg_vis_deltas` causal prefix+delta encoding isomorphic to the 3-table Levi view `pm_hg_vis_effective`, toggleable via `SetCompactVisDisabled`), `source_chunks.go` (64 KiB content-addressed $`\mathcal{M}_0`$ chunk deduplication), `content_reuse.go` (per-scope `pm_projection_bodies` / `pm_artifact_bodies` & GIN sharing), `search_verify.go` (`force_custom_plan` + batched snapshot `Visible_T` verification), and `store.go` `WithTx` (`SAVEPOINT`-backed atomic $`\mathcal{M}_0 + \mathcal{E}`$ writes), each with verified online migration and rollback. |
 
 ## Test Coverage
 

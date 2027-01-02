@@ -20,7 +20,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 ## 存储层保证与代码映射
 
 > [!NOTE]
-> **Schema 与论文主稿符号对照：** `schema.sql` 中的只追加原始源与 SHA-256 字节窗口投影（`pm_source` / `pm_projection`，SQL 注释中记为 `E → M`）对应论文的**原始会话日志与来源锚点 $\mathcal{M}_0$**（§2.2 定义 1）；`pm_hg_*` 系列表对应**会话内执行超图 $\mathcal{E}$**（§2.2 定义 2）；`pm_document` / `pm_entry` / `pm_link` 对应**跨会话依赖图 $\mathcal{D}$** 与披露门控集 $W^{\uparrow}_T$（§2.2 定义 3、§3.3）。
+> **Schema 与论文主稿符号对照：** `schema.sql` 中的只追加原始源与 SHA-256 字节窗口投影（`pm_source` / `pm_projection`，SQL 注释中记为 `E → M`）对应论文的**原始会话日志与来源锚点 $\mathcal{M}_0$**（§2.2 定义 1）；`pm_hg_*` 系列表对应**会话内执行超图 $\mathcal{E}$**（§2.2 定义 2）；`pm_document` / `pm_entry` / `pm_link` 对应**跨会话依赖图 $\mathcal{D}$** 与披露门控集 $W^{\uparrow}_T$（§2.2 定义 3、§3.3）。[`THEOREM_CODE_AUDIT.md`](../paper/reproducibility/THEOREM_CODE_AUDIT.md) 中引用的静态代码行号精确对应已冻结的 [`arxiv-2612.38062v1`](https://github.com/buildsense-ai/SMASH/releases/tag/arxiv-2612.38062v1) 发布标签。
 
 | SMASH 论文契约 | PostgreSQL / Go 实现 |
 |---|---|
@@ -34,6 +34,7 @@ go run ./cmd/pgstore-eval -out eval_report.json
 | **单调时间线与范围扫描**（§3.2、附录 A） | `primitives.go` `ScanEntriesRange` 与 `ScanProjectionsTimeline`：基于 `seq bigserial` 的严格单调扫描，在 `ORDER BY seq ASC LIMIT` 之前剔除漂移或撤回记录。 |
 | **闭包感知 SQL 聚合统计**（§3.3、附录 A） | `primitives.go` `CountClosureAware` 与 `GroupCountByDocClosureAware`：在单一快照内仅统计满足 $\mathrm{Visible}_T$ 且位于 $W^{\uparrow}_T$ 之外的活跃头条目（`CountRowLevel` 为泄漏兄弟条目的消融对照）。 |
 | **Lean 证明的结构优化**（§4.4、附录 A 表 8） | `optimizations.go`：`ReadPolarizedClosure`（消除共享修饰节点引发的跨规则传染）、`CommitEntries` / `ReadEntryClosure`（消除同日修订共驻误删）与 `ReadClosureFrontier`（365 天覆盖链压缩至 `< 1 kB` 的 $O(1)$ 活跃前沿）。 |
+| **物理存储、查询计划与 `WithTx` 优化**（语义同构表示） | `hypergraph_vis*.go`（`pm_hg_vis_specs` / `pm_hg_vis_deltas` 因果前缀差分编码，逻辑同构于三表 Levi 视图 `pm_hg_vis_effective`，支持 `SetCompactVisDisabled` 切换）、`source_chunks.go`（64 KiB 内容寻址 $`\mathcal{M}_0`$ 分块去重）、`content_reuse.go`（按作用域共享 `pm_projection_bodies` / `pm_artifact_bodies` 与 GIN 索引）、`search_verify.go`（`force_custom_plan` + 批量快照 `Visible_T` 校验）与 `store.go` `WithTx`（基于 `SAVEPOINT` 的 $`\mathcal{M}_0 + \mathcal{E}`$ 跨层原子写入），均附带在线校验迁移与无损回滚。 |
 
 ## 测试覆盖
 
