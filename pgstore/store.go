@@ -35,9 +35,11 @@ var schemaSQL string
 // Store wraps a pgx pool. All methods take the memory scope explicitly; deriving it from an
 // authenticated caller is the embedding service's job.
 type Store struct {
-	db                 *pgxpool.Pool
-	cursorKey          []byte
-	compactVisDisabled atomic.Bool
+	db                     *pgxpool.Pool
+	cursorKey              []byte
+	compactVisDisabled     atomic.Bool
+	chunkedSourcesDisabled atomic.Bool
+	sourceChunkSize        atomic.Int64
 }
 
 // SetCompactVisDisabled disables compact pm_hg_vis_specs / pm_hg_vis_deltas writes on AppendHyperedge,
@@ -50,6 +52,36 @@ func (s *Store) SetCompactVisDisabled(disabled bool) {
 // CompactVisDisabled reports whether compact visibility writes are disabled on this Store.
 func (s *Store) CompactVisDisabled() bool {
 	return s.compactVisDisabled.Load()
+}
+
+// SetChunkedSourcesDisabled disables 64 KiB content-addressed chunk deduplication on PutSource,
+// falling back to inline pm_sources.body writes (for legacy rollback mode or A/B benchmarking).
+// Read paths always support both inline and chunked pm_sources rows regardless of this setting.
+func (s *Store) SetChunkedSourcesDisabled(disabled bool) {
+	s.chunkedSourcesDisabled.Store(disabled)
+}
+
+// ChunkedSourcesDisabled reports whether chunked M0 source writes are disabled on this Store.
+func (s *Store) ChunkedSourcesDisabled() bool {
+	return s.chunkedSourcesDisabled.Load()
+}
+
+// SetSourceChunkSize overrides the fixed chunk size (in bytes) for newly written chunked M0 sources.
+// Values <= 0 reset to DefaultSourceChunkSize (64 KiB).
+func (s *Store) SetSourceChunkSize(size int) {
+	if size <= 0 {
+		s.sourceChunkSize.Store(0)
+		return
+	}
+	s.sourceChunkSize.Store(int64(size))
+}
+
+// SourceChunkSize returns the active fixed chunk size (default 64 KiB).
+func (s *Store) SourceChunkSize() int {
+	if sz := s.sourceChunkSize.Load(); sz > 0 {
+		return int(sz)
+	}
+	return DefaultSourceChunkSize
 }
 
 // New returns a Store on an existing pool with a random search-cursor key; cursors then stay valid
@@ -138,13 +170,15 @@ type Projection struct {
 }
 
 // PutSource stores (or replaces) an execution-log source.
+// When the chunked source schema is installed and len(body) >= SourceChunkSize() (default 64 KiB)
+// and chunking is enabled, bytes are stored content-addressed in pm_source_chunks + pm_source_chunk_refs
+// with pm_sources.body = NULL (never a placeholder body). Smaller sources and unupgraded legacy DBs
+// store bytes inline in pm_sources.body.
 func (s *Store) PutSource(ctx context.Context, scope, id string, body []byte) error {
 	if err := checkScope(scope); err != nil {
 		return err
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO pm_sources (scope, source_id, body) VALUES ($1, $2, $3)
-		ON CONFLICT (scope, source_id) DO UPDATE SET body = EXCLUDED.body, withdrawn = false`, scope, id, body)
-	return err
+	return s.putSourceChunkAware(ctx, scope, id, body)
 }
 
 // WithdrawSource revokes a source. Every record pinned to it stops re-proving.
@@ -171,19 +205,19 @@ func (s *Store) PutProjection(ctx context.Context, scope string, p Projection) e
 	if err := checkScope(scope); err != nil {
 		return err
 	}
-	var body []byte
-	if err := s.db.QueryRow(ctx, `SELECT body FROM pm_sources WHERE scope = $1 AND source_id = $2`, scope, p.Source).Scan(&body); err != nil {
+	if p.Start < 0 || p.End <= p.Start {
+		return fmt.Errorf("projection %s: invalid window %d:%d", p.ID, p.Start, p.End)
+	}
+	win, err := s.GetSourceSlice(ctx, scope, p.Source, p.Start, p.End)
+	if err != nil {
 		return fmt.Errorf("projection %s: source %s: %w", p.ID, p.Source, err)
 	}
-	if p.Start < 0 || p.End <= p.Start || p.End > len(body) {
-		return fmt.Errorf("projection %s: window %d:%d outside source of %d bytes", p.ID, p.Start, p.End, len(body))
-	}
-	d := sha256.Sum256(body[p.Start:p.End])
+	d := sha256.Sum256(win)
 	var parent any
 	if p.Parent != "" {
 		parent = p.Parent
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO pm_projections (scope, projection_id, source_id, parent_projection_id, byte_start, byte_end, digest, body)
+	_, err = s.db.Exec(ctx, `INSERT INTO pm_projections (scope, projection_id, source_id, parent_projection_id, byte_start, byte_end, digest, body)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, scope, p.ID, p.Source, parent, p.Start, p.End, d[:], p.Body)
 	return err
 }
