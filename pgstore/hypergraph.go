@@ -40,12 +40,15 @@ type FnEdge struct {
 }
 
 // Hyperedge is h_m = (Vis(m) -> Out(m)) in H_E, with optional paired tool-return edges F_E.
+// Callers may specify either Vis (explicit artifact IDs, auto-compacted when beneficial) or
+// VisSpec (O(1) incremental shared-prefix + delta specification), but not both.
 type Hyperedge struct {
-	ID      string   `json:"id"`
-	Step    int      `json:"step"`
-	Vis     []string `json:"vis"`
-	Out     []string `json:"out"`
-	FnEdges []FnEdge `json:"fn_edges,omitempty"`
+	ID      string            `json:"id"`
+	Step    int               `json:"step"`
+	Vis     []string          `json:"vis"`
+	VisSpec *HyperedgeVisSpec `json:"vis_spec,omitempty"`
+	Out     []string          `json:"out"`
+	FnEdges []FnEdge          `json:"fn_edges,omitempty"`
 }
 
 // Checkpoint records context compaction metadata without losing graph ancestry (Section 2.1).
@@ -145,7 +148,11 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 		return fmt.Errorf("pgstore: negative hyperedge step %d", h.Step)
 	}
 
-	var visList, outList []string
+	if h.VisSpec != nil && len(h.Vis) > 0 {
+		return errors.New("pgstore: hyperedge cannot specify both Vis and VisSpec")
+	}
+
+	var visList, addList, delList, outList []string
 	seenVis := map[string]bool{}
 	for _, v := range h.Vis {
 		if v == "" {
@@ -156,12 +163,54 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 			visList = append(visList, v)
 		}
 	}
+	seenAdd := map[string]bool{}
+	seenDel := map[string]bool{}
+	var specBase string
+	var specIncludeBaseOut bool
+	if h.VisSpec != nil {
+		specBase = h.VisSpec.BaseEdgeID
+		specIncludeBaseOut = h.VisSpec.IncludeBaseOut
+		if specBase == "" && (specIncludeBaseOut || len(h.VisSpec.Del) > 0) {
+			return errors.New("pgstore: VisSpec with include_base_out or del requires non-empty base_edge_id")
+		}
+		if specBase != "" && specBase == h.ID {
+			return fmt.Errorf("pgstore: VisSpec base_edge_id %s cannot reference itself", specBase)
+		}
+		for _, a := range h.VisSpec.Add {
+			if a == "" {
+				return errors.New("pgstore: empty artifact id in VisSpec.Add")
+			}
+			if !seenAdd[a] {
+				seenAdd[a] = true
+				addList = append(addList, a)
+			}
+		}
+		for _, d := range h.VisSpec.Del {
+			if d == "" {
+				return errors.New("pgstore: empty artifact id in VisSpec.Del")
+			}
+			if seenAdd[d] {
+				return fmt.Errorf("pgstore: artifact %s cannot appear in both VisSpec.Add and VisSpec.Del", d)
+			}
+			if !seenDel[d] {
+				seenDel[d] = true
+				delList = append(delList, d)
+			}
+		}
+		if specBase == "" {
+			// Degenerate VisSpec with no base: treat Add as explicit Vis list.
+			visList = addList
+			seenVis = seenAdd
+			addList = nil
+			seenAdd = map[string]bool{}
+		}
+	}
 	seenOut := map[string]bool{}
 	for _, o := range h.Out {
 		if o == "" {
 			return errors.New("pgstore: empty artifact id in Out(m)")
 		}
-		if seenVis[o] {
+		if seenVis[o] || seenAdd[o] {
 			return fmt.Errorf("pgstore: artifact %s cannot appear in both Vis(m) and Out(m)", o)
 		}
 		if !seenOut[o] {
@@ -175,6 +224,12 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 
 	lookupSet := map[string]bool{}
 	for _, id := range visList {
+		lookupSet[id] = true
+	}
+	for _, id := range addList {
+		lookupSet[id] = true
+	}
+	for _, id := range delList {
 		lookupSet[id] = true
 	}
 	for _, id := range outList {
@@ -225,6 +280,34 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 			return fmt.Errorf("pgstore: Vis artifact %s at step %d violates causal order for hyperedge %s at step %d", v, m.step, h.ID, h.Step)
 		}
 	}
+	for _, a := range addList {
+		m, ok := meta[a]
+		if !ok {
+			return fmt.Errorf("pgstore: VisSpec.Add artifact %s not found", a)
+		}
+		if m.step >= h.Step {
+			return fmt.Errorf("pgstore: VisSpec.Add artifact %s at step %d violates causal order for hyperedge %s at step %d", a, m.step, h.ID, h.Step)
+		}
+	}
+	for _, d := range delList {
+		m, ok := meta[d]
+		if !ok {
+			return fmt.Errorf("pgstore: VisSpec.Del artifact %s not found", d)
+		}
+		if m.step >= h.Step {
+			return fmt.Errorf("pgstore: VisSpec.Del artifact %s at step %d violates causal order for hyperedge %s at step %d", d, m.step, h.ID, h.Step)
+		}
+	}
+	if specBase != "" {
+		var baseStep int
+		if err := tx.QueryRow(ctx, `SELECT step_idx FROM pm_hg_hyperedges WHERE scope = $1 AND session_id = $2 AND edge_id = $3`,
+			scope, session, specBase).Scan(&baseStep); err != nil {
+			return fmt.Errorf("pgstore: VisSpec base_edge_id %s: %w", specBase, err)
+		}
+		if baseStep >= h.Step {
+			return fmt.Errorf("pgstore: VisSpec base_edge_id %s at step %d violates causal order for hyperedge %s at step %d", specBase, baseStep, h.ID, h.Step)
+		}
+	}
 	for _, o := range outList {
 		m, ok := meta[o]
 		if !ok {
@@ -261,21 +344,120 @@ func (s *Store) AppendHyperedge(ctx context.Context, scope, session string, h Hy
 		scope, session, h.ID, h.Step); err != nil {
 		return err
 	}
-	for _, v := range visList {
-		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_vis (scope, session_id, edge_id, artifact_id) VALUES ($1, $2, $3, $4)`,
-			scope, session, h.ID, v); err != nil {
+
+	useCompact := !s.CompactVisDisabled()
+	if useCompact {
+		hasCompact, err := hasCompactVisTablesTx(ctx, tx)
+		if err != nil {
+			return err
+		}
+		useCompact = hasCompact
+	}
+
+	var chosenSpec *HyperedgeVisSpec
+	if specBase != "" {
+		if useCompact {
+			chosenSpec = &HyperedgeVisSpec{
+				BaseEdgeID:     specBase,
+				IncludeBaseOut: specIncludeBaseOut,
+				Add:            addList,
+				Del:            delList,
+			}
+		} else {
+			// Legacy / pre-upgrade / rollback mode: materialize exact Vis(m) into pm_hg_vis.
+			baseMap, err := loadHyperedgeVisTx(ctx, tx, scope, session, []string{specBase})
+			if err != nil {
+				return err
+			}
+			eff := map[string]struct{}{}
+			for _, a := range baseMap[specBase] {
+				eff[a] = struct{}{}
+			}
+			if specIncludeBaseOut {
+				oRows, err := tx.Query(ctx, `SELECT artifact_id FROM pm_hg_out WHERE scope = $1 AND session_id = $2 AND edge_id = $3`,
+					scope, session, specBase)
+				if err != nil {
+					return err
+				}
+				for oRows.Next() {
+					var oa string
+					if err := oRows.Scan(&oa); err != nil {
+						oRows.Close()
+						return err
+					}
+					eff[oa] = struct{}{}
+				}
+				oRows.Close()
+				if err := oRows.Err(); err != nil {
+					return err
+				}
+			}
+			for _, d := range delList {
+				delete(eff, d)
+			}
+			for _, a := range addList {
+				eff[a] = struct{}{}
+			}
+			visList = make([]string, 0, len(eff))
+			for a := range eff {
+				visList = append(visList, a)
+			}
+			sort.Strings(visList)
+		}
+	} else if useCompact && len(visList) > 1 {
+		best, err := chooseBestCompactSpecTx(ctx, tx, scope, session, h.Step, visList)
+		if err != nil {
+			return err
+		}
+		chosenSpec = best
+	}
+
+	if chosenSpec != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_vis_specs (scope, session_id, edge_id, base_edge_id, include_base_out) VALUES ($1, $2, $3, $4, $5)`,
+			scope, session, h.ID, chosenSpec.BaseEdgeID, chosenSpec.IncludeBaseOut); err != nil {
+			return err
+		}
+		totalDeltas := len(chosenSpec.Add) + len(chosenSpec.Del)
+		if totalDeltas > 0 {
+			dArts := make([]string, 0, totalDeltas)
+			dOps := make([]string, 0, totalDeltas)
+			for _, a := range chosenSpec.Add {
+				dArts = append(dArts, a)
+				dOps = append(dOps, "add")
+			}
+			for _, d := range chosenSpec.Del {
+				dArts = append(dArts, d)
+				dOps = append(dOps, "del")
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_vis_deltas (scope, session_id, edge_id, artifact_id, op)
+				SELECT $1, $2, $3, a, op FROM unnest($4::text[], $5::text[]) AS t(a, op)`,
+				scope, session, h.ID, dArts, dOps); err != nil {
+				return err
+			}
+		}
+	} else if len(visList) > 0 {
+		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_vis (scope, session_id, edge_id, artifact_id)
+			SELECT $1, $2, $3, a FROM unnest($4::text[]) AS t(a)`,
+			scope, session, h.ID, visList); err != nil {
 			return err
 		}
 	}
-	for _, o := range outList {
-		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_out (scope, session_id, edge_id, artifact_id) VALUES ($1, $2, $3, $4)`,
-			scope, session, h.ID, o); err != nil {
-			return err
-		}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_out (scope, session_id, edge_id, artifact_id)
+		SELECT $1, $2, $3, o FROM unnest($4::text[]) AS t(o)`,
+		scope, session, h.ID, outList); err != nil {
+		return err
 	}
-	for _, fe := range h.FnEdges {
-		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_fn_edges (scope, session_id, call_id, return_id) VALUES ($1, $2, $3, $4)`,
-			scope, session, fe.CallID, fe.ReturnID); err != nil {
+	if len(h.FnEdges) > 0 {
+		calls := make([]string, len(h.FnEdges))
+		rets := make([]string, len(h.FnEdges))
+		for i, fe := range h.FnEdges {
+			calls[i] = fe.CallID
+			rets[i] = fe.ReturnID
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO pm_hg_fn_edges (scope, session_id, call_id, return_id)
+			SELECT $1, $2, c, r FROM unnest($3::text[], $4::text[]) AS t(c, r)`,
+			scope, session, calls, rets); err != nil {
 			return err
 		}
 	}
@@ -716,9 +898,36 @@ func backtraceTx(ctx context.Context, tx pgx.Tx, scope, session, outputArtifactI
 		return nil
 	}
 
+	visitAncestorArtifact := func(vid string) error {
+		if excluded[vid] {
+			return nil
+		}
+		a, err := loadArtifact(vid)
+		if err != nil {
+			return err
+		}
+		if a.Kind == HGCheckpoint {
+			return expandCheckpoint(vid)
+		}
+		return enqueueArtifactProducer(vid)
+	}
+
+	sessionVisG, hasCompactVis, err := loadSessionVisGraphTx(ctx, tx, scope, session, true)
+	if err != nil {
+		return BacktraceResult{}, err
+	}
+	cleanVisEdge := map[string]bool{}
+
 	for len(edgeQueue) > 0 {
 		curEdge := edgeQueue[0]
 		edgeQueue = edgeQueue[1:]
+
+		if hasCompactVis {
+			if err := sessionVisG.walkEdgeVis(curEdge, nil, cleanVisEdge, visitAncestorArtifact); err != nil {
+				return BacktraceResult{}, err
+			}
+			continue
+		}
 
 		visRows, err := tx.Query(ctx, `SELECT artifact_id FROM pm_hg_vis WHERE scope = $1 AND session_id = $2 AND edge_id = $3 ORDER BY artifact_id`,
 			scope, session, curEdge)
@@ -740,21 +949,8 @@ func backtraceTx(ctx context.Context, tx pgx.Tx, scope, session, outputArtifactI
 		}
 
 		for _, vid := range visIDs {
-			if excluded[vid] {
-				continue
-			}
-			a, err := loadArtifact(vid)
-			if err != nil {
+			if err := visitAncestorArtifact(vid); err != nil {
 				return BacktraceResult{}, err
-			}
-			if a.Kind == HGCheckpoint {
-				if err := expandCheckpoint(vid); err != nil {
-					return BacktraceResult{}, err
-				}
-			} else {
-				if err := enqueueArtifactProducer(vid); err != nil {
-					return BacktraceResult{}, err
-				}
 			}
 		}
 	}
