@@ -176,7 +176,13 @@ func (s *Store) ScanProjectionsTimeline(ctx context.Context, scope string, fromS
 	}
 	var out []ProjectionHit
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body FROM pm_projections p
+		projTbl := "pm_projections"
+		if hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx); err != nil {
+			return err
+		} else if hasReuse {
+			projTbl = "pm_projections_effective"
+		}
+		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body FROM `+projTbl+` p
 			WHERE p.scope = $1
 			  AND ($2 = 0 OR p.seq >= $2) AND ($3 = 0 OR p.seq <= $3)
 			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
@@ -232,14 +238,43 @@ func (s *Store) SearchProjectionsFTS(ctx context.Context, scope, query string, l
 	var last projCursor
 	n := 0
 	err := s.snapshot(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p.projection_id, p.source_id, p.seq, p.body
-			FROM pm_projections p
-			WHERE p.scope = $1
-			  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
-			  AND p.seq > $3
-			  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
-			ORDER BY p.seq ASC
-			LIMIT $4`, scope, query, pos.Seq, limit+1)
+		hasReuse, err := hasContentReuseSchemaQuerier(ctx, tx)
+		if err != nil {
+			return err
+		}
+		var sql string
+		if hasReuse {
+			sql = `WITH matched AS (
+				SELECT p.projection_id, p.source_id, p.seq, pb.body
+				FROM pm_projection_bodies pb
+				JOIN pm_projections p ON p.scope = pb.scope AND p.body_sha256 = pb.body_sha256
+				WHERE pb.scope = $1
+				  AND pb.body_tsv @@ websearch_to_tsquery('simple', $2)
+				  AND p.seq > $3
+				UNION ALL
+				SELECT p.projection_id, p.source_id, p.seq, p.body
+				FROM pm_projections p
+				WHERE p.scope = $1
+				  AND p.body_sha256 IS NULL
+				  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+				  AND p.seq > $3
+			)
+			SELECT m.projection_id, m.source_id, m.seq, m.body
+			FROM matched m
+			WHERE pm_projection_reason($1, m.projection_id) IS NULL
+			ORDER BY m.seq ASC
+			LIMIT $4`
+		} else {
+			sql = `SELECT p.projection_id, p.source_id, p.seq, p.body
+				FROM pm_projections p
+				WHERE p.scope = $1
+				  AND p.body_tsv @@ websearch_to_tsquery('simple', $2)
+				  AND p.seq > $3
+				  AND pm_projection_reason(p.scope, p.projection_id) IS NULL
+				ORDER BY p.seq ASC
+				LIMIT $4`
+		}
+		rows, err := tx.Query(ctx, sql, scope, query, pos.Seq, limit+1)
 		if err != nil {
 			return err
 		}
